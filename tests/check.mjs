@@ -10,13 +10,14 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
   if (id !== 'application') script.runInContext(context);
 }
 const {
-  LEVEL_STEPS, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
+  STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
   Yin, PitchTracker, FRAME_SIZE, midiToHz,
-} = runInContext(`({ LEVEL_STEPS, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile,
+} = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, recordAccuracyMilestone, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
+const steps = (key) => Number(key.split(':')[0]);
 
 function randomSource(seed = 42) {
   let state = seed;
@@ -24,6 +25,18 @@ function randomSource(seed = 42) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 2 ** 32;
   };
+}
+
+// Plays one round of five notes. `fails` decides whether the first answer to a task is wrong.
+function playRound(game, fails = () => false, seen = () => {}) {
+  for (let index = 0; index < 5; index++) {
+    const task = game.current;
+    seen(task);
+    if (fails(task)) assert.equal(game.submit(task.note.midi + 1, .12, .5), 'wrong');
+    assert.equal(game.submit(task.note.midi, .075, .52), 'correct');
+  }
+  game.nextRound();
+  return game.takeEvents();
 }
 
 test('requires the prompted register at both ends of the scale and within the tuning tolerance', () => {
@@ -41,22 +54,21 @@ test('only the first error updates the profile and a correction keeps the same m
   const profile = createProfile();
   const game = new Training(profile, randomSource());
   assert.equal(game.current.note.midi, 60);
-  assert.equal(profile.unlockedSteps, 0);
   assert.equal(game.submit(60, .07, .4), 'correct');
-  assert.equal(profile.unlockedSteps, 1);
   const current = game.current;
+  assert.equal(current.interval.steps, 1);
   const incorrect = current.note.midi - 12;
   assert.equal(game.submit(incorrect, .07, .4), null);
   assert.equal(game.submit(incorrect, .12, .5), 'wrong');
-  const memory = JSON.stringify(profile.memory);
-  const firstTries = JSON.stringify(profile.firstTries);
+  const snapshot = () => JSON.stringify([profile.memory, profile.skills, profile.stageLog, profile.newLog]);
+  const recorded = snapshot();
   assert.equal(game.submit(incorrect, .12, 1.1), 'wrong');
-  assert.equal(JSON.stringify(profile.memory), memory);
+  assert.equal(snapshot(), recorded);
   assert.equal(game.current, current);
   assert.equal(game.round.length, 2);
   assert.equal(game.submit(current.note.midi, .07, 1.2), 'correct');
   assert.equal(current.status, 'miss');
-  assert.equal(JSON.stringify(profile.firstTries), firstTries);
+  assert.equal(snapshot(), recorded);
   assert.equal(game.round.length, 3);
   assert.equal(game.current.interval.steps, 1);
   assert.equal(profile.points, 28);
@@ -74,114 +86,155 @@ test('uses different evidence for the quality, direction, degrees and lead-in of
   assert.notEqual(major.keys.contexts, alternateLeadIn.keys.contexts);
 });
 
-test('accuracy milestones use recent first attempts and are earned once per interval quality', () => {
+test('accuracy milestones need reliable recent first attempts in both directions and are earned once', () => {
   const profile = createProfile();
-  profile.unlockedSteps = 2;
   const minor = makeInterval(note(62), note(65));
   const major = makeInterval(note(60), note(64));
-  const recent = profile.firstTries[minor.keys.intervals] = [1, 0, 1, 1, 0, 1, 1];
+  profile.skills['2:3:up'] = [1, 1, 1, 1, 0, 1, 1];
   assert.equal(recordAccuracyMilestone(profile, minor), null);
-  recent.push(1);
+  profile.skills['2:3:up'].push(1);
+  assert.equal(recordAccuracyMilestone(profile, minor), null);
+  profile.skills['2:3:down'] = [1, 1];
   const milestone = recordAccuracyMilestone(profile, minor);
   assert.equal(milestone.title, 'Kleine Terz');
-  assert.equal(milestone.percent, 75);
+  assert.equal(milestone.percent, 90);
 
   const restored = parseProfile(JSON.stringify(profile));
   assert.equal(recordAccuracyMilestone(restored, minor), null);
-  restored.firstTries[major.keys.intervals] = Array(8).fill(1);
+  restored.skills['2:4:up'] = Array(8).fill(1);
   assert.equal(recordAccuracyMilestone(restored, major).title, 'Große Terz');
   const older = { ...profile };
   delete older.accuracyMilestones;
   assert.equal(parseProfile(JSON.stringify(older)).accuracyMilestones.length, 0);
 });
 
-test('Level 2 practices both diatonic thirds', () => {
-  const spans = new Set();
-  for (let seed = 1; seed <= 16; seed++) {
-    const profile = createProfile();
-    profile.level = 2;
-    const game = new Training(profile, randomSource(seed));
-    game.submit(60, .075, .52);
-    assert.equal(profile.unlockedSteps, 2);
-    assert.equal(game.current.interval.steps, 2);
-    assert.equal(game.current.probe, false);
-    spans.add(game.current.interval.span);
-  }
-  assert.deepEqual([...spans].sort(), [3, 4]);
+test('the curriculum stays with seconds and thirds for six stages and starts in a small register', () => {
+  for (const stage of STAGES.slice(0, 6)) assert.ok(stage.pool.every((key) => steps(key) <= 2), stage.title);
+  assert.ok(STAGES[0].pool.every((key) => steps(key) === 1));
+  assert.deepEqual([STAGES[0].low, STAGES[0].high], [60, 67]);
+  assert.ok(STAGES[6].skills.every((key) => key.startsWith('3:5:')));
+  for (const stage of STAGES.slice(0, -1)) assert.ok(stage.skills.length > 0, stage.title);
 });
 
-test('fast play skips levels, preserves the tonal sequence and reaches the mixed level', () => {
+test('a flawless learner advances quickly but still spends many rounds on seconds and thirds', () => {
   for (const seed of [34, 91, 432]) {
     const profile = createProfile();
     const game = new Training(profile, randomSource(seed));
-    let skipped = false;
-    let mixed = null;
+    const entered = { 1: 0 };
     let full = null;
-    for (let round = 0; round < 26; round++) {
-      const startLevel = profile.level;
-      const unlockedBefore = profile.unlockedSteps;
-      for (let index = 0; index < 5; index++) {
-        const current = game.current;
-        const target = current.note.midi;
-        assert.ok(target >= 45 && target <= 76);
-        assert.ok(!current.interval || current.interval.steps <= 9);
-        if (current.interval) assert.ok(current.interval.span <= 16);
-        assert.equal(game.submit(target, .075, .52), 'correct');
-      }
-      assert.equal(game.round.length, 5);
-      assert.equal(game.review.bonus, 55);
-      assert.ok(game.review && profile.points === (round + 1) * 155);
-      assert.ok(profile.unlockedSteps >= unlockedBefore);
-      if (profile.level === LEVEL_STEPS.length) mixed ??= round;
-      if (overallProgress(profile) === 1) full ??= round;
-      const previous = game.round.at(-1).note;
-      game.nextRound();
-      assert.equal(game.current.interval.from, previous);
-      assert.ok(game.current.interval.span > 0);
-      skipped ||= profile.level - startLevel > 1;
+    for (let round = 0; round < 200 && full === null; round++) {
+      const stage = profile.stage;
+      playRound(game, () => false, (task) => {
+        assert.ok(task.note.midi >= 45 && task.note.midi <= 76);
+        if (!task.interval) return;
+        assert.ok(STAGES[stage - 1].allowed(task.interval));
+        if (stage <= 6) assert.ok(task.interval.steps <= 2);
+      });
+      assert.equal(game.review, null);
+      assert.ok(profile.stage - stage <= 1);
+      entered[profile.stage] ??= round + 1;
+      if (overallProgress(profile) === 1) full = round;
     }
-    assert.ok(skipped);
-    assert.equal(profile.level, LEVEL_STEPS.length);
-    assert.equal(profile.unlockedSteps, 9);
-    assert.ok(full !== null && full - mixed <= 7);
+    assert.ok(entered[7] >= 40, `Fourths after ${entered[7]} rounds`);
+    assert.ok(entered[16] <= 160, `Mixed stage after ${entered[16]} rounds`);
+    assert.ok(full !== null && full - entered[16] <= 30);
     assert.equal(JSON.stringify(parseProfile(JSON.stringify(profile))), JSON.stringify(profile));
   }
 });
 
-test('full progress requires both broad practice and approximately 95% first attempts', () => {
+test('regular mistakes keep the learner on the current material', () => {
+  for (const seed of [5, 17]) {
+    const profile = createProfile();
+    const game = new Training(profile, randomSource(seed));
+    let count = 0;
+    for (let round = 0; round < 60; round++) {
+      playRound(game, (task) => task.interval && ++count % 5 === 0, (task) => {
+        if (task.interval) assert.equal(task.interval.steps, 1);
+      });
+    }
+    assert.equal(profile.stage, 1);
+    assert.ok(overallProgress(profile) < 1 / STAGES.length);
+  }
+});
+
+test('after a mistake the teacher gives an easier task and soon returns to the missed interval', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const profile = createProfile();
+    profile.stage = 4;
+    const game = new Training(profile, randomSource(seed));
+    game.submit(60, .075, .5);
+    const missed = game.current;
+    game.submit(missed.note.midi + 1, .12, .5);
+    game.submit(missed.note.midi, .075, .5);
+    const relief = game.current;
+    assert.equal(relief.role, 'relief');
+    assert.equal(relief.fresh, false);
+    const following = [];
+    while (following.length < 3) {
+      game.submit(game.current.note.midi, .075, .5);
+      if (game.review) game.nextRound();
+      following.push(game.current);
+    }
+    assert.ok(following.some((task) => task.interval.keys.directions === missed.interval.keys.directions), `Seed ${seed}`);
+  }
+});
+
+test('the teacher offers less new material while it fails and finally goes back one stage', () => {
   const profile = createProfile();
-  const trialsPerInterval = 10;
-  const allowedMisses = Math.floor(.05 * INTERVAL_KEYS.length * trialsPerInterval);
+  profile.stage = 4;
+  const game = new Training(profile, randomSource(8));
+  const initialShare = game.newShare();
+  const shares = [];
+  let retreat = null;
+  for (let round = 0; round < 40 && !retreat; round++) {
+    shares.push(game.newShare());
+    const events = playRound(game, (task) => task.fresh);
+    retreat = events.find((event) => event.type === 'retreat');
+  }
+  assert.ok(retreat, 'No retreat');
+  assert.equal(profile.stage, 3);
+  assert.ok(Math.min(...shares) < initialShare, JSON.stringify(shares));
+});
+
+test('full progress requires the final stage, broad practice and approximately 95% first attempts', () => {
+  const profile = createProfile();
   assert.equal(overallProgress(profile), 0);
-  profile.level = LEVEL_STEPS.length;
-  for (const [index, key] of INTERVAL_KEYS.entries()) {
-    profile.firstTries[key] = Array.from({ length: trialsPerInterval }, (_, trial) => trial === 0 && index <= allowedMisses ? 0 : 1);
+  profile.stage = 6;
+  assert.ok(overallProgress(profile) < 6 / STAGES.length);
+  profile.stage = STAGES.length;
+  const pool = STAGES.at(-1).pool;
+  const trials = 10;
+  const allowedMisses = Math.floor(.05 * pool.length * trials);
+  for (const [index, key] of pool.entries()) {
+    profile.skills[key] = Array.from({ length: trials }, (_, trial) => trial === 0 && index <= allowedMisses ? 0 : 1);
   }
   assert.ok(overallProgress(profile) < 1);
-  profile.firstTries[INTERVAL_KEYS[allowedMisses]][0] = 1;
+  profile.skills[pool[allowedMisses]][0] = 1;
   assert.equal(overallProgress(profile), 1);
-  profile.firstTries[INTERVAL_KEYS.at(-1)] = [1, 1];
+  profile.skills[pool.at(-1)] = [1, 1];
   assert.ok(overallProgress(profile) < 1);
 });
 
-test('older profiles retain their points and interval observations without a fabricated first-attempt count', () => {
-  const previous = createProfile();
-  previous.version = 1;
-  previous.level = 12;
-  previous.points = 760;
-  previous.preferences.timbre = 'wood';
-  previous.memory.intervals['1:2'] = { score: 7, weight: 8 };
-  delete previous.firstTries;
-  delete previous.unlockedSteps;
+test('older profiles keep points, settings and observations but restart the curriculum', () => {
+  const previous = {
+    format: 'intervalltrainer', version: 2, level: 12, points: 760, rounds: 40, unlockedSteps: 8,
+    cleanRun: 1, hardRun: 0, credit: 1.4,
+    preferences: { timbre: 'wood', volume: 55 },
+    memory: { intervals: { '1:2': { score: 7, weight: 8 } }, directions: {}, degrees: {}, contexts: {} },
+    firstTries: { '1:2': [1, 1, 0] }, accuracyMilestones: ['1:2'],
+  };
   const profile = parseProfile(JSON.stringify(previous));
-  assert.equal(profile.version, 2);
+  assert.equal(profile.version, 3);
+  assert.equal(profile.stage, 1);
   assert.equal(profile.points, 760);
-  assert.equal(profile.level, 12);
-  assert.equal(profile.unlockedSteps, 8);
+  assert.equal(profile.rounds, 40);
   assert.equal(profile.preferences.timbre, 'wood');
   assert.equal(profile.memory.intervals['1:2'].weight, 8);
-  assert.equal(Object.keys(profile.firstTries).length, 0);
-  assert.ok(overallProgress(profile) > .4 && overallProgress(profile) < 1);
+  assert.deepEqual([...profile.accuracyMilestones], ['1:2']);
+  assert.equal(Object.keys(profile.skills).length, 0);
+  for (const broken of [{ stage: 17 }, { stageLog: [2] }, { skills: { '1:7:up': [1] } }]) {
+    assert.throws(() => parseProfile(JSON.stringify({ ...createProfile(), ...broken })));
+  }
 });
 
 const rate = 12000;
