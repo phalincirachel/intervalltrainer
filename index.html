@@ -755,13 +755,33 @@
         }
       }
 
-      removeBackground(background) {
-        for (let i = 0; i < this.size; i++) {
-          const bin = Math.min(i, this.size - i);
-          const magnitude = this.magnitudes[bin];
-          const gain = magnitude ? Math.max(0, 1 - background[bin] * 1.16 / magnitude) : 0;
-          this.real[i] *= gain;
-          this.imaginary[i] *= gain;
+      removeBackground(background, reference, frequencies, time) {
+        const age = reference ? time - reference.time : Infinity;
+        const followPhase = age > 0 && age < .24;
+        const decay = followPhase ? Math.exp(-age * 1.7) : 0;
+        for (let i = 0; i < this.magnitudes.length; i++) {
+          const magnitude = this.magnitudes[i];
+          const frequency = followPhase ? frequencies[i] : 0;
+          if (frequency && frequency === reference.frequencies[i]) {
+            // Advance the trainer tone's phase from just before the new attack.
+            const angle = 2 * Math.PI * frequency * age;
+            const cosine = Math.cos(angle);
+            const sine = Math.sin(angle);
+            const re = reference.real[i];
+            const im = reference.imaginary[i];
+            const prediction = Math.hypot(re, im);
+            const gain = Math.min(decay, 2.5 * (magnitude + .00002 * this.size) / Math.max(1e-10, prediction));
+            this.real[i] -= gain * (re * cosine - im * sine);
+            this.imaginary[i] -= gain * (re * sine + im * cosine);
+          } else {
+            const gain = magnitude ? Math.max(0, 1 - background[i] * 1.16 / magnitude) : 0;
+            this.real[i] *= gain;
+            this.imaginary[i] *= gain;
+          }
+          if (i > 0 && i < this.size / 2) {
+            this.real[this.size - i] = this.real[i];
+            this.imaginary[this.size - i] = -this.imaginary[i];
+          }
         }
         this.transform(true);
         for (let i = 0; i < this.size; i++) this.residual[i] = this.real[i] / this.size;
@@ -776,26 +796,61 @@
         this.background = new Float64Array(FRAME_SIZE / 2 + 1);
         this.previousSpectrum = new Float64Array(this.background.length);
         this.attackBackground = new Float64Array(this.background.length);
+        this.cueFrequencies = new Float64Array(this.background.length);
+        const emptyReference = () => ({
+          time: -Infinity,
+          frequencies: new Float64Array(this.background.length),
+          real: new Float64Array(this.background.length),
+          imaginary: new Float64Array(this.background.length),
+        });
+        this.reference = emptyReference();
+        this.previousReference = emptyReference();
+        this.echoes = [];
         this.noise = MIN_SIGNAL / 2;
+        this.level = 0;
         this.tail = 0;
-        this.readyAt = Infinity;
+        this.cueStart = Infinity;
         this.lastPlayed = null;
         this.attackAt = null;
         this.stable = [];
       }
 
-      cue(readyAt) {
-        this.readyAt = readyAt;
+      cue({ start, end = start, sustainUntil = end, frequencies = [], latency = 0 }) {
+        this.cueStart = start;
+        const previous = this.echoes.at(-1);
+        if (previous) {
+          previous.until = Math.min(previous.until, start + previous.tail);
+          previous.audibleUntil = Math.min(previous.audibleUntil, start + previous.latency + .025);
+          previous.sustainUntil = Math.min(previous.sustainUntil, start + previous.latency);
+        }
+        this.echoes = this.echoes.filter((echo) => echo.until >= start);
+        if (frequencies.length) {
+          const bins = new Map();
+          for (const frequency of frequencies) {
+            const bin = frequency * FRAME_SIZE / this.yin.sampleRate;
+            for (let i = Math.max(1, Math.floor(bin - 2)); i <= Math.min(this.cueFrequencies.length - 1, Math.ceil(bin + 2)); i++) bins.set(i, frequency);
+          }
+          // Keep the tonal signature briefly after the cue stops because its echoes are still audible.
+          const tail = latency + .38;
+          this.echoes.push({
+            start, until: end + tail, tail, latency, audibleUntil: end + latency, settlingUntil: start + latency + .14, sustainUntil: sustainUntil + latency,
+            referenceArrivalBy: start + latency + .31, heard: false, fundamental: frequencies[0], bins, frequencies, notes: frequencies.map(hzToMidi),
+          });
+        }
         this.clearAttack();
       }
 
       clearAttack() {
         this.attackAt = null;
+        this.attackUntil = 0;
+        this.attackReference = null;
+        this.reattacked = false;
         this.stable.length = 0;
       }
 
       commit(midi) {
         this.lastPlayed = midi;
+        this.background.set(this.previousSpectrum);
         this.clearAttack();
       }
 
@@ -810,9 +865,11 @@
         }
         const level = Math.sqrt(power / signal.length);
         const tail = Math.sqrt(tailPower / (signal.length - tailStart));
+        const previousLevel = this.level;
         const previousTail = this.tail;
+        this.level = level;
         this.tail = tail;
-        const listening = time >= this.readyAt;
+        const started = time >= this.cueStart;
         const floor = Math.max(MIN_SIGNAL, this.noise * 1.8);
 
         if (level < MIN_SIGNAL * .7) {
@@ -820,65 +877,108 @@
           this.previousSpectrum.fill(0);
           this.learnNoise(level);
           this.clearAttack();
-          return { level, listening };
+          return { level };
         }
+
+        const echoes = this.echoes.filter((echo) => time >= echo.start && time <= echo.until);
+        const settling = echoes.some((echo) => time < echo.settlingUntil);
+        this.cueFrequencies.fill(0);
+        for (const echo of echoes) for (const [bin, frequency] of echo.bins) this.cueFrequencies[bin] = frequency;
 
         this.spectrum.read(signal);
         const magnitudes = this.spectrum.magnitudes;
         let changedPower = 0;
         let excessPower = 0;
+        let outsideChange = 0;
+        let outsideExcess = 0;
         for (let i = 1; i < magnitudes.length; i++) {
           const amplitude = magnitudes[i];
           const change = Math.max(0, amplitude - this.previousSpectrum[i]);
           const excess = Math.max(0, amplitude - this.background[i] * 1.16);
           changedPower += change * change;
           excessPower += excess * excess;
+          if (!this.cueFrequencies[i]) {
+            outsideChange += change * change;
+            outsideExcess += excess * excess;
+          }
         }
         const scale = Math.SQRT2 / signal.length;
         const flux = Math.sqrt(changedPower) * scale;
         const fresh = Math.sqrt(excessPower) * scale;
+        const outside = Math.sqrt(outsideExcess) * scale;
+        for (const echo of echoes) {
+          if (echo.heard || time > echo.referenceArrivalBy) continue;
+          const bin = Math.round(echo.fundamental * FRAME_SIZE / this.yin.sampleRate);
+          if (magnitudes[bin] * scale > Math.max(floor * .55, level * .19)) echo.heard = true;
+        }
         this.previousSpectrum.set(magnitudes);
 
-        if (this.attackAt !== null && (time - this.attackAt > .65 || tail < floor * .52)) this.clearAttack();
-        if (listening && level >= floor && fresh > Math.max(floor * .33, level * .095)) {
+        if (this.attackAt !== null && (time > this.attackUntil || tail < floor * .52)) this.clearAttack();
+        if (started && level >= floor) {
           const levelRise = tail > previousTail * 1.24 && tail - previousTail > floor * .34;
           const spectralRise = flux > Math.max(floor * .31, level * .07);
-          const firstAttack = this.attackAt === null && (levelRise || spectralRise);
+          const distinct = echoes.length && outside > Math.max(floor * .40, level * (settling ? .20 : .026)) &&
+            Math.sqrt(outsideChange) * scale > Math.max(floor * .25, level * (settling ? .09 : .012));
+          const reattack = !settling && tail > previousTail * 1.48 &&
+            tail - previousTail > Math.max(floor * .55, level * .15) && spectralRise;
+          const reference = time - this.previousReference.time <= .075 ? this.previousReference : this.reference;
+          const phaseChange = settling ? 0 : this.cueChanged(echoes.at(-1), reference, time, scale);
+          const phaseRise = phaseChange > Math.max(floor * .45, level * .044) &&
+            (outside > Math.max(floor * .23, level * .005) || phaseChange > level * .13);
+          const firstAttack = this.attackAt === null && (levelRise || spectralRise || distinct || phaseRise);
           // A mechanical click can precede the pitched part of a piano attack.
-          const clearerAttack = this.attackAt !== null && time - this.attackAt > .13 && this.stable.length < 3 &&
-            tail > previousTail * 1.6 && spectralRise;
-          if (firstAttack || clearerAttack) {
+          const renewedAttack = this.attackAt !== null && time - this.attackAt > (reattack ? .045 : .13) && this.stable.length < 3 &&
+            (reattack || distinct || phaseRise || tail > previousTail * 1.6 && spectralRise);
+          const audibleChange = echoes.length ? distinct || reattack || phaseRise : fresh > Math.max(floor * .33, level * .095);
+          if (audibleChange && (firstAttack || renewedAttack)) {
             this.attackAt = time;
+            // A held response can become clear as the cue dies away, even if its onset was ambiguous.
+            this.attackUntil = Math.max(time + .65, ...echoes.map((echo) => echo.until + .16));
+            this.attackReference = reference;
+            this.reattacked = reattack;
             this.attackBackground.set(this.background);
             this.stable.length = 0;
           }
         }
 
-        if (!listening || this.attackAt === null) {
+        if (this.attackAt === null) {
           for (let i = 0; i < magnitudes.length; i++) {
             const delta = magnitudes[i] - this.background[i];
-            this.background[i] += delta * (delta < 0 ? .22 : listening ? .075 : .34);
+            this.background[i] += delta * (delta < 0 ? .22 : settling || !started ? .34 : .075);
           }
-          if (listening && level < floor * 2.2 && flux < level * .12) this.learnNoise(level);
-          return { level, listening };
+          if (echoes.length) {
+            const previous = this.previousReference;
+            this.previousReference = this.reference;
+            this.reference = previous;
+            this.reference.time = time;
+            this.reference.frequencies.set(this.cueFrequencies);
+            this.reference.real.set(this.spectrum.real.subarray(0, magnitudes.length));
+            this.reference.imaginary.set(this.spectrum.imaginary.subarray(0, magnitudes.length));
+          }
+          if (!echoes.length && level < floor * 2.2 && flux < level * .12) this.learnNoise(level);
+          return { level };
         }
 
         let pitch = this.yin.estimate(signal);
         const wasRinging = pitch && this.lastPlayed !== null && Math.abs(pitch.midi - this.lastPlayed) < .55;
-        if (fresh < level * .49 && (!pitch || wasRinging || pitch.clarity < .87)) {
+        const matchesCue = pitch && echoes.some((echo) => echo.notes.some((note) => Math.abs(note - pitch.midi) < .5));
+        const confirmedResponse = matchesCue && !wasRinging && this.canHearOverCue(pitch, echoes, time, level >= previousLevel * .90);
+        if (!confirmedResponse && (echoes.length || fresh < level * .49 && (!pitch || wasRinging || pitch.clarity < .87))) {
           const repeatedAttack = wasRinging && this.partialIncreased(pitch.midi);
-          const isolated = this.yin.estimate(this.spectrum.removeBackground(this.attackBackground));
-          if (isolated && isolated.clarity >= .83 && (!pitch || wasRinging || isolated.clarity > pitch.clarity + .035)) {
+          const residual = this.spectrum.removeBackground(this.attackBackground, this.attackReference, this.cueFrequencies, time);
+          const isolated = this.yin.estimate(residual);
+          if (isolated && isolated.clarity >= .83 && this.isIndependent(isolated, residual, echoes, time, level, floor) &&
+              (echoes.length || !pitch || wasRinging || isolated.clarity > pitch.clarity + .035)) {
             pitch = isolated;
-          } else if (wasRinging && !repeatedAttack) {
+          } else if (matchesCue || echoes.length && !this.reattacked && fresh < level * .30 || wasRinging && !repeatedAttack) {
             pitch = null;
           }
         }
 
         if (!pitch) {
           this.stable.length = 0;
-          if (time - this.attackAt > .19 && flux < level * .19) this.learnNoise(level);
-          return { level, listening };
+          if (!echoes.length && time - this.attackAt > .19 && flux < level * .19) this.learnNoise(level);
+          return { level };
         }
 
         const oldest = this.stable[0];
@@ -890,7 +990,7 @@
         const recent = this.stable.slice(-5).map((frame) => frame.midi).sort((a, b) => a - b);
         const mid = Math.floor(recent.length / 2);
         const midi = (recent[mid] + recent[Math.floor((recent.length - 1) / 2)]) / 2;
-        return { level, listening, midi, stableFor: time - this.stable[0].time };
+        return { level, midi, stableFor: time - this.stable[0].time };
       }
 
       partialIncreased(midi) {
@@ -902,6 +1002,80 @@
           now += this.spectrum.magnitudes[i];
         }
         return now > before * 1.24;
+      }
+
+      cueChanged(echo, reference, time, scale) {
+        const age = time - reference.time;
+        if (!echo || time < echo.settlingUntil + .05 || time > echo.sustainUntil || age <= 0 || age > .075) return 0;
+        const frequency = echo.fundamental;
+        const bin = Math.round(frequency * FRAME_SIZE / this.yin.sampleRate);
+        if (reference.frequencies[bin] !== frequency) return 0;
+        const before = Math.hypot(reference.real[bin], reference.imaginary[bin]);
+        if (before * scale < MIN_SIGNAL) return 0;
+        const phase = Math.atan2(this.spectrum.imaginary[bin], this.spectrum.real[bin]) -
+          Math.atan2(reference.imaginary[bin], reference.real[bin]) - 2 * Math.PI * frequency * age;
+        const amplitude = this.spectrum.magnitudes[bin];
+        const change = amplitude * Math.cos(phase) - before * Math.exp(-1.7 * age);
+        return Math.hypot(change, amplitude * Math.sin(phase)) * scale;
+      }
+
+      isIndependent(pitch, residual, echoes, time, inputLevel, floor) {
+        if (!echoes.length) return true;
+        let power = 0;
+        for (const sample of residual) power += sample * sample;
+        const level = Math.sqrt(power / residual.length);
+        if (level < Math.max(floor * .55, inputLevel * .025)) return false;
+        const matching = echoes.filter((echo) => echo.notes.some((note) => Math.abs(note - pitch.midi) < .5));
+        if (!matching.length) return true;
+
+        if (level < inputLevel * .095 || level > inputLevel * .86) return false;
+        if (matching.every((echo) => !echo.heard && this.attackAt > echo.referenceArrivalBy)) return true;
+        if (this.reattacked && matching.every((echo) => this.attackAt > echo.audibleUntil)) return true;
+
+        const base = midiToHz(pitch.midi);
+        const bin = Math.round(base * FRAME_SIZE / this.yin.sampleRate);
+        const previousAmplitude = this.attackBackground[bin];
+        if (this.reattacked && level > inputLevel * .15 && previousAmplitude > 0 &&
+            this.spectrum.magnitudes[bin] > previousAmplitude * 1.35 &&
+            matching.every((echo) => echo.heard && this.attackAt > echo.referenceArrivalBy - .03)) return true;
+
+        const reference = this.attackReference;
+        if (reference && matching.every((echo) => echo.heard && this.attackAt > echo.referenceArrivalBy - .03)) {
+          const before = Math.hypot(reference.real[bin], reference.imaginary[bin]);
+          const fundamental = this.yin.partialAmplitude(residual, base);
+          if (before >= MIN_SIGNAL * FRAME_SIZE && fundamental > level * .65) {
+            for (const partial of [2, 3]) {
+              const harmonicBin = Math.round(base * partial * FRAME_SIZE / this.yin.sampleRate);
+              if (harmonicBin >= this.background.length) continue;
+              const ratio = Math.hypot(reference.real[harmonicBin], reference.imaginary[harmonicBin]) / before;
+              if (this.yin.partialAmplitude(residual, base * partial) > fundamental * (1.65 * ratio + .08)) return true;
+            }
+          }
+        }
+
+        // A reflection has the same partials as the cue. Look for an additional harmonic
+        // before scoring an overlapping note in the same register as the speaker.
+        const margin = 2.4 * this.yin.sampleRate / FRAME_SIZE;
+        for (let partial = 2; partial <= 7; partial++) {
+          const frequency = base * partial;
+          if (frequency >= this.yin.sampleRate / 2) break;
+          const fromSpeaker = echoes.some((echo) => echo.frequencies.some((partialHz) => Math.abs(partialHz - frequency) < margin));
+          if (!fromSpeaker && this.yin.partialAmplitude(residual, frequency) >= Math.max(floor * .50, level * .052)) return true;
+        }
+        return false;
+      }
+
+      canHearOverCue(pitch, echoes, time, sustaining) {
+        const matching = echoes.filter((echo) => echo.notes.some((note) => Math.abs(note - pitch.midi) < .5));
+        const bin = Math.round(midiToHz(pitch.midi) * FRAME_SIZE / this.yin.sampleRate);
+        const roomLevel = this.attackBackground[bin];
+        const now = this.spectrum.magnitudes[bin];
+        if (roomLevel < MIN_SIGNAL * FRAME_SIZE) return false;
+        const louderAttack = now >= 2.4 * roomLevel &&
+          matching.every((echo) => echo.heard && this.attackAt > echo.referenceArrivalBy - .03);
+        const heldAfterCue = sustaining && now >= roomLevel * .085 &&
+          matching.every((echo) => this.attackAt < echo.audibleUntil - .12 && time > echo.audibleUntil + .095);
+        return louderAttack || heldAfterCue;
       }
 
       learnNoise(level) {
@@ -1005,7 +1179,6 @@
 
           const stride = Math.max(1, Math.round(context.sampleRate / 12000));
           this.tracker = new PitchTracker(context.sampleRate / stride);
-          this.windowDuration = FRAME_SIZE * stride / context.sampleRate;
           if (context.audioWorklet && window.AudioWorkletNode) {
             try {
               await this.setupWorklet(lowpass, stride);
@@ -1090,7 +1263,8 @@
           const end = start + duration;
           envelope.gain.setValueAtTime(0, start);
           envelope.gain.linearRampToValueAtTime(amplitude, start + sound.attack);
-          envelope.gain.exponentialRampToValueAtTime(amplitude * .43, end - CUE_RELEASE);
+          envelope.gain.exponentialRampToValueAtTime(amplitude * .46, start + (duration - CUE_RELEASE) * .32);
+          envelope.gain.exponentialRampToValueAtTime(amplitude * .23, end - CUE_RELEASE);
           envelope.gain.exponentialRampToValueAtTime(.0001, end - .016);
           envelope.gain.linearRampToValueAtTime(0, end);
           oscillator.connect(envelope).connect(voice);
@@ -1103,10 +1277,10 @@
           oscillator.stop(end);
         }
         const end = start + sound.partials[0][2];
-        const delay = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + .038, .064, .32);
-        const readyAt = end + delay + this.windowDuration;
-        this.tracker.cue(readyAt);
-        return { start, end, readyAt };
+        const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0), 0, .35);
+        const frequencies = sound.partials.map(([multiple]) => base * multiple);
+        this.tracker.cue({ start, end, sustainUntil: end - CUE_RELEASE, frequencies, latency });
+        return { start, end, responseAt: start + latency + .24 };
       }
 
       close() {
@@ -1135,7 +1309,7 @@
     let audio = null;
     let phase = 'idle';
     let cue = null;
-    let timer = null;
+    let roundTimer = null;
     let unlockTimer = null;
     let bonusTimer = null;
     let lastMeterTime = 0;
@@ -1207,36 +1381,41 @@
       return TIMBRES[(profile.rounds + training.round.length - 1) % TIMBRES.length];
     }
 
-    function promptNote() {
+    function promptNote(retry = false) {
       if (!audio || !training.current) return;
       cue = audio.cue(training.current.note.midi, currentTimbre());
-      showPhase('cue', 'Hören');
+      showPhase(retry ? 'wrong' : 'cue', retry ? 'Noch einmal' : 'Hören');
     }
 
     function handleFrame(observation, time) {
       if (phase === 'opening' || !cue) return;
-      if (phase === 'cue' && observation.listening) showPhase('listen', 'Nachspielen');
+      if ((phase === 'cue' || phase === 'wrong') && time >= cue.responseAt) showPhase('listen', 'Nachspielen');
       if (time - lastMeterTime > .072) {
         const microphone = clamp((Math.log10(Math.max(observation.level, MIN_SIGNAL)) + 4.1) / 2.75, 0, 1);
         const cueAge = Math.max(0, time - cue.start);
         const playback = clamp(cueAge / .04, 0, 1) * Math.exp(-1.06 * cueAge) * clamp((cue.end - time) / CUE_RELEASE, 0, 1);
-        meter(phase === 'cue' ? playback : phase === 'listen' ? microphone : 0);
+        meter(phase === 'cue' || phase === 'wrong' ? playback : microphone);
         lastMeterTime = time;
       }
-      if (phase !== 'listen' || !observation.listening || observation.midi === undefined) return;
+      if (time < cue.start || observation.midi === undefined) return;
 
       const unlockedBefore = profile.unlockedSteps;
-      const answer = training.submit(observation.midi, observation.stableFor, time - cue.readyAt);
+      const answer = training.submit(observation.midi, observation.stableFor, Math.max(0, time - cue.end));
       if (!answer) return;
       audio.tracker.commit(observation.midi);
-      saveProfile();
-      render();
       if (answer === 'wrong') {
-        showPhase('wrong', 'Noch einmal');
-        timer = setTimeout(promptNote, 175);
+        promptNote(true);
+        render();
       } else {
         const review = training.review;
-        showPhase('correct', 'Richtig');
+        if (review) {
+          render();
+          training.nextRound();
+          clearTimeout(roundTimer);
+          roundTimer = setTimeout(render, 210);
+        }
+        promptNote();
+        if (!review) render();
         if (profile.unlockedSteps > unlockedBefore) {
           const names = INTERVAL_FAMILIES.slice(unlockedBefore, profile.unlockedSteps);
           ui.unlock.textContent = names.map((name) => `${name} freigeschaltet!`).join(' ');
@@ -1248,16 +1427,12 @@
           clearTimeout(bonusTimer);
           bonusTimer = setTimeout(() => { ui.bonus.textContent = ''; }, 2500);
         }
-        timer = setTimeout(() => {
-          training.nextRound();
-          render();
-          promptNote();
-        }, review ? 330 : 62);
       }
+      saveProfile();
     }
 
     function stopSession(value = 'paused', text = 'Pausiert') {
-      clearTimeout(timer);
+      clearTimeout(roundTimer);
       audio?.close();
       audio = null;
       cue = null;

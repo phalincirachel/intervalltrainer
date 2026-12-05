@@ -181,10 +181,10 @@ function piano(midi, start, volume, time) {
   );
 }
 
-function collect(signal, { readyAt = .3, end = 1.5, previous = null } = {}) {
+function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, previous = null } = {}) {
   const tracker = new PitchTracker(rate);
   if (previous !== null) tracker.commit(previous);
-  tracker.cue(readyAt);
+  tracker.cue(cue);
   const events = [];
   const hop = Math.round(rate * .022);
   for (let sample = FRAME_SIZE; sample < end * rate; sample += hop) {
@@ -227,14 +227,14 @@ function clampWave(sample) { return Math.max(-1, Math.min(1, sample)); }
 
 test('a ringing cue is ignored and a new strike of that note is heard', () => {
   const cue = (time) => piano(60, .1, .19, time) * Math.exp(-Math.max(0, time - .31) * 5);
-  assert.equal(collect(cue, { readyAt: .61 }).length, 0);
-  const events = collect((time) => cue(time) + piano(60, .82, .09, time), { readyAt: .61 });
+  assert.equal(collect(cue, { startsAt: .61 }).length, 0);
+  const events = collect((time) => cue(time) + piano(60, .82, .09, time), { startsAt: .61 });
   assert.ok(events.length && events[0].time >= .82 && Math.abs(events[0].midi - 60) < .16);
 });
 
 test('a softer new piano note is detected over the tail of the previous note', () => {
   const ringing = (time) => piano(60, .1, .29, time);
-  const settings = { readyAt: .62, previous: 60 };
+  const settings = { startsAt: .62, previous: 60 };
   assert.equal(collect(ringing, settings).length, 0);
   const events = collect((time) => ringing(time) + piano(64, .82, .055, time), settings);
   assert.ok(events.length && Math.abs(events[0].midi - 64) < .3, `Detected MIDI ${events[0]?.midi}`);
@@ -245,4 +245,27 @@ test('a later pitched attack can replace an unpitched onset', () => {
   const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .0015);
   const events = collect((time) => (time < .51 ? 0 : noise[Math.round(time * rate)]) + piano(76, 1.12, .29, time));
   assert.ok(events.length && Math.abs(events[0].midi - 76) < .2);
+});
+
+test('a long cue and its reflections stay unscored while early notes can be heard', () => {
+  const hz = midiToHz(60);
+  const cue = { start: .16, end: 1.04, sustainUntil: .88, latency: .025, frequencies: [hz, hz * 2, hz * 3] };
+  const tone = (time) => {
+    const age = time - cue.start;
+    if (age <= 0 || time >= cue.end) return 0;
+    const envelope = Math.min(1, age / .018, (cue.end - time) / .16) * Math.exp(-age * 1.4);
+    return .20 * envelope * (wave(hz, age) + .31 * wave(hz * 2, age) + .12 * wave(hz * 3, age));
+  };
+  const echo = (time) => .81 * tone(time - .026) + .20 * tone(time - .085) +
+    .11 * tone(time - .174) + .05 * tone(time - .263);
+  assert.equal(collect(echo, { cue }).length, 0);
+  const random = randomSource(162);
+  const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .038);
+  const withClick = (time) => echo(time) + (time > .88 && time < 1 ? noise[Math.floor(time * rate)] : 0);
+  assert.equal(collect(withClick, { cue }).length, 0);
+  for (const [midi, start, volume] of [[60, .4, .063], [60, .58, .063], [48, .46, .035], [62, .55, .065], [60, .81, .066]]) {
+    const events = collect((time) => echo(time) + piano(midi, start, volume, time), { cue });
+    assert.ok(events.length && Math.abs(events[0].midi - midi) < .42, `MIDI ${midi} produced ${JSON.stringify(events[0])}`);
+    assert.ok(events[0].time < cue.end && events[0].time - start < .22, `MIDI ${midi} was recognised too late`);
+  }
 });
