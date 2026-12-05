@@ -71,8 +71,8 @@
     .progress-panel h2, .round-label {
       margin: 0; color: var(--muted); font-size: .78rem; font-weight: 650; letter-spacing: .025em;
     }
-    .level { margin: 4px 0 22px; white-space: nowrap; font-size: .87rem; color: var(--muted); }
-    .level strong {
+    .progress-value { margin: 4px 0 22px; white-space: nowrap; font-size: .87rem; color: var(--muted); }
+    .progress-value strong {
       font: 400 clamp(1.7rem, 3.6vw, 2.8rem)/1.2 Georgia, serif; color: var(--ink);
       font-variant-numeric: lining-nums tabular-nums;
     }
@@ -81,7 +81,7 @@
       position: absolute; inset: 0 auto 0 0; width: 8px; border-radius: 12px; background: #e0e5d8;
     }
     .progress-fill {
-      position: absolute; inset: auto 0 0; height: var(--progress, 1%); border-radius: inherit;
+      position: absolute; inset: auto 0 0; height: var(--progress, 0%); border-radius: inherit;
       background: var(--accent); transition: height .65s cubic-bezier(.27,.75,.23,1);
     }
     .milestone {
@@ -150,11 +150,11 @@
     .feedback .notice { margin-left: auto; color: var(--muted); text-align: right; }
     @media (max-width: 580px) {
       .topbar { height: 64px; }
-      .layout { grid-template-columns: 39px minmax(0, 1fr); gap: 10px; margin-top: 30px; }
+      .layout { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; margin-top: 30px; }
       .progress-panel { padding-top: 76px; }
       .progress-panel h2, .milestone { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      .level { margin-bottom: 11px; font-size: .66rem; }
-      .level strong { font-size: 1.33rem; }
+      .progress-value { margin-bottom: 11px; font-size: .66rem; }
+      .progress-value strong { font-size: 1.33rem; }
       .progress-scale { height: 216px; margin-left: 10px; }
       .training-card { border-radius: 20px; }
       .stage-title { margin-bottom: 15px; }
@@ -197,20 +197,21 @@
     <main class="layout">
       <aside class="progress-panel" aria-labelledby="progress-title">
         <h2 id="progress-title">Fortschritt</h2>
-        <p class="level"><strong id="level">1</strong> / 16</p>
+        <p class="progress-value"><strong id="progress-value">0</strong> %</p>
         <div class="progress-scale">
           <div class="progress-track" id="progress" role="progressbar" aria-label="Trainingsfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="progress-fill"></div>
           </div>
-          <span class="milestone" style="--at:100%">Dezime</span>
-          <span class="milestone" style="--at:65%">Oktave</span>
-          <span class="milestone" style="--at:34%">Quinte</span>
-          <span class="milestone" style="--at:0%">Sekunde</span>
+          <span class="milestone" style="--at:100%" aria-hidden="true">100 %</span>
+          <span class="milestone" style="--at:75%" aria-hidden="true">75 %</span>
+          <span class="milestone" style="--at:50%" aria-hidden="true">50 %</span>
+          <span class="milestone" style="--at:25%" aria-hidden="true">25 %</span>
+          <span class="milestone" style="--at:0%" aria-hidden="true">0 %</span>
         </div>
       </aside>
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
-          <p class="round-label" id="round">Runde 1</p>
+          <p class="round-label" id="round">Runde 1 · Stufe 1/16</p>
           <h1 id="level-name">Sekunden</h1>
         </div>
         <div class="training-card" id="card" data-phase="idle">
@@ -262,7 +263,11 @@
     const MEMORY_TYPES = ['intervals', 'directions', 'degrees', 'contexts'];
     const AUTO_TIMBRE = 'auto';
     const TIMBRES = ['felt', 'bell', 'wood'];
-    const PROFILE_STORAGE = 'intervalltrainer.profile.v1';
+    const PROFILE_STORAGE = 'intervalltrainer.profile.v2';
+    const LEGACY_PROFILE_STORAGE = 'intervalltrainer.profile.v1';
+    const RECENT_ATTEMPTS = 10;
+    const COVERAGE_ATTEMPTS = 3;
+    const FULL_ACCURACY = .95;
 
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
@@ -300,30 +305,37 @@
       };
     }
 
+    const INTERVALS_FROM_NOTE = new Map(SCALE.map((from) => [from,
+      SCALE.filter((to) => to !== from && Math.abs(to.index - from.index) <= 9 && Math.abs(to.midi - from.midi) <= 16)
+        .map((to) => makeInterval(from, to)),
+    ]));
+    const INTERVAL_KEYS = [...new Set([...INTERVALS_FROM_NOTE.values()].flat().map((interval) => interval.keys.intervals))];
+
     function createProfile() {
       return {
-        format: 'intervalltrainer', version: 1,
-        level: 1, points: 0, rounds: 0, progress: 0,
+        format: 'intervalltrainer', version: 2,
+        level: 1, points: 0, rounds: 0,
         cleanRun: 0, hardRun: 0, credit: 0,
         preferences: { timbre: AUTO_TIMBRE, volume: 70 },
         memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
+        firstTries: Object.create(null),
       };
     }
 
     function parseProfile(text) {
       const data = JSON.parse(text);
-      if (data?.format !== 'intervalltrainer' || data.version !== 1 || !data.memory || !data.preferences) {
+      if (data?.format !== 'intervalltrainer' || ![1, 2].includes(data.version) || !data.memory || !data.preferences) {
         throw new Error('Unbekanntes Profilformat');
       }
       const profile = createProfile();
       for (const [name, low, high] of [
         ['level', 1, STAGES.length], ['points', 0, Number.MAX_SAFE_INTEGER],
-        ['rounds', 0, Number.MAX_SAFE_INTEGER], ['progress', 0, 1],
+        ['rounds', 0, Number.MAX_SAFE_INTEGER],
         ['cleanRun', 0, 4], ['hardRun', 0, 4], ['credit', 0, 8],
       ]) {
         const value = data[name];
         if (!Number.isFinite(value) || value < low || value > high ||
-            (!['progress', 'credit'].includes(name) && !Number.isInteger(value))) {
+            (name !== 'credit' && !Number.isInteger(value))) {
           throw new Error('Ungültiger Profilwert');
         }
         profile[name] = value;
@@ -343,11 +355,26 @@
           profile.memory[type][key] = { score: stat.score, weight: stat.weight };
         }
       }
+      if (data.version === 2) {
+        if (!data.firstTries || typeof data.firstTries !== 'object' || Array.isArray(data.firstTries)) {
+          throw new Error('Ungültige Trefferhistorie');
+        }
+        for (const [key, attempts] of Object.entries(data.firstTries)) {
+          if (!INTERVAL_KEYS.includes(key) || !Array.isArray(attempts) || attempts.length > RECENT_ATTEMPTS ||
+              attempts.some((value) => value !== 0 && value !== 1)) {
+            throw new Error('Ungültiger Treffereintrag');
+          }
+          profile.firstTries[key] = attempts;
+        }
+      }
       return profile;
     }
 
-    function remember(profile, interval, score, weight) {
+    function remember(profile, interval, { correct, score, weight }) {
       if (!interval) return;
+      const attempts = profile.firstTries[interval.keys.intervals] ||= [];
+      attempts.push(Number(correct));
+      if (attempts.length > RECENT_ATTEMPTS) attempts.shift();
       for (const type of MEMORY_TYPES) {
         const key = interval.keys[type];
         if (!key) continue;
@@ -356,6 +383,36 @@
         stat.score = stat.score * retention + score * weight;
         stat.weight = stat.weight * retention + weight;
       }
+    }
+
+    function hitRate(attempts) {
+      return attempts.reduce((total, result) => total + result, 0) / attempts.length;
+    }
+
+    function overallProgress(profile) {
+      let covered = 0;
+      let accuracy = 0;
+      for (const key of INTERVAL_KEYS) {
+        const attempts = profile.firstTries[key] || [];
+        const estimate = profile.memory.intervals[key];
+        // Old profiles have weighted observations but lack a first-attempt count.
+        const estimatedCount = Math.min(estimate?.weight || 0, COVERAGE_ATTEMPTS - 1);
+        const coverage = Math.min(1, Math.max(attempts.length, estimatedCount) / COVERAGE_ATTEMPTS);
+        const rate = attempts.length ? hitRate(attempts) : estimate ? estimate.score / estimate.weight : 0;
+        covered += coverage;
+        accuracy += rate * coverage;
+      }
+      const stage = (profile.level - 1) / (STAGES.length - 1);
+      const breadth = covered / INTERVAL_KEYS.length;
+      const rate = covered ? accuracy / covered : 0;
+      const quality = rate >= FULL_ACCURACY - 1e-10 ? 1 : rate / FULL_ACCURACY;
+      return .55 * stage ** .8 + .45 * breadth ** .85 * quality;
+    }
+
+    function practicePriority(attempts) {
+      if (!attempts?.length) return 1;
+      const missing = Math.max(0, 1 - attempts.length / COVERAGE_ATTEMPTS);
+      return missing + .6 * Math.max(0, FULL_ACCURACY - hitRate(attempts));
     }
 
     function estimateSuccess(profile, interval) {
@@ -405,12 +462,11 @@
         const radius = Math.min(16, 5 + profile.level * 2);
         const recovery = this.round.some((task) => task.status === 'miss');
         const practiced = this.round.filter((task) => task.interval && task.status === 'hit');
-        const possible = SCALE.filter((note) => note !== from).map((note) => makeInterval(from, note, previous))
-          .filter((edge) => edge.steps <= 9 && edge.span <= 16)
+        const possible = INTERVALS_FROM_NOTE.get(from)
           .filter((edge) => edge.span < 12 || (
             midiToHz(this.previousAnswer + edge.delta) > INPUT_RANGE.low * 1.04 &&
             midiToHz(this.previousAnswer + edge.delta) < INPUT_RANGE.high / 1.04
-          ));
+          )).map((edge) => makeInterval(from, edge.to, previous));
 
         const canProbe = !recovery && practiced.length >= 1 && profile.level < STAGES.length &&
           !this.round.some((task) => task.probe) && limit < 15;
@@ -424,20 +480,23 @@
         const focusCount = practiced.filter((task) => task.interval.rank >= limit).length;
         const mix = profile.level === STAGES.length;
         const focus = !recovery && !mix && focusCount < 2;
+        const needs = mix && !recovery ? Object.fromEntries(INTERVAL_KEYS.map((key) => [key, practicePriority(profile.firstTries[key])])) : null;
 
         const ranked = candidates.map((edge) => {
           const probability = estimateSuccess(profile, edge);
           const stat = profile.memory.intervals[edge.keys.intervals];
           const repetitions = this.history.slice(0, -1).filter((note) => note === edge.to).length;
-          const prepareFocus = focus && SCALE.some((note) => note !== edge.to &&
-            spanRank(Math.abs(note.midi - edge.to.midi)) === limit && Math.abs(note.index - edge.to.index) <= 9 &&
-            Math.abs(note.midi - TONALITY.tonic) <= radius);
+          const nextEdges = INTERVALS_FROM_NOTE.get(edge.to);
+          const prepareFocus = focus && nextEdges.some((next) => next.rank === limit && Math.abs(next.to.midi - TONALITY.tonic) <= radius);
           let score = -Math.abs(probability - (recovery ? .96 : .83)) * 1.5 - repetitions * .19;
           score += (recovery ? probability * .28 : .13 / (1 + (stat?.weight || 0) * .14));
           if (focus && edge.rank >= limit) score += .5;
           else if (prepareFocus) score += .13;
           if (probes.length) score += .26 * (edge.rank - limit);
-          if (mix && !recovery) score += .11 * (1 - Math.abs(edge.rank - (16 - (practiced.at(-1)?.interval.rank || 8))) / 15);
+          if (needs) {
+            score += .64 * needs[edge.keys.intervals] + .20 * Math.max(...nextEdges.map((next) => needs[next.keys.intervals]));
+            score += .11 * (1 - Math.abs(edge.rank - (16 - (practiced.at(-1)?.interval.rank || 8))) / 15);
+          }
           return { edge, score };
         });
         ranked.sort((a, b) => b.score - a.score);
@@ -455,7 +514,7 @@
         const answer = checkAnswer(task, midi, this.previousAnswer);
         if (answer.kind === 'uncertain' || stableFor < (answer.kind === 'correct' ? .062 : .108)) return null;
         if (answer.kind === 'wrong') {
-          if (task.status !== 'miss') remember(this.profile, task.interval, .22, .72);
+          if (task.status !== 'miss') remember(this.profile, task.interval, { correct: false, score: .22, weight: .72 });
           task.status = 'miss';
           return 'wrong';
         }
@@ -465,7 +524,7 @@
           task.status = 'hit';
           const relative = !task.interval || answer.note === answer.expected;
           const unassisted = task.replays === 0;
-          remember(this.profile, task.interval, unassisted ? 1 : .84, relative ? 1 : .79);
+          remember(this.profile, task.interval, { correct: true, score: unassisted ? 1 : .84, weight: relative ? 1 : .79 });
         }
         task.elapsed = elapsed;
         this.previousAnswer = answer.note;
@@ -503,10 +562,6 @@
         }
         if (profile.level !== level) profile.credit = 0;
 
-        const quality = clamp(.15 + hits * .09 + Math.min(2, focusWins.length) * .095 + profile.credit * .055, .15, 1);
-        const goal = (profile.level - 1 + quality) / STAGES.length;
-        const change = goal - profile.progress;
-        profile.progress = clamp(profile.progress + (change >= 0 ? change * .84 : Math.max(-.012, change * .18)), 0, 1);
         profile.rounds = Math.min(Number.MAX_SAFE_INTEGER, profile.rounds + 1);
         const bonus = 20 + hits * 4 + (hits === ROUND_SIZE ? 15 : 0);
         this.addPoints(bonus);
@@ -843,10 +898,11 @@
   <script id="browser-audio">
     'use strict';
 
+    const CUE_RELEASE = .15;
     const SOUND = {
-      felt: { attack: .017, partials: [[1, .53, .43], [2, .17, .30], [3, .075, .23], [4, .024, .17]] },
-      bell: { attack: .013, partials: [[1, .48, .46], [2, .16, .32], [3, .066, .24], [4.13, .048, .17]] },
-      wood: { attack: .010, partials: [[1, .56, .36], [2, .11, .23], [3, .118, .21], [5, .033, .13]] },
+      felt: { attack: .021, partials: [[1, .53, .85], [2, .17, .55], [3, .075, .41], [4, .024, .30]] },
+      bell: { attack: .016, partials: [[1, .48, .90], [2, .16, .62], [3, .066, .47], [4.13, .048, .32]] },
+      wood: { attack: .013, partials: [[1, .56, .76], [2, .11, .44], [3, .118, .38], [5, .033, .27]] },
     };
 
     function workletSource() {
@@ -1020,7 +1076,8 @@
           const end = start + duration;
           envelope.gain.setValueAtTime(0, start);
           envelope.gain.linearRampToValueAtTime(amplitude, start + sound.attack);
-          envelope.gain.exponentialRampToValueAtTime(.0001, end - .018);
+          envelope.gain.exponentialRampToValueAtTime(amplitude * .43, end - CUE_RELEASE);
+          envelope.gain.exponentialRampToValueAtTime(.0001, end - .016);
           envelope.gain.linearRampToValueAtTime(0, end);
           oscillator.connect(envelope).connect(voice);
           oscillator.addEventListener('ended', () => {
@@ -1053,7 +1110,7 @@
 
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
-      'points', 'profile-menu', 'export', 'import', 'profile-file', 'level', 'progress', 'round', 'level-name',
+      'points', 'profile-menu', 'export', 'import', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'bonus', 'notice',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
@@ -1070,7 +1127,7 @@
 
     function readProfile() {
       try {
-        const saved = localStorage.getItem(PROFILE_STORAGE);
+        const saved = localStorage.getItem(PROFILE_STORAGE) ?? localStorage.getItem(LEGACY_PROFILE_STORAGE);
         return saved ? parseProfile(saved) : createProfile();
       } catch (error) {
         ui.notice.textContent = 'Gespeichertes Profil nicht verfügbar';
@@ -1098,12 +1155,15 @@
 
     function render() {
       ui.points.textContent = numbers.format(profile.points);
-      ui.level.textContent = profile.level;
       ui['level-name'].textContent = STAGES[profile.level - 1];
-      ui.round.textContent = `Runde ${numbers.format(profile.rounds + (training.review ? 0 : 1))}`;
-      const progress = Math.round(profile.progress * 100);
-      ui.progress.setAttribute('aria-valuenow', progress);
-      ui.progress.style.setProperty('--progress', `${Math.max(1, profile.progress * 100)}%`);
+      const round = profile.rounds + (training.review ? 0 : 1);
+      ui.round.textContent = `Runde ${numbers.format(round)} · Stufe ${profile.level}/${STAGES.length}`;
+      const progress = overallProgress(profile);
+      const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
+      const percent = Math.floor(fill);
+      ui['progress-value'].textContent = percent;
+      ui.progress.setAttribute('aria-valuenow', percent);
+      ui.progress.style.setProperty('--progress', `${fill}%`);
       ui.timbre.value = profile.preferences.timbre;
       ui.volume.value = profile.preferences.volume;
 
@@ -1143,7 +1203,8 @@
       if (phase === 'cue' && observation.listening) showPhase('listen', 'Nachspielen');
       if (time - lastMeterTime > .072) {
         const microphone = clamp((Math.log10(Math.max(observation.level, MIN_SIGNAL)) + 4.1) / 2.75, 0, 1);
-        const playback = time < cue.start || time > cue.end ? 0 : .92 * Math.exp(-5 * (time - cue.start));
+        const cueAge = Math.max(0, time - cue.start);
+        const playback = clamp(cueAge / .04, 0, 1) * Math.exp(-1.06 * cueAge) * clamp((cue.end - time) / CUE_RELEASE, 0, 1);
         meter(phase === 'cue' ? playback : phase === 'listen' ? microphone : 0);
         lastMeterTime = time;
       }

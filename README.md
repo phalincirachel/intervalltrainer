@@ -12,6 +12,8 @@ Die meisten Aufgaben akzeptieren denselben Ton in einer anderen Oktave. Bei Okta
 
 Das Lernprofil wirkt über vier Ebenen auf die Aufgabenauswahl. Es erfasst die Intervallqualität, die Richtung, die Tonstufen und den vorhergehenden Ton. Selten gehörte Varianten übernehmen ihren Startwert aus den häufigeren Beobachtungen. Die App vereinfacht eine Runde nach einem Fehler und zieht sichere Ersttreffer bei schwierigeren Aufgaben für schnellere Stufenwechsel heran. Das Menü **Profil** ermöglicht den Export und Import als JSON. Audio wird vor Ort ausgewertet. Das gespeicherte Profil enthält Ergebnisse und Einstellungen.
 
+Der Fortschrittsbalken verbindet die erreichte Stufe mit der Übungsbreite und den jüngsten Ersttreffern je Intervallqualität. Auf der Mischstufe kommen selten geübte Intervalle häufiger vor. Die Leiste ist bei mindestens 95 % Ersttreffern im Mittel über alle Intervallqualitäten voll, sobald Stufe 16 erreicht ist und mindestens drei Erstversuche je Intervallqualität vorliegen.
+
 ## Lokal starten und prüfen
 
 Im Projektordner einen lokalen Webserver starten und `http://localhost:8000` im Browser öffnen.
