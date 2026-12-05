@@ -1230,7 +1230,11 @@
       }
 
       volume(percent) {
-        this.output.gain.setTargetAtTime(.62 * (percent / 100) ** 1.65, this.context.currentTime, .024);
+        const gain = this.output.gain;
+        const level = .62 * (percent / 100) ** 1.65;
+        const time = this.context.currentTime;
+        if (this.voice) gain.setTargetAtTime(level, time, .024);
+        else gain.setValueAtTime(level, time);
       }
 
       cue(midi, timbre) {
@@ -1246,14 +1250,21 @@
         this.voice = voice;
         const start = now + .012;
         const base = midiToHz(midi);
+        const attack = Math.min(.008, sound.attack / 2.2);
         for (const [multiple, amplitude, duration] of sound.partials) {
           const oscillator = context.createOscillator();
           oscillator.frequency.value = base * multiple;
           const envelope = context.createGain();
           const end = start + duration;
+          const body = duration - CUE_RELEASE;
+          const accentEnd = body * .19;
+          const decayEnd = body * .32;
+          const decayLevel = .46 ** ((accentEnd - sound.attack) / (decayEnd - sound.attack));
           envelope.gain.setValueAtTime(0, start);
-          envelope.gain.linearRampToValueAtTime(amplitude, start + sound.attack);
-          envelope.gain.exponentialRampToValueAtTime(amplitude * .46, start + (duration - CUE_RELEASE) * .32);
+          envelope.gain.linearRampToValueAtTime(amplitude * 1.52, start + attack);
+          // Leave space for the next answer while the tone is still audible.
+          envelope.gain.exponentialRampToValueAtTime(amplitude * decayLevel, start + accentEnd);
+          envelope.gain.exponentialRampToValueAtTime(amplitude * .46, start + decayEnd);
           envelope.gain.exponentialRampToValueAtTime(amplitude * .23, end - CUE_RELEASE);
           envelope.gain.exponentialRampToValueAtTime(.0001, end - .016);
           envelope.gain.linearRampToValueAtTime(0, end);
