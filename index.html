@@ -771,12 +771,17 @@
         this.previousSpectrum.set(magnitudes);
 
         if (this.attackAt !== null && (time - this.attackAt > .65 || tail < floor * .52)) this.clearAttack();
-        if (listening && level >= floor && this.attackAt === null && fresh > Math.max(floor * .33, level * .095)) {
+        if (listening && level >= floor && fresh > Math.max(floor * .33, level * .095)) {
           const levelRise = tail > previousTail * 1.24 && tail - previousTail > floor * .34;
           const spectralRise = flux > Math.max(floor * .31, level * .07);
-          if (levelRise || spectralRise) {
+          const firstAttack = this.attackAt === null && (levelRise || spectralRise);
+          // A mechanical click can precede the pitched part of a piano attack.
+          const clearerAttack = this.attackAt !== null && time - this.attackAt > .13 && this.stable.length < 3 &&
+            tail > previousTail * 1.6 && spectralRise;
+          if (firstAttack || clearerAttack) {
             this.attackAt = time;
             this.attackBackground.set(this.background);
+            this.stable.length = 0;
           }
         }
 

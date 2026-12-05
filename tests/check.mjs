@@ -176,3 +176,10 @@ test('a softer new piano note is detected over the tail of the previous note', (
   const events = collect((time) => ringing(time) + piano(64, .82, .055, time), settings);
   assert.ok(events.length && Math.abs(events[0].midi - 64) < .3, `Detected MIDI ${events[0]?.midi}`);
 });
+
+test('a later pitched attack can replace an unpitched onset', () => {
+  const random = randomSource();
+  const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .0015);
+  const events = collect((time) => (time < .51 ? 0 : noise[Math.round(time * rate)]) + piano(76, 1.12, .29, time));
+  assert.ok(events.length && Math.abs(events[0].midi - 76) < .2);
+});
