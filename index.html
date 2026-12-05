@@ -925,6 +925,50 @@
         return owner > 0 && Math.abs(owner - frequency) < Math.max(4, frequency * .019);
       }
 
+      fundamentalRose(frequency, onset) {
+        const { reference, time, magnitudes, background, variation, floor } = onset;
+        const age = reference ? time - reference.time : Infinity;
+        if (age <= 0 || age > .16) return false;
+        const bin = Math.round(frequency / this.binHz);
+        const scale = 4 / FRAME_SIZE;
+        const before = Math.hypot(reference.real[bin], reference.imaginary[bin]) * scale;
+        // A beating string can get louder again as its phase swings through a minimum.
+        const continued = before * Math.hypot(1 + reference.envelopeRates[bin] * age, reference.phaseRates[bin] * age);
+        const change = this.peak(magnitudes, frequency) * scale - continued;
+        return change > Math.max(floor * 2.4, before * .22,
+          this.peak(variation, frequency) * scale * 2.1, this.peak(background, frequency) * scale * .24);
+      }
+
+      phaseChangedWithCue(frequency, onset) {
+        const { reference, current, echo, time, variation, floor, elapsed } = onset;
+        const attack = time - elapsed;
+        if (!echo || attack < echo.referenceArrivalBy || attack > echo.sustainUntil - .075 ||
+            time > echo.audibleUntil || Math.abs(hzToMidi(echo.fundamental) - hzToMidi(frequency)) >= .5) return false;
+        const age = reference ? time - reference.time : Infinity;
+        if (age <= 0 || age > .115) return false;
+
+        const scale = 4 / FRAME_SIZE;
+        const changed = (harmonic) => {
+          const hz = frequency * harmonic;
+          const bin = Math.round(hz / this.binHz);
+          const tracked = reference.frequencies[bin];
+          if (!tracked) return false;
+          const beforeReal = reference.real[bin];
+          const beforeImaginary = reference.imaginary[bin];
+          const amplitude = 1 + age * reference.envelopeRates[bin];
+          const drift = age * reference.phaseRates[bin];
+          const angle = 2 * Math.PI * tracked * age + Math.atan2(drift, amplitude);
+          const gain = Math.hypot(amplitude, drift) * Math.exp(age * reference.decayRates[bin]);
+          const predictedReal = gain * (beforeReal * Math.cos(angle) - beforeImaginary * Math.sin(angle));
+          const predictedImaginary = gain * (beforeReal * Math.sin(angle) + beforeImaginary * Math.cos(angle));
+          const error = Math.hypot(current.real[bin] - predictedReal, current.imaginary[bin] - predictedImaginary) * scale;
+          const before = Math.hypot(beforeReal, beforeImaginary) * scale;
+          return error > Math.max(before * (harmonic === 1 ? .35 : .50), this.peak(variation, hz) * scale * 4, floor * 3);
+        };
+        // A new strike can interfere destructively with the speaker at the same pitch.
+        return changed(1) && (changed(2) || changed(3));
+      }
+
       supports(pitch, onset, signal, yin, isolated = false) {
         if (!this.active) return true;
         const { magnitudes, peaks, background, held, variation, floor, elapsed } = onset;
@@ -933,6 +977,7 @@
         const playedPitch = knownPitch && this.notes.some((note) => Math.abs(note.midi - pitch.midi) < .55);
         // A shared partial must change near the onset, while the phase prediction is reliable.
         if (knownPitch && elapsed > .108) return false;
+        if (playedPitch && (this.fundamentalRose(base, onset) || isolated && this.phaseChangedWithCue(base, onset))) return true;
         if (!knownPitch) {
           let power = 0;
           for (const sample of signal) power += sample * sample;
@@ -1040,6 +1085,7 @@
           real: new Float64Array(this.background.length),
           imaginary: new Float64Array(this.background.length),
         });
+        this.frozenReference = emptyReference();
         this.reference = emptyReference();
         this.previousReference = emptyReference();
         this.echoes = [];
@@ -1176,7 +1222,11 @@
             this.attackAt = time;
             // A held response can become clear as the cue dies away, even if its onset was ambiguous.
             this.attackUntil = Math.max(time + .65, ...echoes.map((echo) => echo.until + .16));
-            this.attackReference = reference;
+            this.frozenReference.time = reference.time;
+            for (const key of ['frequencies', 'decayRates', 'phaseRates', 'envelopeRates', 'real', 'imaginary']) {
+              this.frozenReference[key].set(reference[key]);
+            }
+            this.attackReference = this.frozenReference;
             this.reattacked = reattack;
             this.attackBackground.set(this.background);
             this.attackPeaks.set(magnitudes);
@@ -1186,13 +1236,14 @@
           }
         }
 
+        // Keep a recent microphone reference even if an earlier suspected attack is unresolved.
+        this.recordReference(time);
         if (this.attackAt === null) {
           for (let i = 0; i < magnitudes.length; i++) {
             const delta = magnitudes[i] - this.background[i];
             this.background[i] += delta * (delta < 0 ? .22 : settling || !started ? .34 : .075);
           }
           if (this.ringing.active) this.ringing.follow(magnitudes);
-          this.recordReference(time);
           if (!echoes.length && level < floor * 2.2 && flux < level * .12) this.learnNoise(level);
           return { level };
         }
@@ -1206,6 +1257,7 @@
         const onset = {
           magnitudes, peaks: this.attackPeaks, background: this.attackBackground,
           held: this.attackRinging, variation: this.attackVariation, floor, elapsed: time - this.attackAt,
+          reference: this.attackReference, current: this.reference, echo: echoes.at(-1), time,
         };
         const recentPitch = this.stable.at(-1);
         // An established attack can outlast the burst of upper partials that identified it.
@@ -1213,7 +1265,8 @@
           this.ringing.supports(candidate, onset, waveform, this.yin, isolated) ||
           this.stable.length >= 2 && time - recentPitch.time < .06 && Math.abs(candidate.midi - recentPitch.midi) < .45;
         const rawSupported = pitch && hasOnsetEvidence(pitch, signal);
-        const confirmedResponse = matchesCue && rawSupported && !wasRinging && this.canHearOverCue(pitch, echoes, time, level >= previousLevel * .90);
+        const confirmedResponse = matchesCue && (this.hasNewHarmonicSeries(pitch, echoes, time, level, floor) ||
+          rawSupported && !wasRinging && this.canHearOverCue(pitch, echoes, time, level >= previousLevel * .90));
         if (!confirmedResponse && (echoes.length || this.ringing.active || fresh < level * .49 && (!pitch || wasRinging || pitch.clarity < .87))) {
           const repeatedAttack = wasRinging && this.partialIncreased(pitch.midi);
           const residual = this.spectrum.removeBackground(this.attackBackground, this.attackReference, this.backgroundFrequencies, time);
@@ -1232,7 +1285,7 @@
         }
 
         if (!pitch) {
-          this.stable.length = 0;
+          if (recentPitch && time - recentPitch.time > .052) this.stable.length = 0;
           if (!echoes.length && time - this.attackAt > .19 && flux < level * .19) this.learnNoise(level);
           return { level };
         }
@@ -1246,7 +1299,9 @@
         const recent = this.stable.slice(-5).map((frame) => frame.midi).sort((a, b) => a - b);
         const mid = Math.floor(recent.length / 2);
         const midi = (recent[mid] + recent[Math.floor((recent.length - 1) / 2)]) / 2;
-        return { level, midi, stableFor: time - this.stable[0].time };
+        // Allow a single ambiguous frame without counting it as pitch evidence.
+        const stableFor = Math.min(time - this.stable[0].time, (this.stable.length - 1) * ANALYSIS_INTERVAL);
+        return { level, midi, stableFor };
       }
 
       partialIncreased(midi) {
@@ -1274,7 +1329,10 @@
         if (age > 0 && age < .06) {
           for (let i = 1; i < next.frequencies.length; i++) {
             const frequency = next.frequencies[i];
-            if (!frequency || this.cueFrequencies[i] || frequency !== last.frequencies[i]) continue;
+            if (!frequency || this.cueFrequencies[i] || frequency !== last.frequencies[i]) {
+              this.ringing.variation[i] *= .78;
+              continue;
+            }
             const before = Math.hypot(last.real[i], last.imaginary[i]);
             const current = this.spectrum.magnitudes[i];
             if (Math.min(before, current) > MIN_SIGNAL * FRAME_SIZE * .24) {
@@ -1315,6 +1373,32 @@
         const amplitude = this.spectrum.magnitudes[bin];
         const change = amplitude * Math.cos(phase) - before * Math.exp(-1.7 * age);
         return Math.hypot(change, amplitude * Math.sin(phase)) * scale;
+      }
+
+      hasNewHarmonicSeries(pitch, echoes, time, level, floor) {
+        const echo = echoes.at(-1);
+        if (!echo || time < echo.settlingUntil || pitch.clarity < .82 || Math.abs(hzToMidi(echo.fundamental) - pitch.midi) >= .5) return false;
+        const base = midiToHz(pitch.midi);
+        const magnitudes = this.spectrum.magnitudes;
+        const minimum = Math.max(floor * .90, level * .019) * FRAME_SIZE / 4;
+        const partials = [];
+        let outsideCue = false;
+        for (let harmonic = 2; harmonic <= 10; harmonic++) {
+          const frequency = base * harmonic;
+          if (frequency >= this.yin.sampleRate * .45) break;
+          const bin = Math.round(frequency / this.ringing.binHz);
+          const now = this.ringing.peak(magnitudes, frequency);
+          const before = this.ringing.peak(this.attackBackground, frequency);
+          const held = this.ringing.peak(this.attackRinging, frequency);
+          const sides = Math.max(magnitudes[bin - 2] || 0, magnitudes[bin + 2] || 0);
+          if (now - before <= Math.max(minimum, before * .54, held * .11) || now < sides * 1.4) continue;
+          partials.push(harmonic);
+          if (!echoes.some((other) => other.frequencies.some((hz) => Math.abs(hz - frequency) < this.ringing.binHz * 1.55))) {
+            outsideCue = true;
+          }
+        }
+        // Harmonics confined to multiples of one number also fit a higher note.
+        return outsideCue && partials.length >= 2 && [2, 3, 5, 7].every((divisor) => partials.some((partial) => partial % divisor));
       }
 
       isIndependent(pitch, residual, echoes, time, inputLevel, floor) {

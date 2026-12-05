@@ -214,7 +214,7 @@ function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, 
       events.push({ time, midi: observation.midi });
       if (nextCue) {
         tracker.commit(observation.midi);
-        tracker.cue({ start: time + .012 });
+        tracker.cue(typeof nextCue === 'function' ? nextCue(time, events.length) : { start: time + .012 });
       }
     }
   }
@@ -299,6 +299,72 @@ test('a quieter strike can be scored over beating strings and can reuse the same
     const events = collect((time) => ringing(time) + response(time), { startsAt: .1, end: 2, nextCue: true });
     assert.equal(events.length, 2, `MIDI ${midi}: ${JSON.stringify(events)}`);
     assert.ok(Math.abs(events[1].midi - midi) < .34 && events[1].time < .97, `MIDI ${midi}: ${JSON.stringify(events)}`);
+  }
+});
+
+function keyboard(midi, start, volume, partials) {
+  const hz = midiToHz(midi);
+  return (time) => {
+    const age = time - start;
+    if (age <= 0) return 0;
+    return volume * Math.min(1, age / .013) * partials.reduce((sum, [multiple, amplitude, decay]) =>
+      sum + amplitude * Math.exp(-age * decay) *
+        (.70 * wave(hz * multiple, age) + .30 * wave((hz + .46) * multiple, age)), 0);
+  };
+}
+
+const darkPartials = [[1, .91, 2.65], [2, .15, 1.33], [3, .018, 2], [4, .021, 2]];
+const brightPartials = [[1, .56, 2.4], [2, .095, 3], [3, .27, 2.8], [4, .17, 3.8], [5, .061, 4.1], [6, .039, 4.65]];
+
+test('a quiet return to a ringing pitch can be detected with very weak upper partials', () => {
+  const old = keyboard(60, .24, .09, darkPartials);
+  const newStrike = keyboard(60, .81, .015, darkPartials);
+  const settings = { startsAt: .1, end: 2, nextCue: true };
+  assert.equal(collect(old, settings).length, 1);
+  const events = collect((time) => old(time) + newStrike(time), settings);
+  assert.equal(events.length, 2, JSON.stringify(events));
+  assert.ok(Math.abs(events[1].midi - 60) < .24 && events[1].time < .98);
+});
+
+test('an early response keeps its fundamental when the cue masks it more than its upper partials', () => {
+  const midi = 64;
+  const hz = midiToHz(midi);
+  const partials = [[1, .53, .85], [2, .17, .55], [3, .075, .41], [4, .024, .30]];
+  const frequencies = partials.map(([multiple]) => hz * multiple);
+  let cueStart = Infinity;
+  const voice = (time) => {
+    const age = time - cueStart;
+    if (age <= 0) return 0;
+    return partials.reduce((sum, [multiple, gain, duration]) =>
+      sum + gain * Math.min(1, age / .013, Math.max(0, (duration - age) / .14)) * Math.exp(-age * 2.7) * wave(hz * multiple, age), 0);
+  };
+  const lingering = keyboard(60, .24, .048, darkPartials);
+  const background = (time) => lingering(time) + .12 * (.62 * voice(time - .029) + .21 * voice(time - .077) +
+    .12 * voice(time - .164) + .05 * voice(time - .233));
+  const listen = (input) => {
+    cueStart = Infinity;
+    return collect((time) => background(time) + input(time), {
+      startsAt: .1, end: 1.08,
+      nextCue: (time, count) => {
+        const start = time + .012;
+        if (count !== 1) return { start };
+        cueStart = start;
+        return { start, end: start + .85, sustainUntil: start + .7, latency: .025, frequencies };
+      },
+    });
+  };
+  assert.equal(listen(() => 0).length, 1);
+  const random = randomSource();
+  const click = Float32Array.from({ length: Math.round(rate * .044) }, () => (random() - .5) * .035);
+  assert.equal(listen((time) => click[Math.floor((time - .724) * rate)] || 0).length, 1);
+  const response = keyboard(midi, .724, .014, brightPartials);
+  const events = listen(response);
+  assert.equal(events.length, 2, JSON.stringify(events));
+  assert.ok(Math.abs(events[1].midi - midi) < .25 && events[1].time < .93, JSON.stringify(events));
+  for (const wrongMidi of [midi - 12, midi + 12]) {
+    const octaveEvents = listen(keyboard(wrongMidi, .724, .027, brightPartials));
+    assert.equal(octaveEvents.length, 2, JSON.stringify(octaveEvents));
+    assert.ok(Math.abs(octaveEvents[1].midi - wrongMidi) < .3, JSON.stringify(octaveEvents));
   }
 });
 
