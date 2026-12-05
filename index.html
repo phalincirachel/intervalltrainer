@@ -63,6 +63,8 @@
       font-size: .88rem; text-align: left;
     }
     .profile-menu button:hover, .profile summary:hover, .control:not(:disabled):hover { background: var(--accent-light); }
+    .profile-menu .reset-profile { color: var(--wrong); }
+    .profile-menu .reset-profile:hover { background: var(--wrong-light); }
     .layout {
       display: grid; grid-template-columns: minmax(114px, 1fr) minmax(0, 3.8fr);
       gap: clamp(18px, 5vw, 74px); max-width: 922px; margin: clamp(36px, 7vh, 78px) auto 0;
@@ -191,6 +193,7 @@
           <div class="profile-menu">
             <button type="button" id="export">Exportieren</button>
             <button type="button" id="import">Importieren</button>
+            <button type="button" class="reset-profile" id="reset">Zurücksetzen</button>
           </div>
         </details>
         <input type="file" id="profile-file" accept=".json,application/json" hidden>
@@ -1299,7 +1302,7 @@
 
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
-      'points', 'profile-menu', 'export', 'import', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
+      'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'unlock', 'bonus', 'notice',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
@@ -1325,9 +1328,10 @@
       }
     }
 
-    function saveProfile() {
+    function saveProfile({ discardLegacy = false } = {}) {
       try {
         localStorage.setItem(PROFILE_STORAGE, JSON.stringify(profile));
+        if (discardLegacy) localStorage.removeItem(LEGACY_PROFILE_STORAGE);
       } catch (error) {
         ui.notice.textContent = 'Speichern nicht möglich';
       }
@@ -1489,7 +1493,7 @@
       profile.preferences.volume = Number(ui.volume.value);
       if (audio?.output) audio.volume(profile.preferences.volume);
     });
-    ui.volume.addEventListener('change', saveProfile);
+    ui.volume.addEventListener('change', () => saveProfile());
 
     ui.export.addEventListener('click', () => {
       const file = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
@@ -1507,19 +1511,31 @@
       ui['profile-menu'].open = false;
     });
 
+    ui.reset.addEventListener('click', () => {
+      if (!window.confirm('Punkte, Lernprofil und Einstellungen zurücksetzen?')) return;
+      ui['profile-menu'].open = false;
+      replaceProfile(createProfile());
+      ui.notice.textContent = 'Training zurückgesetzt';
+      saveProfile({ discardLegacy: true });
+      ui.session.focus();
+    });
+
     ui['profile-file'].addEventListener('change', async (event) => {
-      const file = event.target.files[0];
+      const input = event.currentTarget;
+      const file = input.files[0];
       if (!file) return;
       try {
         if (file.size > 1_000_000) throw new Error('Datei ist zu groß');
-        const imported = parseProfile(await file.text());
+        const content = await file.text();
+        if (input.files[0] !== file) return;
+        const imported = parseProfile(content);
         replaceProfile(imported);
         ui.notice.textContent = 'Profil importiert';
         saveProfile();
       } catch (error) {
-        ui.notice.textContent = 'Profil konnte nicht importiert werden';
+        if (input.files[0] === file) ui.notice.textContent = 'Profil konnte nicht importiert werden';
       } finally {
-        event.target.value = '';
+        if (input.files[0] === file) input.value = '';
       }
     });
 
@@ -1529,6 +1545,7 @@
       clearTimeout(bonusTimer);
       ui.unlock.textContent = '';
       ui.bonus.textContent = '';
+      ui['profile-file'].value = '';
       profile = replacement;
       training = new Training(profile);
       render();
