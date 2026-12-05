@@ -299,7 +299,7 @@
       const interval = `${steps}:${span}`;
       const degrees = `${tonality.id}:${from.degree}>${to.degree}:${direction}:${interval}`;
       return {
-        from, to, delta, span, steps,
+        from, to, span, steps,
         keys: {
           intervals: interval,
           directions: `${interval}:${direction}`,
@@ -435,14 +435,11 @@
       return probability;
     }
 
-    function checkAnswer(task, midi, previousAnswer) {
+    function checkAnswer(targetMidi, midi) {
       const note = Math.round(midi);
       const cents = (midi - note) * 100;
-      if (!Number.isFinite(midi) || Math.abs(cents) > TUNING_TOLERANCE + 1e-8) return { kind: 'uncertain' };
-      const expected = task.interval ? previousAnswer + task.interval.delta : task.note.midi;
-      const samePitchClass = mod(note - task.note.midi, 12) === 0;
-      const strict = task.interval?.span >= 12;
-      return { kind: (strict ? note === expected : samePitchClass) ? 'correct' : 'wrong', note, cents, expected };
+      if (!Number.isFinite(midi) || Math.abs(cents) > TUNING_TOLERANCE + 1e-8) return 'uncertain';
+      return note === targetMidi ? 'correct' : 'wrong';
     }
 
     class Training {
@@ -450,7 +447,6 @@
         this.profile = profile;
         this.random = random;
         this.history = [];
-        this.previousAnswer = null;
         this.review = null;
         this.round = [];
         this.addTask(FIRST_NOTE);
@@ -472,11 +468,7 @@
         const radius = Math.min(16, 5 + profile.level * 2);
         const recovery = this.round.some((task) => task.status === 'miss');
         const practiced = this.round.filter((task) => task.interval && task.status === 'hit');
-        const possible = INTERVALS_FROM_NOTE.get(from)
-          .filter((edge) => edge.span < 12 || (
-            midiToHz(this.previousAnswer + edge.delta) > INPUT_RANGE.low * 1.04 &&
-            midiToHz(this.previousAnswer + edge.delta) < INPUT_RANGE.high / 1.04
-          )).map((edge) => makeInterval(from, edge.to, previous));
+        const possible = INTERVALS_FROM_NOTE.get(from).map((edge) => makeInterval(from, edge.to, previous));
 
         const canProbe = !recovery && practiced.length >= 1 && limit < INTERVAL_FAMILIES.length &&
           !this.round.some((task) => task.probe);
@@ -524,9 +516,9 @@
       submit(midi, stableFor, elapsed) {
         const task = this.current;
         if (!task) return null;
-        const answer = checkAnswer(task, midi, this.previousAnswer);
-        if (answer.kind === 'uncertain' || stableFor < (answer.kind === 'correct' ? .062 : .108)) return null;
-        if (answer.kind === 'wrong') {
+        const answer = checkAnswer(task.note.midi, midi);
+        if (answer === 'uncertain' || stableFor < (answer === 'correct' ? .062 : .108)) return null;
+        if (answer === 'wrong') {
           if (task.status !== 'miss') remember(this.profile, task.interval, { correct: false, score: .22, weight: .72 });
           task.status = 'miss';
           return 'wrong';
@@ -535,12 +527,10 @@
         const missed = task.status === 'miss';
         if (!missed) {
           task.status = 'hit';
-          const relative = !task.interval || answer.note === answer.expected;
           const unassisted = task.replays === 0;
-          remember(this.profile, task.interval, { correct: true, score: unassisted ? 1 : .84, weight: relative ? 1 : .79 });
+          remember(this.profile, task.interval, { correct: true, score: unassisted ? 1 : .84, weight: 1 });
         }
         task.elapsed = elapsed;
-        this.previousAnswer = answer.note;
         this.addPoints(missed ? 8 : 20);
         if (this.round.length < ROUND_SIZE) this.addNextTask();
         else this.finishRound();

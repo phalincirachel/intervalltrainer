@@ -16,7 +16,6 @@ const {
   overallProgress, checkAnswer, Training, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
-const task = (from, to) => ({ note: note(to), interval: makeInterval(note(from), note(to)) });
 
 function randomSource(seed = 42) {
   let state = seed;
@@ -26,17 +25,15 @@ function randomSource(seed = 42) {
   };
 }
 
-test('preserves pitch-class flexibility and checks large jumps from the played register', () => {
-  assert.equal(checkAnswer(task(60, 62), 50.419, 48).kind, 'correct');
-  assert.equal(checkAnswer(task(60, 62), 74.42, 48).kind, 'correct');
-  assert.equal(checkAnswer(task(60, 62), 62.43, 60).kind, 'uncertain');
-  assert.equal(checkAnswer(task(60, 62), 63, 60).kind, 'wrong');
-  assert.equal(checkAnswer(task(60, 72), 60, 48).kind, 'correct');
-  assert.equal(checkAnswer(task(60, 72), 48, 48).kind, 'wrong');
-  assert.equal(checkAnswer(task(60, 74), 50, 48).kind, 'wrong');
-  assert.equal(checkAnswer(task(60, 74), 62, 48).kind, 'correct');
-  assert.equal(checkAnswer(task(76, 60), 72, 88).kind, 'correct');
-  assert.equal(checkAnswer(task(76, 60), 84, 88).kind, 'wrong');
+test('requires the prompted register at both ends of the scale and within the tuning tolerance', () => {
+  for (const target of [45, 60, 62, 72, 74, 76]) {
+    assert.equal(checkAnswer(target, target - .42), 'correct');
+    assert.equal(checkAnswer(target, target + .42), 'correct');
+    assert.equal(checkAnswer(target, target + .43), 'uncertain');
+    assert.equal(checkAnswer(target, target + 1), 'wrong');
+    assert.equal(checkAnswer(target, target - 12), 'wrong');
+    assert.equal(checkAnswer(target, target + 12), 'wrong');
+  }
 });
 
 test('only the first error updates the profile and a correction keeps the same mark', () => {
@@ -44,10 +41,10 @@ test('only the first error updates the profile and a correction keeps the same m
   const game = new Training(profile, randomSource());
   assert.equal(game.current.note.midi, 60);
   assert.equal(profile.unlockedSteps, 0);
-  assert.equal(game.submit(48, .07, .4), 'correct');
+  assert.equal(game.submit(60, .07, .4), 'correct');
   assert.equal(profile.unlockedSteps, 1);
   const current = game.current;
-  const incorrect = current.note.midi + 1;
+  const incorrect = current.note.midi - 12;
   assert.equal(game.submit(incorrect, .07, .4), null);
   assert.equal(game.submit(incorrect, .12, .5), 'wrong');
   const memory = JSON.stringify(profile.memory);
@@ -56,7 +53,7 @@ test('only the first error updates the profile and a correction keeps the same m
   assert.equal(JSON.stringify(profile.memory), memory);
   assert.equal(game.current, current);
   assert.equal(game.round.length, 2);
-  assert.equal(game.submit(current.note.midi - 12, .07, 1.2), 'correct');
+  assert.equal(game.submit(current.note.midi, .07, 1.2), 'correct');
   assert.equal(current.status, 'miss');
   assert.equal(JSON.stringify(profile.firstTries), firstTries);
   assert.equal(game.round.length, 3);
@@ -107,7 +104,7 @@ test('fast play skips levels, preserves the tonal sequence and reaches the mixed
         assert.ok(target >= 45 && target <= 76);
         assert.ok(!current.interval || current.interval.steps <= 9);
         if (current.interval) assert.ok(current.interval.span <= 16);
-        assert.equal(game.submit(target - 12, .075, .52), 'correct');
+        assert.equal(game.submit(target, .075, .52), 'correct');
       }
       assert.equal(game.round.length, 5);
       assert.equal(game.review.bonus, 55);

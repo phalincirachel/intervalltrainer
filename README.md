@@ -8,7 +8,7 @@ Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. D
 
 Jedes Training beginnt mit C4, dem mittleren C. Die Tonfolge läuft in Fünferrunden zwischen A2 und E5 weiter. In 16 Levels kommen schrittweise größere diatonische Intervalle bis zur Dezime hinzu. Jede Intervallgröße wird mit ihren diatonischen Varianten freigeschaltet. Mit der Terz kommen die kleine und die große Terz hinzu. Weitere Levels festigen die bereits eingeführten Intervalle in beiden Richtungen. Nach einem falschen Ton wiederholt die App die Aufgabe. Der Kreis hält die erste nötige Wiederholung fest. Die Runde zählt den Ton als abgeschlossen, sobald er richtig nachgespielt wurde.
 
-Die meisten Aufgaben akzeptieren denselben Ton in einer anderen Oktave. Bei Oktaven, Nonen und Dezimen zählt die Lage zum zuletzt erfolgreich gespielten Ton. Die Toleranz beträgt ±42 Cent um den erwarteten Ton. Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
+Bei jeder Aufgabe zählt die vorgespielte Tonhöhe in ihrer genauen Oktavlage. Die Intonationstoleranz beträgt ±42 Cent. Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
 
 Das Lernprofil wirkt über vier Ebenen auf die Aufgabenauswahl. Es erfasst die Intervallqualität, die Richtung, die Tonstufen und den vorhergehenden Ton. Selten gehörte Varianten übernehmen ihren Startwert aus den häufigeren Beobachtungen. Die App vereinfacht eine Runde nach einem Fehler und zieht sichere Ersttreffer bei schwierigeren Aufgaben für schnellere Stufenwechsel heran. Das Menü **Profil** ermöglicht den Export und Import als JSON. Audio wird vor Ort ausgewertet. Das gespeicherte Profil enthält Ergebnisse und Einstellungen.
 
