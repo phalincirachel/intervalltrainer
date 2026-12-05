@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Script, createContext, runInContext } from 'node:vm';
+import { test } from 'node:test';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const context = createContext();
+for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/script>/g)) {
+  const script = new Script(source, { filename: id });
+  if (id !== 'application') script.runInContext(context);
+}
+const {
+  STAGES, SCALE, makeInterval, createProfile, parseProfile, checkAnswer, Training,
+  Yin, PitchTracker, FRAME_SIZE, midiToHz,
+} = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
+  checkAnswer, Training, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
+
+const note = (midi) => SCALE.find((item) => item.midi === midi);
+const task = (from, to) => ({ note: note(to), interval: makeInterval(note(from), note(to)) });
+
+function randomSource(seed = 42) {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+test('preserves pitch-class flexibility and checks large jumps from the played register', () => {
+  assert.equal(checkAnswer(task(60, 62), 50.419, 48).kind, 'correct');
+  assert.equal(checkAnswer(task(60, 62), 74.42, 48).kind, 'correct');
+  assert.equal(checkAnswer(task(60, 62), 62.43, 60).kind, 'uncertain');
+  assert.equal(checkAnswer(task(60, 62), 63, 60).kind, 'wrong');
+  assert.equal(checkAnswer(task(60, 72), 60, 48).kind, 'correct');
+  assert.equal(checkAnswer(task(60, 72), 48, 48).kind, 'wrong');
+  assert.equal(checkAnswer(task(60, 74), 50, 48).kind, 'wrong');
+  assert.equal(checkAnswer(task(60, 74), 62, 48).kind, 'correct');
+  assert.equal(checkAnswer(task(76, 60), 72, 88).kind, 'correct');
+  assert.equal(checkAnswer(task(76, 60), 84, 88).kind, 'wrong');
+});
+
+test('only the first error updates the profile and a correction keeps the same mark', () => {
+  const profile = createProfile();
+  const game = new Training(profile, randomSource());
+  assert.equal(game.current.note.midi, 60);
+  assert.equal(game.submit(48, .07, .4), 'correct');
+  const current = game.current;
+  const incorrect = current.note.midi + 1;
+  assert.equal(game.submit(incorrect, .07, .4), null);
+  assert.equal(game.submit(incorrect, .12, .5), 'wrong');
+  const memory = JSON.stringify(profile.memory);
+  assert.equal(game.submit(incorrect, .12, 1.1), 'wrong');
+  assert.equal(JSON.stringify(profile.memory), memory);
+  assert.equal(game.current, current);
+  assert.equal(game.round.length, 2);
+  assert.equal(game.submit(current.note.midi - 12, .07, 1.2), 'correct');
+  assert.equal(current.status, 'miss');
+  assert.equal(game.round.length, 3);
+  assert.equal(game.current.interval.rank, 1);
+  assert.equal(profile.points, 28);
+});
+
+test('uses different evidence for the quality, direction, degrees and lead-in of an interval', () => {
+  const major = makeInterval(note(60), note(62), note(59));
+  const minor = makeInterval(note(59), note(60), note(57));
+  const downward = makeInterval(note(62), note(60), note(64));
+  const alternateLeadIn = makeInterval(note(60), note(62), note(55));
+  assert.notEqual(major.keys.intervals, minor.keys.intervals);
+  assert.equal(major.keys.intervals, downward.keys.intervals);
+  assert.notEqual(major.keys.directions, downward.keys.directions);
+  assert.equal(major.keys.degrees, alternateLeadIn.keys.degrees);
+  assert.notEqual(major.keys.contexts, alternateLeadIn.keys.contexts);
+});
+
+test('fast play skips levels, preserves the tonal sequence and reaches the mixed level', () => {
+  for (const seed of [34, 91, 432]) {
+    const profile = createProfile();
+    const game = new Training(profile, randomSource(seed));
+    let skipped = false;
+    for (let round = 0; round < 26; round++) {
+      const startLevel = profile.level;
+      for (let index = 0; index < 5; index++) {
+        const current = game.current;
+        const target = current.note.midi;
+        assert.ok(target >= 45 && target <= 76);
+        assert.ok(!current.interval || current.interval.steps <= 9);
+        if (current.interval) assert.ok(current.interval.span <= 16);
+        assert.equal(game.submit(target - 12, .075, .52), 'correct');
+      }
+      assert.equal(game.round.length, 5);
+      assert.equal(game.review.bonus, 55);
+      assert.ok(game.review && profile.points === (round + 1) * 155);
+      const previous = game.round.at(-1).note;
+      game.nextRound();
+      assert.equal(game.current.interval.from, previous);
+      assert.ok(game.current.interval.span > 0);
+      skipped ||= profile.level - startLevel > 1;
+    }
+    assert.ok(skipped);
+    assert.equal(profile.level, STAGES.length);
+    assert.equal(JSON.stringify(parseProfile(JSON.stringify(profile))), JSON.stringify(profile));
+  }
+});
+
+const rate = 12000;
+function wave(hz, time) { return Math.sin(2 * Math.PI * hz * time); }
+
+function piano(midi, start, volume, time) {
+  const age = time - start;
+  if (age < 0) return 0;
+  const hz = midiToHz(midi);
+  const attack = Math.min(1, age / .008);
+  return volume * attack * (
+    .62 * Math.exp(-age * 1.75) * wave(hz, age) +
+    .35 * Math.exp(-age * 2.4) * wave(hz * 2.0006, age) +
+    .22 * Math.exp(-age * 3.75) * wave(hz * 3.0021, age) +
+    .12 * Math.exp(-age * 5.2) * wave(hz * 4.004, age)
+  );
+}
+
+function collect(signal, { readyAt = .3, end = 1.5, previous = null } = {}) {
+  const tracker = new PitchTracker(rate);
+  if (previous !== null) tracker.commit(previous);
+  tracker.cue(readyAt);
+  const events = [];
+  const hop = Math.round(rate * .022);
+  for (let sample = FRAME_SIZE; sample < end * rate; sample += hop) {
+    const frame = Float32Array.from({ length: FRAME_SIZE }, (_, index) => signal((sample - FRAME_SIZE + index) / rate));
+    const time = sample / rate;
+    const observation = tracker.process(frame, time);
+    if (observation.stableFor >= .062) events.push({ time, midi: observation.midi });
+  }
+  return events;
+}
+
+test('YIN identifies quiet notes across registers even with a strong second harmonic', () => {
+  for (const sampleRate of [11025, 12000, 16000]) {
+    const yin = new Yin(sampleRate);
+    for (const midi of [33, 45, 59, 60, 69, 76, 88, 93]) {
+      const hz = midiToHz(midi);
+      const signal = Float32Array.from({ length: FRAME_SIZE }, (_, index) => {
+        const t = index / sampleRate;
+        return .001 * (.24 * wave(hz, t) + wave(2 * hz, t) + .21 * wave(3 * hz, t));
+      });
+      const pitch = yin.estimate(signal);
+      assert.ok(pitch && Math.abs(pitch.midi - midi) < .24, `${sampleRate} Hz, MIDI ${midi}: ${pitch?.midi}`);
+    }
+  }
+});
+
+test('the gate handles quiet and loud piano attacks and rejects broadband noise', () => {
+  for (const volume of [.00029, .012, .83]) {
+    const events = collect((time) => clampWave(piano(60, .51, volume, time)));
+    assert.ok(events.length && Math.abs(events[0].midi - 60) < .15, `No reliable C4 at ${volume}`);
+    assert.ok(events[0].time - .51 < .19);
+  }
+  const random = randomSource();
+  const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .14);
+  const events = collect((time) => time < .53 ? 0 : noise[Math.round(time * rate)]);
+  assert.equal(events.length, 0);
+});
+
+function clampWave(sample) { return Math.max(-1, Math.min(1, sample)); }
+
+test('a ringing cue is ignored and a new strike of that note is heard', () => {
+  const cue = (time) => piano(60, .1, .19, time) * Math.exp(-Math.max(0, time - .31) * 5);
+  assert.equal(collect(cue, { readyAt: .61 }).length, 0);
+  const events = collect((time) => cue(time) + piano(60, .82, .09, time), { readyAt: .61 });
+  assert.ok(events.length && events[0].time >= .82 && Math.abs(events[0].midi - 60) < .16);
+});
+
+test('a softer new piano note is detected over the tail of the previous note', () => {
+  const ringing = (time) => piano(60, .1, .29, time);
+  const settings = { readyAt: .62, previous: 60 };
+  assert.equal(collect(ringing, settings).length, 0);
+  const events = collect((time) => ringing(time) + piano(64, .82, .055, time), settings);
+  assert.ok(events.length && Math.abs(events[0].midi - 64) < .3, `Detected MIDI ${events[0]?.midi}`);
+});

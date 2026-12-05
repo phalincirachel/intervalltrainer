@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2ea">
+  <title>Intervalltrainer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f2ea;
+      --surface: #fffdf6;
+      --ink: #1c3028;
+      --muted: #526457;
+      --line: #dedfd3;
+      --accent: #245c47;
+      --accent-light: #dcebdd;
+      --wrong: #9c3d35;
+      --wrong-light: #f7e4dc;
+      --gold: #8a5a23;
+      font: 16px/1.45 system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 280px; }
+    button, select, summary, input { font: inherit; }
+    button, select, summary { color: inherit; }
+    button, select, summary, input[type="range"] { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .shell { max-width: 1136px; margin: auto; padding: 0 clamp(16px, 4vw, 48px) 36px; }
+    .topbar {
+      position: relative; z-index: 1; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; height: 83px; border-bottom: 1px solid var(--line);
+    }
+    .brand, .top-actions, .score { display: flex; align-items: center; }
+    .brand { gap: 11px; font-size: .99rem; font-weight: 720; letter-spacing: -.025em; }
+    .brand-mark {
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      width: 36px; height: 36px; border-radius: 11px; background: var(--accent);
+    }
+    .brand-mark i { width: 2px; height: var(--height); border-radius: 2px; background: var(--surface); }
+    .top-actions { gap: clamp(8px, 2.5vw, 22px); }
+    .score { gap: 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .score i { color: var(--gold); font-style: normal; }
+    .score small { color: var(--muted); font-size: .78rem; }
+    .profile { position: relative; }
+    .profile summary, .control, .select-wrap {
+      border: 1px solid var(--line); background: transparent; border-radius: 10px;
+      min-height: 41px; padding: 8px 12px; font-size: .85rem; font-weight: 600;
+    }
+    .profile summary { list-style: none; white-space: nowrap; }
+    .profile summary::-webkit-details-marker { display: none; }
+    .profile summary span { color: var(--muted); margin-left: 3px; }
+    .profile-menu {
+      position: absolute; right: 0; top: calc(100% + 7px); z-index: 2; display: grid;
+      width: 168px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 12px; padding: 5px; box-shadow: 0 12px 24px #1c302815;
+    }
+    .profile-menu button {
+      background: transparent; border: 0; border-radius: 7px; padding: 9px;
+      font-size: .88rem; text-align: left;
+    }
+    .profile-menu button:hover, .profile summary:hover, .control:not(:disabled):hover { background: var(--accent-light); }
+    .layout {
+      display: grid; grid-template-columns: minmax(114px, 1fr) minmax(0, 3.8fr);
+      gap: clamp(18px, 5vw, 74px); max-width: 922px; margin: clamp(36px, 7vh, 78px) auto 0;
+    }
+    .progress-panel { padding-top: 21px; }
+    .progress-panel h2, .round-label {
+      margin: 0; color: var(--muted); font-size: .78rem; font-weight: 650; letter-spacing: .025em;
+    }
+    .level { margin: 4px 0 22px; white-space: nowrap; font-size: .87rem; color: var(--muted); }
+    .level strong {
+      font: 400 clamp(1.7rem, 3.6vw, 2.8rem)/1.2 Georgia, serif; color: var(--ink);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .progress-scale { position: relative; margin-left: 6px; height: clamp(218px, 39vh, 351px); }
+    .progress-track {
+      position: absolute; inset: 0 auto 0 0; width: 8px; border-radius: 12px; background: #e0e5d8;
+    }
+    .progress-fill {
+      position: absolute; inset: auto 0 0; height: var(--progress, 1%); border-radius: inherit;
+      background: var(--accent); transition: height .65s cubic-bezier(.27,.75,.23,1);
+    }
+    .milestone {
+      position: absolute; bottom: var(--at); left: 17px; transform: translateY(50%);
+      font-size: .72rem; color: var(--muted); white-space: nowrap;
+    }
+    .milestone::before {
+      content: ""; position: absolute; top: 50%; left: -9px; width: 5px; height: 1px; background: #a4af9f;
+    }
+    .training { min-width: 0; }
+    .stage-title { margin: 0 0 22px 2px; }
+    .round-label { display: flex; align-items: center; gap: 7px; }
+    .round-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    h1 { margin: 3px 0 0; font: 400 clamp(2.15rem, 6.1vw, 4.65rem)/1.03 Georgia, serif; letter-spacing: -.065em; }
+    .training-card {
+      border: 1px solid var(--line); border-radius: 28px; background: var(--surface);
+      box-shadow: 0 10px 32px #1c302807; padding: clamp(18px, 4.3vw, 39px) clamp(13px, 4.5vw, 40px) 0;
+    }
+    .round-slots { display: flex; justify-content: center; gap: clamp(8px, 2.5vw, 18px); }
+    .slot {
+      display: grid; place-items: center; width: clamp(28px, 5.2vw, 44px); aspect-ratio: 1;
+      border-radius: 50%; border: 1px solid #d5dacd; background: #f8f8ef; font-size: 1rem; font-weight: 750;
+      transition: background .2s, color .2s, border-color .2s;
+    }
+    .slot[data-active="true"] { outline: 2px solid #84a18c; outline-offset: 3px; background: #edf2e8; }
+    .slot[data-result="hit"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .slot[data-result="miss"] { color: var(--wrong); background: var(--wrong-light); border-color: #e4a998; }
+    .station { display: grid; justify-items: center; padding: clamp(23px, 5.6vh, 53px) 0 21px; }
+    .session-button {
+      display: grid; place-content: center; justify-items: center; row-gap: 4px; width: clamp(94px, 15vw, 127px);
+      aspect-ratio: 1; border-radius: 50%; border: 1px solid #1e533f; color: #fffdf6;
+      background: var(--accent); box-shadow: 0 0 0 8px #edf1e8, inset 0 1px 0 #ffffff28;
+      font-size: .88rem; font-weight: 680; transition: background .2s, box-shadow .2s;
+    }
+    .session-button:hover { background: #174e39; box-shadow: 0 0 0 10px #e6f0e2; }
+    .session-button:focus-visible { outline-offset: 11px; }
+    .session-icon { height: 27px; display: grid; place-items: center; }
+    .session-icon::before {
+      content: ""; width: 0; height: 0; border: solid transparent; border-width: 9px 0 9px 13px;
+      border-left-color: currentColor; margin-left: 3px;
+    }
+    .session-button[data-running="true"] .session-icon::before {
+      width: 12px; height: 16px; border-width: 0 3px; border-color: currentColor; margin: 0;
+    }
+    .status { margin: 17px 0 3px; min-height: 23px; text-align: center; font-size: .87rem; font-weight: 650; }
+    [data-phase="wrong"] .status, [data-phase="error"] .status { color: var(--wrong); }
+    [data-phase="correct"] .status { color: var(--accent); }
+    .meter { display: flex; align-items: center; gap: 5px; height: 29px; }
+    .meter i {
+      width: 3px; height: var(--bar, 4px); border-radius: 6px; background: #b6c4b4;
+      transition: height .12s, background .15s;
+    }
+    [data-phase="listen"] .meter i, [data-phase="cue"] .meter i { background: #448365; }
+    .controls {
+      display: flex; align-items: center; justify-content: center; gap: 9px 13px; flex-wrap: wrap;
+      min-height: 75px; padding: 10px 0; border-top: 1px solid var(--line);
+    }
+    .control span { margin-right: 4px; font-size: 1rem; line-height: 1; }
+    .select-wrap { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 11px; }
+    .select-wrap select { max-width: 112px; padding: 2px; border: 0; background: transparent; font-size: .85rem; }
+    .control-label { color: var(--muted); font-size: .74rem; font-weight: 550; }
+    .volume { display: flex; align-items: center; gap: 6px; }
+    .volume input { accent-color: var(--accent); width: clamp(44px, 8vw, 84px); margin: 0; min-height: 30px; }
+    .feedback { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 26px; margin: 12px 2px 0; }
+    .feedback output { color: var(--gold); font-size: .84rem; font-weight: 670; }
+    .feedback .notice { margin-left: auto; color: var(--muted); text-align: right; }
+    @media (max-width: 580px) {
+      .topbar { height: 64px; }
+      .layout { grid-template-columns: 39px minmax(0, 1fr); gap: 10px; margin-top: 30px; }
+      .progress-panel { padding-top: 76px; }
+      .progress-panel h2, .milestone { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .level { margin-bottom: 11px; font-size: .66rem; }
+      .level strong { font-size: 1.33rem; }
+      .progress-scale { height: 216px; margin-left: 10px; }
+      .training-card { border-radius: 20px; }
+      .stage-title { margin-bottom: 15px; }
+      .controls { gap: 7px; min-height: 65px; }
+      .control, .select-wrap { padding: 6px 7px; font-size: .75rem; min-height: 37px; }
+      .select-wrap .control-label { display: none; }
+      .select-wrap select { font-size: .78rem; }
+    }
+    @media (max-width: 380px) {
+      .shell { padding-inline: 11px; }
+      .brand { gap: 6px; font-size: .87rem; }
+      .brand-mark { width: 29px; height: 29px; }
+      .profile summary { padding-inline: 7px; }
+      .score small { font-size: .69rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i style="--height:8px"></i><i style="--height:15px"></i><i style="--height:20px"></i><i style="--height:12px"></i><i style="--height:7px"></i></span>
+        Intervalltrainer
+      </div>
+      <div class="top-actions">
+        <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small>Punkte</small></div>
+        <details class="profile" id="profile-menu">
+          <summary>Profil <span aria-hidden="true">⌄</span></summary>
+          <div class="profile-menu">
+            <button type="button" id="export">Exportieren</button>
+            <button type="button" id="import">Importieren</button>
+          </div>
+        </details>
+        <input type="file" id="profile-file" accept=".json,application/json" hidden>
+      </div>
+    </header>
+    <main class="layout">
+      <aside class="progress-panel" aria-labelledby="progress-title">
+        <h2 id="progress-title">Fortschritt</h2>
+        <p class="level"><strong id="level">1</strong> / 16</p>
+        <div class="progress-scale">
+          <div class="progress-track" id="progress" role="progressbar" aria-label="Trainingsfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill"></div>
+          </div>
+          <span class="milestone" style="--at:100%">Dezime</span>
+          <span class="milestone" style="--at:65%">Oktave</span>
+          <span class="milestone" style="--at:34%">Quinte</span>
+          <span class="milestone" style="--at:0%">Sekunde</span>
+        </div>
+      </aside>
+      <section class="training" aria-labelledby="level-name">
+        <div class="stage-title">
+          <p class="round-label" id="round">Runde 1</p>
+          <h1 id="level-name">Sekunden</h1>
+        </div>
+        <div class="training-card" id="card" data-phase="idle">
+          <div class="round-slots" role="list" aria-label="Fünf Töne">
+            <span class="slot" role="listitem" aria-label="Ton 1: offen"></span>
+            <span class="slot" role="listitem" aria-label="Ton 2: offen"></span>
+            <span class="slot" role="listitem" aria-label="Ton 3: offen"></span>
+            <span class="slot" role="listitem" aria-label="Ton 4: offen"></span>
+            <span class="slot" role="listitem" aria-label="Ton 5: offen"></span>
+          </div>
+          <div class="station">
+            <button class="session-button" id="session" type="button">
+              <span class="session-icon" aria-hidden="true"></span><span id="session-label">Start</span>
+            </button>
+            <p class="status" id="status" role="status">Bereit</p>
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="controls">
+            <button class="control" id="replay" type="button" disabled><span aria-hidden="true">↻</span>Wiederholen</button>
+            <label class="select-wrap">
+              <span class="control-label">Klang</span>
+              <select id="timbre" aria-label="Klang">
+                <option value="auto">Automatisch</option>
+                <option value="felt">Filz</option>
+                <option value="bell">Glocke</option>
+                <option value="wood">Holz</option>
+              </select>
+            </label>
+            <label class="volume"><span class="control-label">Lautstärke</span><input id="volume" type="range" min="0" max="100" value="70"></label>
+          </div>
+        </div>
+        <div class="feedback"><output id="bonus" aria-live="polite"></output><output class="notice" id="notice" aria-live="polite"></output></div>
+      </section>
+    </main>
+  </div>
+  <script id="training-model">
+    'use strict';
+
+    const ROUND_SIZE = 5;
+    const TUNING_TOLERANCE = 42;
+    const TONALITY = { id: 'C-major', tonic: 60, degrees: [0, 2, 4, 5, 7, 9, 11] };
+    const TARGET_RANGE = { low: 45, high: 76 };
+    const INPUT_RANGE = { low: 48, high: 1850 };
+    const STAGES = [
+      'Sekunden', 'Kleine Terz', 'Große Terz', 'Reine Quarte', 'Tritonus', 'Reine Quinte',
+      'Kleine Sexte', 'Große Sexte', 'Kleine Septime', 'Große Septime', 'Oktave',
+      'Kleine None', 'Große None', 'Kleine Dezime', 'Große Dezime', 'Diatonisch gemischt',
+    ];
+    const MEMORY_TYPES = ['intervals', 'directions', 'degrees', 'contexts'];
+    const AUTO_TIMBRE = 'auto';
+    const TIMBRES = ['felt', 'bell', 'wood'];
+    const PROFILE_STORAGE = 'intervalltrainer.profile.v1';
+
+    const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+    const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
+    const midiToHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+    const hzToMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
+    const spanRank = (semitones) => Math.max(1, semitones - 1);
+
+    function makeScale(tonality, range) {
+      const notes = [];
+      for (let midi = range.low; midi <= range.high; midi++) {
+        const degree = tonality.degrees.indexOf(mod(midi - tonality.tonic, 12));
+        if (degree >= 0) notes.push({ midi, degree, index: notes.length });
+      }
+      return notes;
+    }
+
+    const SCALE = makeScale(TONALITY, TARGET_RANGE);
+    const FIRST_NOTE = SCALE.find((note) => note.midi === TONALITY.tonic);
+
+    function makeInterval(from, to, previous, tonality = TONALITY) {
+      const delta = to.midi - from.midi;
+      const span = Math.abs(delta);
+      const steps = Math.abs(to.index - from.index);
+      const direction = delta > 0 ? 'up' : 'down';
+      const interval = `${steps}:${span}`;
+      const degrees = `${tonality.id}:${from.degree}>${to.degree}:${direction}:${interval}`;
+      return {
+        from, to, delta, span, steps, rank: spanRank(span),
+        keys: {
+          intervals: interval,
+          directions: `${interval}:${direction}`,
+          degrees,
+          contexts: previous ? `${previous.degree}>${degrees}` : null,
+        },
+      };
+    }
+
+    function createProfile() {
+      return {
+        format: 'intervalltrainer', version: 1,
+        level: 1, points: 0, rounds: 0, progress: 0,
+        cleanRun: 0, hardRun: 0, credit: 0,
+        preferences: { timbre: AUTO_TIMBRE, volume: 70 },
+        memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
+      };
+    }
+
+    function parseProfile(text) {
+      const data = JSON.parse(text);
+      if (data?.format !== 'intervalltrainer' || data.version !== 1 || !data.memory || !data.preferences) {
+        throw new Error('Unbekanntes Profilformat');
+      }
+      const profile = createProfile();
+      for (const [name, low, high] of [
+        ['level', 1, STAGES.length], ['points', 0, Number.MAX_SAFE_INTEGER],
+        ['rounds', 0, Number.MAX_SAFE_INTEGER], ['progress', 0, 1],
+        ['cleanRun', 0, 4], ['hardRun', 0, 4], ['credit', 0, 8],
+      ]) {
+        const value = data[name];
+        if (!Number.isFinite(value) || value < low || value > high ||
+            (!['progress', 'credit'].includes(name) && !Number.isInteger(value))) {
+          throw new Error('Ungültiger Profilwert');
+        }
+        profile[name] = value;
+      }
+      if ([AUTO_TIMBRE, ...TIMBRES].includes(data.preferences.timbre)) {
+        profile.preferences.timbre = data.preferences.timbre;
+      }
+      if (Number.isFinite(data.preferences.volume)) profile.preferences.volume = clamp(data.preferences.volume, 0, 100);
+      for (const type of MEMORY_TYPES) {
+        const entries = Object.entries(data.memory[type] || {});
+        if (entries.length > 2000) throw new Error('Zu viele Profileinträge');
+        for (const [key, stat] of entries) {
+          if (!/^[\w:>-]{1,70}$/.test(key) || !Number.isFinite(stat?.weight) || !Number.isFinite(stat.score) ||
+              stat.weight <= 0 || stat.weight > 45 || stat.score < 0 || stat.score > stat.weight) {
+            throw new Error('Ungültiger Profileintrag');
+          }
+          profile.memory[type][key] = { score: stat.score, weight: stat.weight };
+        }
+      }
+      return profile;
+    }
+
+    function remember(profile, interval, score, weight) {
+      if (!interval) return;
+      for (const type of MEMORY_TYPES) {
+        const key = interval.keys[type];
+        if (!key) continue;
+        const stat = profile.memory[type][key] ||= { score: 0, weight: 0 };
+        const retention = stat.weight >= 40 ? .965 : 1;
+        stat.score = stat.score * retention + score * weight;
+        stat.weight = stat.weight * retention + weight;
+      }
+    }
+
+    function estimateSuccess(profile, interval) {
+      let probability = .92 - .022 * interval.rank;
+      const priors = { intervals: 3, directions: 6, degrees: 10, contexts: 18 };
+      for (const type of MEMORY_TYPES) {
+        const stat = profile.memory[type][interval.keys[type]];
+        if (stat) probability = (probability * priors[type] + stat.score) / (priors[type] + stat.weight);
+      }
+      return probability;
+    }
+
+    function checkAnswer(task, midi, previousAnswer) {
+      const note = Math.round(midi);
+      const cents = (midi - note) * 100;
+      if (!Number.isFinite(midi) || Math.abs(cents) > TUNING_TOLERANCE + 1e-8) return { kind: 'uncertain' };
+      const expected = task.interval ? previousAnswer + task.interval.delta : task.note.midi;
+      const samePitchClass = mod(note - task.note.midi, 12) === 0;
+      const strict = task.interval?.span >= 12;
+      return { kind: (strict ? note === expected : samePitchClass) ? 'correct' : 'wrong', note, cents, expected };
+    }
+
+    class Training {
+      constructor(profile, random = Math.random) {
+        this.profile = profile;
+        this.random = random;
+        this.history = [];
+        this.previousAnswer = null;
+        this.review = null;
+        this.round = [];
+        this.addTask(FIRST_NOTE);
+      }
+
+      get current() { return this.review ? null : this.round.at(-1); }
+
+      addTask(note, interval = null, probe = false) {
+        this.round.push({ note, interval, probe, status: 'open', replays: 0 });
+        this.history.push(note);
+        if (this.history.length > 6) this.history.shift();
+      }
+
+      addNextTask() {
+        const profile = this.profile;
+        const from = this.history.at(-1);
+        const previous = this.history.at(-2);
+        const limit = Math.min(profile.level, 15);
+        const radius = Math.min(16, 5 + profile.level * 2);
+        const recovery = this.round.some((task) => task.status === 'miss');
+        const practiced = this.round.filter((task) => task.interval && task.status === 'hit');
+        const possible = SCALE.filter((note) => note !== from).map((note) => makeInterval(from, note, previous))
+          .filter((edge) => edge.steps <= 9 && edge.span <= 16)
+          .filter((edge) => edge.span < 12 || (
+            midiToHz(this.previousAnswer + edge.delta) > INPUT_RANGE.low * 1.04 &&
+            midiToHz(this.previousAnswer + edge.delta) < INPUT_RANGE.high / 1.04
+          ));
+
+        const canProbe = !recovery && practiced.length >= 1 && profile.level < STAGES.length &&
+          !this.round.some((task) => task.probe) && limit < 15;
+        const probeCeiling = limit + (profile.cleanRun > 0 && profile.level < 13 ? 2 : 1);
+        const probes = canProbe ? possible.filter((edge) => edge.rank > limit && edge.rank <= probeCeiling &&
+          Math.abs(edge.to.midi - TONALITY.tonic) <= radius + 3) : [];
+
+        const ceiling = recovery ? Math.max(1, limit - (limit >= 7 ? 3 : 1)) : limit;
+        const local = possible.filter((edge) => edge.rank <= ceiling && Math.abs(edge.to.midi - TONALITY.tonic) <= radius);
+        const candidates = probes.length ? probes : local.length ? local : possible.filter((edge) => edge.rank <= ceiling);
+        const focusCount = practiced.filter((task) => task.interval.rank >= limit).length;
+        const mix = profile.level === STAGES.length;
+        const focus = !recovery && !mix && focusCount < 2;
+
+        const ranked = candidates.map((edge) => {
+          const probability = estimateSuccess(profile, edge);
+          const stat = profile.memory.intervals[edge.keys.intervals];
+          const repetitions = this.history.slice(0, -1).filter((note) => note === edge.to).length;
+          const prepareFocus = focus && SCALE.some((note) => note !== edge.to &&
+            spanRank(Math.abs(note.midi - edge.to.midi)) === limit && Math.abs(note.index - edge.to.index) <= 9 &&
+            Math.abs(note.midi - TONALITY.tonic) <= radius);
+          let score = -Math.abs(probability - (recovery ? .96 : .83)) * 1.5 - repetitions * .19;
+          score += (recovery ? probability * .28 : .13 / (1 + (stat?.weight || 0) * .14));
+          if (focus && edge.rank >= limit) score += .5;
+          else if (prepareFocus) score += .13;
+          if (probes.length) score += .26 * (edge.rank - limit);
+          if (mix && !recovery) score += .11 * (1 - Math.abs(edge.rank - (16 - (practiced.at(-1)?.interval.rank || 8))) / 15);
+          return { edge, score };
+        });
+        ranked.sort((a, b) => b.score - a.score);
+        const varied = ranked.filter((candidate) => candidate.score >= ranked[0].score - .26).slice(0, 6);
+        const selected = varied.reduce((best, candidate) => {
+          const score = candidate.score + this.random() * .28;
+          return score > best.score ? { edge: candidate.edge, score } : best;
+        }, { score: -Infinity }).edge;
+        this.addTask(selected.to, selected, selected.rank > limit);
+      }
+
+      submit(midi, stableFor, elapsed) {
+        const task = this.current;
+        if (!task) return null;
+        const answer = checkAnswer(task, midi, this.previousAnswer);
+        if (answer.kind === 'uncertain' || stableFor < (answer.kind === 'correct' ? .062 : .108)) return null;
+        if (answer.kind === 'wrong') {
+          if (task.status !== 'miss') remember(this.profile, task.interval, .22, .72);
+          task.status = 'miss';
+          return 'wrong';
+        }
+
+        const missed = task.status === 'miss';
+        if (!missed) {
+          task.status = 'hit';
+          const relative = !task.interval || answer.note === answer.expected;
+          const unassisted = task.replays === 0;
+          remember(this.profile, task.interval, unassisted ? 1 : .84, relative ? 1 : .79);
+        }
+        task.elapsed = elapsed;
+        this.previousAnswer = answer.note;
+        this.addPoints(missed ? 8 : 20);
+        if (this.round.length < ROUND_SIZE) this.addNextTask();
+        else this.finishRound();
+        return 'correct';
+      }
+
+      addPoints(points) {
+        this.profile.points = Math.min(Number.MAX_SAFE_INTEGER, this.profile.points + points);
+      }
+
+      finishRound() {
+        const profile = this.profile;
+        const level = profile.level;
+        const limit = Math.min(level, 15);
+        const hits = this.round.filter((task) => task.status === 'hit').length;
+        const relevant = this.round.filter((task) => task.interval);
+        const clean = relevant.filter((task) => task.status === 'hit' && task.replays < 2);
+        const focusWins = clean.filter((task) => task.interval.rank >= limit);
+        const quickProbe = focusWins.find((task) => task.probe && task.replays === 0 && task.elapsed < 2.5);
+        profile.cleanRun = hits === ROUND_SIZE && clean.length >= 3 ? Math.min(4, profile.cleanRun + 1) : 0;
+        profile.hardRun = hits <= 3 ? Math.min(4, profile.hardRun + 1) : 0;
+        const credit = clean.length >= 3 ? .55 + Math.min(2, focusWins.length) * .65 : -.45;
+        profile.credit = clamp(profile.credit + credit, 0, 8);
+
+        if (level < STAGES.length && profile.cleanRun > 0 && quickProbe && focusWins.length >= 2) {
+          profile.level = Math.min(STAGES.length, Math.max(level + 1, quickProbe.interval.rank));
+        } else if (level < STAGES.length && hits >= 4 && profile.credit >= (level >= 12 ? 2.9 : 2.2)) {
+          profile.level++;
+        } else if (level > 1 && profile.hardRun >= 2) {
+          profile.level--;
+          profile.hardRun = 0;
+        }
+        if (profile.level !== level) profile.credit = 0;
+
+        const quality = clamp(.15 + hits * .09 + Math.min(2, focusWins.length) * .095 + profile.credit * .055, .15, 1);
+        const goal = (profile.level - 1 + quality) / STAGES.length;
+        const change = goal - profile.progress;
+        profile.progress = clamp(profile.progress + (change >= 0 ? change * .84 : Math.max(-.012, change * .18)), 0, 1);
+        profile.rounds = Math.min(Number.MAX_SAFE_INTEGER, profile.rounds + 1);
+        const bonus = 20 + hits * 4 + (hits === ROUND_SIZE ? 15 : 0);
+        this.addPoints(bonus);
+        this.review = { bonus, newLevel: profile.level > level };
+      }
+
+      nextRound() {
+        if (!this.review) return;
+        this.review = null;
+        this.round = [];
+        this.addNextTask();
+      }
+    }
+  </script>
+  <script id="pitch-analysis">
+    'use strict';
+
+    const FRAME_SIZE = 1024;
+    const ANALYSIS_INTERVAL = .022;
+    const MIN_SIGNAL = .000075;
+
+    class Yin {
+      constructor(sampleRate) {
+        this.sampleRate = sampleRate;
+        this.firstLag = Math.max(2, Math.floor(sampleRate / INPUT_RANGE.high));
+        this.lastLag = Math.ceil(sampleRate / INPUT_RANGE.low);
+        this.difference = new Float64Array(this.lastLag + 2);
+        this.window = Float64Array.from({ length: FRAME_SIZE }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (FRAME_SIZE - 1)));
+      }
+
+      estimate(signal) {
+        const values = this.difference;
+        const length = signal.length - this.lastLag - 2;
+        let total = 0;
+        for (let lag = 1; lag < values.length; lag++) {
+          const start = (this.lastLag + 1 - lag) >> 1;
+          let difference = 0;
+          for (let i = start, end = start + length; i < end; i++) {
+            const delta = signal[i] - signal[i + lag];
+            difference += delta * delta;
+          }
+          total += difference;
+          values[lag] = total > 1e-14 ? difference * lag / total : 1;
+        }
+        values[0] = 1;
+
+        let energy = 0;
+        for (const sample of signal) energy += sample * sample;
+        const minimumPartial = .19 * Math.sqrt(energy / signal.length);
+        const valleys = [];
+        for (let lag = this.firstLag; lag <= this.lastLag; lag++) {
+          if (values[lag] >= values[lag - 1] || values[lag] > values[lag + 1] || values[lag] > .30) continue;
+          const valley = this.refine(lag);
+          const frequency = this.sampleRate / valley.period;
+          if (valley.error < .235 && frequency >= INPUT_RANGE.low * .98 && frequency <= INPUT_RANGE.high * 1.04) {
+            valleys.push({ ...valley, frequency, refinedError: valley.error });
+          }
+        }
+
+        // A minimum spanning several cycles can refine a short, fractional period.
+        for (const valley of valleys) {
+          for (const longer of valleys) {
+            const ratio = longer.period / valley.period;
+            const multiple = Math.round(ratio);
+            if (multiple >= 2 && multiple <= 5 && Math.abs(ratio / multiple - 1) < .035 &&
+                longer.error + .008 < valley.refinedError) {
+              valley.frequency = this.sampleRate * multiple / longer.period;
+              valley.refinedError = longer.error;
+            }
+          }
+        }
+        const supported = (valley) => valley.frequency >= INPUT_RANGE.low && valley.frequency <= INPUT_RANGE.high &&
+          this.oddPartial(signal, valley.frequency, minimumPartial);
+        let first = valleys.find((valley) => valley.error < .19 && supported(valley));
+        if (!first) first = valleys.sort((a, b) => a.error - b.error).find(supported);
+        if (!first) return null;
+
+        // A strong second partial can give a good dip at half the true period.
+        // Odd partials rule out a subharmonic that merely fits the same repetitions.
+        first = valleys.find((valley) => {
+          const ratio = valley.period / first.period;
+          const multiple = Math.round(ratio);
+          return multiple >= 2 && multiple <= 3 && Math.abs(ratio - multiple) < .075 &&
+            first.error - valley.error > Math.max(.031, first.error * .5) && supported(valley);
+        }) || first;
+
+        return { midi: hzToMidi(first.frequency), clarity: 1 - first.refinedError };
+      }
+
+      refine(lag) {
+        const left = this.difference[lag - 1];
+        const center = this.difference[lag];
+        const right = this.difference[lag + 1];
+        const curve = left - 2 * center + right;
+        const offset = curve > 1e-9 ? clamp((left - right) / (2 * curve), -.5, .5) : 0;
+        return { period: lag + offset, error: Math.max(0, center + (right - left) * offset / 4) };
+      }
+
+      oddPartial(signal, frequency, minimum) {
+        if (this.partialAmplitude(signal, frequency) >= minimum) return true;
+        if (frequency > 500 && [frequency * .99, frequency * 1.01]
+          .some((hz) => this.partialAmplitude(signal, hz) >= minimum)) return true;
+        // A missing fundamental usually still has adjacent upper partials.
+        return this.partialAmplitude(signal, 2 * frequency) >= minimum &&
+          this.partialAmplitude(signal, 3 * frequency) >= minimum;
+      }
+
+      partialAmplitude(signal, frequency) {
+        if (frequency >= this.sampleRate / 2) return 0;
+        const coefficient = 2 * Math.cos(2 * Math.PI * frequency / this.sampleRate);
+        let previous = 0;
+        let older = 0;
+        for (let i = 0; i < signal.length; i++) {
+          const value = signal[i] * this.window[i] + coefficient * previous - older;
+          older = previous;
+          previous = value;
+        }
+        return 4 * Math.sqrt(Math.max(0, previous * previous + older * older - coefficient * previous * older)) / signal.length;
+      }
+    }
+
+    class Spectrum {
+      constructor(size) {
+        this.size = size;
+        this.real = new Float64Array(size);
+        this.imaginary = new Float64Array(size);
+        this.magnitudes = new Float64Array(size / 2 + 1);
+        this.residual = new Float32Array(size);
+        this.window = Float64Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (size - 1)));
+        this.cosines = Float64Array.from({ length: size / 2 }, (_, i) => Math.cos(2 * Math.PI * i / size));
+        this.sines = Float64Array.from({ length: size / 2 }, (_, i) => Math.sin(2 * Math.PI * i / size));
+        this.reverse = new Uint16Array(size);
+        for (let i = 1; i < size; i++) this.reverse[i] = (this.reverse[i >> 1] >> 1) | ((i & 1) * (size >> 1));
+      }
+
+      transform(inverse = false) {
+        const { real, imaginary, cosines, sines, size } = this;
+        for (let i = 1; i < size; i++) {
+          const j = this.reverse[i];
+          if (i >= j) continue;
+          const a = real[i];
+          const b = imaginary[i];
+          real[i] = real[j];
+          imaginary[i] = imaginary[j];
+          real[j] = a;
+          imaginary[j] = b;
+        }
+        const sign = inverse ? 1 : -1;
+        for (let width = 2; width <= size; width *= 2) {
+          const half = width / 2;
+          const stride = size / width;
+          for (let start = 0; start < size; start += width) {
+            for (let offset = 0; offset < half; offset++) {
+              const a = start + offset;
+              const b = a + half;
+              const cosine = cosines[offset * stride];
+              const sine = sign * sines[offset * stride];
+              const re = cosine * real[b] - sine * imaginary[b];
+              const im = sine * real[b] + cosine * imaginary[b];
+              real[b] = real[a] - re;
+              imaginary[b] = imaginary[a] - im;
+              real[a] += re;
+              imaginary[a] += im;
+            }
+          }
+        }
+      }
+
+      read(signal) {
+        for (let i = 0; i < this.size; i++) {
+          this.real[i] = signal[i] * this.window[i];
+          this.imaginary[i] = 0;
+        }
+        this.transform();
+        for (let i = 0; i < this.magnitudes.length; i++) {
+          this.magnitudes[i] = Math.sqrt(this.real[i] ** 2 + this.imaginary[i] ** 2);
+        }
+      }
+
+      removeBackground(background) {
+        for (let i = 0; i < this.size; i++) {
+          const bin = Math.min(i, this.size - i);
+          const magnitude = this.magnitudes[bin];
+          const gain = magnitude ? Math.max(0, 1 - background[bin] * 1.16 / magnitude) : 0;
+          this.real[i] *= gain;
+          this.imaginary[i] *= gain;
+        }
+        this.transform(true);
+        for (let i = 0; i < this.size; i++) this.residual[i] = this.real[i] / this.size;
+        return this.residual;
+      }
+    }
+
+    class PitchTracker {
+      constructor(sampleRate) {
+        this.yin = new Yin(sampleRate);
+        this.spectrum = new Spectrum(FRAME_SIZE);
+        this.background = new Float64Array(FRAME_SIZE / 2 + 1);
+        this.previousSpectrum = new Float64Array(this.background.length);
+        this.attackBackground = new Float64Array(this.background.length);
+        this.noise = MIN_SIGNAL / 2;
+        this.tail = 0;
+        this.readyAt = Infinity;
+        this.lastPlayed = null;
+        this.attackAt = null;
+        this.stable = [];
+      }
+
+      cue(readyAt) {
+        this.readyAt = readyAt;
+        this.clearAttack();
+      }
+
+      clearAttack() {
+        this.attackAt = null;
+        this.stable.length = 0;
+      }
+
+      commit(midi) {
+        this.lastPlayed = midi;
+        this.clearAttack();
+      }
+
+      process(signal, time) {
+        let power = 0;
+        let tailPower = 0;
+        const tailStart = signal.length * 3 / 4;
+        for (let i = 0; i < signal.length; i++) {
+          const value = signal[i] * signal[i];
+          power += value;
+          if (i >= tailStart) tailPower += value;
+        }
+        const level = Math.sqrt(power / signal.length);
+        const tail = Math.sqrt(tailPower / (signal.length - tailStart));
+        const previousTail = this.tail;
+        this.tail = tail;
+        const listening = time >= this.readyAt;
+        const floor = Math.max(MIN_SIGNAL, this.noise * 1.8);
+
+        if (level < MIN_SIGNAL * .7) {
+          for (let i = 0; i < this.background.length; i++) this.background[i] *= .68;
+          this.previousSpectrum.fill(0);
+          this.learnNoise(level);
+          this.clearAttack();
+          return { level, listening };
+        }
+
+        this.spectrum.read(signal);
+        const magnitudes = this.spectrum.magnitudes;
+        let changedPower = 0;
+        let excessPower = 0;
+        for (let i = 1; i < magnitudes.length; i++) {
+          const amplitude = magnitudes[i];
+          const change = Math.max(0, amplitude - this.previousSpectrum[i]);
+          const excess = Math.max(0, amplitude - this.background[i] * 1.16);
+          changedPower += change * change;
+          excessPower += excess * excess;
+        }
+        const scale = Math.SQRT2 / signal.length;
+        const flux = Math.sqrt(changedPower) * scale;
+        const fresh = Math.sqrt(excessPower) * scale;
+        this.previousSpectrum.set(magnitudes);
+
+        if (this.attackAt !== null && (time - this.attackAt > .65 || tail < floor * .52)) this.clearAttack();
+        if (listening && level >= floor && this.attackAt === null && fresh > Math.max(floor * .33, level * .095)) {
+          const levelRise = tail > previousTail * 1.24 && tail - previousTail > floor * .34;
+          const spectralRise = flux > Math.max(floor * .31, level * .07);
+          if (levelRise || spectralRise) {
+            this.attackAt = time;
+            this.attackBackground.set(this.background);
+          }
+        }
+
+        if (!listening || this.attackAt === null) {
+          for (let i = 0; i < magnitudes.length; i++) {
+            const delta = magnitudes[i] - this.background[i];
+            this.background[i] += delta * (delta < 0 ? .22 : listening ? .075 : .34);
+          }
+          if (listening && level < floor * 2.2 && flux < level * .12) this.learnNoise(level);
+          return { level, listening };
+        }
+
+        let pitch = this.yin.estimate(signal);
+        const wasRinging = pitch && this.lastPlayed !== null && Math.abs(pitch.midi - this.lastPlayed) < .55;
+        if (fresh < level * .49 && (!pitch || wasRinging || pitch.clarity < .87)) {
+          const repeatedAttack = wasRinging && this.partialIncreased(pitch.midi);
+          const isolated = this.yin.estimate(this.spectrum.removeBackground(this.attackBackground));
+          if (isolated && isolated.clarity >= .83 && (!pitch || wasRinging || isolated.clarity > pitch.clarity + .035)) {
+            pitch = isolated;
+          } else if (wasRinging && !repeatedAttack) {
+            pitch = null;
+          }
+        }
+
+        if (!pitch) {
+          this.stable.length = 0;
+          if (time - this.attackAt > .19 && flux < level * .19) this.learnNoise(level);
+          return { level, listening };
+        }
+
+        const oldest = this.stable[0];
+        if (oldest && (Math.abs(pitch.midi - oldest.midi) > .58 || time - this.stable.at(-1).time > .07)) {
+          this.stable.length = 0;
+        }
+        this.stable.push({ time, midi: pitch.midi });
+        if (this.stable.length > 9) this.stable.shift();
+        const recent = this.stable.slice(-5).map((frame) => frame.midi).sort((a, b) => a - b);
+        const mid = Math.floor(recent.length / 2);
+        const midi = (recent[mid] + recent[Math.floor((recent.length - 1) / 2)]) / 2;
+        return { level, listening, midi, stableFor: time - this.stable[0].time };
+      }
+
+      partialIncreased(midi) {
+        const bin = Math.round(midiToHz(midi) * FRAME_SIZE / this.yin.sampleRate);
+        let before = 0;
+        let now = 0;
+        for (let i = bin - 1; i <= bin + 1; i++) {
+          before += this.attackBackground[i];
+          now += this.spectrum.magnitudes[i];
+        }
+        return now > before * 1.24;
+      }
+
+      learnNoise(level) {
+        this.noise = clamp(this.noise + (level - this.noise) * (level < this.noise ? .11 : .024), MIN_SIGNAL / 5, .025);
+      }
+    }
+  </script>
+  <script id="browser-audio">
+    'use strict';
+
+    const SOUND = {
+      felt: { attack: .017, partials: [[1, .53, .43], [2, .17, .30], [3, .075, .23], [4, .024, .17]] },
+      bell: { attack: .013, partials: [[1, .48, .46], [2, .16, .32], [3, .066, .24], [4.13, .048, .17]] },
+      wood: { attack: .010, partials: [[1, .56, .36], [2, .11, .23], [3, .118, .21], [5, .033, .13]] },
+    };
+
+    function workletSource() {
+      return `
+        class Capture extends AudioWorkletProcessor {
+          constructor(options) {
+            super();
+            const { stride, size, interval } = options.processorOptions;
+            this.stride = stride;
+            this.hop = Math.round(sampleRate / stride * interval);
+            this.ring = new Float32Array(size);
+            this.index = 0;
+            this.filled = 0;
+            this.sinceFrame = 0;
+            this.sum = 0;
+            this.group = 0;
+          }
+
+          process(inputs) {
+            const channel = inputs[0][0];
+            if (!channel) return true;
+            for (let i = 0; i < channel.length; i++) {
+              this.sum += channel[i];
+              if (++this.group < this.stride) continue;
+              this.ring[this.index] = this.sum / this.stride;
+              this.index = (this.index + 1) % this.ring.length;
+              this.sum = 0;
+              this.group = 0;
+              this.filled = Math.min(this.filled + 1, this.ring.length);
+              this.sinceFrame++;
+              if (this.filled === this.ring.length && this.sinceFrame >= this.hop) {
+                const samples = new Float32Array(this.ring.length);
+                samples.set(this.ring.subarray(this.index));
+                samples.set(this.ring.subarray(0, this.index), this.ring.length - this.index);
+                this.port.postMessage({ samples, time: currentTime + (i + 1) / sampleRate }, [samples.buffer]);
+                this.sinceFrame = 0;
+              }
+            }
+            return true;
+          }
+        }
+        registerProcessor('interval-capture', Capture);
+      `;
+    }
+
+    class PracticeAudio {
+      constructor(onFrame, onInterruption) {
+        this.onFrame = onFrame;
+        this.onInterruption = onInterruption;
+        this.closed = false;
+        this.voice = null;
+      }
+
+      async open() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext || !navigator.mediaDevices?.getUserMedia) throw new Error('insecure-context');
+        this.context = new AudioContext({ latencyHint: 'interactive' });
+        const context = this.context;
+        const resume = context.resume();
+        try {
+          const permission = navigator.mediaDevices.getUserMedia({ audio: {
+            channelCount: { ideal: 1 }, autoGainControl: false, echoCancellation: false, noiseSuppression: false,
+          } }).then((stream) => {
+            this.stream = stream;
+            if (this.closed) stream.getTracks().forEach((track) => track.stop());
+            return stream;
+          });
+          await Promise.all([resume, permission]);
+          if (this.closed) return;
+          for (const track of this.stream.getAudioTracks()) track.addEventListener('ended', this.onInterruption, { once: true });
+
+          this.output = context.createGain();
+          this.output.gain.value = 0;
+          this.output.connect(context.destination);
+
+          const microphone = context.createMediaStreamSource(this.stream);
+          const highpass = context.createBiquadFilter();
+          highpass.type = 'highpass';
+          highpass.frequency.value = 36;
+          highpass.Q.value = .707;
+          const lowpass = context.createBiquadFilter();
+          lowpass.type = 'lowpass';
+          lowpass.frequency.value = Math.min(3900, context.sampleRate * .19);
+          lowpass.Q.value = .707;
+          microphone.connect(highpass).connect(lowpass);
+
+          const stride = Math.max(1, Math.round(context.sampleRate / 12000));
+          this.tracker = new PitchTracker(context.sampleRate / stride);
+          this.windowDuration = FRAME_SIZE * stride / context.sampleRate;
+          if (context.audioWorklet && window.AudioWorkletNode) {
+            try {
+              await this.setupWorklet(lowpass, stride);
+              return;
+            } catch (error) {
+              if (this.closed) return;
+              // Some browsers allow microphone capture from a local file but reject a Blob worklet.
+            }
+          }
+          this.setupAnalyser(lowpass, stride);
+        } catch (error) {
+          this.close();
+          throw error;
+        }
+      }
+
+      async setupWorklet(source, stride) {
+        const script = URL.createObjectURL(new Blob([workletSource()], { type: 'text/javascript' }));
+        try {
+          await this.context.audioWorklet.addModule(script);
+        } finally {
+          URL.revokeObjectURL(script);
+        }
+        if (this.closed) return;
+        const node = new AudioWorkletNode(this.context, 'interval-capture', {
+          numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+          channelCount: 1, channelCountMode: 'explicit',
+          processorOptions: { size: FRAME_SIZE, interval: ANALYSIS_INTERVAL, stride },
+        });
+        node.port.onmessage = ({ data }) => this.analyse(data.samples, data.time);
+        node.addEventListener('processorerror', this.onInterruption, { once: true });
+        this.worklet = node;
+        source.connect(node).connect(this.context.destination);
+      }
+
+      setupAnalyser(source, stride) {
+        const analyser = this.context.createAnalyser();
+        analyser.fftSize = 2 ** Math.ceil(Math.log2(FRAME_SIZE * stride));
+        const input = new Float32Array(analyser.fftSize);
+        const signal = new Float32Array(FRAME_SIZE);
+        const silent = this.context.createGain();
+        silent.gain.value = 0;
+        source.connect(analyser).connect(silent).connect(this.context.destination);
+        this.interval = setInterval(() => {
+          analyser.getFloatTimeDomainData(input);
+          const offset = input.length - FRAME_SIZE * stride;
+          for (let i = 0; i < signal.length; i++) {
+            let sum = 0;
+            for (let j = 0; j < stride; j++) sum += input[offset + i * stride + j];
+            signal[i] = sum / stride;
+          }
+          this.analyse(signal, this.context.currentTime);
+        }, ANALYSIS_INTERVAL * 1000);
+      }
+
+      analyse(samples, time) {
+        if (this.closed || this.context.currentTime - time > .2) return;
+        this.onFrame(this.tracker.process(samples, time), time);
+      }
+
+      volume(percent) {
+        this.output.gain.setTargetAtTime(.62 * (percent / 100) ** 1.65, this.context.currentTime, .024);
+      }
+
+      cue(midi, timbre) {
+        const context = this.context;
+        const sound = SOUND[timbre];
+        const now = context.currentTime;
+        if (this.voice) {
+          this.voice.gain.cancelScheduledValues(now);
+          this.voice.gain.setTargetAtTime(0, now, .007);
+        }
+        const voice = context.createGain();
+        voice.connect(this.output);
+        this.voice = voice;
+        const start = now + .012;
+        const base = midiToHz(midi);
+        for (const [multiple, amplitude, duration] of sound.partials) {
+          const oscillator = context.createOscillator();
+          oscillator.frequency.value = base * multiple;
+          const envelope = context.createGain();
+          const end = start + duration;
+          envelope.gain.setValueAtTime(0, start);
+          envelope.gain.linearRampToValueAtTime(amplitude, start + sound.attack);
+          envelope.gain.exponentialRampToValueAtTime(.0001, end - .018);
+          envelope.gain.linearRampToValueAtTime(0, end);
+          oscillator.connect(envelope).connect(voice);
+          oscillator.addEventListener('ended', () => {
+            oscillator.disconnect();
+            envelope.disconnect();
+            if (multiple === 1) voice.disconnect();
+          }, { once: true });
+          oscillator.start(start);
+          oscillator.stop(end);
+        }
+        const end = start + sound.partials[0][2];
+        const delay = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + .038, .064, .32);
+        const readyAt = end + delay + this.windowDuration;
+        this.tracker.cue(readyAt);
+        return { start, end, readyAt };
+      }
+
+      close() {
+        if (this.closed) return;
+        this.closed = true;
+        clearInterval(this.interval);
+        this.worklet?.port.close();
+        this.stream?.getTracks().forEach((track) => track.stop());
+        if (this.context && this.context.state !== 'closed') this.context.close().catch(() => {});
+      }
+    }
+  </script>
+  <script id="application">
+    'use strict';
+
+    const get = (id) => document.getElementById(id);
+    const ui = Object.fromEntries([
+      'points', 'profile-menu', 'export', 'import', 'profile-file', 'level', 'progress', 'round', 'level-name',
+      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'bonus', 'notice',
+    ].map((id) => [id, get(id)]));
+    const slots = [...document.querySelectorAll('.slot')];
+    const bars = [...document.querySelectorAll('.meter i')];
+    const numbers = new Intl.NumberFormat('de-DE');
+    let profile = readProfile();
+    let training = new Training(profile);
+    let audio = null;
+    let phase = 'idle';
+    let cue = null;
+    let timer = null;
+    let bonusTimer = null;
+    let lastMeterTime = 0;
+
+    function readProfile() {
+      try {
+        const saved = localStorage.getItem(PROFILE_STORAGE);
+        return saved ? parseProfile(saved) : createProfile();
+      } catch (error) {
+        ui.notice.textContent = 'Gespeichertes Profil nicht verfügbar';
+        return createProfile();
+      }
+    }
+
+    function saveProfile() {
+      try {
+        localStorage.setItem(PROFILE_STORAGE, JSON.stringify(profile));
+      } catch (error) {
+        ui.notice.textContent = 'Speichern nicht möglich';
+      }
+    }
+
+    function showPhase(value, text) {
+      phase = value;
+      ui.card.dataset.phase = value;
+      ui.status.textContent = text;
+      const active = audio !== null;
+      ui.session.dataset.running = String(active);
+      ui['session-label'].textContent = value === 'opening' ? 'Abbrechen' : active ? 'Pause' : value === 'paused' ? 'Weiter' : 'Start';
+      ui.replay.disabled = value !== 'listen';
+    }
+
+    function render() {
+      ui.points.textContent = numbers.format(profile.points);
+      ui.level.textContent = profile.level;
+      ui['level-name'].textContent = STAGES[profile.level - 1];
+      ui.round.textContent = `Runde ${numbers.format(profile.rounds + (training.review ? 0 : 1))}`;
+      const progress = Math.round(profile.progress * 100);
+      ui.progress.setAttribute('aria-valuenow', progress);
+      ui.progress.style.setProperty('--progress', `${Math.max(1, profile.progress * 100)}%`);
+      ui.timbre.value = profile.preferences.timbre;
+      ui.volume.value = profile.preferences.volume;
+
+      for (let i = 0; i < slots.length; i++) {
+        const slot = slots[i];
+        const task = training.round[i];
+        const result = task?.status || 'open';
+        const active = task && task === training.current;
+        slot.dataset.result = result;
+        slot.dataset.active = String(Boolean(active));
+        slot.setAttribute('aria-label', `Ton ${i + 1}: ${result === 'hit' ? 'richtig' : result === 'miss' ? 'mit Wiederholung' : active ? 'aktuell' : 'offen'}`);
+        slot.textContent = result === 'hit' ? '✓' : result === 'miss' ? '↻' : '';
+      }
+    }
+
+    function meter(energy) {
+      const a = clamp(energy, 0, 1);
+      const weights = [.32, .56, .85, 1, .74, .52, .31];
+      bars.forEach((bar, i) => bar.style.setProperty('--bar', `${4 + a * 23 * weights[i]}px`));
+    }
+
+    function currentTimbre() {
+      if (profile.preferences.timbre !== AUTO_TIMBRE) return profile.preferences.timbre;
+      if (profile.level < 6) return 'felt';
+      if (profile.level < 11) return TIMBRES[profile.rounds % 2];
+      return TIMBRES[(profile.rounds + training.round.length - 1) % TIMBRES.length];
+    }
+
+    function promptNote() {
+      if (!audio || !training.current) return;
+      cue = audio.cue(training.current.note.midi, currentTimbre());
+      showPhase('cue', 'Hören');
+    }
+
+    function handleFrame(observation, time) {
+      if (phase === 'opening' || !cue) return;
+      if (phase === 'cue' && observation.listening) showPhase('listen', 'Nachspielen');
+      if (time - lastMeterTime > .072) {
+        const microphone = clamp((Math.log10(Math.max(observation.level, MIN_SIGNAL)) + 4.1) / 2.75, 0, 1);
+        const playback = time < cue.start || time > cue.end ? 0 : .92 * Math.exp(-5 * (time - cue.start));
+        meter(phase === 'cue' ? playback : phase === 'listen' ? microphone : 0);
+        lastMeterTime = time;
+      }
+      if (phase !== 'listen' || !observation.listening || observation.midi === undefined) return;
+
+      const answer = training.submit(observation.midi, observation.stableFor, time - cue.readyAt);
+      if (!answer) return;
+      audio.tracker.commit(observation.midi);
+      saveProfile();
+      render();
+      if (answer === 'wrong') {
+        showPhase('wrong', 'Noch einmal');
+        timer = setTimeout(promptNote, 175);
+      } else {
+        const review = training.review;
+        showPhase('correct', 'Richtig');
+        if (review) {
+          ui.bonus.textContent = `+${review.bonus} Bonus${review.newLevel ? ' · Stufe ' + profile.level : ''}`;
+          clearTimeout(bonusTimer);
+          bonusTimer = setTimeout(() => { ui.bonus.textContent = ''; }, 2500);
+        }
+        timer = setTimeout(() => {
+          training.nextRound();
+          render();
+          promptNote();
+        }, review ? 330 : 62);
+      }
+    }
+
+    function stopSession(value = 'paused', text = 'Pausiert') {
+      clearTimeout(timer);
+      audio?.close();
+      audio = null;
+      cue = null;
+      lastMeterTime = 0;
+      meter(0);
+      showPhase(value, text);
+    }
+
+    function microphoneError(error) {
+      if (error.message === 'insecure-context') return window.isSecureContext ? 'Mikrofon hier nicht verfügbar' : 'Mikrofon benötigt HTTPS oder localhost';
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return 'Mikrofonzugriff erlauben';
+      if (error.name === 'NotFoundError') return 'Kein Mikrofon gefunden';
+      if (error.name === 'NotReadableError') return 'Mikrofon nicht verfügbar';
+      return 'Audio konnte nicht starten';
+    }
+
+    ui.session.addEventListener('click', async () => {
+      if (audio) {
+        stopSession(phase === 'opening' ? 'idle' : 'paused', phase === 'opening' ? 'Bereit' : 'Pausiert');
+        return;
+      }
+      const session = new PracticeAudio((frame, time) => {
+        if (audio === session) handleFrame(frame, time);
+      }, () => {
+        if (audio === session) stopSession('error', 'Mikrofon getrennt');
+      });
+      audio = session;
+      showPhase('opening', 'Mikrofon');
+      try {
+        await session.open();
+        if (audio !== session) return;
+        session.volume(profile.preferences.volume);
+        training.nextRound();
+        render();
+        promptNote();
+      } catch (error) {
+        if (audio === session) stopSession('error', microphoneError(error));
+      }
+    });
+
+    ui.replay.addEventListener('click', () => {
+      if (phase !== 'listen') return;
+      training.current.replays++;
+      promptNote();
+    });
+
+    ui.timbre.addEventListener('change', () => {
+      profile.preferences.timbre = ui.timbre.value;
+      saveProfile();
+    });
+
+    ui.volume.addEventListener('input', () => {
+      profile.preferences.volume = Number(ui.volume.value);
+      if (audio?.output) audio.volume(profile.preferences.volume);
+    });
+    ui.volume.addEventListener('change', saveProfile);
+
+    ui.export.addEventListener('click', () => {
+      const file = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'intervalltrainer-profil.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      ui['profile-menu'].open = false;
+    });
+
+    ui.import.addEventListener('click', () => {
+      ui['profile-file'].click();
+      ui['profile-menu'].open = false;
+    });
+
+    ui['profile-file'].addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 1_000_000) throw new Error('Datei ist zu groß');
+        const imported = parseProfile(await file.text());
+        replaceProfile(imported);
+        ui.notice.textContent = 'Profil importiert';
+        saveProfile();
+      } catch (error) {
+        ui.notice.textContent = 'Profil konnte nicht importiert werden';
+      } finally {
+        event.target.value = '';
+      }
+    });
+
+    function replaceProfile(replacement) {
+      stopSession('idle', 'Bereit');
+      clearTimeout(bonusTimer);
+      ui.bonus.textContent = '';
+      profile = replacement;
+      training = new Training(profile);
+      render();
+    }
+
+    window.addEventListener('storage', (event) => {
+      if (event.key !== PROFILE_STORAGE || event.newValue !== localStorage.getItem(PROFILE_STORAGE)) return;
+      replaceProfile(readProfile());
+      ui.notice.textContent = 'Profil aktualisiert';
+    });
+    window.addEventListener('pagehide', () => { if (audio) stopSession(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && audio && phase !== 'opening') stopSession(); });
+    render();
+  </script>
+</body>
+</html>

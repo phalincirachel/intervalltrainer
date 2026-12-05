@@ -1,0 +1,29 @@
+# Intervalltrainer
+
+[Online spielen](https://phalincirachel.github.io/intervalltrainer/)
+
+Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. Die App besteht aus einer eigenständigen `index.html` und läuft ohne Build, Anmeldung oder Server für Trainingsdaten.
+
+## Spiel
+
+Jedes Training beginnt mit C4, dem mittleren C. Die Tonfolge läuft in Fünferrunden zwischen A2 und E5 weiter. In 16 Stufen kommen schrittweise größere diatonische Intervalle bis zur Dezime hinzu. Nach einem falschen Ton wiederholt die App die Aufgabe. Der Kreis hält die erste nötige Wiederholung fest. Die Runde zählt den Ton als abgeschlossen, sobald er richtig nachgespielt wurde.
+
+Die meisten Aufgaben akzeptieren denselben Ton in einer anderen Oktave. Bei Oktaven, Nonen und Dezimen zählt die Lage zum zuletzt erfolgreich gespielten Ton. Die Toleranz beträgt ±42 Cent um den erwarteten Ton. Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
+
+Das Lernprofil wirkt über vier Ebenen auf die Aufgabenauswahl. Es erfasst die Intervallqualität, die Richtung, die Tonstufen und den vorhergehenden Ton. Selten gehörte Varianten übernehmen ihren Startwert aus den häufigeren Beobachtungen. Die App vereinfacht eine Runde nach einem Fehler und zieht sichere Ersttreffer bei schwierigeren Aufgaben für schnellere Stufenwechsel heran. Das Menü **Profil** ermöglicht den Export und Import als JSON. Audio wird vor Ort ausgewertet. Das gespeicherte Profil enthält Ergebnisse und Einstellungen.
+
+## Lokal starten und prüfen
+
+Im Projektordner einen lokalen Webserver starten und `http://localhost:8000` im Browser öffnen.
+
+```sh
+python -m http.server 8000
+```
+
+Die Tests für Intervallbewertung, adaptive Aufgabenauswahl und Tonsignale laufen mit Node.js ohne zusätzliche Pakete.
+
+```sh
+node tests/check.mjs
+```
+
+Die Tonerkennung schätzt den Grundton mit [YIN](https://www.ee.columbia.edu/~dpwe/e6820/papers/deChevK02-yin.pdf) und prüft Kandidaten zusätzlich anhand von Teiltönen. Ein adaptiver Rauschpegel, der Zeitpunkt des Einsatzes und die spektrale Änderung gegenüber nachklingenden Tönen entscheiden, welche Tonhöhenschätzungen zur Wertung gelangen. Der Aufnahmeweg verwendet nach Möglichkeit [AudioWorklet](https://www.w3.org/TR/webaudio/). Browser ohne diesen Weg verwenden einen AnalyserNode. Mikrofonzugriff erfordert einen [sicheren Browserkontext](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
