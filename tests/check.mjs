@@ -178,7 +178,7 @@ function piano(midi, start, volume, time) {
   );
 }
 
-function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, previous = null } = {}) {
+function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, previous = null, nextCue = false } = {}) {
   const tracker = new PitchTracker(rate);
   if (previous !== null) tracker.commit(previous);
   tracker.cue(cue);
@@ -188,7 +188,13 @@ function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, 
     const frame = Float32Array.from({ length: FRAME_SIZE }, (_, index) => signal((sample - FRAME_SIZE + index) / rate));
     const time = sample / rate;
     const observation = tracker.process(frame, time);
-    if (observation.stableFor >= .062) events.push({ time, midi: observation.midi });
+    if (observation.stableFor >= .062) {
+      events.push({ time, midi: observation.midi });
+      if (nextCue) {
+        tracker.commit(observation.midi);
+        tracker.cue({ start: time + .012 });
+      }
+    }
   }
   return events;
 }
@@ -235,6 +241,43 @@ test('a softer new piano note is detected over the tail of the previous note', (
   assert.equal(collect(ringing, settings).length, 0);
   const events = collect((time) => ringing(time) + piano(64, .82, .055, time), settings);
   assert.ok(events.length && Math.abs(events[0].midi - 64) < .3, `Detected MIDI ${events[0]?.midi}`);
+});
+
+function beatingPiano(midi, start, volume, detuning) {
+  const fundamental = midiToHz(midi);
+  const partials = [[1, .6, .72], [2, .36, .95], [3, .19, 1.3], [4, .17, 1.8], [5, .09, 2.2], [6, .06, 2.7]];
+  return (time) => {
+    const age = time - start;
+    if (age <= 0) return 0;
+    let value = 0;
+    for (const [multiple, amplitude, decay] of partials) {
+      const frequency = fundamental * multiple * Math.sqrt(1 + .000052 * multiple * multiple);
+      value += amplitude * Math.exp(-age * decay) * (.52 * wave(frequency, age) + .48 * wave(frequency + detuning * multiple, age));
+    }
+    return volume * Math.min(1, age / .009) * value;
+  };
+}
+
+test('a scored piano strike cannot score again as its strings beat or a key makes noise', () => {
+  const random = randomSource(171);
+  const click = Float32Array.from({ length: Math.round(rate * .06) }, () => (random() - .5) * .085);
+  for (const detuning of [1.1, 2.4]) {
+    const ringing = beatingPiano(60, .25, .26, detuning);
+    const signal = (time) => ringing(time) + (click[Math.floor((time - .64) * rate)] || 0);
+    const events = collect(signal, { startsAt: .1, end: 2.9, nextCue: true });
+    assert.equal(events.length, 1, JSON.stringify(events));
+    assert.ok(Math.abs(events[0].midi - 60) < .25);
+  }
+});
+
+test('a quieter strike can be scored over beating strings and can reuse the same pitch or a harmonic', () => {
+  const ringing = beatingPiano(60, .25, .26, .6);
+  for (const [midi, volume] of [[61, .047], [64, .047], [60, .082], [72, .07]]) {
+    const response = beatingPiano(midi, .73, volume, 1.05);
+    const events = collect((time) => ringing(time) + response(time), { startsAt: .1, end: 2, nextCue: true });
+    assert.equal(events.length, 2, `MIDI ${midi}: ${JSON.stringify(events)}`);
+    assert.ok(Math.abs(events[1].midi - midi) < .34 && events[1].time < .97, `MIDI ${midi}: ${JSON.stringify(events)}`);
+  }
 });
 
 test('a later pitched attack can replace an unpitched onset', () => {
