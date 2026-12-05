@@ -146,7 +146,9 @@
     .volume { display: flex; align-items: center; gap: 6px; }
     .volume input { accent-color: var(--accent); width: clamp(44px, 8vw, 84px); margin: 0; min-height: 30px; }
     .feedback { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 26px; margin: 12px 2px 0; }
+    .round-feedback { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
     .feedback output { color: var(--gold); font-size: .84rem; font-weight: 670; }
+    .feedback .unlock { color: var(--accent); }
     .feedback .notice { margin-left: auto; color: var(--muted); text-align: right; }
     @media (max-width: 580px) {
       .topbar { height: 64px; }
@@ -211,8 +213,8 @@
       </aside>
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
-          <p class="round-label" id="round">Runde 1 · Stufe 1/16</p>
-          <h1 id="level-name">Sekunden</h1>
+          <p class="round-label" id="round">Runde 1</p>
+          <h1 id="level-name">Level 1</h1>
         </div>
         <div class="training-card" id="card" data-phase="idle">
           <div class="round-slots" role="list" aria-label="Fünf Töne">
@@ -243,7 +245,13 @@
             <label class="volume"><span class="control-label">Lautstärke</span><input id="volume" type="range" min="0" max="100" value="70"></label>
           </div>
         </div>
-        <div class="feedback"><output id="bonus" aria-live="polite"></output><output class="notice" id="notice" aria-live="polite"></output></div>
+        <div class="feedback">
+          <div class="round-feedback">
+            <output class="unlock" id="unlock" aria-live="polite"></output>
+            <output id="bonus" aria-live="polite"></output>
+          </div>
+          <output class="notice" id="notice" aria-live="polite"></output>
+        </div>
       </section>
     </main>
   </div>
@@ -255,11 +263,8 @@
     const TONALITY = { id: 'C-major', tonic: 60, degrees: [0, 2, 4, 5, 7, 9, 11] };
     const TARGET_RANGE = { low: 45, high: 76 };
     const INPUT_RANGE = { low: 48, high: 1850 };
-    const STAGES = [
-      'Sekunden', 'Kleine Terz', 'Große Terz', 'Reine Quarte', 'Tritonus', 'Reine Quinte',
-      'Kleine Sexte', 'Große Sexte', 'Kleine Septime', 'Große Septime', 'Oktave',
-      'Kleine None', 'Große None', 'Kleine Dezime', 'Große Dezime', 'Diatonisch gemischt',
-    ];
+    const INTERVAL_FAMILIES = ['Sekunde', 'Terz', 'Quarte', 'Quinte', 'Sexte', 'Septime', 'Oktave', 'None', 'Dezime'];
+    const LEVEL_STEPS = [1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 9];
     const MEMORY_TYPES = ['intervals', 'directions', 'degrees', 'contexts'];
     const AUTO_TIMBRE = 'auto';
     const TIMBRES = ['felt', 'bell', 'wood'];
@@ -273,7 +278,6 @@
     const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
     const midiToHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
     const hzToMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
-    const spanRank = (semitones) => Math.max(1, semitones - 1);
 
     function makeScale(tonality, range) {
       const notes = [];
@@ -295,7 +299,7 @@
       const interval = `${steps}:${span}`;
       const degrees = `${tonality.id}:${from.degree}>${to.degree}:${direction}:${interval}`;
       return {
-        from, to, delta, span, steps, rank: spanRank(span),
+        from, to, delta, span, steps,
         keys: {
           intervals: interval,
           directions: `${interval}:${direction}`,
@@ -306,7 +310,7 @@
     }
 
     const INTERVALS_FROM_NOTE = new Map(SCALE.map((from) => [from,
-      SCALE.filter((to) => to !== from && Math.abs(to.index - from.index) <= 9 && Math.abs(to.midi - from.midi) <= 16)
+      SCALE.filter((to) => to !== from && Math.abs(to.index - from.index) <= INTERVAL_FAMILIES.length && Math.abs(to.midi - from.midi) <= 16)
         .map((to) => makeInterval(from, to)),
     ]));
     const INTERVAL_KEYS = [...new Set([...INTERVALS_FROM_NOTE.values()].flat().map((interval) => interval.keys.intervals))];
@@ -314,7 +318,7 @@
     function createProfile() {
       return {
         format: 'intervalltrainer', version: 2,
-        level: 1, points: 0, rounds: 0,
+        level: 1, points: 0, rounds: 0, unlockedSteps: 0,
         cleanRun: 0, hardRun: 0, credit: 0,
         preferences: { timbre: AUTO_TIMBRE, volume: 70 },
         memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
@@ -329,7 +333,7 @@
       }
       const profile = createProfile();
       for (const [name, low, high] of [
-        ['level', 1, STAGES.length], ['points', 0, Number.MAX_SAFE_INTEGER],
+        ['level', 1, LEVEL_STEPS.length], ['points', 0, Number.MAX_SAFE_INTEGER],
         ['rounds', 0, Number.MAX_SAFE_INTEGER],
         ['cleanRun', 0, 4], ['hardRun', 0, 4], ['credit', 0, 8],
       ]) {
@@ -340,6 +344,12 @@
         }
         profile[name] = value;
       }
+      const unlocked = data.unlockedSteps ?? 0;
+      if (!Number.isInteger(unlocked) || unlocked < 0 || unlocked > INTERVAL_FAMILIES.length) {
+        throw new Error('Ungültiger Freischaltstand');
+      }
+      const currentFamily = profile.points > 0 || profile.level > 1 ? LEVEL_STEPS[profile.level - 1] : 0;
+      profile.unlockedSteps = Math.max(unlocked, currentFamily);
       if ([AUTO_TIMBRE, ...TIMBRES].includes(data.preferences.timbre)) {
         profile.preferences.timbre = data.preferences.timbre;
       }
@@ -402,7 +412,7 @@
         covered += coverage;
         accuracy += rate * coverage;
       }
-      const stage = (profile.level - 1) / (STAGES.length - 1);
+      const stage = (profile.level - 1) / (LEVEL_STEPS.length - 1);
       const breadth = covered / INTERVAL_KEYS.length;
       const rate = covered ? accuracy / covered : 0;
       const quality = rate >= FULL_ACCURACY - 1e-10 ? 1 : rate / FULL_ACCURACY;
@@ -416,7 +426,7 @@
     }
 
     function estimateSuccess(profile, interval) {
-      let probability = .92 - .022 * interval.rank;
+      let probability = .92 - .022 * Math.max(1, interval.span - 1);
       const priors = { intervals: 3, directions: 6, degrees: 10, contexts: 18 };
       for (const type of MEMORY_TYPES) {
         const stat = profile.memory[type][interval.keys[type]];
@@ -458,7 +468,7 @@
         const profile = this.profile;
         const from = this.history.at(-1);
         const previous = this.history.at(-2);
-        const limit = Math.min(profile.level, 15);
+        const limit = LEVEL_STEPS[profile.level - 1];
         const radius = Math.min(16, 5 + profile.level * 2);
         const recovery = this.round.some((task) => task.status === 'miss');
         const practiced = this.round.filter((task) => task.interval && task.status === 'hit');
@@ -468,18 +478,18 @@
             midiToHz(this.previousAnswer + edge.delta) < INPUT_RANGE.high / 1.04
           )).map((edge) => makeInterval(from, edge.to, previous));
 
-        const canProbe = !recovery && practiced.length >= 1 && profile.level < STAGES.length &&
-          !this.round.some((task) => task.probe) && limit < 15;
-        const probeCeiling = limit + (profile.cleanRun > 0 && profile.level < 13 ? 2 : 1);
-        const probes = canProbe ? possible.filter((edge) => edge.rank > limit && edge.rank <= probeCeiling &&
+        const canProbe = !recovery && practiced.length >= 1 && limit < INTERVAL_FAMILIES.length &&
+          !this.round.some((task) => task.probe);
+        const probes = canProbe ? possible.filter((edge) => edge.steps === limit + 1 &&
           Math.abs(edge.to.midi - TONALITY.tonic) <= radius + 3) : [];
 
-        const ceiling = recovery ? Math.max(1, limit - (limit >= 7 ? 3 : 1)) : limit;
-        const local = possible.filter((edge) => edge.rank <= ceiling && Math.abs(edge.to.midi - TONALITY.tonic) <= radius);
-        const candidates = probes.length ? probes : local.length ? local : possible.filter((edge) => edge.rank <= ceiling);
-        const focusCount = practiced.filter((task) => task.interval.rank >= limit).length;
-        const mix = profile.level === STAGES.length;
-        const focus = !recovery && !mix && focusCount < 2;
+        const ceiling = recovery ? Math.max(1, limit - (limit >= 5 ? 2 : 1)) : limit;
+        const local = possible.filter((edge) => edge.steps <= ceiling && Math.abs(edge.to.midi - TONALITY.tonic) <= radius);
+        const candidates = probes.length ? probes : local.length ? local : possible.filter((edge) => edge.steps <= ceiling);
+        const focusCount = practiced.filter((task) => task.interval.steps === limit).length;
+        const mix = profile.level === LEVEL_STEPS.length;
+        const consolidation = !recovery && !mix && limit === LEVEL_STEPS[profile.level - 2];
+        const focus = !recovery && !mix && focusCount < (consolidation ? 3 : 2);
         const needs = mix && !recovery ? Object.fromEntries(INTERVAL_KEYS.map((key) => [key, practicePriority(profile.firstTries[key])])) : null;
 
         const ranked = candidates.map((edge) => {
@@ -487,15 +497,18 @@
           const stat = profile.memory.intervals[edge.keys.intervals];
           const repetitions = this.history.slice(0, -1).filter((note) => note === edge.to).length;
           const nextEdges = INTERVALS_FROM_NOTE.get(edge.to);
-          const prepareFocus = focus && nextEdges.some((next) => next.rank === limit && Math.abs(next.to.midi - TONALITY.tonic) <= radius);
+          const prepareFocus = focus && nextEdges.some((next) => next.steps === limit && Math.abs(next.to.midi - TONALITY.tonic) <= radius);
           let score = -Math.abs(probability - (recovery ? .96 : .83)) * 1.5 - repetitions * .19;
           score += (recovery ? probability * .28 : .13 / (1 + (stat?.weight || 0) * .14));
-          if (focus && edge.rank >= limit) score += .5;
+          if (focus && edge.steps === limit) score += .5;
           else if (prepareFocus) score += .13;
-          if (probes.length) score += .26 * (edge.rank - limit);
+          if (consolidation && edge.steps === limit) {
+            const direction = profile.memory.directions[edge.keys.directions];
+            score += .24 * practicePriority(profile.firstTries[edge.keys.intervals]) + .13 / (1 + (direction?.weight || 0) * .2);
+          }
           if (needs) {
             score += .64 * needs[edge.keys.intervals] + .20 * Math.max(...nextEdges.map((next) => needs[next.keys.intervals]));
-            score += .11 * (1 - Math.abs(edge.rank - (16 - (practiced.at(-1)?.interval.rank || 8))) / 15);
+            score += .11 * (1 - Math.abs(edge.steps - (10 - (practiced.at(-1)?.interval.steps || 5))) / 9);
           }
           return { edge, score };
         });
@@ -505,7 +518,7 @@
           const score = candidate.score + this.random() * .28;
           return score > best.score ? { edge: candidate.edge, score } : best;
         }, { score: -Infinity }).edge;
-        this.addTask(selected.to, selected, selected.rank > limit);
+        this.addTask(selected.to, selected, selected.steps > limit);
       }
 
       submit(midi, stableFor, elapsed) {
@@ -531,6 +544,7 @@
         this.addPoints(missed ? 8 : 20);
         if (this.round.length < ROUND_SIZE) this.addNextTask();
         else this.finishRound();
+        this.profile.unlockedSteps = Math.max(this.profile.unlockedSteps, LEVEL_STEPS[this.profile.level - 1]);
         return 'correct';
       }
 
@@ -541,20 +555,20 @@
       finishRound() {
         const profile = this.profile;
         const level = profile.level;
-        const limit = Math.min(level, 15);
+        const limit = LEVEL_STEPS[level - 1];
         const hits = this.round.filter((task) => task.status === 'hit').length;
         const relevant = this.round.filter((task) => task.interval);
         const clean = relevant.filter((task) => task.status === 'hit' && task.replays < 2);
-        const focusWins = clean.filter((task) => task.interval.rank >= limit);
+        const focusWins = clean.filter((task) => task.interval.steps >= limit);
         const quickProbe = focusWins.find((task) => task.probe && task.replays === 0 && task.elapsed < 2.5);
         profile.cleanRun = hits === ROUND_SIZE && clean.length >= 3 ? Math.min(4, profile.cleanRun + 1) : 0;
         profile.hardRun = hits <= 3 ? Math.min(4, profile.hardRun + 1) : 0;
         const credit = clean.length >= 3 ? .55 + Math.min(2, focusWins.length) * .65 : -.45;
         profile.credit = clamp(profile.credit + credit, 0, 8);
 
-        if (level < STAGES.length && profile.cleanRun > 0 && quickProbe && focusWins.length >= 2) {
-          profile.level = Math.min(STAGES.length, Math.max(level + 1, quickProbe.interval.rank));
-        } else if (level < STAGES.length && hits >= 4 && profile.credit >= (level >= 12 ? 2.9 : 2.2)) {
+        if (profile.cleanRun > 0 && quickProbe && focusWins.length >= 2) {
+          profile.level = LEVEL_STEPS.indexOf(quickProbe.interval.steps) + 1;
+        } else if (level < LEVEL_STEPS.length && hits >= 4 && profile.credit >= (level >= 12 ? 2.9 : 2.2)) {
           profile.level++;
         } else if (level > 1 && profile.hardRun >= 2) {
           profile.level--;
@@ -565,7 +579,7 @@
         profile.rounds = Math.min(Number.MAX_SAFE_INTEGER, profile.rounds + 1);
         const bonus = 20 + hits * 4 + (hits === ROUND_SIZE ? 15 : 0);
         this.addPoints(bonus);
-        this.review = { bonus, newLevel: profile.level > level };
+        this.review = { bonus };
       }
 
       nextRound() {
@@ -1111,7 +1125,7 @@
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
       'points', 'profile-menu', 'export', 'import', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
-      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'bonus', 'notice',
+      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'unlock', 'bonus', 'notice',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
     const bars = [...document.querySelectorAll('.meter i')];
@@ -1122,6 +1136,7 @@
     let phase = 'idle';
     let cue = null;
     let timer = null;
+    let unlockTimer = null;
     let bonusTimer = null;
     let lastMeterTime = 0;
 
@@ -1155,9 +1170,9 @@
 
     function render() {
       ui.points.textContent = numbers.format(profile.points);
-      ui['level-name'].textContent = STAGES[profile.level - 1];
+      ui['level-name'].textContent = `Level ${profile.level}`;
       const round = profile.rounds + (training.review ? 0 : 1);
-      ui.round.textContent = `Runde ${numbers.format(round)} · Stufe ${profile.level}/${STAGES.length}`;
+      ui.round.textContent = `Runde ${numbers.format(round)}`;
       const progress = overallProgress(profile);
       const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
       const percent = Math.floor(fill);
@@ -1210,6 +1225,7 @@
       }
       if (phase !== 'listen' || !observation.listening || observation.midi === undefined) return;
 
+      const unlockedBefore = profile.unlockedSteps;
       const answer = training.submit(observation.midi, observation.stableFor, time - cue.readyAt);
       if (!answer) return;
       audio.tracker.commit(observation.midi);
@@ -1221,8 +1237,14 @@
       } else {
         const review = training.review;
         showPhase('correct', 'Richtig');
+        if (profile.unlockedSteps > unlockedBefore) {
+          const names = INTERVAL_FAMILIES.slice(unlockedBefore, profile.unlockedSteps);
+          ui.unlock.textContent = names.map((name) => `${name} freigeschaltet!`).join(' ');
+          clearTimeout(unlockTimer);
+          unlockTimer = setTimeout(() => { ui.unlock.textContent = ''; }, 3300);
+        }
         if (review) {
-          ui.bonus.textContent = `+${review.bonus} Bonus${review.newLevel ? ' · Stufe ' + profile.level : ''}`;
+          ui.bonus.textContent = `+${review.bonus} Bonus`;
           clearTimeout(bonusTimer);
           bonusTimer = setTimeout(() => { ui.bonus.textContent = ''; }, 2500);
         }
@@ -1327,7 +1349,9 @@
 
     function replaceProfile(replacement) {
       stopSession('idle', 'Bereit');
+      clearTimeout(unlockTimer);
       clearTimeout(bonusTimer);
+      ui.unlock.textContent = '';
       ui.bonus.textContent = '';
       profile = replacement;
       training = new Training(profile);

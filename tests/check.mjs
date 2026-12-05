@@ -10,9 +10,9 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
   if (id !== 'application') script.runInContext(context);
 }
 const {
-  STAGES, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
+  LEVEL_STEPS, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   Yin, PitchTracker, FRAME_SIZE, midiToHz,
-} = runInContext(`({ STAGES, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile,
+} = runInContext(`({ LEVEL_STEPS, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
@@ -43,7 +43,9 @@ test('only the first error updates the profile and a correction keeps the same m
   const profile = createProfile();
   const game = new Training(profile, randomSource());
   assert.equal(game.current.note.midi, 60);
+  assert.equal(profile.unlockedSteps, 0);
   assert.equal(game.submit(48, .07, .4), 'correct');
+  assert.equal(profile.unlockedSteps, 1);
   const current = game.current;
   const incorrect = current.note.midi + 1;
   assert.equal(game.submit(incorrect, .07, .4), null);
@@ -58,7 +60,7 @@ test('only the first error updates the profile and a correction keeps the same m
   assert.equal(current.status, 'miss');
   assert.equal(JSON.stringify(profile.firstTries), firstTries);
   assert.equal(game.round.length, 3);
-  assert.equal(game.current.interval.rank, 1);
+  assert.equal(game.current.interval.steps, 1);
   assert.equal(profile.points, 28);
 });
 
@@ -74,6 +76,21 @@ test('uses different evidence for the quality, direction, degrees and lead-in of
   assert.notEqual(major.keys.contexts, alternateLeadIn.keys.contexts);
 });
 
+test('Level 2 practices both diatonic thirds', () => {
+  const spans = new Set();
+  for (let seed = 1; seed <= 16; seed++) {
+    const profile = createProfile();
+    profile.level = 2;
+    const game = new Training(profile, randomSource(seed));
+    game.submit(60, .075, .52);
+    assert.equal(profile.unlockedSteps, 2);
+    assert.equal(game.current.interval.steps, 2);
+    assert.equal(game.current.probe, false);
+    spans.add(game.current.interval.span);
+  }
+  assert.deepEqual([...spans].sort(), [3, 4]);
+});
+
 test('fast play skips levels, preserves the tonal sequence and reaches the mixed level', () => {
   for (const seed of [34, 91, 432]) {
     const profile = createProfile();
@@ -83,6 +100,7 @@ test('fast play skips levels, preserves the tonal sequence and reaches the mixed
     let full = null;
     for (let round = 0; round < 26; round++) {
       const startLevel = profile.level;
+      const unlockedBefore = profile.unlockedSteps;
       for (let index = 0; index < 5; index++) {
         const current = game.current;
         const target = current.note.midi;
@@ -94,7 +112,8 @@ test('fast play skips levels, preserves the tonal sequence and reaches the mixed
       assert.equal(game.round.length, 5);
       assert.equal(game.review.bonus, 55);
       assert.ok(game.review && profile.points === (round + 1) * 155);
-      if (profile.level === STAGES.length) mixed ??= round;
+      assert.ok(profile.unlockedSteps >= unlockedBefore);
+      if (profile.level === LEVEL_STEPS.length) mixed ??= round;
       if (overallProgress(profile) === 1) full ??= round;
       const previous = game.round.at(-1).note;
       game.nextRound();
@@ -103,7 +122,8 @@ test('fast play skips levels, preserves the tonal sequence and reaches the mixed
       skipped ||= profile.level - startLevel > 1;
     }
     assert.ok(skipped);
-    assert.equal(profile.level, STAGES.length);
+    assert.equal(profile.level, LEVEL_STEPS.length);
+    assert.equal(profile.unlockedSteps, 9);
     assert.ok(full !== null && full - mixed <= 7);
     assert.equal(JSON.stringify(parseProfile(JSON.stringify(profile))), JSON.stringify(profile));
   }
@@ -114,7 +134,7 @@ test('full progress requires both broad practice and approximately 95% first att
   const trialsPerInterval = 10;
   const allowedMisses = Math.floor(.05 * INTERVAL_KEYS.length * trialsPerInterval);
   assert.equal(overallProgress(profile), 0);
-  profile.level = STAGES.length;
+  profile.level = LEVEL_STEPS.length;
   for (const [index, key] of INTERVAL_KEYS.entries()) {
     profile.firstTries[key] = Array.from({ length: trialsPerInterval }, (_, trial) => trial === 0 && index <= allowedMisses ? 0 : 1);
   }
@@ -133,9 +153,12 @@ test('older profiles retain their points and interval observations without a fab
   previous.preferences.timbre = 'wood';
   previous.memory.intervals['1:2'] = { score: 7, weight: 8 };
   delete previous.firstTries;
+  delete previous.unlockedSteps;
   const profile = parseProfile(JSON.stringify(previous));
   assert.equal(profile.version, 2);
   assert.equal(profile.points, 760);
+  assert.equal(profile.level, 12);
+  assert.equal(profile.unlockedSteps, 8);
   assert.equal(profile.preferences.timbre, 'wood');
   assert.equal(profile.memory.intervals['1:2'].weight, 8);
   assert.equal(Object.keys(profile.firstTries).length, 0);
