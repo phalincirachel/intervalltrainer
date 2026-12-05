@@ -94,7 +94,10 @@
       content: ""; position: absolute; top: 50%; left: -9px; width: 5px; height: 1px; background: #a4af9f;
     }
     .training { min-width: 0; }
-    .stage-title { margin: 0 0 22px 2px; }
+    .stage-title {
+      display: grid; grid-template-columns: max-content minmax(0, 1fr);
+      align-items: end; gap: clamp(8px, 2vw, 22px); margin: 0 0 22px 2px;
+    }
     .round-label { display: flex; align-items: center; gap: 7px; }
     .round-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     h1 { margin: 3px 0 0; font: 400 clamp(2.15rem, 6.1vw, 4.65rem)/1.03 Georgia, serif; letter-spacing: -.065em; }
@@ -148,10 +151,32 @@
     .volume { display: flex; align-items: center; gap: 6px; }
     .volume input { accent-color: var(--accent); width: clamp(44px, 8vw, 84px); margin: 0; min-height: 30px; }
     .feedback { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 26px; margin: 12px 2px 0; }
-    .round-feedback { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
     .feedback output { color: var(--gold); font-size: .84rem; font-weight: 670; }
-    .feedback .unlock { color: var(--accent); }
     .feedback .notice { margin-left: auto; color: var(--muted); text-align: right; }
+    .achievement-feed { position: relative; }
+    .achievement {
+      position: absolute; inset: auto 0 0 auto; display: grid; grid-template-columns: auto minmax(0, 1fr);
+      align-items: center; gap: 11px; width: max-content; max-width: 100%; padding: 8px 16px 8px 9px;
+      border: 1px solid #c8d8c8; border-radius: 15px; background: var(--surface);
+      box-shadow: 0 8px 22px #1c302811;
+      animation: achievement-reveal var(--duration) cubic-bezier(.2,.7,.3,1) both;
+    }
+    .achievement-mark {
+      display: grid; place-items: center; width: 35px; aspect-ratio: 1; border-radius: 50%;
+      color: var(--accent); background: var(--accent-light); font-size: 1.15rem;
+    }
+    .achievement[data-kind="accuracy"] .achievement-mark {
+      background: radial-gradient(circle closest-side, var(--surface) 80%, transparent 82%),
+        conic-gradient(var(--accent) var(--rate), var(--accent-light) 0);
+      font-size: .88rem; font-weight: 750;
+    }
+    .achievement strong { display: block; color: var(--accent); font-size: .87rem; font-weight: 700; overflow-wrap: anywhere; }
+    .achievement small { display: block; color: var(--muted); font-size: .76rem; }
+    @keyframes achievement-reveal {
+      from { opacity: 0; transform: translateY(7px) scale(.98); }
+      10%, 92% { opacity: 1; transform: none; }
+      to { opacity: 0; transform: translateY(3px); }
+    }
     @media (max-width: 580px) {
       .topbar { height: 64px; }
       .layout { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; margin-top: 30px; }
@@ -162,6 +187,10 @@
       .progress-scale { height: 216px; margin-left: 10px; }
       .training-card { border-radius: 20px; }
       .stage-title { margin-bottom: 15px; }
+      .achievement { gap: 6px; padding: 6px 8px; border-radius: 12px; }
+      .achievement-mark { width: 25px; font-size: .88rem; }
+      .achievement strong { font-size: .76rem; }
+      .achievement small { font-size: .71rem; }
       .controls { gap: 7px; min-height: 65px; }
       .control, .select-wrap { padding: 6px 7px; font-size: .75rem; min-height: 37px; }
       .select-wrap .control-label { display: none; }
@@ -173,9 +202,12 @@
       .brand-mark { width: 29px; height: 29px; }
       .profile summary { padding-inline: 7px; }
       .score small { font-size: .69rem; }
+      .achievement { grid-template-columns: minmax(0, 1fr); }
+      .achievement-mark { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; }
+      .achievement { animation: none; }
     }
   </style>
 </head>
@@ -216,8 +248,11 @@
       </aside>
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
-          <p class="round-label" id="round">Runde 1</p>
-          <h1 id="level-name">Level 1</h1>
+          <div>
+            <p class="round-label" id="round">Runde 1</p>
+            <h1 id="level-name">Level 1</h1>
+          </div>
+          <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
         </div>
         <div class="training-card" id="card" data-phase="idle">
           <div class="round-slots" role="list" aria-label="Fünf Töne">
@@ -249,10 +284,7 @@
           </div>
         </div>
         <div class="feedback">
-          <div class="round-feedback">
-            <output class="unlock" id="unlock" aria-live="polite"></output>
-            <output id="bonus" aria-live="polite"></output>
-          </div>
+          <output id="bonus" aria-live="polite"></output>
           <output class="notice" id="notice" aria-live="polite"></output>
         </div>
       </section>
@@ -267,6 +299,7 @@
     const TARGET_RANGE = { low: 45, high: 76 };
     const INPUT_RANGE = { low: 48, high: 1850 };
     const INTERVAL_FAMILIES = ['Sekunde', 'Terz', 'Quarte', 'Quinte', 'Sexte', 'Septime', 'Oktave', 'None', 'Dezime'];
+    const MAJOR_OR_PERFECT_SPANS = [2, 4, 5, 7, 9, 11, 12, 14, 16];
     const LEVEL_STEPS = [1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 9];
     const MEMORY_TYPES = ['intervals', 'directions', 'degrees', 'contexts'];
     const AUTO_TIMBRE = 'auto';
@@ -275,6 +308,8 @@
     const LEGACY_PROFILE_STORAGE = 'intervalltrainer.profile.v1';
     const RECENT_ATTEMPTS = 10;
     const COVERAGE_ATTEMPTS = 3;
+    const ACCURACY_MILESTONE = .75;
+    const MILESTONE_ATTEMPTS = 8;
     const FULL_ACCURACY = .95;
 
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -326,6 +361,7 @@
         preferences: { timbre: AUTO_TIMBRE, volume: 70 },
         memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
         firstTries: Object.create(null),
+        accuracyMilestones: [],
       };
     }
 
@@ -380,6 +416,14 @@
           profile.firstTries[key] = attempts;
         }
       }
+      if (data.accuracyMilestones !== undefined) {
+        const milestones = data.accuracyMilestones;
+        if (!Array.isArray(milestones) || milestones.length > INTERVAL_KEYS.length ||
+            milestones.some((key) => !INTERVAL_KEYS.includes(key))) {
+          throw new Error('Ungültige Meilensteine');
+        }
+        profile.accuracyMilestones = [...new Set(milestones)];
+      }
       return profile;
     }
 
@@ -400,6 +444,26 @@
 
     function hitRate(attempts) {
       return attempts.reduce((total, result) => total + result, 0) / attempts.length;
+    }
+
+    function intervalName({ steps, span }) {
+      const family = INTERVAL_FAMILIES[steps - 1];
+      const difference = span - MAJOR_OR_PERFECT_SPANS[steps - 1];
+      if (difference > 0) return `Übermäßige ${family}`;
+      if ([3, 4, 7].includes(steps)) return difference === 0 ? family : `Verminderte ${family}`;
+      if (difference < -1) return `Verminderte ${family}`;
+      return `${difference === 0 ? 'Große' : 'Kleine'} ${family}`;
+    }
+
+    function recordAccuracyMilestone(profile, interval) {
+      if (!interval || interval.steps > profile.unlockedSteps) return null;
+      const key = interval.keys.intervals;
+      const attempts = profile.firstTries[key];
+      if (!attempts || attempts.length < MILESTONE_ATTEMPTS || profile.accuracyMilestones.includes(key)) return null;
+      const rate = hitRate(attempts);
+      if (rate < ACCURACY_MILESTONE) return null;
+      profile.accuracyMilestones.push(key);
+      return { title: intervalName(interval), percent: Math.round(rate * 100) };
     }
 
     function overallProgress(profile) {
@@ -1544,18 +1608,20 @@
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
-      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'unlock', 'bonus', 'notice',
+      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'achievement-feed', 'bonus', 'notice',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
     const bars = [...document.querySelectorAll('.meter i')];
     const numbers = new Intl.NumberFormat('de-DE');
+    const ACHIEVEMENT_DURATION = 3400;
+    const pendingAchievements = [];
     let profile = readProfile();
     let training = new Training(profile);
     let audio = null;
     let phase = 'idle';
     let cue = null;
     let roundTimer = null;
-    let unlockTimer = null;
+    let achievementTimer = null;
     let bonusTimer = null;
     let lastMeterTime = 0;
 
@@ -1633,6 +1699,45 @@
       showPhase(retry ? 'wrong' : 'cue', retry ? 'Noch einmal' : 'Hören');
     }
 
+    function showNextAchievement() {
+      const feed = ui['achievement-feed'];
+      const achievement = pendingAchievements.shift();
+      if (!achievement) {
+        feed.replaceChildren();
+        achievementTimer = null;
+        return;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'achievement';
+      card.style.setProperty('--duration', `${ACHIEVEMENT_DURATION}ms`);
+      const mark = document.createElement('span');
+      mark.className = 'achievement-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      const copy = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = achievement.title;
+      copy.append(title);
+      if (achievement.percent !== undefined) {
+        card.dataset.kind = 'accuracy';
+        card.style.setProperty('--rate', `${achievement.percent}%`);
+        mark.textContent = '✓';
+        const detail = document.createElement('small');
+        detail.textContent = `${achievement.percent} % Ersttreffer`;
+        copy.append(detail);
+      } else {
+        mark.textContent = '✦';
+      }
+      card.append(mark, copy);
+      feed.replaceChildren(card);
+      achievementTimer = setTimeout(showNextAchievement, ACHIEVEMENT_DURATION);
+    }
+
+    function announceAchievement(achievement) {
+      pendingAchievements.push(achievement);
+      if (achievementTimer === null) showNextAchievement();
+    }
+
     function handleFrame(observation, time) {
       if (phase === 'opening' || !cue) return;
       if ((phase === 'cue' || phase === 'wrong') && time >= cue.responseAt) showPhase('listen', 'Nachspielen');
@@ -1645,6 +1750,7 @@
       }
       if (time < cue.start || observation.midi === undefined) return;
 
+      const task = training.current;
       const unlockedBefore = profile.unlockedSteps;
       const answer = training.submit(observation.midi, observation.stableFor, Math.max(0, time - cue.end));
       if (!answer) return;
@@ -1662,11 +1768,12 @@
         }
         promptNote();
         if (!review) render();
-        if (profile.unlockedSteps > unlockedBefore) {
-          const names = INTERVAL_FAMILIES.slice(unlockedBefore, profile.unlockedSteps);
-          ui.unlock.textContent = names.map((name) => `${name} freigeschaltet!`).join(' ');
-          clearTimeout(unlockTimer);
-          unlockTimer = setTimeout(() => { ui.unlock.textContent = ''; }, 3300);
+        for (const name of INTERVAL_FAMILIES.slice(unlockedBefore, profile.unlockedSteps)) {
+          announceAchievement({ title: `${name} freigeschaltet!` });
+        }
+        if (task.status === 'hit') {
+          const milestone = recordAccuracyMilestone(profile, task.interval);
+          if (milestone) announceAchievement(milestone);
         }
         if (review) {
           ui.bonus.textContent = `+${review.bonus} Bonus`;
@@ -1782,9 +1889,11 @@
 
     function replaceProfile(replacement) {
       stopSession('idle', 'Bereit');
-      clearTimeout(unlockTimer);
+      clearTimeout(achievementTimer);
+      achievementTimer = null;
+      pendingAchievements.length = 0;
+      ui['achievement-feed'].replaceChildren();
       clearTimeout(bonusTimer);
-      ui.unlock.textContent = '';
       ui.bonus.textContent = '';
       ui['profile-file'].value = '';
       profile = replacement;

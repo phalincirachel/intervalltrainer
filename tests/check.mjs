@@ -11,9 +11,10 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 }
 const {
   LEVEL_STEPS, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
+  recordAccuracyMilestone,
   Yin, PitchTracker, FRAME_SIZE, midiToHz,
 } = runInContext(`({ LEVEL_STEPS, SCALE, INTERVAL_KEYS, makeInterval, createProfile, parseProfile,
-  overallProgress, checkAnswer, Training, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
+  overallProgress, checkAnswer, Training, recordAccuracyMilestone, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 
@@ -71,6 +72,27 @@ test('uses different evidence for the quality, direction, degrees and lead-in of
   assert.notEqual(major.keys.directions, downward.keys.directions);
   assert.equal(major.keys.degrees, alternateLeadIn.keys.degrees);
   assert.notEqual(major.keys.contexts, alternateLeadIn.keys.contexts);
+});
+
+test('accuracy milestones use recent first attempts and are earned once per interval quality', () => {
+  const profile = createProfile();
+  profile.unlockedSteps = 2;
+  const minor = makeInterval(note(62), note(65));
+  const major = makeInterval(note(60), note(64));
+  const recent = profile.firstTries[minor.keys.intervals] = [1, 0, 1, 1, 0, 1, 1];
+  assert.equal(recordAccuracyMilestone(profile, minor), null);
+  recent.push(1);
+  const milestone = recordAccuracyMilestone(profile, minor);
+  assert.equal(milestone.title, 'Kleine Terz');
+  assert.equal(milestone.percent, 75);
+
+  const restored = parseProfile(JSON.stringify(profile));
+  assert.equal(recordAccuracyMilestone(restored, minor), null);
+  restored.firstTries[major.keys.intervals] = Array(8).fill(1);
+  assert.equal(recordAccuracyMilestone(restored, major).title, 'Große Terz');
+  const older = { ...profile };
+  delete older.accuracyMilestones;
+  assert.equal(parseProfile(JSON.stringify(older)).accuracyMilestones.length, 0);
 });
 
 test('Level 2 practices both diatonic thirds', () => {
