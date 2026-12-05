@@ -12,9 +12,9 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, midiToHz,
+  Yin, PitchTracker, FRAME_SIZE, CUE_RELEASE, SOUND, midiToHz,
 } = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
-  overallProgress, checkAnswer, Training, recordAccuracyMilestone, Yin, PitchTracker, FRAME_SIZE, midiToHz })`, context);
+  overallProgress, checkAnswer, Training, recordAccuracyMilestone, Yin, PitchTracker, FRAME_SIZE, CUE_RELEASE, SOUND, midiToHz })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -256,18 +256,18 @@ function piano(midi, start, volume, time) {
 function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, previous = null, nextCue = false } = {}) {
   const tracker = new PitchTracker(rate);
   if (previous !== null) tracker.commit(previous);
-  tracker.cue(cue);
+  let prompt = tracker.cue(cue);
   const events = [];
   const hop = Math.round(rate * .022);
   for (let sample = FRAME_SIZE; sample < end * rate; sample += hop) {
-    const frame = Float32Array.from({ length: FRAME_SIZE }, (_, index) => signal((sample - FRAME_SIZE + index) / rate));
+    const frame = Float32Array.from({ length: FRAME_SIZE }, (_, index) => signal((sample - FRAME_SIZE + index) / rate, prompt.responseAt));
     const time = sample / rate;
     const observation = tracker.process(frame, time);
     if (observation.stableFor >= .062) {
       events.push({ time, midi: observation.midi });
       if (nextCue) {
         tracker.commit(observation.midi);
-        tracker.cue(typeof nextCue === 'function' ? nextCue(time, events.length) : { start: time + .012 });
+        prompt = tracker.cue(typeof nextCue === 'function' ? nextCue(time, events.length) : { start: time + .012 });
       }
     }
   }
@@ -285,6 +285,21 @@ test('YIN identifies quiet notes across registers even with a strong second harm
       });
       const pitch = yin.estimate(signal);
       assert.ok(pitch && Math.abs(pitch.midi - midi) < .24, `${sampleRate} Hz, MIDI ${midi}: ${pitch?.midi}`);
+    }
+  }
+});
+
+test('weak and missing fundamentals keep their register without confusing a pure octave', () => {
+  for (const sampleRate of [11025, 12000, 16000]) {
+    const yin = new Yin(sampleRate);
+    for (const midi of [45, 59, 64, 76]) {
+      const hz = midiToHz(midi);
+      for (const [partials, expected] of [[[.12, 1, .08], midi], [[.06, 1, .13], midi], [[0, 0, 1, .35], midi], [[0, 1], midi + 12]]) {
+        const signal = Float32Array.from({ length: FRAME_SIZE }, (_, index) =>
+          .001 * partials.reduce((sum, amplitude, partial) => sum + amplitude * wave(hz * (partial + 1), index / sampleRate), 0));
+        const pitch = yin.estimate(signal);
+        assert.ok(pitch && Math.abs(pitch.midi - expected) < .24, `${sampleRate} Hz, MIDI ${expected}: ${pitch?.midi}`);
+      }
     }
   }
 });
@@ -366,6 +381,38 @@ function keyboard(midi, start, volume, partials) {
   };
 }
 
+function renderCue(midi, start, timbre, latency) {
+  const sound = SOUND[timbre];
+  const end = start + sound.partials[0][2];
+  const attack = Math.min(.008, sound.attack / 2.2);
+  const partials = sound.partials.map(([multiple, amplitude, duration]) => {
+    const body = duration - CUE_RELEASE;
+    const accentEnd = .19 * body;
+    const decayEnd = .32 * body;
+    const decayLevel = .46 ** ((accentEnd - sound.attack) / (decayEnd - sound.attack));
+    return { frequency: midiToHz(midi) * multiple, duration, points: [
+      [0, 0], [attack, amplitude * 1.52], [accentEnd, amplitude * decayLevel], [decayEnd, amplitude * .46],
+      [body, amplitude * .23], [duration - .016, .0001], [duration, 0],
+    ] };
+  });
+  const tone = (time) => {
+    const age = time - start;
+    if (age <= 0 || time >= end) return 0;
+    let sample = 0;
+    for (const { frequency, duration, points } of partials) {
+      if (age >= duration) continue;
+      const step = points.findIndex(([when]) => when >= age);
+      const [left, before] = points[step - 1];
+      const [right, after] = points[step];
+      const progress = (age - left) / (right - left);
+      const amplitude = before && after ? before * (after / before) ** progress : before + (after - before) * progress;
+      sample += amplitude * wave(frequency, age);
+    }
+    return sample;
+  };
+  return { start, end, latency, frequencies: partials.map(({ frequency }) => frequency), tone };
+}
+
 const darkPartials = [[1, .91, 2.65], [2, .15, 1.33], [3, .018, 2], [4, .021, 2]];
 const brightPartials = [[1, .56, 2.4], [2, .095, 3], [3, .27, 2.8], [4, .17, 3.8], [5, .061, 4.1], [6, .039, 4.65]];
 
@@ -379,10 +426,10 @@ test('a quiet return to a ringing pitch can be detected with very weak upper par
   assert.ok(Math.abs(events[1].midi - 60) < .24 && events[1].time < .98);
 });
 
-test('an early response keeps its fundamental when the cue masks it more than its upper partials', () => {
+test('soft responses keep their register over a cue tail and a ringing previous note', () => {
   const midi = 64;
   const hz = midiToHz(midi);
-  const partials = [[1, .53, .85], [2, .17, .55], [3, .075, .41], [4, .024, .30]];
+  const partials = [[1, .53, .48], [2, .17, .35], [3, .075, .28], [4, .024, .23]];
   const frequencies = partials.map(([multiple]) => hz * multiple);
   let cueStart = Infinity;
   const voice = (time) => {
@@ -396,26 +443,32 @@ test('an early response keeps its fundamental when the cue masks it more than it
     .12 * voice(time - .164) + .05 * voice(time - .233));
   const listen = (input) => {
     cueStart = Infinity;
-    return collect((time) => background(time) + input(time), {
-      startsAt: .1, end: 1.08,
+    let responseAt = Infinity;
+    let awaitingResponse = false;
+    return collect((time, readyAt) => {
+      if (awaitingResponse) responseAt = readyAt;
+      return background(time) + input(time - responseAt);
+    }, {
+      startsAt: .1, end: 1.38,
       nextCue: (time, count) => {
         const start = time + .012;
-        if (count !== 1) return { start };
+        awaitingResponse = count === 1;
+        if (!awaitingResponse) return { start };
         cueStart = start;
-        return { start, end: start + .85, sustainUntil: start + .7, latency: .025, frequencies };
+        return { start, end: start + .48, latency: .025, frequencies };
       },
     });
   };
   assert.equal(listen(() => 0).length, 1);
   const random = randomSource();
   const click = Float32Array.from({ length: Math.round(rate * .044) }, () => (random() - .5) * .035);
-  assert.equal(listen((time) => click[Math.floor((time - .724) * rate)] || 0).length, 1);
-  const response = keyboard(midi, .724, .014, brightPartials);
+  assert.equal(listen((time) => click[Math.floor((time - .015) * rate)] || 0).length, 1);
+  const response = keyboard(midi, .015, .014, brightPartials);
   const events = listen(response);
   assert.equal(events.length, 2, JSON.stringify(events));
-  assert.ok(Math.abs(events[1].midi - midi) < .25 && events[1].time < .93, JSON.stringify(events));
+  assert.ok(Math.abs(events[1].midi - midi) < .25 && events[1].time < 1.17, JSON.stringify(events));
   for (const wrongMidi of [midi - 12, midi + 12]) {
-    const octaveEvents = listen(keyboard(wrongMidi, .724, .027, brightPartials));
+    const octaveEvents = listen(keyboard(wrongMidi, .015, .027, brightPartials));
     assert.equal(octaveEvents.length, 2, JSON.stringify(octaveEvents));
     assert.ok(Math.abs(octaveEvents[1].midi - wrongMidi) < .3, JSON.stringify(octaveEvents));
   }
@@ -428,25 +481,55 @@ test('a later pitched attack can replace an unpitched onset', () => {
   assert.ok(events.length && Math.abs(events[0].midi - 76) < .2);
 });
 
-test('a long cue and its reflections stay unscored while early notes can be heard', () => {
+test('a prominent third partial cannot take over a new note after loud playback', () => {
+  const cue = renderCue(64, .64, 'bell', .048);
+  const previous = keyboard(60, .22, .095, [[1, .7, 1.1], [2, .31, 1.25], [3, .22, 1.6], [4, .20, 1.7], [5, .061, 2.1]]);
+  const response = keyboard(64, 0, .02, [[1, .35, 2.8], [2, .15, 3], [3, .67, 2.6], [4, .31, 3.8], [5, .061, 4.1], [6, .039, 4.65]]);
+  let cueScheduled = false;
+  let responseStart = Infinity;
+  const events = collect((time, readyAt) => {
+    if (cueScheduled) responseStart = readyAt + .15;
+    const room = cue.tone(time - .22) + .45 * cue.tone(time - .311) - .2115 * cue.tone(time - .393) + .117 * cue.tone(time - .483);
+    return previous(time) + .07 * Math.tanh(.61 * room / .07) + response(time - responseStart);
+  }, {
+    startsAt: .1, end: 1.87,
+    nextCue: (time, count) => {
+      cueScheduled = count === 1;
+      return cueScheduled ? cue : { start: time + .012 };
+    },
+  });
+  assert.equal(events.length, 2, JSON.stringify(events));
+  assert.ok(Math.abs(events[1].midi - 64) < .24 && events[1].time >= responseStart, JSON.stringify(events));
+});
+
+test('clipped speaker playback and delayed reflections never supply an answer', () => {
   const hz = midiToHz(60);
-  const cue = { start: .16, end: 1.04, sustainUntil: .88, latency: .025, frequencies: [hz, hz * 2, hz * 3] };
+  const cue = { start: .16, end: .64, latency: .025, frequencies: [hz, hz * 2, hz * 3] };
   const tone = (time) => {
     const age = time - cue.start;
     if (age <= 0 || time >= cue.end) return 0;
     const envelope = Math.min(1, age / .018, (cue.end - time) / .16) * Math.exp(-age * 1.4);
     return .20 * envelope * (wave(hz, age) + .31 * wave(hz * 2, age) + .12 * wave(hz * 3, age));
   };
-  const echo = (time) => .81 * tone(time - .026) + .20 * tone(time - .085) +
-    .11 * tone(time - .174) + .05 * tone(time - .263);
-  assert.equal(collect(echo, { cue }).length, 0);
-  const random = randomSource(162);
-  const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .038);
-  const withClick = (time) => echo(time) + (time > .88 && time < 1 ? noise[Math.floor(time * rate)] : 0);
-  assert.equal(collect(withClick, { cue }).length, 0);
-  for (const [midi, start, volume] of [[60, .4, .063], [60, .58, .063], [48, .46, .035], [62, .55, .065], [60, .81, .066]]) {
-    const events = collect((time) => echo(time) + piano(midi, start, volume, time), { cue });
-    assert.ok(events.length && Math.abs(events[0].midi - midi) < .42, `MIDI ${midi} produced ${JSON.stringify(events[0])}`);
-    assert.ok(events[0].time < cue.end && events[0].time - start < .22, `MIDI ${midi} was recognised too late`);
+  for (const delay of [.026, .18]) {
+    const echo = (time) => .05 * Math.tanh((.81 * tone(time - delay) + .20 * tone(time - delay - .059) +
+      .11 * tone(time - delay - .148) + .05 * tone(time - delay - .237)) / .05);
+    assert.equal(collect(echo, { cue, end: 1.6 }).length, 0);
+    const random = randomSource(162);
+    const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .038);
+    const withClick = (time, readyAt) => {
+      const age = time - readyAt;
+      return echo(time) + (age >= 0 && age < .05 ? noise[Math.floor(age * rate)] : 0);
+    };
+    assert.equal(collect(withClick, { cue, end: 1.6 }).length, 0);
+    for (const midi of [60, 48, 62, 72]) {
+      let start;
+      const events = collect((time, readyAt) => {
+        start = readyAt + .015;
+        return echo(time) + piano(midi, start, .045, time);
+      }, { cue, end: 1.6 });
+      assert.ok(events.length && Math.abs(events[0].midi - midi) < .42, `MIDI ${midi} produced ${JSON.stringify(events[0])}`);
+      assert.ok(events[0].time >= start && events[0].time - start < .22, `MIDI ${midi} was recognised outside the response window`);
+    }
   }
 });
