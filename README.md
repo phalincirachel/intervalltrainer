@@ -8,7 +8,9 @@ Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. D
 
 Jedes Training beginnt mit C4, dem mittleren C. Die Tonfolge läuft in Fünferrunden weiter und erschließt den Tonraum zwischen A2 und E5 schrittweise. In 16 aufeinander aufbauenden Stufen kommt immer nur eine kleine neue Idee hinzu, während das Bisherige weiter geübt wird. Die ersten sechs Stufen bleiben ausschließlich bei Sekunden und Terzen – beginnend im engen Fünftonraum (C4–G4) über die Oktave und Dreiklangsterzen bis zu allen Terzen im vollen Tonraum. Erst ab Stufe 7 kommen reine Quarten hinzu, danach Quinten, Tritonus und schrittweise größere Intervalle bis zur Dezime. Nach einem falschen Ton wiederholt die App die Aufgabe. Der Kreis hält die erste nötige Wiederholung fest. Die Runde zählt den Ton als abgeschlossen, sobald er richtig nachgespielt wurde.
 
-Warte auf **Nachspielen**. Die Wertung beginnt nach dem vorgespielten Ton und einer kurzen Pause, die sich bei verzögerter Lautsprecherausgabe verlängern kann. Bei jeder Aufgabe zählt die vorgespielte Tonhöhe in ihrer genauen Oktavlage. Die Intonationstoleranz beträgt ±42 Cent. Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
+Du kannst den Zielton nachspielen, sobald du ihn hörst, auch während die Vorgabe noch klingt. Je nach Klangfarbe dauert die Vorgabe ungefähr eine Sekunde. Sobald die App einen Treffer erkennt, spielt sie den nächsten Zielton und blendet die vorige Vorgabe aus. Mit **Wiederholen** hörst du den aktuellen Zielton erneut.
+
+Bei jeder Aufgabe zählt die vorgespielte Tonhöhe in ihrer genauen Oktavlage. Die Intonationstoleranz beträgt ±42 Cent. Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
 
 Das Lernprofil bewertet jede Intervallqualität getrennt nach Richtung (aufwärts und abwärts) sowie nach Tonstufen und melodischem Kontext. Eine Stufe gilt erst als sicher, wenn die neuen Inhalte ausreichend oft gespielt wurden, die untere Konfidenzgrenze der jüngsten Ersttreffer mindestens 85 % erreicht und jede neue Intervallrichtung zuverlässig sitzt – Wiederholungen per Taste zählen nur halb. Nach einem Fehler schaltet der Trainer zunächst auf eine vertraute, einfachere Aufgabe zurück und greift das verfehlte Intervall kurz danach erneut auf. Bei anhaltenden Schwierigkeiten sinkt der Anteil neuer Aufgaben, und bei Bedarf geht es zur Festigung eine Stufe zurück. Das Menü **Profil** ermöglicht den Export und Import als JSON. Audio wird vor Ort ausgewertet. Das gespeicherte Profil enthält Ergebnisse und Einstellungen.
 
@@ -22,10 +24,21 @@ Im Projektordner einen lokalen Webserver starten und `http://localhost:8000` im 
 python -m http.server 8000
 ```
 
-Die Tests für Intervallbewertung, adaptive Aufgabenauswahl und Tonsignale laufen mit Node.js ohne zusätzliche Pakete.
+Die Tests für Intervallbewertung und adaptive Aufgabenauswahl sowie die Simulation verschiedener Geräte und Räume laufen mit Node.js ohne zusätzliche Pakete.
 
 ```sh
 node tests/check.mjs
+node tests/audio-matrix.mjs
 ```
 
-Die Tonerkennung schätzt den Grundton mit [YIN](https://www.ee.columbia.edu/~dpwe/e6820/papers/deChevK02-yin.pdf). Bei einem schwachen Grundton helfen benachbarte Obertöne, die richtige Oktavlage zu bestimmen. Während der Wiedergabe misst die App, wann und wie stark der Referenzton am Mikrofon ankommt. Nach der Wiedergabe berücksichtigt sie den gemessenen Nachhall und nachklingende Instrumententöne, um neue Anschläge zu erkennen. Sobald ein Treffer feststeht, spielt sie den nächsten Zielton. Der Aufnahmeweg verwendet nach Möglichkeit [AudioWorklet](https://www.w3.org/TR/webaudio/). Browser ohne diesen Weg verwenden einen AnalyserNode. Mikrofonzugriff erfordert einen [sicheren Browserkontext](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
+In der Audio-Matrix bestehen 166 von 168 Pitch-Tracker-Fällen. Bei zwei simulierten Räumen mit stark verzerrtem Lautsprecherecho wird der Halbton über C4 korrekt erkannt, aber erst nach 275 ms statt innerhalb der Testgrenze von 260 ms. Die weiteren 32 Trainings- und 12 frühen Stimmfälle bestehen.
+
+Der Browsertest verwendet Chrome, Chromium oder Edge und Node.js ab Version 22. Er speist synthetische Töne und Lautsprecherecho in den Aufnahmeweg ein und prüft sowohl AudioWorklet als auch AnalyserNode. Falls der Browser an einem anderen Ort installiert ist, setze die Umgebungsvariable `CHROME_PATH` auf den Pfad zur ausführbaren Datei.
+
+```sh
+node tests/browser.mjs
+```
+
+## Mikrofon
+
+Erlaube den Mikrofonzugriff, wenn dich der Browser nach dem Start darum bittet. Öffne die Seite über HTTPS oder lokal über `localhost`. Der Trainer wertet das Mikrofonsignal im Browser aus und verwendet dafür nach Möglichkeit AudioWorklet. Wenn dieser Aufnahmeweg ausfällt, versucht die App es mit AnalyserNode.
