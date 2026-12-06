@@ -639,7 +639,7 @@
         const key = interval.keys.directions;
         this.corrections = this.corrections.filter((pending) => pending !== key);
         const quality = interval.keys.intervals;
-        if (!this.introduced.has(quality) && !skillResults(this.profile, `${quality}:up`).length &&
+        if (interval.steps > 1 && !this.introduced.has(quality) && !skillResults(this.profile, `${quality}:up`).length &&
             !skillResults(this.profile, `${quality}:down`).length) {
           this.introduced.add(quality);
           this.events.push({ type: 'intro', title: intervalName(interval) });

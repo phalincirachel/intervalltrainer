@@ -533,3 +533,15 @@ test('clipped speaker playback and delayed reflections never supply an answer', 
     }
   }
 });
+
+test('seconds do not announce a new interval; thirds still do', () => {
+  const game = new Training(createProfile(), randomSource());
+  game.takeEvents();
+  for (const [from, to] of [[59, 60], [60, 62]]) {
+    const interval = makeInterval(note(from), note(to));
+    game.addTask(note(to), interval);
+    assert.equal(game.takeEvents().some(event => event.type === 'intro'), false);
+  }
+  game.addTask(note(64), makeInterval(note(60), note(64)));
+  assert.equal(game.takeEvents().filter(event => event.type === 'intro').map(event => event.title).join(','), 'Große Terz');
+});
