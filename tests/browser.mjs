@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { readDiagnosticWav } from './analyze-recording.mjs';
+import { replayFlight } from './flight-recordings.mjs';
 
 const browserPaths = {
   win32: [
@@ -24,7 +26,11 @@ const browserPaths = {
 const executable = process.env.CHROME_PATH || browserPaths[process.platform]?.find(existsSync);
 assert.ok(executable, 'Set CHROME_PATH to a local Chrome, Chromium, or Edge executable.');
 assert.equal(typeof WebSocket, 'function', 'Use Node.js 22 or later.');
-const html = await readFile(process.argv[2] || new URL('../index.html', import.meta.url));
+const args = process.argv.slice(2);
+const fullFlight = args.includes('--flight-full');
+const flightOnly = fullFlight || args.includes('--flight-only');
+const htmlPath = args.find(arg => arg !== '--flight-only' && arg !== '--flight-full') ?? new URL('../index.html', import.meta.url);
+const html = await readFile(htmlPath);
 
 const firstTarget = 60;
 const nextTarget = 62;
@@ -38,12 +44,12 @@ function withTimeout(promise, message, milliseconds = 5000) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function eventually(check, message, milliseconds = 5000) {
+async function eventually(check, message, milliseconds = 5000, interval = 25) {
   const end = Date.now() + milliseconds;
   while (Date.now() < end) {
     const value = await check();
     if (value) return value;
-    await delay(25);
+    await delay(interval);
   }
   throw new Error(message);
 }
@@ -84,9 +90,18 @@ function connectToPage(socket) {
   return { send, evaluate };
 }
 
-// Only the device stream is synthetic. The application still opens and runs its real capture graph.
-function installMicrophone({ capturePath, echoDelay = null, pulses = [], denyPermission = false }) {
+// Inject a synthetic device stream into the application's real capture graph.
+function installMicrophone({
+  capturePath, echoDelay = null, pulses = [], denyPermission = false, pendingPermission = false, missingReference = false,
+}) {
   const state = window.smoke = { cues: [], transitions: [], attacks: [] };
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: { request: async () => {
+      state.screenAwake = true;
+      return { release: async () => { state.screenAwake = false; } };
+    } },
+  });
   const card = document.querySelector('#card');
   new MutationObserver(records => {
     for (const record of records) state.transitions.push(record.oldValue);
@@ -100,9 +115,16 @@ function installMicrophone({ capturePath, echoDelay = null, pulses = [], denyPer
   };
   if (capturePath === 'AnalyserNode') {
     Object.defineProperty(window, 'AudioWorkletNode', { value: undefined, configurable: true });
+  } else if (missingReference) {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (destination, output, input) {
+      if (destination instanceof AudioWorkletNode && input === 1) return destination;
+      return connect.apply(this, arguments);
+    };
   }
   navigator.mediaDevices.getUserMedia = async () => {
     if (denyPermission) throw new DOMException('Denied by browser test', 'NotAllowedError');
+    if (pendingPermission) return new Promise(() => {});
     state.context = audio.context;
     state.microphone = state.context.createMediaStreamDestination();
     return state.microphone.stream;
@@ -127,17 +149,28 @@ function installMicrophone({ capturePath, echoDelay = null, pulses = [], denyPer
     state.attacks.push({ index, midi, start, duration });
   }
 
-  const originalCue = PracticeAudio.prototype.cue;
-  PracticeAudio.prototype.cue = function (midi, timbre) {
+  function attachEcho(session) {
     if (echoDelay !== null && !state.reflection) {
-      const reflection = this.context.createDelay();
-      const echoGain = this.context.createGain();
+      const reflection = session.context.createDelay();
+      const echoGain = session.context.createGain();
       reflection.delayTime.value = echoDelay;
       echoGain.gain.value = .8;
-      this.output.connect(reflection).connect(echoGain).connect(state.microphone);
+      session.output.connect(reflection).connect(echoGain).connect(state.microphone);
       state.reflection = reflection;
+      state.echoGain = echoGain;
     }
-    const metadata = originalCue.call(this, midi, timbre);
+  }
+  const originalCalibration = PracticeAudio.prototype.calibrate;
+  if (originalCalibration) {
+    PracticeAudio.prototype.calibrate = function () {
+      attachEcho(this);
+      return originalCalibration.call(this);
+    };
+  }
+  const originalCue = PracticeAudio.prototype.cue;
+  PracticeAudio.prototype.cue = function (midi, timbre, reason, strictEcho) {
+    attachEcho(this);
+    const metadata = originalCue.call(this, midi, timbre, reason, strictEcho);
     const index = state.cues.length;
     state.cues.push({ midi, start: metadata.start, end: metadata.end });
     for (const pulse of pulses) {
@@ -145,6 +178,10 @@ function installMicrophone({ capturePath, echoDelay = null, pulses = [], denyPer
       playPulse(index, pulse.midi, metadata.start + pulse.offset, pulse.duration, pulse.volume ?? .09);
     }
     return metadata;
+  };
+  state.play = (midi) => {
+    const index = state.cues.length - 1;
+    playPulse(index, midi ?? state.cues[index].midi, state.context.currentTime + .06, .26, .12);
   };
 }
 
@@ -175,7 +212,9 @@ const server = createServer((request, response) => {
   }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
 });
-const profile = await mkdtemp(join(tmpdir(), 'interval-chrome-'));
+const tempDirectory = await realpath(tmpdir());
+const profile = await mkdtemp(join(tempDirectory, 'interval-chrome-'));
+assert.equal(dirname(await realpath(profile)), tempDirectory);
 let browser, browserExited, socket, send;
 try {
   server.listen(0, '127.0.0.1');
@@ -223,19 +262,22 @@ try {
     }
   }
 
-  async function boot(options = {}) {
+  async function boot({ diagnostic = false, strictEcho = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
-    const url = origin + '/?case=' + ++pageRun;
+    const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
     await eventually(() => page.evaluate('location.href === ' + JSON.stringify(url) +
       ' && typeof PracticeAudio === "function" && document.readyState === "complete"'), 'Application did not load');
+    const visible = await page.evaluate('document.querySelector("#flight-panel")?.hidden === false');
+    assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
-    await click('#session');
+    if (strictEcho) await click('#strict-echo');
+    await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
       const state = await snapshot();
-      return (state.cues.length > 0 || state.phase === 'error') && state;
+      return (state.cues.length > 0 || state.phase === 'error' || options.pendingPermission && state.phase === 'opening') && state;
     }, 'The microphone did not start or show an error');
-    if (!options.denyPermission) {
+    if (!options.denyPermission && !options.pendingPermission) {
       assert.notEqual(status.phase, 'error', JSON.stringify(status));
       assert.equal(status.capturePath, capturePath, JSON.stringify(status));
       assert.equal(status.cues[0]?.midi, firstTarget, JSON.stringify(status));
@@ -314,7 +356,20 @@ try {
     ['held C4 attacked during the first cue scores exactly once', () => assertEarlyResponse(null)],
     ['held C4 mixed with 24 ms loudspeaker echo scores exactly once', () => assertEarlyResponse(.024)],
   ];
-  for (capturePath of ['AudioWorklet', 'AnalyserNode']) {
+  if (html.includes('id="strict-echo"')) {
+    cases.push(['strict mode waits for playback and room tail', async () => {
+      const { cues: [cue] } = await boot({
+        strictEcho: true, echoDelay: .024,
+        pulses: [
+          { cue: 0, midi: firstTarget, offset: .18, duration: .34 },
+          { cue: 0, midi: firstTarget, offset: 1.78, duration: .36 },
+        ],
+      });
+      assertClean(await untilTime(cue.end + .48), 0, [firstTarget]);
+      assertClean(await untilTime(cue.end + 1.24), 20, [firstTarget, nextTarget]);
+    }]);
+  }
+  for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
     for (const [name, run] of cases) {
       try {
         const detail = await run();
@@ -327,16 +382,129 @@ try {
     }
   }
 
-  try {
-    const denied = await boot({ denyPermission: true });
-    assert.equal(denied.phase, 'error', JSON.stringify(denied));
-    assert.equal(denied.status, 'Mikrofonzugriff erlauben', JSON.stringify(denied));
-    assert.equal(denied.points, 0, JSON.stringify(denied));
-    assert.equal(denied.cues.length, 0, JSON.stringify(denied));
-    console.log('PASS | denied microphone permission leaves the trainer stopped');
-  } catch (error) {
-    console.error('FAIL | denied microphone permission\n' + error.stack);
-    process.exitCode = 1;
+  if (!flightOnly) {
+    try {
+      const denied = await boot({ denyPermission: true });
+      assert.equal(denied.phase, 'error', JSON.stringify(denied));
+      assert.equal(denied.status, 'Mikrofonzugriff erlauben', JSON.stringify(denied));
+      assert.equal(denied.points, 0, JSON.stringify(denied));
+      assert.equal(denied.cues.length, 0, JSON.stringify(denied));
+      console.log('PASS | denied microphone permission leaves the trainer stopped');
+    } catch (error) {
+      console.error('FAIL | denied microphone permission\n' + error.stack);
+      process.exitCode = 1;
+    }
+  }
+
+  if (flightOnly || html.includes('id="flight-panel"')) {
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
+    async function readDownload(trigger, timeout = 10000) {
+      const previous = new Set(await readdir(profile));
+      await trigger();
+      const file = await eventually(async () => (await readdir(profile)).find(name =>
+        !previous.has(name) && /^flight-.*\.wav$/.test(name)), 'Flight recorder did not download its WAV file', timeout, 250);
+      return readDiagnosticWav(join(profile, file));
+    }
+
+    for (capturePath of ['AudioWorklet', 'AnalyserNode']) {
+      try {
+        const { cues: [initialCue] } = await boot({ diagnostic: true, echoDelay: .024 });
+        const runFullDuration = fullFlight && capturePath === 'AudioWorklet';
+        const quietDuration = runFullDuration ? 60 : 8;
+        const quietDeadline = await page.evaluate('flight.recording.deadline');
+        assert.ok(Math.abs(quietDeadline - initialCue.start - 60) < 1e-6);
+        assert.equal(await page.evaluate('smoke.screenAwake'), true);
+        if (!runFullDuration) await page.evaluate('flight.recording.deadline -= 52');
+        await untilTime(initialCue.start + .42);
+        await page.evaluate('(() => { const slider = document.querySelector("#volume"); slider.value = 42; slider.dispatchEvent(new Event("input")); })()');
+        await eventually(() => page.evaluate('!document.querySelector("#flight-play").disabled'),
+          'Flight recorder did not complete the quiet phase', (quietDuration + 5) * 1000, 100);
+        const beforePlaying = await snapshot();
+        assert.ok(beforePlaying.time >= initialCue.start + quietDuration);
+        await page.evaluate('smoke.echoGain.gain.value = 0');
+        await click('#flight-play');
+        const recording = await readDownload(async () => {
+          for (let i = 0; i < 7; i++) {
+            const state = await snapshot();
+            await untilTime(state.cues.at(-1).end + .2);
+            await page.evaluate('smoke.play()');
+            await eventually(async () => (await snapshot()).points > state.points,
+              'Flight recorder response did not score', 2500);
+          }
+          const duration = await page.evaluate(
+            'flight.recording.deadline - flight.recording.events.find(event => event.stage === "playing").time');
+          assert.ok(Math.abs(duration - 120) < 1e-6, 'The recording must continue past the fifth correct answer');
+          if (!runFullDuration) await page.evaluate('flight.recording.deadline = audio.context.currentTime + .3');
+        }, runFullDuration ? 125000 : 10000);
+        const { frames, events, reason, correct } = recording.meta;
+        const replay = replayFlight(recording);
+        assert.equal(await page.evaluate('smoke.screenAwake'), false);
+        assert.equal(reason, 'completed');
+        assert.equal(correct, 7);
+        assert.ok(frames.every(frame => frame.path === capturePath));
+        assert.ok(frames.some(frame => frame.section === 'quiet' && frame.observation !== undefined));
+        assert.equal(events.filter(event => event.type === 'cue' && event.reason === 'diagnostic-repeat').length,
+          runFullDuration ? 9 : 1);
+        assert.ok(events.some(event => event.type === 'cue' && event.reason === 'repeat'));
+        assert.ok(events.some(event => event.type === 'volume' && event.percent === 42));
+        const quietAnswers = replay.filter(note => frames[note.frame].section === 'quiet');
+        assert.equal(quietAnswers.length, 0, JSON.stringify(quietAnswers.slice(0, 3).map(note => {
+          const frame = frames[note.frame];
+          return {
+            ...note, room: frame.room, calibrationError: frame.calibrationError, delay: frame.bulkDelay,
+            coherence: frame.echoCoherence, linear: frame.linearEcho, echoLevel: frame.echoLevel, ref: frame.refRms,
+          };
+        })));
+        assert.equal(replay.filter(note => frames[note.frame].section === 'playing' && note.answer === 'correct').length, 7);
+        if (runFullDuration) {
+          const { time: playingAt } = events.find(event => event.stage === 'playing');
+          assert.ok(frames.at(-1).time >= playingAt + 119.95);
+        }
+        if (capturePath === 'AudioWorklet') {
+          assert.ok(frames.some(frame => frame.capture.refInputFrames > 0 && frame.refRms > .03));
+        } else {
+          assert.ok(frames.every(frame => frame.capture === null && frame.refRms === null));
+          assert.ok(recording.ref.every(sample => sample === 0));
+        }
+        console.log('PASS ' + capturePath + ' | flight recorder auto-download and replay (' + frames.length + ' frames)');
+        await assertCaptureStopped();
+      } catch (error) {
+        console.error('FAIL ' + capturePath + ' | flight recorder\n' + error.stack);
+        process.exitCode = 1;
+      }
+    }
+
+    try {
+      capturePath = 'AudioWorklet';
+      await boot({ diagnostic: true, pendingPermission: true });
+      await eventually(() => page.evaluate('document.querySelector("#flight-status").textContent.includes("Audiostart wartet")'),
+        'Flight recorder did not show a hint about the pending permission', 10000, 100);
+      await click('#session');
+      assert.equal((await snapshot()).phase, 'idle');
+      assert.equal(await page.evaluate('document.querySelector("#flight-quiet").disabled'), false);
+      console.log('PASS | flight recorder explains a pending microphone prompt and can restart');
+    } catch (error) {
+      console.error('FAIL | flight recorder with a pending microphone prompt\n' + error.stack);
+      process.exitCode = 1;
+    }
+
+    try {
+      capturePath = 'AudioWorklet';
+      const { cues: [cue] } = await boot({ diagnostic: true, echoDelay: .06, missingReference: true });
+      await untilTime(cue.end + .4);
+      const recording = await readDownload(() => click('#flight-save'));
+      assert.equal(recording.meta.reason, 'manual');
+      assert.ok(recording.meta.frames.every(frame => frame.capture.refInputFrames === 0 && frame.refRms === 0));
+      assert.ok(recording.mic.some(sample => Math.abs(sample) > .03));
+      const triggers = replayFlight(recording);
+      assert.equal(triggers.length, 0, 'A missing reference must not let echo advance training: ' +
+        JSON.stringify(triggers.map(note => ({ ...note, ...recording.meta.frames[note.frame] }))));
+      console.log('PASS AudioWorklet | no self-trigger with missing reference and manual export');
+      await assertCaptureStopped();
+    } catch (error) {
+      console.error('FAIL AudioWorklet | flight recorder with missing reference\n' + error.stack);
+      process.exitCode = 1;
+    }
   }
 } finally {
   try {

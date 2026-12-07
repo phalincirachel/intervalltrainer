@@ -31,12 +31,29 @@ node tests/check.mjs
 node tests/audio-matrix.mjs
 ```
 
-In der Audio-Matrix bestehen 166 von 168 Pitch-Tracker-Fällen. Bei zwei simulierten Räumen mit stark verzerrtem Lautsprecherecho wird der Halbton über C4 korrekt erkannt, aber erst nach 275 ms statt innerhalb der Testgrenze von 260 ms. Die weiteren 32 Trainings- und 12 frühen Stimmfälle bestehen.
+Die Baseline für die Echo-Diagnose besteht 74 von 168 Pitch-Tracker-Fällen, 8 von 32 Trainingsfällen und keinen der 12 frühen Stimmfälle. In `check.mjs` schlägt der Test zum Übergang H4 → C5 mit Nachhall fehl.
 
 Der Browsertest verwendet Chrome, Chromium oder Edge und Node.js ab Version 22. Er speist synthetische Töne und Lautsprecherecho in den Aufnahmeweg ein und prüft sowohl AudioWorklet als auch AnalyserNode. Falls der Browser an einem anderen Ort installiert ist, setze die Umgebungsvariable `CHROME_PATH` auf den Pfad zur ausführbaren Datei.
 
 ```sh
 node tests/browser.mjs
+```
+
+## Live-Diagnose
+
+Öffne die Trainingsseite mit `?debug=1`. **1 Minute nichts spielen** startet das Training und die Aufnahme. Der Trainer wiederholt die Vorgabe etwa alle sechs Sekunden. Bleib auch dann still, wenn er selbst zur nächsten Aufgabe wechselt.
+
+Sobald **2 Minuten normal spielen** aktiv ist, tippe darauf und trainiere wie gewohnt über mehrere Runden. Nach Ablauf der Zeit lädt der Browser die WAV-Datei herunter. Mit **Diagnose-Log speichern** kannst du sie auch früher herunterladen oder den Download wiederholen.
+
+Die Aufnahme bleibt bis zum Download im Browser. Der linke Kanal enthält das Mikrofonsignal für die Tonhöhenerkennung, der rechte das zugehörige Referenzsignal aus dem AudioWorklet. Bei AnalyserNode enthält der rechte Kanal Stille. Im Replay wird dann dieselbe synthetische Referenz wie im Training berechnet.
+
+Für die Vorschau auf einem anderen Gerät im selben WLAN kann Windows die Trainingsseite lokal über HTTPS bereitstellen. Starte im Projektordner `.\tests\serve-flight.ps1 -Address <IPv4-Adresse-des-PCs>`. Das Skript zeigt den Link zum WLAN-Check und zur HTTPS-Vorschau an. Letztere verwendet ein selbstsigniertes Zertifikat für die angegebene lokale Adresse. Mit `-Port 443 -CheckPort 80` laufen beide Seiten auf den Standard-Webports.
+
+Lege die `flight-*.wav`-Dateien in den Projektordner oder übergib ihre Pfade an das Replay. `--trace` zeigt zu jeder Wertung in der Ruhephase das Protokoll samt den bis zu 20 vorausgegangenen Frames. Der Browsertest mit `--flight-full` wartet beim AudioWorklet auf die vollständige Aufnahmedauer.
+
+```sh
+node tests/flight-recordings.mjs --trace
+node tests/browser.mjs --flight-only
 ```
 
 ## Mikrofon

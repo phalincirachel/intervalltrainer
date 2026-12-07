@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Script, createContext, runInContext } from 'node:vm';
 import { test } from 'node:test';
+import { primeRoom, rooms } from './audio-matrix.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const context = createContext();
@@ -12,10 +13,10 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference,
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter,
 } = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference })`, context);
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -271,8 +272,13 @@ function piano(midi, start, volume, time) {
   );
 }
 
-function collect(signal, { startsAt = .3, cue = { start: startsAt }, end = 1.5, previous = null, nextCue = false } = {}) {
+function collect(signal, {
+  startsAt = .3, cue = { start: startsAt }, end = 1.5, previous = null, nextCue = false, room = null,
+} = {}) {
   const tracker = new PitchTracker(rate);
+  if (room) primeRoom({ renderCalibration, CAPTURE_SIZE, ANALYSIS_INTERVAL }, tracker, rate, room, {
+    externalReference: false, unfiltered: true,
+  });
   if (previous !== null) tracker.commit(previous);
   tracker.cue(cue);
   const events = [];
@@ -415,7 +421,7 @@ function renderCue(midi, start, timbre, latency) {
     const fraction = position - index;
     return buffer[index] * (1 - fraction) + (buffer[index + 1] ?? 0) * fraction;
   };
-  return { base, start, end, latency, frequencies, tone };
+  return { base, start, end, latency, frequencies, tone, reference: buffer, referenceRate: rate };
 }
 
 const darkPartials = [[1, .91, 2.65], [2, .15, 1.33], [3, .018, 2], [4, .021, 2]];
@@ -443,6 +449,7 @@ test('soft responses keep their register over a cue tail and a ringing previous 
         .12 * tone(time - .164) + .05 * tone(time - .233)) + input(time - (cue.start + .18));
     }, {
       startsAt: .1, end: 1.38,
+      room: { taps: [[.029, .12 * .62], [.077, .12 * .21], [.164, .12 * .12], [.233, .12 * .05]] },
       nextCue: (time, count) => {
         const start = time + .012;
         if (count !== 1) return { start };
@@ -486,6 +493,7 @@ test('a prominent third partial cannot take over a new note after loud playback'
     return previous(time) + .07 * Math.tanh(.61 * room / .07) + response(time - responseStart);
   }, {
     startsAt: .1, end: 1.87,
+    room: { taps: [[.22, .61], [.311, .61 * .45], [.393, -.61 * .2115], [.483, .61 * .117]], saturation: .07 },
     nextCue: (time, count) => {
       const start = time + .012;
       if (count !== 1) return { start };
@@ -504,7 +512,8 @@ test('clipped speaker playback and delayed reflections never supply an answer', 
   for (const delay of [.026, .18]) {
     const echo = (time) => .05 * Math.tanh((.81 * tone(time - delay) + .20 * tone(time - delay - .059) +
       .11 * tone(time - delay - .148) + .05 * tone(time - delay - .237)) / .05);
-    const echoOnly = collect(echo, { cue, end: 1.6 });
+    const room = { taps: [[delay, .162], [delay + .059, .040], [delay + .148, .022], [delay + .237, .010]], saturation: .05 };
+    const echoOnly = collect(echo, { cue, end: 1.6, room });
     assert.equal(echoOnly.length, 0, `Delay ${delay}, echo only: ${JSON.stringify(echoOnly)}`);
     const random = randomSource(162);
     const noise = Float32Array.from({ length: rate * 2 }, () => (random() - .5) * .038);
@@ -513,11 +522,11 @@ test('clipped speaker playback and delayed reflections never supply an answer', 
       const age = time - clickStart;
       return echo(time) + (age >= 0 && age < .05 ? noise[Math.floor(age * rate)] : 0);
     };
-    const clickEvents = collect(withClick, { cue, end: 1.6 });
+    const clickEvents = collect(withClick, { cue, end: 1.6, room });
     assert.equal(clickEvents.length, 0, `Delay ${delay}, echo and click: ${JSON.stringify(clickEvents)}`);
     for (const midi of [60, 48, 62, 72]) {
       const start = cue.start + delay + .115;
-      const events = collect((time) => echo(time) + piano(midi, start, .045, time), { cue, end: 1.6 });
+      const events = collect((time) => echo(time) + piano(midi, start, .045, time), { cue, end: 1.6, room });
       assert.ok(events.length && Math.abs(events[0].midi - midi) < .42, `MIDI ${midi}, delay ${delay}: ${JSON.stringify(events)}`);
       assert.ok(events[0].time >= start && events[0].time - start < .22, `MIDI ${midi}, delay ${delay}: recognised outside the response window`);
     }
@@ -565,6 +574,7 @@ test('rapid minor-second cue transitions E4 -> F4 and H4 -> C5 never self-trigge
     }, {
       cue: cues[0],
       end: 2.5,
+      room: { taps: [[.015, .42], [.06, .22], [.14, -.12], [.28, .08], [.45, .04]] },
       nextCue: (time, count) => {
         if (count !== 1) return { start: time + .012 };
         cancelledAt[0] = time;
@@ -613,6 +623,7 @@ test('a ringing three-string beating piano G4 does not false-trigger during cue 
     }, {
       cue: cues[0],
       end: playE4 ? 2.5 : 3.8,
+      room: rooms.laptop,
       nextCue: (time, count) => {
         if (count !== 1) return { start: time + .012 };
         cancelledAt[0] = time;
@@ -649,6 +660,7 @@ test('a ringing piano A3 with ambient mains hum does not trigger false attempts'
   }, {
     cue: cues[0],
     end: 3.8,
+    room: rooms.laptop,
     nextCue: (time, count) => {
       if (count !== 1) return { start: time + .012 };
       cancelledAt[0] = time;
@@ -660,4 +672,23 @@ test('a ringing piano A3 with ambient mains hum does not trigger false attempts'
   });
   assert.equal(events.length, 1, `Ringing A3 + hum false-triggered: ${JSON.stringify(events)}`);
   assert.ok(Math.abs(events[0].midi - 57) < .35);
+});
+
+test('partitioned echo prediction matches causal convolution across incomplete blocks', () => {
+  const random = randomSource();
+  const reference = Float32Array.from({ length: 4200 }, () => random() - .5);
+  const impulse = new Float32Array(910);
+  impulse[27] = .57;
+  impulse[259] = -.16;
+  impulse[729] = .12;
+  const filter = new RoomFilter(impulse);
+  const prediction = new Float32Array(1024);
+  for (const end of [773, 991, 1024, 1178, 1319, 1640, 3011, 3590, 4000]) {
+    filter.predict(reference.subarray(Math.max(0, end - 2200), end), end, prediction);
+    for (let i = 0; i < prediction.length; i++) {
+      const source = end - prediction.length + i;
+      const expected = .57 * (reference[source - 27] ?? 0) - .16 * (reference[source - 259] ?? 0) + .12 * (reference[source - 729] ?? 0);
+      assert.ok(Math.abs(prediction[i] - expected) < 1e-6, 'sample ' + source);
+    }
+  }
 });

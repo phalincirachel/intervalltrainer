@@ -13,7 +13,10 @@ export function loadTrainer(path = process.argv[2] ?? process.env.TRAINER_HTML ?
   }
   return runInContext(`({
     PitchTracker, Training, createProfile, SCALE, SOUND, FRAME_SIZE, CAPTURE_SIZE,
-    midiToHz, renderReference, checkAnswer, ANALYSIS_INTERVAL
+    midiToHz, renderReference, checkAnswer, ANALYSIS_INTERVAL,
+    echoEngine: typeof ECHO_ENGINE === 'string' ? ECHO_ENGINE : null,
+    renderCalibration: typeof renderCalibration === 'function' ? renderCalibration : null,
+    responseDecision: typeof responseDecision === 'function' ? responseDecision : null,
   })`, context);
 }
 
@@ -99,7 +102,8 @@ export function syntheticPlayer(trainer, { midi, start, hold = .65, level = .063
 
 function legacyRegression(trainer, { target, response, timbre, rate, room, onset, layout }) {
   const tracker = new trainer.PitchTracker(rate);
-  const cue = makeCue(trainer, target, timbre, .11, rate, rate, room, false);
+  primeRoom(trainer, tracker, rate, room, { legacy: true, externalReference: false });
+  const cue = makeCue(trainer, target, timbre, .11, rate, rate, room, Boolean(trainer.renderCalibration));
   tracker.cue(cue.metadata);
   const player = response === null ? null : syntheticPlayer(trainer, { midi: response, start: onset, layout });
   const duration = Math.max(cue.end + .53, (player?.endsAt ?? 0) + .16);
@@ -154,12 +158,62 @@ function biquad(type, cutoff, deviceRate) {
   };
 }
 
+const directOutput = { taps: [[0, 1]] };
+
+export function primeRoom(trainer, tracker, deviceRate, room, {
+  legacy = false, externalReference = !legacy, unfiltered = false,
+} = {}) {
+  if (!tracker.beginCalibration) return;
+  const stride = legacy ? 1 : Math.max(1, Math.round(deviceRate / 12000));
+  const rate = deviceRate / stride;
+  const samples = trainer.renderCalibration(deviceRate);
+  const start = -.94;
+  const end = start + samples.length / deviceRate;
+  const cue = { start, end, samples, cancelledAt: Infinity };
+  tracker.beginCalibration({ start, end, samples, referenceRate: deviceRate, gain: 1 });
+  const before = Math.round(-1.0 * rate);
+  const after = Math.round(-.04 * rate);
+  const rawMic = new Float32Array(after - before);
+  const rawRef = new Float32Array(rawMic.length);
+  const high = biquad('highpass', 36, deviceRate);
+  const low = biquad('lowpass', Math.min(3900, deviceRate * .19), deviceRate);
+  const refHigh = biquad('highpass', 36, deviceRate);
+  const refLow = biquad('lowpass', Math.min(3900, deviceRate * .19), deviceRate);
+  let prior = 0;
+  for (let i = 0; i < rawMic.length; i++) {
+    let mic = 0, ref = 0;
+    for (let band = 0; band < stride; band++) {
+      const time = ((before + i) * stride + band) / deviceRate;
+      const signal = speakerSample([cue], time, deviceRate, room);
+      prior += .83 * (signal - prior);
+      mic += unfiltered ? signal : legacy ? prior : low(high(signal));
+      ref += refLow(refHigh(readSample(samples, (time - start) * deviceRate)));
+    }
+    rawMic[i] = mic / stride;
+    rawRef[i] = ref / stride;
+  }
+  const mic = new Float32Array(trainer.CAPTURE_SIZE);
+  const ref = new Float32Array(tracker.canceller.refRingSize);
+  const hop = Math.round(trainer.ANALYSIS_INTERVAL * rate);
+  for (let i = hop; i <= rawMic.length; i += hop) {
+    const input = rawMic.subarray(Math.max(0, i - mic.length), i);
+    mic.fill(0);
+    mic.set(input, mic.length - input.length);
+    const output = rawRef.subarray(Math.max(0, i - ref.length), i);
+    ref.fill(0);
+    ref.set(output, ref.length - output.length);
+    tracker.process(mic, (before + i) / rate, externalReference ? ref : null);
+    if (!tracker.canceller.calibration) break;
+  }
+}
+
 export function simulateTraining(trainer, {
   deviceRate, room, initialMidi = 60, stage = 1, timbre = 'felt', duration = 3, answerCue,
 }) {
   const stride = Math.max(1, Math.round(deviceRate / 12000));
   const analysisRate = deviceRate / stride;
   const tracker = new trainer.PitchTracker(analysisRate);
+  primeRoom(trainer, tracker, deviceRate, room);
   const profile = trainer.createProfile();
   profile.stage = stage;
   const training = new trainer.Training(profile, () => .5);
@@ -169,8 +223,12 @@ export function simulateTraining(trainer, {
   training.history[0] = initialNote;
   const highpass = biquad('highpass', 36, deviceRate);
   const lowpass = biquad('lowpass', Math.min(3900, deviceRate * .19), deviceRate);
+  const refHighpass = biquad('highpass', 36, deviceRate);
+  const refLowpass = biquad('lowpass', Math.min(3900, deviceRate * .19), deviceRate);
   const ring = new Float32Array(trainer.CAPTURE_SIZE);
   const frame = new Float32Array(trainer.CAPTURE_SIZE);
+  const refRing = new Float32Array(tracker.canceller.refRingSize);
+  const referenceFrame = new Float32Array(refRing.length);
   const cues = [];
   const events = [];
   const players = [];
@@ -190,15 +248,20 @@ export function simulateTraining(trainer, {
   let frameEnd = trainer.FRAME_SIZE;
   let index = 0;
   let sum = 0;
+  let refSum = 0;
   for (let sample = 0; sample < duration * deviceRate; sample++) {
     const time = sample / deviceRate;
     let input = speakerSample(cues, time, deviceRate, room);
     for (const player of players) input += player.sample(time);
     sum += lowpass(highpass(input));
+    refSum += refLowpass(refHighpass(speakerSample(cues, time, deviceRate, directOutput)));
     if ((sample + 1) % stride) continue;
 
-    ring[index++ % ring.length] = sum / stride;
+    ring[index % ring.length] = sum / stride;
+    refRing[index % refRing.length] = refSum / stride;
+    index++;
     sum = 0;
+    refSum = 0;
     if (index < frameEnd) continue;
     frameEnd += hop;
     const frameTime = (sample + 1) / deviceRate;
@@ -208,7 +271,10 @@ export function simulateTraining(trainer, {
     const cursor = index % ring.length;
     frame.set(ring.subarray(cursor));
     frame.set(ring.subarray(0, cursor), ring.length - cursor);
-    const observation = tracker.process(frame, frameTime);
+    const refCursor = index % refRing.length;
+    referenceFrame.set(refRing.subarray(refCursor));
+    referenceFrame.set(refRing.subarray(0, refCursor), refRing.length - refCursor);
+    const observation = tracker.process(frame, frameTime, trainer.renderCalibration ? referenceFrame : null);
     if (observation.midi === undefined) continue;
     const answer = training.submit(observation.midi, observation.stableFor, frameTime - cue.start);
     if (!answer) continue;

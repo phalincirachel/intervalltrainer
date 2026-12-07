@@ -7,22 +7,27 @@ const RECORDINGS_DIR = path.join(ROOT, 'tests', 'recordings');
 
 export function readDiagnosticWav(filePath) {
   const buf = fs.readFileSync(filePath);
-  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
+  if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
     throw new Error(`${filePath}: not a valid RIFF/WAVE file`);
   }
   let offset = 12;
   let sampleRate = 0;
+  let encoding = 0;
   let channels = 0;
   let bitsPerSample = 0;
   let dataStart = 0;
   let dataSize = 0;
+  let micWindows = new Float32Array(0);
   let meta = null;
 
   while (offset + 8 <= buf.length) {
     const id = buf.toString('ascii', offset, offset + 4);
     const size = buf.readUInt32LE(offset + 4);
     const body = offset + 8;
+    if (body + size > buf.length) throw new Error(`${filePath}: truncated ${id} chunk`);
     if (id === 'fmt ') {
+      if (size < 16) throw new Error(`${filePath}: invalid WAV format chunk`);
+      encoding = buf.readUInt16LE(body);
       channels = buf.readUInt16LE(body + 2);
       sampleRate = buf.readUInt32LE(body + 4);
       bitsPerSample = buf.readUInt16LE(body + 14);
@@ -31,20 +36,28 @@ export function readDiagnosticWav(filePath) {
       dataSize = size;
     } else if (id === 'JMET') {
       meta = JSON.parse(buf.toString('utf8', body, body + size));
+    } else if (id === 'MICF') {
+      if (size % 4) throw new Error(`${filePath}: invalid microphone window chunk`);
+      micWindows = Float32Array.from({ length: size / 4 }, (_, i) => buf.readFloatLE(body + i * 4));
     }
     offset = body + size + (size % 2);
   }
-  if (!dataStart || channels !== 2 || bitsPerSample !== 16) {
-    throw new Error(`${filePath}: expected 16-bit stereo WAV, got ch=${channels}, bits=${bitsPerSample}`);
+  const pcm = encoding === 1 && bitsPerSample === 16;
+  const float = encoding === 3 && bitsPerSample === 32;
+  const step = bitsPerSample / 8;
+  if (!dataStart || !sampleRate || channels !== 2 || !(pcm || float) || dataSize % (2 * step)) {
+    throw new Error(`${filePath}: expected stereo WAV with 16-bit PCM or 32-bit float`);
   }
-  const n = Math.floor(dataSize / 4);
+  const n = dataSize / (2 * step);
   const mic = new Float32Array(n);
   const ref = new Float32Array(n);
+  const read = pcm ? (index) => buf.readInt16LE(index) / 32768 : (index) => buf.readFloatLE(index);
   for (let i = 0; i < n; i++) {
-    mic[i] = buf.readInt16LE(dataStart + i * 4) / 32768;
-    ref[i] = buf.readInt16LE(dataStart + i * 4 + 2) / 32768;
+    const index = dataStart + i * 2 * step;
+    mic[i] = read(index);
+    ref[i] = read(index + step);
   }
-  return { mic, ref, sampleRate, meta };
+  return { mic, ref, sampleRate, meta, micWindows };
 }
 
 function loadAppPitchEngine() {
@@ -207,6 +220,10 @@ function replayThroughCurrentTracker(mic, fs, events, engine, reportedLatency = 
 
 export function analyzeFile(filePath) {
   const { mic, ref, sampleRate: fs, meta } = readDiagnosticWav(filePath);
+  if (meta?.format === 'intervalltrainer-flight') {
+    console.log(`Run node tests/flight-recordings.mjs to replay ${path.basename(filePath)}.`);
+    return;
+  }
   const engine = loadAppPitchEngine();
   console.log('====================================================================');
   console.log(`FILE: ${path.basename(filePath)} (${(mic.length / fs).toFixed(2)} s @ ${fs} Hz)`);

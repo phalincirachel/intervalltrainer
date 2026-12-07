@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readDiagnosticWav } from './analyze-recording.mjs';
+import { loadTrainer } from './audio-matrix.mjs';
+
+const trainerHtml = new URL('../index.html', import.meta.url);
+
+function assertClose(actual, expected, message) {
+  if (actual === expected) return;
+  assert.ok(Number.isFinite(actual) && Number.isFinite(expected) && Math.abs(actual - expected) < 1e-6,
+    message + ': ' + actual + ' != ' + expected);
+}
+
+export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine = loadTrainer(trainerHtml)) {
+  assert.equal(meta?.format, 'intervalltrainer-flight', 'Expected a flight recording from index.html?debug=1');
+  assert.equal(meta.version, 1, 'Unsupported flight recording version');
+  const { audio, frames, events } = meta;
+  const { analysisRate, micWindowSize, refWindowSize } = audio;
+  assert.equal(sampleRate, Math.round(analysisRate));
+  assert.equal(audio.contextRate / audio.stride, analysisRate);
+  assert.equal(micWindowSize, engine.CAPTURE_SIZE);
+  assert.equal(micWindows.length % micWindowSize, 0);
+  assert.ok(frames.length > 0 && mic.length === ref.length && events.length > 0, 'Empty flight recording');
+  const tracker = new engine.PitchTracker(analysisRate);
+  assert.equal(refWindowSize, tracker.canceller.refRingSize);
+  let eventIndex = 0;
+  let lastTime = -Infinity;
+  let target = null;
+  const submissions = [];
+
+  for (const [index, frame] of frames.entries()) {
+    const { end, time } = frame;
+    const label = 'frame ' + index + ' at ' + time.toFixed(6) + ' s';
+    assert.equal(frame.index, index, label);
+    assert.ok(Number.isInteger(end) && end >= micWindowSize && end <= mic.length, label + ': sample window');
+    assert.ok(Number.isInteger(frame.eventIndex) && frame.eventIndex >= eventIndex && frame.eventIndex <= events.length,
+      label + ': event index');
+    for (; eventIndex < frame.eventIndex; eventIndex++) {
+      const event = events[eventIndex];
+      if (event.type === 'volume' && tracker.canceller.setVolume) {
+        tracker.canceller.setVolume(event.time, event.level, event.smooth);
+      }
+      if (event.type === 'calibration' && tracker.beginCalibration) {
+        tracker.beginCalibration({ ...event, samples: engine.renderCalibration(event.referenceRate) });
+      }
+      if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
+      if (event.type !== 'cue') continue;
+      const { base, timbre, referenceRate } = event;
+      const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate);
+      tracker.cue({ ...event, reference });
+      target = event.midi;
+    }
+
+    const worklet = frame.path === 'AudioWorklet';
+    assert.ok(worklet || frame.path === 'AnalyserNode', label + ': capture path');
+    assert.equal(frame.capture !== null, worklet, label + ': capture metadata');
+    if (worklet) {
+      assert.equal(frame.capture.sampleEnd - meta.sampleOrigin, end, label + ': sample offset');
+      assertClose(frame.capture.contextFrameEnd / audio.contextRate, time, label + ': audio clock');
+      assert.ok(frame.capture.refInputFrames >= 0 && frame.capture.refInputFrames <= frame.capture.inputFrames,
+        label + ': worklet reference input');
+      assert.ok(end >= refWindowSize, label + ': reference window');
+      let referencePower = 0;
+      for (let i = end - engine.FRAME_SIZE; i < end; i++) referencePower += ref[i] ** 2;
+      assertClose(Math.sqrt(referencePower / engine.FRAME_SIZE), frame.refRms, label + ': reference RMS');
+    }
+    const skipped = time <= lastTime ? 'out-of-order' : time < (tracker.prompt?.start ?? -Infinity) ? 'before-cue' : undefined;
+    assert.equal(skipped, frame.skipped, label + ': capture skip');
+    if (skipped) continue;
+    lastTime = time;
+
+    const reference = worklet ? ref.subarray(end - refWindowSize, end) : null;
+    let input = mic.subarray(end - micWindowSize, end);
+    if (frame.micWindow !== undefined) {
+      const start = frame.micWindow * micWindowSize;
+      assert.ok(!worklet && Number.isInteger(frame.micWindow) && start >= 0 && start + micWindowSize <= micWindows.length,
+        label + ': analyser window');
+      input = micWindows.subarray(start, start + micWindowSize);
+    }
+    const trace = { sources: [] };
+    const observation = tracker.process(input, time, reference, trace);
+    assertClose(observation.level, frame.observation.level, label + ': level');
+    assertClose(observation.midi, frame.observation.midi, label + ': MIDI');
+    assertClose(observation.stableFor, frame.observation.stableFor, label + ': stable duration');
+    assertClose(trace.yin?.midi, frame.yin?.midi, label + ': YIN MIDI');
+    assertClose(trace.echoLevel, frame.echoLevel, label + ': echo level');
+    assert.equal(trace.bulkDelay, frame.bulkDelay, label + ': bulk delay');
+    assert.equal(trace.doubleTalk, frame.doubleTalk, label + ': double-talk');
+    assert.equal(trace.pitchReason, frame.pitchReason, label + ': pitch decision');
+    assert.deepEqual(trace.sources.map(source => source.isSourceDT),
+      frame.sources.map(source => source.isSourceDT), label + ': source double-talk');
+    const suppressedBands = trace.suppressedBands ?? [];
+    assert.equal(suppressedBands.length, frame.suppressedBands?.length ?? 0, label + ': suppressed bands');
+    for (const [index, band] of suppressedBands.entries()) {
+      const observed = frame.suppressedBands[index];
+      assertClose(band.midi, observed.midi, label + ': suppressed MIDI band');
+      assert.equal(band.fundamentalOnly, observed.fundamentalOnly, label + ': band scope');
+    }
+
+    let decision;
+    if (frame.trainingPhase === 'opening' || !tracker.prompt) decision = 'no-cue';
+    else if (time < tracker.prompt.responseAt) decision = 'before-listen';
+    else if (observation.midi === undefined) decision = 'no-pitch';
+    else {
+      assert.equal(target, frame.target, label + ': target');
+      decision = engine.responseDecision(target, observation.midi, observation.stableFor);
+    }
+    assert.equal(decision, frame.decision, label + ': submit decision');
+    if (decision === 'correct' || decision === 'wrong') {
+      tracker.commit(observation.midi);
+      submissions.push({ frame: index, time, target, midi: observation.midi, answer: decision });
+    }
+  }
+
+  const expected = events.filter(event => event.type === 'submit');
+  assert.equal(submissions.length, expected.length, 'Number of submitted notes');
+  for (const [index, submission] of submissions.entries()) {
+    const { frame, time, target, midi, answer } = expected[index];
+    assert.deepEqual({ ...submission, midi }, { frame, time, target, midi, answer }, 'Submit event ' + index);
+    assertClose(submission.midi, midi, 'Submit MIDI ' + index);
+  }
+  return submissions;
+}
+
+// Keep the recorded prompts on their original timeline. A rejected echo in
+// the replay cannot change the playback already present in either channel.
+export function replayCapturedAudio(recording, {
+  engine = loadTrainer(trainerHtml), from = -Infinity, until = Infinity,
+  microphone = recording.mic, reference = recording.ref,
+} = {}) {
+  const { meta, micWindows } = recording;
+  const { analysisRate, micWindowSize, refWindowSize } = meta.audio;
+  const tracker = new engine.PitchTracker(analysisRate);
+  let eventIndex = 0;
+  let target = null;
+  let lastTime = -Infinity;
+  const submissions = [];
+  for (const frame of meta.frames) {
+    if (frame.time >= until) break;
+    for (; eventIndex < frame.eventIndex; eventIndex++) {
+      const event = meta.events[eventIndex];
+      if (event.type === 'volume' && tracker.canceller.setVolume) {
+        tracker.canceller.setVolume(event.time, event.level, event.smooth);
+      }
+      if (event.type === 'calibration' && tracker.beginCalibration) {
+        tracker.beginCalibration({ ...event, samples: engine.renderCalibration(event.referenceRate) });
+      }
+      if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
+      if (event.type !== 'cue') continue;
+      const { base, timbre, referenceRate } = event;
+      tracker.cue({ ...event, reference: engine.renderReference(base, engine.SOUND[timbre], referenceRate) });
+      target = event.midi;
+    }
+
+    if (frame.time < from || frame.time <= lastTime || frame.time < (tracker.prompt?.start ?? -Infinity)) continue;
+    lastTime = frame.time;
+    let input = microphone.subarray(frame.end - micWindowSize, frame.end);
+    if (frame.micWindow !== undefined && microphone === recording.mic) {
+      const start = frame.micWindow * micWindowSize;
+      input = micWindows.subarray(start, start + micWindowSize);
+    }
+    const ref = reference && frame.path === 'AudioWorklet'
+      ? reference.subarray(frame.end - refWindowSize, frame.end) : null;
+    const obs = tracker.process(input, frame.time, ref);
+    if (target === null || obs.midi === undefined) continue;
+    const answer = engine.responseDecision(target, obs.midi, obs.stableFor);
+    if (answer !== 'correct' && answer !== 'wrong') continue;
+    tracker.commit(obs.midi);
+    submissions.push({ frame: frame.index, time: frame.time, target, midi: obs.midi, answer, section: frame.section });
+  }
+  return submissions;
+}
+
+function findFlights() {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  return [root, join(root, 'tests', 'recordings')].filter(existsSync).flatMap(dir =>
+    readdirSync(dir).filter(name => /^flight-.*\.wav$/i.test(name)).sort().map(name => join(dir, name)));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const showTrace = args.includes('--trace');
+  const paths = args.filter(arg => arg !== '--trace');
+  const files = paths.length ? paths : findFlights();
+  if (!files.length) {
+    console.error('Keine Live-Aufnahmen gefunden. Lege die flight-*.wav-Dateien in den Projektordner oder übergib ihre Pfade.');
+    process.exitCode = 1;
+  }
+  for (const file of files) {
+    try {
+      const recording = readDiagnosticWav(file);
+      assert.equal(recording.meta?.format, 'intervalltrainer-flight', 'Expected a flight recording from index.html?debug=1');
+      const engine = loadTrainer(process.env.TRAINER_HTML || trainerHtml);
+      const { frames, audio, events, userAgent } = recording.meta;
+      const paths = [...new Set(frames.map(frame => frame.path))].join(', ');
+      if (engine.echoEngine !== (recording.meta.engine ?? null)) {
+        const quietEnd = events.find(event => event.type === 'stage' && event.stage === 'waiting')?.time ?? Infinity;
+        const original = events.filter(event => event.type === 'submit' && frames[event.frame].section === 'quiet');
+        const current = replayCapturedAudio(recording, { engine, until: quietEnd });
+        console.log(basename(file) + ' | ' + paths + ' | Ruhephase: ' + original.length +
+          ' Live-Wertungen der Aufnahme, ' + current.length + ' Wertungen im Replay mit aktueller Tonerkennung');
+        console.log('  Browserkennung: ' + userAgent);
+        if (showTrace) {
+          for (const submit of original) console.log(JSON.stringify(frames.slice(Math.max(0, submit.frame - 20), submit.frame + 1), null, 2));
+        }
+        continue;
+      }
+      const submissions = replayFlight(recording, engine);
+      console.log(basename(file) + ' | ' + paths + ' | ' + frames.length + ' Frames, ' + submissions.length + ' Wertungen reproduziert');
+      console.log('  Browserkennung: ' + userAgent);
+      for (const submit of submissions) {
+        const frame = frames[submit.frame];
+        const phase = frame.section === 'playing' ? 'Mitspielen' : 'Ruhe';
+        const delay = frame.bulkDelay === null ? '?' : (1000 * frame.bulkDelay / audio.analysisRate).toFixed(1) + ' ms';
+        console.log('  ' + phase + ' bei ' + frame.time.toFixed(3) + ' s, Ziel ' + submit.target + ', erkannt ' + submit.midi.toFixed(2) +
+          ' (' + submit.answer + '), refRms=' + (frame.refRms?.toExponential(3) ?? 'synthetisch') +
+          ', bulkDelay=' + delay + ', Double-Talk=' + frame.doubleTalk + ', Sperrbänder=' + frame.suppressedBands.length);
+        if (showTrace && phase === 'Ruhe') console.log(JSON.stringify(frames.slice(Math.max(0, submit.frame - 20), submit.frame + 1), null, 2));
+      }
+    } catch (error) {
+      console.error(basename(file) + ' | ' + error.message);
+      process.exitCode = 1;
+    }
+  }
+}
