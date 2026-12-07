@@ -13,10 +13,10 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter,
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter, measureRoomResponse,
 } = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter })`, context);
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter, measureRoomResponse })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -691,4 +691,61 @@ test('partitioned echo prediction matches causal convolution across incomplete b
       assert.ok(Math.abs(prediction[i] - expected) < 1e-6, 'sample ' + source);
     }
   }
+});
+
+test('room calibration separates nonlinear speaker distortion without Farina pre-echoes', () => {
+  const chirp = renderCalibration(rate);
+  const length = Math.round(.95 * rate);
+  const delaySamples = Math.round(.05 * rate);
+  const reference = new Float32Array(length);
+  for (let i = 0; i < chirp.length && delaySamples + i < length; i++) reference[delaySamples + i] = chirp[i];
+
+  const simulateRoom = (taps, { saturation = 0, asymmetric = false } = {}) => {
+    const microphone = new Float32Array(length);
+    for (let i = 0; i < length; i++) {
+      let sum = 0;
+      for (const [delay, gain] of taps) {
+        const idx = i - Math.round(delay * rate);
+        if (idx >= 0) sum += gain * reference[idx];
+      }
+      if (saturation) sum = saturation * Math.tanh(sum / saturation);
+      if (asymmetric) sum += 4 * sum * sum;
+      microphone[i] = sum;
+    }
+    return measureRoomResponse(microphone, reference, rate);
+  };
+
+  const linearRoom = simulateRoom(rooms.laptop.taps);
+  assert.equal(linearRoom.mode, 'speaker');
+  assert.equal(linearRoom.compressionObserved, false);
+  assert.equal(linearRoom.nlWidth, Infinity);
+  assert.equal(linearRoom.nlSkew, 0);
+
+  const nonlinearRoom = simulateRoom(rooms.asymmetric.taps, { saturation: .075, asymmetric: true });
+  assert.equal(nonlinearRoom.mode, 'speaker');
+  assert.equal(nonlinearRoom.compressionObserved, true);
+  assert.ok(nonlinearRoom.nlWidth > .055 && nonlinearRoom.nlWidth < .095, `nlWidth=${nonlinearRoom.nlWidth}`);
+  assert.ok(nonlinearRoom.nlSkew > 2.5 && nonlinearRoom.nlSkew < 5.0, `nlSkew=${nonlinearRoom.nlSkew}`);
+
+  // Impulse probe: no Farina distortion pre-echoes well before direct arrival, and tap ratios stay consistent.
+  const probeRef = new Float32Array(12000);
+  probeRef[4000] = 1;
+  const probeOut = new Float32Array(8000);
+  nonlinearRoom.filter.predict(probeRef, 9000, probeOut);
+  const directIdx = Math.round(rooms.asymmetric.taps[0][0] * rate);
+  let prePeak = 0;
+  for (let k = 100; k < directIdx - Math.round(.01 * rate); k++) prePeak = Math.max(prePeak, Math.abs(probeOut[k]));
+  assert.ok(prePeak < .01, `Unexpected Farina pre-echo peak ${prePeak}`);
+
+  const ratios = rooms.asymmetric.taps.map(([delay, gain]) => {
+    const center = Math.round(delay * rate);
+    let peak = 0;
+    for (let k = center - 3; k <= center + 3; k++) {
+      if (Math.abs(probeOut[k]) > Math.abs(peak)) peak = probeOut[k];
+    }
+    return peak / gain;
+  });
+  const minRatio = Math.min(...ratios);
+  const maxRatio = Math.max(...ratios);
+  assert.ok(minRatio > .45 && maxRatio - minRatio < .04, `Inconsistent tap ratios ${JSON.stringify(ratios)}`);
 });

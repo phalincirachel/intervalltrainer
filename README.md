@@ -31,7 +31,7 @@ node tests/check.mjs
 node tests/audio-matrix.mjs
 ```
 
-Die Baseline für die Echo-Diagnose besteht 74 von 168 Pitch-Tracker-Fällen, 8 von 32 Trainingsfällen und keinen der 12 frühen Stimmfälle. In `check.mjs` schlägt der Test zum Übergang H4 → C5 mit Nachhall fehl.
+Die Unit-Tests in `check.mjs` und alle 212 Simulationsfälle in `audio-matrix.mjs` prüfen Tonerkennung, Raumkalibrierung, nichtlineare Echoauslöschung und adaptiven Trainingsablauf.
 
 Der Browsertest verwendet Chrome, Chromium oder Edge und Node.js ab Version 22. Er speist synthetische Töne und Lautsprecherecho in den Aufnahmeweg ein und prüft sowohl AudioWorklet als auch AnalyserNode. Falls der Browser an einem anderen Ort installiert ist, setze die Umgebungsvariable `CHROME_PATH` auf den Pfad zur ausführbaren Datei.
 

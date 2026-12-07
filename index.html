@@ -865,7 +865,7 @@
     const REF_RING_SECONDS = .80;
     const ANALYSIS_INTERVAL = .018;
     const MIN_SIGNAL = .000075;
-    const ECHO_ENGINE = 'room-response-v2';
+    const ECHO_ENGINE = 'room-response-v3';
 
 
     class Yin {
@@ -1144,6 +1144,28 @@
       }
     }
 
+    function highpass36(signal, sampleRate) {
+      const radians = 2 * Math.PI * 36 / sampleRate;
+      const cosine = Math.cos(radians);
+      const alpha = Math.sin(radians) / (2 * .707);
+      const a0 = 1 + alpha;
+      const b0 = (1 + cosine) / (2 * a0);
+      const b1 = -2 * b0;
+      const a1 = -2 * cosine / a0;
+      const a2 = (1 - alpha) / a0;
+      const out = new Float32Array(signal.length);
+      let z1 = 0;
+      let z2 = 0;
+      for (let i = 0; i < signal.length; i++) {
+        const x = signal[i];
+        const y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b0 * x - a2 * y;
+        out[i] = y;
+      }
+      return out;
+    }
+
     function measureRoomResponse(microphone, reference, sampleRate) {
       const size = 2 ** Math.ceil(Math.log2(microphone.length + reference.length));
       const predicted = new Spectrum(size);
@@ -1179,13 +1201,6 @@
         for (const value of microphone) energy += value * value;
         return { mode: Math.sqrt(energy / microphone.length) < .0014 ? 'headphones' : 'unknown' };
       }
-      const roomEnd = Math.min(Math.floor(.62 * sampleRate), delay + Math.ceil(.47 * sampleRate));
-      const impulse = new Float32Array(roomEnd);
-      for (let i = earliest; i < roomEnd; i++) {
-        // A small taper avoids an abrupt cut in the late room tail.
-        const taper = Math.min(1, (roomEnd - i) / (.025 * sampleRate));
-        impulse[i] = taper * predicted.real[i] / size;
-      }
       let micPower = 0, renderPower = 0, covariance = 0;
       for (let i = delay; i < microphone.length; i++) {
         const a = microphone[i], b = reference[i - delay];
@@ -1195,22 +1210,154 @@
       }
       if (Math.abs(covariance) < .18 * Math.sqrt(micPower * renderPower)) return { mode: 'unknown' };
 
-      predicted.real.fill(0);
-      predicted.real.set(impulse);
-      predicted.imaginary.fill(0);
-      predicted.transform();
-      for (let i = 0; i < size; i++) {
-        const re = predicted.real[i];
-        const im = predicted.imaginary[i];
-        predicted.real[i] = re * render.real[i] - im * render.imaginary[i];
-        predicted.imaginary[i] = re * render.imaginary[i] + im * render.real[i];
+      // Exponential sweep distortion harmonics deconvolve well before the direct
+      // arrival. Restrict the impulse window so Farina pre-echoes stay excluded.
+      let firstArrival = delay;
+      const arrivalScanStart = Math.max(earliest, delay - Math.ceil(.055 * sampleRate));
+      for (let i = arrivalScanStart; i < delay; i++) {
+        if (Math.abs(predicted.real[i] / size) >= peak * .35) {
+          firstArrival = i;
+          break;
+        }
       }
-      predicted.transform(true);
-      let error = 0;
-      for (let i = 0; i < microphone.length; i++) error += (microphone[i] - predicted.real[i] / size) ** 2;
+      const causalStart = Math.max(earliest, firstArrival - Math.ceil(.008 * sampleRate));
+      const roomEnd = Math.min(Math.floor(.62 * sampleRate), delay + Math.ceil(.47 * sampleRate));
+
+      const deconvolve = (micSignal) => {
+        predicted.real.fill(0);
+        predicted.real.set(micSignal);
+        predicted.imaginary.fill(0);
+        predicted.transform();
+        for (let i = 0; i < size; i++) {
+          const re = render.real[i];
+          const im = render.imaginary[i];
+          const power = re * re + im * im + .0009 * peakPower;
+          const yRe = predicted.real[i];
+          const yIm = predicted.imaginary[i];
+          predicted.real[i] = (yRe * re + yIm * im) / power;
+          predicted.imaginary[i] = (yIm * re - yRe * im) / power;
+        }
+        predicted.transform(true);
+        const impulse = new Float32Array(roomEnd);
+        for (let i = causalStart; i < roomEnd; i++) {
+          // A small taper avoids an abrupt cut in the late room tail.
+          const taper = Math.min(1, (roomEnd - i) / (.025 * sampleRate));
+          impulse[i] = taper * predicted.real[i] / size;
+        }
+        predicted.real.fill(0);
+        predicted.real.set(impulse);
+        predicted.imaginary.fill(0);
+        predicted.transform();
+        for (let i = 0; i < size; i++) {
+          const re = predicted.real[i];
+          const im = predicted.imaginary[i];
+          predicted.real[i] = re * render.real[i] - im * render.imaginary[i];
+          predicted.imaginary[i] = re * render.imaginary[i] + im * render.real[i];
+        }
+        predicted.transform(true);
+        const pred = new Float32Array(microphone.length);
+        for (let i = 0; i < microphone.length; i++) pred[i] = predicted.real[i] / size;
+        return { impulse, pred };
+      };
+
+      const initial = deconvolve(microphone);
+      let linearErrorSq = 0;
+      for (let i = 0; i < microphone.length; i++) linearErrorSq += (microphone[i] - initial.pred[i]) ** 2;
+      const linearError = Math.sqrt(linearErrorSq / micPower);
+
+      const micHP = highpass36(microphone, sampleRate);
+      let dcDiff = 0;
+      let micHPow = 0;
+      for (let i = 0; i < microphone.length; i++) {
+        dcDiff += (microphone[i] - micHP[i]) ** 2;
+        micHPow += micHP[i] * micHP[i];
+      }
+      const acCoupled = dcDiff < micPower * .01;
+      const o2Scratch = new Float32Array(microphone.length);
+
+      const fitCalibrationNonlinearity = (pred) => {
+        let predPeak = 0;
+        for (let i = 0; i < pred.length; i++) predPeak = Math.max(predPeak, Math.abs(pred[i]));
+        const widths = [Infinity];
+        for (let k = 0; k < 24; k++) widths.push(predPeak * (2.6 * .84 ** k));
+        let best = { err: Infinity, linErr: Infinity, w: Infinity, g: 1, s: 0 };
+        let linErr = Infinity;
+        for (const w of widths) {
+          const oRaw = new Float32Array(pred.length);
+          for (let i = 0; i < pred.length; i++) {
+            const x = pred[i];
+            const o = w === Infinity ? x : w * Math.tanh(x / w);
+            oRaw[i] = o;
+            o2Scratch[i] = o * o;
+          }
+          const oHP = highpass36(oRaw, sampleRate);
+          const eHP = highpass36(o2Scratch, sampleRate);
+          let pO = 0, pE = 0, cMO = 0, cME = 0, cOE = 0;
+          for (let i = 0; i < pred.length; i++) {
+            const o = oHP[i], e = eHP[i], m = micHP[i];
+            pO += o * o; pE += e * e; cMO += m * o; cME += m * e; cOE += o * e;
+          }
+          if (w === Infinity) {
+            const linRed = pO > 1e-18 ? cMO * cMO / pO : 0;
+            linErr = Math.sqrt(Math.max(0, micHPow - linRed) / Math.max(1e-18, micHPow));
+          }
+          const det = pO * pE - cOE * cOE;
+          const g = det > 1e-18 ? (cMO * pE - cME * cOE) / det : cMO / Math.max(1e-18, pO);
+          const s = pE > 1e-18 ? (cME - g * cOE) / pE : 0;
+          const red = g * cMO + s * cME;
+          const err = Math.sqrt(Math.max(0, micHPow - red) / Math.max(1e-18, micHPow));
+          if (err < best.err) best = { err, linErr, w, g, s };
+        }
+        best.linErr = linErr;
+        return best;
+      };
+
+      const isSignificantNL = (nl) => nl.linErr > .055 && nl.err < nl.linErr * .85 &&
+        nl.w < Infinity && nl.g > .80 && nl.g < 1.65;
+
+      let best = { ...initial, nl: fitCalibrationNonlinearity(initial.pred) };
+      const uBuf = new Float32Array(microphone.length);
+      const u2Buf = new Float32Array(microphone.length);
+      const invBuf = new Float32Array(microphone.length);
+      for (let iter = 0; iter < 3 && isSignificantNL(best.nl); iter++) {
+        const { nl, pred } = best;
+        const W = nl.g * nl.w;
+        const S = clamp(nl.s / (nl.g * nl.g), -1.2 / Math.max(.02, W), 1.2 / Math.max(.02, W));
+        for (let i = 0; i < pred.length; i++) {
+          const u = W * Math.tanh(pred[i] * nl.g / W);
+          uBuf[i] = u;
+          u2Buf[i] = u * u;
+        }
+        const eBuf = acCoupled ? highpass36(u2Buf, sampleRate) : u2Buf;
+        for (let i = 0; i < microphone.length; i++) {
+          invBuf[i] = W * Math.atanh(clamp((microphone[i] - S * eBuf[i]) / W, -.96, .96));
+        }
+        const next = deconvolve(invBuf);
+        const nextNl = fitCalibrationNonlinearity(next.pred);
+        if (nextNl.err < best.nl.err - 1e-4 && nextNl.w < Infinity && nextNl.g > .80 && nextNl.g < 1.65) {
+          best = { ...next, nl: nextNl };
+        } else {
+          break;
+        }
+      }
+
+      const isNL = isSignificantNL(best.nl);
+      let nlWidth = Infinity;
+      let nlSkew = 0;
+      if (isNL) {
+        nlWidth = best.nl.g * best.nl.w;
+        nlSkew = clamp(best.nl.s / (best.nl.g * best.nl.g), -1.2 / Math.max(.02, nlWidth), 1.2 / Math.max(.02, nlWidth));
+        for (let i = 0; i < best.impulse.length; i++) best.impulse[i] *= best.nl.g;
+      }
       return {
-        mode: 'speaker', filter: new RoomFilter(impulse), delay,
-        errorRatio: Math.sqrt(error / micPower),
+        mode: 'speaker',
+        filter: new RoomFilter(best.impulse),
+        delay,
+        errorRatio: isNL ? best.nl.err : linearError,
+        compressionObserved: isNL,
+        nlWidth,
+        nlSkew,
+        acCoupled,
       };
     }
 
@@ -1429,6 +1576,13 @@
         this.echoBasis = new Float32Array(FRAME_SIZE);
         this.withoutCueLines = new Float32Array(FRAME_SIZE);
         this.roomGain = 1;
+        this.nlWidth = Infinity;
+        this.nlGain = 1;
+        this.nlSkew = 0;
+        this.nlTrained = false;
+        this.nlCleanFrames = 0;
+        this.nlTrackFrames = 0;
+        this.modelEcho = new Float32Array(FRAME_SIZE);
         this.calibration = null;
         this.volumeHistory = [];
         this.useSyntheticReference = false;
@@ -1504,7 +1658,7 @@
         }
         const transfer = dot / Math.max(1e-10, power);
         this.echoCoherence = dot / Math.sqrt(Math.max(1e-20, power * rawPower));
-        const compressed = peak > .018 && transfer < .80 * this.roomGain && this.echoCoherence > .86;
+        const compressed = peak > .018 && transfer < .80 * this.roomGain && this.echoCoherence > .972;
         this.room.compressionObserved ||= compressed;
         this.linearRoomFrame &&= !compressed;
         if (this.linearRoomFrame) {
@@ -1523,53 +1677,135 @@
           }
           return gain * Math.sqrt(power / FRAME_SIZE);
         }
-        let bestReduction = 0;
-        let bestCoherence = 0;
-        // Fit a bounded odd compression and an even distortion component.
-        // Limiting the linear scale prevents a coincident player from being
-        // learned as extra loudspeaker gain during a single frame.
-        for (const width of [Infinity, peak, peak * .71, peak * .50, peak * .35, peak * .25, peak * .177, peak * .125]) {
-          let sumEven = 0, evenPower = 0, covariance = 0, oddPower = 0, cross = 0, sumMic = 0, evenDot = 0, sumOdd = 0;
+
+        const acCoupled = this.room.acCoupled !== false;
+        const evalNL = (width, gain, skew, out) => {
+          let sumOdd2 = 0;
           for (let i = 0; i < FRAME_SIZE; i++) {
             const input = this.prediction[i];
             const odd = width === Infinity ? input : width * Math.tanh(input / width);
-            const even = odd * odd / peak;
-            const mic = this.clean[i];
-            this.echoBasis[i] = odd;
-            sumOdd += odd;
-            sumEven += even;
-            sumMic += mic;
-            oddPower += odd * odd;
-            evenPower += even * even;
-            covariance += mic * odd;
-            evenDot += mic * even;
-            cross += odd * even;
+            out[i] = odd;
+            sumOdd2 += odd * odd;
           }
-          const evenMean = sumEven / FRAME_SIZE;
-          const variance = evenPower - sumEven * evenMean;
-          const centeredCross = cross - sumOdd * evenMean;
-          const centeredDot = evenDot - sumMic * evenMean;
-          const determinant = oddPower * variance - centeredCross * centeredCross;
-          if (oddPower < 1e-10) continue;
-          const oddFit = determinant > 1e-14
-            ? (covariance * variance - centeredDot * centeredCross) / determinant : covariance / oddPower;
-          const gain = clamp(oddFit, 0, 1.12 * this.roomGain);
-          const skew = variance > 1e-10 ? clamp((centeredDot - gain * centeredCross) / variance, -2.6, 2.6) : 0;
-          const energy = gain * gain * oddPower + skew * skew * variance + 2 * gain * skew * centeredCross;
-          const dot = gain * covariance + skew * centeredDot;
-          const reduction = 2 * dot - energy;
-          if (reduction <= bestReduction) continue;
-          bestReduction = reduction;
-          bestCoherence = dot / Math.sqrt(Math.max(1e-20, rawPower * energy));
+          const meanOdd2 = acCoupled ? sumOdd2 / FRAME_SIZE : 0;
+          let energy = 0, fitDot = 0;
           for (let i = 0; i < FRAME_SIZE; i++) {
-            const odd = this.echoBasis[i];
-            this.shapedEcho[i] = gain * odd + skew * (odd * odd / peak - evenMean);
+            const odd = out[i];
+            const echo = gain * odd + skew * (odd * odd - meanOdd2);
+            out[i] = echo;
+            energy += echo * echo;
+            fitDot += echo * this.clean[i];
+          }
+          return {
+            energy,
+            dot: fitDot,
+            reduction: 2 * fitDot - energy,
+            coherence: fitDot / Math.sqrt(Math.max(1e-20, rawPower * energy)),
+          };
+        };
+
+        let model = this.nlTrained ? evalNL(this.nlWidth, this.nlGain, this.nlSkew, this.modelEcho) : null;
+        let bestReduction = 0;
+        let bestCoherence = 0;
+        let bestEnergy = 0;
+        let bestWidth = Infinity;
+        let bestGain = this.nlGain;
+        let bestSkew = 0;
+
+        if (!this.nlTrained || model.coherence > .94 || (model.reduction <= 0 && rawPower > 1e-5)) {
+          const widths = [Infinity, peak * 1.4, peak, peak * .71, peak * .50, peak * .35, peak * .25, peak * .177, peak * .125, peak * .09];
+          if (Number.isFinite(this.nlWidth)) widths.push(this.nlWidth, this.nlWidth * .92, this.nlWidth * 1.08);
+          const minGain = this.nlTrained ? .65 * this.roomGain : 0;
+          const maxGain = 1.18 * this.roomGain;
+          const skewLimit = 2.6 / Math.max(.02, peak);
+          for (const width of widths) {
+            let sumEven = 0, evenPower = 0, covariance = 0, oddPower = 0, cross = 0, sumMic = 0, evenDot = 0, sumOdd = 0;
+            for (let i = 0; i < FRAME_SIZE; i++) {
+              const input = this.prediction[i];
+              const odd = width === Infinity ? input : width * Math.tanh(input / width);
+              const even = odd * odd;
+              const mic = this.clean[i];
+              this.echoBasis[i] = odd;
+              sumOdd += odd;
+              sumEven += even;
+              sumMic += mic;
+              oddPower += odd * odd;
+              evenPower += even * even;
+              covariance += mic * odd;
+              evenDot += mic * even;
+              cross += odd * even;
+            }
+            if (oddPower < 1e-10) continue;
+            const evenMean = acCoupled ? sumEven / FRAME_SIZE : 0;
+            const variance = evenPower - sumEven * evenMean;
+            const centeredCross = cross - sumOdd * evenMean;
+            const centeredDot = evenDot - sumMic * evenMean;
+            const determinant = oddPower * variance - centeredCross * centeredCross;
+            const oddFit = determinant > 1e-14
+              ? (covariance * variance - centeredDot * centeredCross) / determinant : covariance / oddPower;
+            const gain = clamp(oddFit, minGain, maxGain);
+            const skew = variance > 1e-10 ? clamp((centeredDot - gain * centeredCross) / variance, -skewLimit, skewLimit) : 0;
+            const energy = gain * gain * oddPower + skew * skew * variance + 2 * gain * skew * centeredCross;
+            const fitDot = gain * covariance + skew * centeredDot;
+            const reduction = 2 * fitDot - energy;
+            if (reduction <= bestReduction) continue;
+            bestReduction = reduction;
+            bestEnergy = energy;
+            bestCoherence = fitDot / Math.sqrt(Math.max(1e-20, rawPower * energy));
+            bestWidth = width;
+            bestGain = gain;
+            bestSkew = skew;
+            if (!this.nlTrained) {
+              for (let i = 0; i < FRAME_SIZE; i++) {
+                const odd = this.echoBasis[i];
+                this.shapedEcho[i] = gain * odd + skew * (odd * odd - evenMean);
+              }
+            }
           }
         }
-        if (bestReduction <= 0) this.shapedEcho.fill(0);
+
+        if (!this.nlTrained) {
+          if (bestReduction <= 0) this.shapedEcho.fill(0);
+          if (bestCoherence > .955 && (bestWidth < Infinity || Math.abs(bestSkew * peak) > .05)) {
+            this.nlWidth = bestWidth;
+            this.nlGain = bestGain;
+            this.nlSkew = bestSkew;
+            this.nlTrained = true;
+            this.nlCleanFrames = 1;
+          }
+          for (let i = 0; i < FRAME_SIZE; i++) this.clean[i] -= this.shapedEcho[i];
+          this.echoCoherence = bestCoherence;
+          return Math.sqrt(Math.max(0, bestEnergy) / FRAME_SIZE);
+        }
+
+        if (bestCoherence > .985 && bestReduction > 0) {
+          const close = Math.abs(bestGain - this.nlGain) < .22 &&
+            (bestWidth === Infinity ? this.nlWidth === Infinity
+              : this.nlWidth === Infinity || Math.abs(Math.log(bestWidth / this.nlWidth)) < .45);
+          const relock = !close && bestCoherence > .992 && ++this.nlTrackFrames >= 3;
+          if (close || relock) {
+            const alpha = relock ? .35 : this.nlCleanFrames < 8 ? .20 : .04;
+            this.nlGain += alpha * (bestGain - this.nlGain);
+            this.nlSkew += alpha * (bestSkew - this.nlSkew);
+            if (bestWidth === Infinity) {
+              if (relock) this.nlWidth = Infinity;
+            } else if (this.nlWidth === Infinity) {
+              this.nlWidth = bestWidth;
+            } else {
+              this.nlWidth = Math.exp(Math.log(this.nlWidth) + alpha * (Math.log(bestWidth) - Math.log(this.nlWidth)));
+            }
+            this.nlCleanFrames++;
+            if (relock) this.nlTrackFrames = 0;
+            model = evalNL(this.nlWidth, this.nlGain, this.nlSkew, this.modelEcho);
+          }
+        } else {
+          this.nlTrackFrames = 0;
+        }
+
+        this.shapedEcho.set(this.modelEcho);
         for (let i = 0; i < FRAME_SIZE; i++) this.clean[i] -= this.shapedEcho[i];
-        this.echoCoherence = bestCoherence;
-        return Math.sqrt(bestReduction / FRAME_SIZE);
+        this.echoCoherence = Math.max(0, model.coherence);
+        return Math.sqrt(model.energy / FRAME_SIZE);
       }
 
       beginCalibration({ start, end, samples, referenceRate, gain }) {
@@ -1609,6 +1845,12 @@
         this.room = measureRoomResponse(c.mic, c.ref, this.sampleRate);
         this.room.syntheticReference = c.recordedRef < .0001;
         this.useSyntheticReference = this.room.syntheticReference;
+        this.nlWidth = this.room.nlWidth ?? Infinity;
+        this.nlGain = 1;
+        this.nlSkew = this.room.nlSkew ?? 0;
+        this.nlTrained = Boolean(this.room.compressionObserved);
+        this.nlCleanFrames = 0;
+        this.nlTrackFrames = 0;
         if (this.room.delay !== undefined) this.bulkDelay = this.room.delay;
         this.calibration = null;
       }
@@ -1924,10 +2166,13 @@
             const preEcho = audibleSince < .012 && prediction < .0018 && residualLevel > .00065;
             if (harmonic > 1 && !preEcho && source.harmonicAttackUntil[harmonic] < time) return false;
             const linear = this.linearRoomFrame;
+            if (harmonic >= 3 && !linear && !(mic > Math.max(.012, prediction * 1.35) && residualLevel > Math.max(.010, prediction * .35))) {
+              return false;
+            }
             const coherent = this.echoCoherence > .985;
             const uncertainty = linear
               ? Math.max(this.useSyntheticReference ? .088 : .028, this.room.errorRatio)
-              : .14;
+              : this.nlTrained ? Math.max(.048, this.room.errorRatio * 1.45) : .14;
             const residualFloor = Math.max(coherent && !linear ? .0015 : .00055, prediction * uncertainty);
             const outsidePrediction = residualLevel > residualFloor;
             const perpendicular = prediction > .0002
@@ -1935,8 +2180,14 @@
             const phaseEvidence = perpendicular > Math.max(.0055, prediction * .15, mic * .072);
             const envelopeEvidence = source.originGrowth && mic > Math.max(.008, prediction * 1.24);
             const harmonicEvidence = source.originIndependentHigh && residualLevel > residualFloor * 1.2;
+            const amplitudeEvidence = this.nlTrained && harmonic === 1 &&
+              residualLevel > Math.max(.010, prediction * .28) && (mic > prediction * 1.28 || mic < prediction * .72);
+            const thirdPartial = harmonic === 1 && this.nlTrained ? this.demod(signal, 0, 3 * source.base, t0) : null;
+            const partialEvidence = Boolean(thirdPartial &&
+              Math.hypot(thirdPartial.re, thirdPartial.im) > Math.max(.006, prediction * .09, residualLevel * 1.15));
             const independent = Number(phaseEvidence) + Number(envelopeEvidence) + Number(harmonicEvidence);
-            const separablePhase = prediction > .002 && perpendicular >= residualLevel * .66;
+            const separablePhase = prediction > .002 && perpendicular >= residualLevel * .66 &&
+              (linear || residualLevel > prediction * .26);
             const third = harmonic === 2 ? this.demod(signal, 0, 3 * source.base, t0) : null;
             const addedPartial = third && residualLevel >
               Math.max(.012, prediction * .33, Math.hypot(third.re, third.im) * 1.28) &&
@@ -1945,7 +2196,7 @@
             const audibleThroughHeld = hasHeldNeighbour && prediction > .012 &&
               residualLevel > Math.max(.010, prediction * .14);
             const speechOrInstrument = linear && (this.echoCoherence > .75 || audibleThroughHeld) ||
-              phaseEvidence && (independent >= 2 || separablePhase) || addedPartial;
+              phaseEvidence && (independent >= 2 || separablePhase) || addedPartial || amplitudeEvidence || partialEvidence;
             const oppositePhase = harmonic === 1 && source.dipEvidenceUntil >= time && separatesHeld;
             if (oppositePhase && residualLevel > Math.max(.0014, prediction * .027)) continue;
             if (preEcho || outsidePrediction && speechOrInstrument && separatesHeld) {
