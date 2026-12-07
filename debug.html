@@ -74,6 +74,8 @@
     .banner span { font-size: 0.95rem; color: var(--muted); }
     .banner[data-state="play"] { border-color: var(--ok); background: #102018; }
     .banner[data-state="play"] strong { color: var(--ok); }
+    .banner[data-state="prep"] { border-color: var(--warn); background: #241d0f; }
+    .banner[data-state="prep"] strong { color: var(--warn); }
     .banner[data-state="quiet"] { border-color: var(--accent); background: #101929; }
     .banner[data-state="quiet"] strong { color: var(--accent); }
     .banner[data-state="error"] { border-color: var(--bad); background: #261214; }
@@ -168,7 +170,7 @@
       </div>
       <div class="row">
         <button id="btn-auto" class="primary">Test 1 starten (ohne Spielen, ~24 s)</button>
-        <button id="btn-inst" class="secondary">Test 2 starten (mit Instrument, ~18 s)</button>
+        <button id="btn-inst" class="secondary">Test 2 starten (mit Instrument, ~36 s)</button>
         <button id="btn-stop" class="danger" disabled>Abbrechen</button>
       </div>
       <div id="banner" class="banner" data-state="idle">
@@ -976,11 +978,20 @@
     });
 
     // TEST 2: Guided real instrument test (captures playing AFTER cue, DURING cue, and piano ringing!)
+    async function countdown(seconds, heading, detail) {
+      for (let s = seconds; s >= 1; s--) {
+        if (abortFlag) throw new Error('aborted');
+        setBanner('prep', `${heading} · in ${s}…`, detail);
+        await sleep(1000);
+      }
+      if (abortFlag) throw new Error('aborted');
+    }
+
     ui.btnInst.addEventListener('click', async () => {
       abortFlag = false;
       setBusy(true);
       try {
-        setBanner('quiet', 'Öffne Mikrofon (Instrumenten-Test)…', 'Instrument bereithalten.');
+        setBanner('prep', 'Öffne Mikrofon…', 'Instrument bereithalten — vor jedem Schritt kommt ein 3-Sekunden-Countdown.');
         const sess = await openSession('raw');
         activeSession = sess;
         const fs = sess.sampleRate;
@@ -990,50 +1001,65 @@
         const toSample = (t) => Math.max(0, Math.round((t - anchor) * fs));
 
         // Step 1: Quiet C4 reference -> user plays C4 right after
-        ui.progress.style.width = '10%';
-        setBanner('quiet', '1/4 · App spielt C4 …', 'Gleich C4 nachspielen.');
+        ui.progress.style.width = '5%';
+        await countdown(3, '1/4 · Bereit für C4', 'Erst spielt die App C4. Sobald es GRÜN wird, spielst du C4 nach.');
+        ui.progress.style.width = '15%';
+        setBanner('quiet', '1/4 · App spielt C4 (kurz warten)…', 'Gleich bei GRÜN C4 spielen.');
         const c4 = sess.playBufferWebAudio(renderCleanTone(60, fs), 0.03);
         events.push({ kind: 'cue', label: 'inst_cue_C4', midi: 60, startSample: toSample(c4.start), endSample: toSample(c4.end) });
-        await sleep(1100);
+        await sleep(1150);
         if (abortFlag) throw new Error('aborted');
         const p1Start = sess.context.currentTime;
         setBanner('play', 'JETZT C4 spielen!', 'Normal anschlagen und kurz klingen lassen.');
-        await sleep(2200);
+        await sleep(2800);
         events.push({ kind: 'play', label: 'inst_play_C4', midi: 60, startSample: toSample(p1Start), endSample: toSample(sess.context.currentTime) });
         if (abortFlag) throw new Error('aborted');
 
         // Step 2: Play D4 DURING the running D4 reference tone!
-        ui.progress.style.width = '35%';
-        setBanner('play', '2/4 · App spielt D4 → SOFORT D4 reinspielen!', 'Spiele D4 noch WÄHREND der App-Ton läuft!');
+        ui.progress.style.width = '30%';
+        await countdown(4, '2/4 · Bereit für D4 (SOFORT reinspielen)', 'Finger auf D4! Sobald es GRÜN wird, spielt die App D4 — spiele D4 sofort noch WÄHREND der App-Ton läuft.');
+        ui.progress.style.width = '42%';
+        setBanner('play', 'JETZT D4 reinspielen!', 'App spielt D4 — spiele sofort D4 drüber!');
         const d4 = sess.playBufferWebAudio(renderCleanTone(62, fs), 0.03);
         events.push({ kind: 'cue_overlap', label: 'inst_cue_D4_overlap', midi: 62, startSample: toSample(d4.start), endSample: toSample(d4.end) });
-        await sleep(2600);
+        await sleep(3000);
         if (abortFlag) throw new Error('aborted');
 
         // Step 3: Ringing G4 + App plays E4 (do NOT play E4 first, let G4 ring, then play E4)
-        ui.progress.style.width = '62%';
+        ui.progress.style.width = '56%';
+        await countdown(4, '3/4 · Bereit für G4 → Pause → E4', 'Bei GRÜN zuerst G4 spielen und AUSKLINGEN lassen. Dann spielt die App E4 (bei BLAU kurz warten), erst danach E4 spielen.');
+        ui.progress.style.width = '65%';
         const gStart = sess.context.currentTime;
-        setBanner('play', '3/4 · Spiele G4 und lass es AUSKLINGEN!', 'Gleich spielt die App E4 — warte dann 2 Sekunden, bevor du E4 spielst.');
-        await sleep(1800);
+        setBanner('play', 'JETZT G4 spielen & ausklingen lassen!', 'Nicht abdämpfen — gleich spielt die App E4 drüber.');
+        await sleep(2200);
         events.push({ kind: 'play_ring', label: 'inst_play_G4_ring', midi: 67, startSample: toSample(gStart), endSample: toSample(sess.context.currentTime) });
         if (abortFlag) throw new Error('aborted');
-        setBanner('quiet', 'G4 weiter klingen lassen — NICHTS spielen!', 'App spielt jetzt E4 über das nachklingende G4…');
+        ui.progress.style.width = '72%';
+        setBanner('quiet', 'NICHTS spielen — G4 weiter klingen lassen!', 'App spielt jetzt E4 über das nachklingende G4…');
         const e4 = sess.playBufferWebAudio(renderCleanTone(64, fs), 0.03);
         events.push({ kind: 'cue_over_ring', label: 'inst_cue_E4_over_G4', midi: 64, startSample: toSample(e4.start), endSample: toSample(e4.end) });
-        await sleep(2200);
+        await sleep(2400);
         if (abortFlag) throw new Error('aborted');
+        ui.progress.style.width = '78%';
         const eStart = sess.context.currentTime;
-        setBanner('play', 'JETZT E4 spielen!', '');
-        await sleep(1800);
+        setBanner('play', 'JETZT E4 spielen!', 'Normal anschlagen.');
+        await sleep(2400);
         events.push({ kind: 'play', label: 'inst_play_E4', midi: 64, startSample: toSample(eStart), endSample: toSample(sess.context.currentTime) });
         if (abortFlag) throw new Error('aborted');
 
         // Step 4: Small a (A3 = 220 Hz)
-        ui.progress.style.width = '85%';
-        setBanner('play', '4/4 · Spiele das kleine a (A3) …', 'Normal anschlagen und ausklingen lassen.');
+        ui.progress.style.width = '84%';
+        await countdown(3, '4/4 · Bereit für das kleine a (A3)', 'Erst spielt die App das kleine a, bei GRÜN spielst du es nach.');
+        ui.progress.style.width = '90%';
+        setBanner('quiet', '4/4 · App spielt kleines a (A3)…', 'Gleich bei GRÜN nachspielen.');
         const aCue = sess.playBufferWebAudio(renderCleanTone(57, fs), 0.03);
         events.push({ kind: 'cue', label: 'inst_cue_A3', midi: 57, startSample: toSample(aCue.start), endSample: toSample(aCue.end) });
-        await sleep(3000);
+        await sleep(1150);
+        if (abortFlag) throw new Error('aborted');
+        const aStart = sess.context.currentTime;
+        setBanner('play', 'JETZT kleines a (A3) spielen!', 'Anschlagen und ausklingen lassen.');
+        await sleep(2800);
+        events.push({ kind: 'play', label: 'inst_play_A3', midi: 57, startSample: toSample(aStart), endSample: toSample(sess.context.currentTime) });
 
         const data = sess.collect();
         const meta = {
