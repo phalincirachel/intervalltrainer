@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Intervalltrainer · Audio-Diagnose</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --card: #1a1e27;
+      --border: #2c3342;
+      --text: #eef1f6;
+      --muted: #9aa5b8;
+      --accent: #4da3ff;
+      --ok: #3cd070;
+      --warn: #f5b942;
+      --bad: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    main { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    label { font-size: 0.92rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    input[type="text"] {
+      background: #101319; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.95rem; min-width: 170px;
+    }
+    input[type="range"] { width: 150px; }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #232a38;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: #1e5cb3; border-color: #367be0; }
+    button.secondary { background: #1f5c3f; border-color: #2f8b5f; }
+    button.danger { background: #6b2222; border-color: #9b3535; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .banner {
+      background: #10141c;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 16px;
+      text-align: center;
+      min-height: 92px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+    }
+    .banner strong { font-size: 1.25rem; color: var(--text); }
+    .banner span { font-size: 0.95rem; color: var(--muted); }
+    .banner[data-state="play"] { border-color: var(--ok); background: #102018; }
+    .banner[data-state="play"] strong { color: var(--ok); }
+    .banner[data-state="quiet"] { border-color: var(--accent); background: #101929; }
+    .banner[data-state="quiet"] strong { color: var(--accent); }
+    .banner[data-state="error"] { border-color: var(--bad); background: #261214; }
+    .banner[data-state="error"] strong { color: var(--bad); }
+    .meter-wrap { height: 10px; background: #0d1016; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+    .meter-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--ok), var(--warn), var(--bad)); transition: width 40ms linear; }
+    .progress-wrap { height: 6px; background: #0d1016; border-radius: 99px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 120ms linear; }
+    pre {
+      margin: 0;
+      background: #0d1016;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.82rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #d6deeb;
+    }
+    .downloads { display: grid; gap: 8px; }
+    .dl-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #121722; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+    .dl-item a {
+      color: #fff; background: #1e5cb3; text-decoration: none;
+      padding: 7px 12px; border-radius: 8px; font-weight: 600; white-space: nowrap;
+    }
+    a.back { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="row" style="justify-content: space-between;">
+      <h1>Intervalltrainer · Audio-Diagnose</h1>
+      <a class="back" href="./index.html">← Zurück zur App</a>
+    </div>
+    <p>
+      Nimmt das echte Mikrofonsignal (Kanal L) zusammen mit dem exakten digitalen Referenzton (Kanal R) als WAV-Datei auf.
+      Die Dateien bleiben komplett lokal auf deinem Gerät, bis du sie herunterlädst.
+    </p>
+
+    <section class="card">
+      <div class="row">
+        <label>
+          Gerätename:
+          <input id="device-label" type="text" placeholder="z.B. chromebook oder handy">
+        </label>
+        <label>
+          Lautstärke:
+          <input id="volume" type="range" min="20" max="100" value="78">
+          <span id="volume-val">78 %</span>
+        </label>
+      </div>
+      <div class="row">
+        <button id="btn-auto" class="primary">1. Geräte-Test (ohne Spielen, ~24 s)</button>
+        <button id="btn-inst" class="secondary">2. Instrumenten-Test (mit Spielen, ~18 s)</button>
+        <button id="btn-stop" class="danger" disabled>Abbrechen</button>
+      </div>
+      <div id="banner" class="banner" data-state="idle">
+        <strong id="banner-title">Bereit</strong>
+        <span id="banner-sub">Gerät in normaler Übe-Position platzieren. Zuerst Test 1 (nichts spielen!), dann Test 2 (mit Instrument).</span>
+      </div>
+      <div class="meter-wrap"><div id="meter" class="meter-bar"></div></div>
+      <div class="progress-wrap"><div id="progress" class="progress-bar"></div></div>
+    </section>
+
+    <section class="card">
+      <strong>Downloads (für <code>tests/recordings/</code>)</strong>
+      <div id="downloads" class="downloads">
+        <p>Noch keine Aufnahme erstellt.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <strong>Sofort-Auswertung</strong>
+      <pre id="report">Noch keine Messung durchgeführt.</pre>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const ui = {
+      label: $('device-label'),
+      volume: $('volume'),
+      volumeVal: $('volume-val'),
+      btnAuto: $('btn-auto'),
+      btnInst: $('btn-inst'),
+      btnStop: $('btn-stop'),
+      banner: $('banner'),
+      title: $('banner-title'),
+      sub: $('banner-sub'),
+      meter: $('meter'),
+      progress: $('progress'),
+      downloads: $('downloads'),
+      report: $('report'),
+    };
+
+    // Prefill a sensible device label
+    (function guessLabel() {
+      const ua = navigator.userAgent || '';
+      if (/CrOS/i.test(ua)) ui.label.value = 'chromebook';
+      else if (/Android/i.test(ua)) ui.label.value = 'android';
+      else if (/iPhone|iPad|iOS/i.test(ua)) ui.label.value = 'ios';
+      else if (/Windows/i.test(ua)) ui.label.value = 'windows';
+      else if (/Mac/i.test(ua)) ui.label.value = 'mac';
+      else ui.label.value = 'geraet';
+    })();
+
+    ui.volume.addEventListener('input', () => {
+      ui.volumeVal.textContent = `${ui.volume.value} %`;
+    });
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const midiToHz = (m) => 440 * 2 ** ((m - 69) / 12);
+    const volumeGain = () => 0.62 * (Number(ui.volume.value) / 100) ** 1.65;
+
+    function setBanner(state, title, sub = '') {
+      ui.banner.dataset.state = state;
+      ui.title.textContent = title;
+      ui.sub.textContent = sub;
+    }
+
+    // Same felt sound partials as index.html (for clean vs ringmod comparison)
+    const FELT = { attack: 0.021, partials: [[1, 0.53, 1.08], [2, 0.22, 1.01], [3, 0.11, 0.96], [4, 0.045, 0.84]] };
+    const CUE_RELEASE = 0.18;
+
+    // 1) Clean natural harmonic tone (NO ring modulation!)
+    function renderCleanTone(midi, sampleRate, durationScale = 1.0) {
+      const base = midiToHz(midi);
+      const duration = FELT.partials[0][2] * durationScale;
+      const out = new Float32Array(Math.ceil(sampleRate * duration));
+      for (let i = 0; i < out.length; i++) {
+        const age = i / sampleRate;
+        const attack = Math.min(1, age / FELT.attack);
+        const release = clamp((duration - age) / (CUE_RELEASE * durationScale), 0, 1);
+        let s = 0;
+        for (const [mult, amp, dec] of FELT.partials) {
+          s += amp * Math.sin(2 * Math.PI * base * mult * age) * (0.38 + 0.62 * Math.exp(-age * 2.0 / (dec * durationScale)));
+        }
+        out[i] = s * attack * release;
+      }
+      return out;
+    }
+
+    // 2) Current index.html comb-grid ("ringmod") tone for direct A/B diagnosis
+    function playbackPeriod(base, analysisRate) {
+      const preferredCycles = Math.max(4, Math.min(18, Math.round(base * 0.031)));
+      let lag = 0;
+      let best = -Infinity;
+      for (let cycles = Math.max(4, preferredCycles - 3); cycles <= preferredCycles + 2; cycles++) {
+        const candidate = Math.round(analysisRate * (cycles + 1 / 3) / base);
+        const period = candidate / analysisRate;
+        const sep = (off) => Math.abs(Math.sin(Math.PI * base * 2 ** (off / 12) * period));
+        let penalty = 0;
+        if (base > 400) {
+          const pos = base * period;
+          const lower = Math.max(1, Math.floor(pos));
+          const upper = lower + 1;
+          let minSemi = Infinity;
+          for (const ghz of [lower / period, upper / period]) {
+            for (const semi of [-1, 1]) {
+              const nb = base * 2 ** (semi / 12);
+              minSemi = Math.min(minSemi, Math.abs(1200 * Math.log2(ghz / nb)));
+            }
+          }
+          if (minSemi < 25) penalty = (25 - minSemi) * 0.04;
+        }
+        const score = Math.min(sep(-1), sep(1), sep(-12), sep(12)) - 0.10 * Math.abs(cycles - preferredCycles) - penalty;
+        if (score > best) { lag = candidate; best = score; }
+      }
+      return lag / analysisRate;
+    }
+
+    function renderRingmodTone(midi, sampleRate) {
+      const base = midiToHz(midi);
+      const stride = Math.max(1, Math.round(sampleRate / 12000));
+      const analysisRate = sampleRate / stride;
+      const duration = FELT.partials[0][2];
+      const out = new Float32Array(Math.ceil(sampleRate * duration));
+      const period = playbackPeriod(base, analysisRate);
+      const comps = FELT.partials.map(([mult, amp, dec]) => {
+        const target = base * mult;
+        const pos = target * period;
+        const lower = Math.max(1, Math.floor(pos));
+        const upper = lower + 1;
+        const lowHz = lower / period, highHz = upper / period;
+        const sLo = lowHz * Math.sin(2 * Math.PI * (lowHz - target) / base);
+        const sHi = highHz * Math.sin(2 * Math.PI * (highHz - target) / base);
+        const denom = sHi - sLo;
+        const frac = clamp(Math.abs(denom) > 1e-10 ? -sLo / denom : Math.log(pos / lower) / Math.log(upper / lower), 0, 1);
+        return {
+          amp, dec,
+          low: 2 * Math.PI * lowHz, high: 2 * Math.PI * highHz,
+          lowGain: Math.sqrt(1 - frac), highGain: Math.sqrt(frac),
+        };
+      });
+      for (let i = 0; i < out.length; i++) {
+        const age = i / sampleRate;
+        const attack = Math.min(1, age / FELT.attack);
+        const release = clamp((duration - age) / CUE_RELEASE, 0, 1);
+        let s = 0;
+        for (const c of comps) {
+          s += c.amp * (c.lowGain * Math.sin(c.low * age) + c.highGain * Math.sin(c.high * age)) *
+            (0.38 + 0.62 * Math.exp(-age * 2.0 / c.dec));
+        }
+        out[i] = s * attack * release;
+      }
+      return out;
+    }
+
+    // 3) Clean tone + high-frequency probe tones (8.5 kHz, 13.5 kHz, 17.5 kHz) to measure real speaker+mic HF transmission
+    function renderHfProbeTone(midi, sampleRate) {
+      const out = renderCleanTone(midi, sampleRate, 0.85);
+      const freqs = [8500, 13500, 17500].filter((f) => f < sampleRate * 0.46);
+      for (let i = 0; i < out.length; i++) {
+        const age = i / sampleRate;
+        const env = Math.min(1, age / 0.02) * clamp((out.length / sampleRate - age) / 0.05, 0, 1);
+        for (const f of freqs) out[i] += 0.09 * Math.sin(2 * Math.PI * f * age) * env;
+      }
+      return out;
+    }
+
+    // 4) Log sweep (120 Hz -> min(20 kHz, 0.45*fs), 0.35 s) for exact latency & frequency-response measurement
+    function renderSweep(sampleRate) {
+      const dur = 0.35;
+      const n = Math.ceil(sampleRate * dur);
+      const out = new Float32Array(n);
+      const f0 = 120;
+      const f1 = Math.min(20000, sampleRate * 0.45);
+      const k = Math.log(f1 / f0);
+      for (let i = 0; i < n; i++) {
+        const t = i / sampleRate;
+        const phase = 2 * Math.PI * f0 * dur / k * (Math.exp(k * t / dur) - 1);
+        const env = Math.min(1, t / 0.01) * clamp((dur - t) / 0.015, 0, 1);
+        out[i] = 0.45 * Math.sin(phase) * env;
+      }
+      return out;
+    }
+
+    // Encode mono Float32Array to a standard WAV Blob (used for HTML5 <audio> AEC test)
+    function encodeMonoWavBlob(samples, sampleRate) {
+      const len = samples.length;
+      const buf = new ArrayBuffer(44 + len * 2);
+      const v = new DataView(buf);
+      const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); str(8, 'WAVE');
+      str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+      v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      str(36, 'data'); v.setUint32(40, len * 2, true);
+      for (let i = 0; i < len; i++) {
+        const s = clamp(samples[i], -1, 1);
+        v.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true);
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    // Encode stereo Float32Arrays (L=mic, R=ref) + custom trailing 'JMET' JSON chunk
+    function encodeStereoDiagnosticWav(mic, ref, sampleRate, meta) {
+      const n = Math.min(mic.length, ref.length);
+      const dataBytes = n * 4;
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(meta));
+      const pad = jsonBytes.length % 2;
+      const totalSize = 44 + dataBytes + 8 + jsonBytes.length + pad;
+      const buf = new ArrayBuffer(totalSize);
+      const v = new DataView(buf);
+      const bytes = new Uint8Array(buf);
+      const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+      str(0, 'RIFF');
+      v.setUint32(4, totalSize - 8, true);
+      str(8, 'WAVE');
+      str(12, 'fmt ');
+      v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true);   // PCM
+      v.setUint16(22, 2, true);   // Stereo: L=mic, R=ref
+      v.setUint32(24, sampleRate, true);
+      v.setUint32(28, sampleRate * 4, true);
+      v.setUint16(32, 4, true);
+      v.setUint16(34, 16, true);
+      str(36, 'data');
+      v.setUint32(40, dataBytes, true);
+      let off = 44;
+      for (let i = 0; i < n; i++) {
+        const ml = clamp(mic[i], -1, 1);
+        const rr = clamp(ref[i], -1, 1);
+        v.setInt16(off, ml < 0 ? ml * 32768 : ml * 32767, true);
+        v.setInt16(off + 2, rr < 0 ? rr * 32768 : rr * 32767, true);
+        off += 4;
+      }
+      str(off, 'JMET');
+      v.setUint32(off + 4, jsonBytes.length, true);
+      bytes.set(jsonBytes, off + 8);
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    function recorderWorkletCode() {
+      return `
+        class StereoRecorder extends AudioWorkletProcessor {
+          constructor() {
+            super();
+            this.chunkSize = 2048;
+            this.mic = new Float32Array(this.chunkSize);
+            this.ref = new Float32Array(this.chunkSize);
+            this.pos = 0;
+            this.sampleOffset = 0;
+          }
+          process(inputs) {
+            const micIn = inputs[0] && inputs[0][0];
+            const refIn = inputs[1] && inputs[1][0];
+            const n = micIn ? micIn.length : 128;
+            for (let i = 0; i < n; i++) {
+              this.mic[this.pos] = micIn ? micIn[i] : 0;
+              this.ref[this.pos] = refIn ? refIn[i] : 0;
+              this.pos++;
+              if (this.pos >= this.chunkSize) {
+                const m = this.mic;
+                const r = this.ref;
+                this.port.postMessage({ mic: m, ref: r, startSample: this.sampleOffset, time: currentTime }, [m.buffer, r.buffer]);
+                this.sampleOffset += this.chunkSize;
+                this.mic = new Float32Array(this.chunkSize);
+                this.ref = new Float32Array(this.chunkSize);
+                this.pos = 0;
+              }
+            }
+            return true;
+          }
+        }
+        registerProcessor('stereo-recorder', StereoRecorder);
+      `;
+    }
+
+    async function openSession(mode) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const context = new AudioCtx({ latencyHint: 'interactive' });
+      await context.resume();
+
+      let stream = null;
+      let requestedConstraint = null;
+      if (mode === 'raw') {
+        requestedConstraint = { channelCount: { ideal: 1 }, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+        stream = await navigator.mediaDevices.getUserMedia({ audio: requestedConstraint });
+      } else {
+        // Try Chrome's system-wide echoCancellation: "all" first, fall back to boolean true
+        try {
+          requestedConstraint = { channelCount: { ideal: 1 }, echoCancellation: { ideal: 'all' }, noiseSuppression: false, autoGainControl: false };
+          stream = await navigator.mediaDevices.getUserMedia({ audio: requestedConstraint });
+        } catch {
+          requestedConstraint = { channelCount: { ideal: 1 }, echoCancellation: true, noiseSuppression: false, autoGainControl: false };
+          stream = await navigator.mediaDevices.getUserMedia({ audio: requestedConstraint });
+        }
+      }
+
+      const track = stream.getAudioTracks()[0];
+      const trackSettings = track?.getSettings ? track.getSettings() : {};
+      const trackLabel = track?.label || '';
+
+      const micSource = context.createMediaStreamSource(stream);
+      const speakerBus = context.createGain();
+      speakerBus.gain.value = volumeGain();
+      speakerBus.connect(context.destination);
+
+      const refBus = context.createGain();
+      refBus.gain.value = 1;
+
+      const silent = context.createGain();
+      silent.gain.value = 0;
+      silent.connect(context.destination);
+
+      const micChunks = [];
+      const refChunks = [];
+      let totalSamples = 0;
+      let startContextTime = null;
+
+      let workletNode = null;
+      let processorNode = null;
+      if (context.audioWorklet && window.AudioWorkletNode) {
+        const blobUrl = URL.createObjectURL(new Blob([recorderWorkletCode()], { type: 'text/javascript' }));
+        try {
+          await context.audioWorklet.addModule(blobUrl);
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+        workletNode = new AudioWorkletNode(context, 'stereo-recorder', {
+          numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [1],
+          channelCount: 1, channelCountMode: 'explicit',
+        });
+        workletNode.port.onmessage = ({ data }) => {
+          if (startContextTime === null) startContextTime = data.time - data.mic.length / context.sampleRate;
+          micChunks.push(data.mic);
+          refChunks.push(data.ref);
+          totalSamples += data.mic.length;
+          let sum = 0;
+          for (let i = 0; i < data.mic.length; i += 4) sum += data.mic[i] * data.mic[i];
+          const rms = Math.sqrt(sum / (data.mic.length / 4));
+          const db = 20 * Math.log10(Math.max(rms, 1e-6));
+          ui.meter.style.width = `${clamp((db + 65) / 60 * 100, 0, 100)}%`;
+        };
+        micSource.connect(workletNode, 0, 0);
+        refBus.connect(workletNode, 0, 1);
+        workletNode.connect(silent);
+      } else {
+        // Fallback if AudioWorklet is unavailable
+        const merger = context.createChannelMerger(2);
+        micSource.connect(merger, 0, 0);
+        refBus.connect(merger, 0, 1);
+        processorNode = context.createScriptProcessor(2048, 2, 1);
+        processorNode.onaudioprocess = (ev) => {
+          if (startContextTime === null) startContextTime = ev.playbackTime;
+          const m = new Float32Array(ev.inputBuffer.getChannelData(0));
+          const r = new Float32Array(ev.inputBuffer.getChannelData(1));
+          micChunks.push(m);
+          refChunks.push(r);
+          totalSamples += m.length;
+        };
+        merger.connect(processorNode);
+        processorNode.connect(silent);
+      }
+
+      const activeAudioEls = [];
+
+      function playBufferWebAudio(samples, delaySec = 0.03) {
+        const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+        buffer.copyToChannel(samples, 0);
+        const src = context.createBufferSource();
+        src.buffer = buffer;
+        src.connect(speakerBus);
+        // Send scaled copy into refBus so Channel R matches exact gain sent to speaker
+        const refScale = context.createGain();
+        refScale.gain.value = speakerBus.gain.value;
+        src.connect(refScale).connect(refBus);
+        const start = context.currentTime + delaySec;
+        src.start(start);
+        return { start, end: start + buffer.duration, duration: buffer.duration };
+      }
+
+      async function playBufferHtmlAudio(samples) {
+        const gain = speakerBus.gain.value;
+        const scaled = new Float32Array(samples.length);
+        for (let i = 0; i < samples.length; i++) scaled[i] = samples[i] * gain;
+        const wavBlob = encodeMonoWavBlob(scaled, context.sampleRate);
+        const url = URL.createObjectURL(wavBlob);
+        const el = new Audio(url);
+        el.playsInline = true;
+        activeAudioEls.push({ el, url });
+
+        // Also mirror digitally into refBus (silent on speaker) for approximate time marker
+        const buffer = context.createBuffer(1, scaled.length, context.sampleRate);
+        buffer.copyToChannel(scaled, 0);
+        const refSrc = context.createBufferSource();
+        refSrc.buffer = buffer;
+        refSrc.connect(refBus);
+
+        const start = context.currentTime;
+        refSrc.start(start);
+        try {
+          await el.play();
+        } catch (err) {
+          return { start, end: start + buffer.duration, duration: buffer.duration, playError: String(err) };
+        }
+        return { start, end: start + buffer.duration, duration: buffer.duration };
+      }
+
+      function collect() {
+        const mic = new Float32Array(totalSamples);
+        const ref = new Float32Array(totalSamples);
+        let pos = 0;
+        for (let i = 0; i < micChunks.length; i++) {
+          mic.set(micChunks[i], pos);
+          ref.set(refChunks[i], pos);
+          pos += micChunks[i].length;
+        }
+        return { mic, ref, startContextTime: startContextTime ?? 0 };
+      }
+
+      async function close() {
+        for (const { el, url } of activeAudioEls) {
+          try { el.pause(); } catch {}
+          URL.revokeObjectURL(url);
+        }
+        try { workletNode?.port.close(); } catch {}
+        try { processorNode?.disconnect(); } catch {}
+        stream.getTracks().forEach((t) => t.stop());
+        if (context.state !== 'closed') await context.close().catch(() => {});
+      }
+
+      return {
+        context, trackSettings, trackLabel, requestedConstraint,
+        playBufferWebAudio, playBufferHtmlAudio, collect, close,
+        get sampleRate() { return context.sampleRate; },
+      };
+    }
+
+    // Helpers for instant on-screen analysis
+    function rmsRange(arr, s0, s1) {
+      const a = clamp(Math.floor(s0), 0, arr.length);
+      const b = clamp(Math.floor(s1), a, arr.length);
+      if (b <= a) return 0;
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += arr[i] * arr[i];
+      return Math.sqrt(sum / (b - a));
+    }
+    const toDb = (x) => (20 * Math.log10(Math.max(x, 1e-7))).toFixed(1);
+
+    function goertzelMag(arr, s0, s1, hz, fs) {
+      const a = clamp(Math.floor(s0), 0, arr.length);
+      const b = clamp(Math.floor(s1), a, arr.length);
+      const n = b - a;
+      if (n < 32 || hz >= fs * 0.49) return 0;
+      const w = 2 * Math.PI * hz / fs;
+      const coeff = 2 * Math.cos(w);
+      let q1 = 0, q2 = 0;
+      for (let i = a; i < b; i++) {
+        const q0 = coeff * q1 - q2 + arr[i];
+        q2 = q1; q1 = q0;
+      }
+      return 2 * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - coeff * q1 * q2)) / n;
+    }
+
+    // Coarse cross-correlation around sweep to estimate roundtrip acoustic latency in ms
+    function estimateSweepLatencyMs(mic, ref, startSample, sweepLen, fs) {
+      const stride = Math.max(1, Math.round(fs / 8000));
+      const maxLag = Math.round(0.45 * fs / stride);
+      const len = Math.min(Math.floor(sweepLen / stride), Math.floor((ref.length - startSample) / stride));
+      if (len < 100) return null;
+      let bestLag = 0;
+      let bestVal = -Infinity;
+      for (let lag = 0; lag < maxLag; lag++) {
+        let dot = 0;
+        const mOff = startSample + lag * stride;
+        if (mOff + len * stride >= mic.length) break;
+        for (let i = 0; i < len; i++) {
+          dot += Math.abs(mic[mOff + i * stride]) * Math.abs(ref[startSample + i * stride]);
+        }
+        if (dot > bestVal) { bestVal = dot; bestLag = lag; }
+      }
+      return Math.round(bestLag * stride / fs * 1000);
+    }
+
+    function addDownload(filename, blob, subtitle) {
+      if (ui.downloads.querySelector('p')) ui.downloads.replaceChildren();
+      const url = URL.createObjectURL(blob);
+      const row = document.createElement('div');
+      row.className = 'dl-item';
+      const info = document.createElement('div');
+      info.innerHTML = `<strong>${filename}</strong><br><span style="color:var(--muted)">${subtitle} · ${(blob.size / 1024 / 1024).toFixed(2)} MB</span>`;
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.textContent = 'Herunterladen';
+      row.append(info, link);
+      ui.downloads.prepend(row);
+    }
+
+    let abortFlag = false;
+    let activeSession = null;
+
+    function sleep(ms) {
+      return new Promise((resolve) => {
+        const end = performance.now() + ms;
+        function tick() {
+          if (abortFlag || performance.now() >= end) return resolve();
+          setTimeout(tick, Math.min(60, end - performance.now()));
+        }
+        tick();
+      });
+    }
+
+    function setBusy(busy) {
+      ui.btnAuto.disabled = busy;
+      ui.btnInst.disabled = busy;
+      ui.btnStop.disabled = !busy;
+      if (!busy) { ui.meter.style.width = '0%'; ui.progress.style.width = '0%'; }
+    }
+
+    ui.btnStop.addEventListener('click', () => {
+      abortFlag = true;
+      setBanner('idle', 'Abgebrochen', 'Du kannst jederzeit neu starten.');
+    });
+
+    function safeSlug() {
+      const raw = (ui.label.value || 'geraet').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      return `${raw || 'geraet'}-${stamp}`;
+    }
+
+    function concatRecordings(parts) {
+      // Pad with 0.3 s silence between sessions when combining raw + aec into one WAV
+      const fs = parts[0].sampleRate;
+      const gap = Math.round(0.3 * fs);
+      let total = 0;
+      for (let i = 0; i < parts.length; i++) total += parts[i].mic.length + (i ? gap : 0);
+      const mic = new Float32Array(total);
+      const ref = new Float32Array(total);
+      const events = [];
+      const sessions = [];
+      let cursor = 0;
+      for (let i = 0; i < parts.length; i++) {
+        if (i) cursor += gap;
+        const p = parts[i];
+        mic.set(p.mic, cursor);
+        ref.set(p.ref, cursor);
+        sessions.push({
+          name: p.name,
+          startSample: cursor,
+          lengthSamples: p.mic.length,
+          sampleRate: p.sampleRate,
+          baseLatency: p.baseLatency,
+          outputLatency: p.outputLatency,
+          requestedConstraint: p.requestedConstraint,
+          trackSettings: p.trackSettings,
+          trackLabel: p.trackLabel,
+        });
+        for (const ev of p.events) {
+          events.push({
+            ...ev,
+            session: p.name,
+            startSample: cursor + ev.startSample,
+            endSample: cursor + ev.endSample,
+          });
+        }
+        cursor += p.mic.length;
+      }
+      return { mic, ref, sampleRate: fs, sessions, events };
+    }
+
+    // TEST 1: Fully automatic device test (NO playing!)
+    ui.btnAuto.addEventListener('click', async () => {
+      abortFlag = false;
+      setBusy(true);
+      const logLines = [];
+      const parts = [];
+      try {
+        // --- PART A: RAW (echoCancellation: false) ---
+        setBanner('quiet', 'Bitte NICHTS spielen (Test 1a: Roh-Mikrofon)', 'Öffne Mikrofon…');
+        const raw = await openSession('raw');
+        activeSession = raw;
+        const fs = raw.sampleRate;
+        const rawEvents = [];
+
+        // Let worklet deliver first chunk so startContextTime is anchored
+        await sleep(250);
+        const anchorRaw = raw.collect().startContextTime;
+        const toSampleRaw = (t) => Math.max(0, Math.round((t - anchorRaw) * fs));
+
+        // 1. Silence
+        setBanner('quiet', '1/5 · Stille messen…', 'Bitte 1,5 Sekunden ruhig bleiben.');
+        ui.progress.style.width = '8%';
+        const silStart = raw.context.currentTime;
+        await sleep(1500);
+        rawEvents.push({ kind: 'silence', label: 'raw_silence', startSample: toSampleRaw(silStart), endSample: toSampleRaw(raw.context.currentTime) });
+        if (abortFlag) throw new Error('aborted');
+
+        // 2. Sweep (latency + freq response)
+        setBanner('quiet', '2/5 · Mess-Sweep (Latenz & Frequenzgang)', 'Nicht spielen…');
+        ui.progress.style.width = '18%';
+        const sweepBuf = renderSweep(fs);
+        const sw = raw.playBufferWebAudio(sweepBuf, 0.04);
+        rawEvents.push({ kind: 'sweep', label: 'raw_sweep', startSample: toSampleRaw(sw.start), endSample: toSampleRaw(sw.end) });
+        await sleep(850);
+        if (abortFlag) throw new Error('aborted');
+
+        // 3. Clean natural tones (C4, D4, E4, F4, H4, C5) — fast E->F and H->C transitions included
+        const cleanNotes = [
+          { midi: 60, name: 'C4', gapMs: 1250 },
+          { midi: 62, name: 'D4', gapMs: 1250 },
+          { midi: 64, name: 'E4', gapMs: 920 },  // overlaps slightly into F4 like fast play
+          { midi: 65, name: 'F4', gapMs: 1200 },
+          { midi: 71, name: 'H4', gapMs: 920 },
+          { midi: 72, name: 'C5', gapMs: 1200 },
+        ];
+        setBanner('quiet', '3/5 · Saubere Töne (ohne Ringmodulator)', 'C4 → D4 → E4 → F4 → H4 → C5 · Bitte nichts spielen.');
+        ui.progress.style.width = '38%';
+        for (const n of cleanNotes) {
+          if (abortFlag) throw new Error('aborted');
+          const t = raw.playBufferWebAudio(renderCleanTone(n.midi, fs), 0.03);
+          rawEvents.push({ kind: 'clean', label: `raw_clean_${n.name}`, midi: n.midi, startSample: toSampleRaw(t.start), endSample: toSampleRaw(t.end) });
+          await sleep(n.gapMs);
+        }
+
+        // 4. Current index.html ringmod tones (C4, D4, E4) to reproduce exact D4 self-trigger
+        setBanner('quiet', '4/5 · Aktueller Ringmodulator-Ton (Vergleich)', 'C4 → D4 → E4 · Bitte nichts spielen.');
+        ui.progress.style.width = '60%';
+        for (const [midi, name] of [[60, 'C4'], [62, 'D4'], [64, 'E4']]) {
+          if (abortFlag) throw new Error('aborted');
+          const t = raw.playBufferWebAudio(renderRingmodTone(midi, fs), 0.03);
+          rawEvents.push({ kind: 'ringmod', label: `raw_ringmod_${name}`, midi, startSample: toSampleRaw(t.start), endSample: toSampleRaw(t.end) });
+          await sleep(1250);
+        }
+
+        // 5. HF probe tone (D4 + 8.5 / 13.5 / 17.5 kHz)
+        const hf = raw.playBufferWebAudio(renderHfProbeTone(62, fs), 0.03);
+        rawEvents.push({ kind: 'hf_probe', label: 'raw_hf_D4', midi: 62, startSample: toSampleRaw(hf.start), endSample: toSampleRaw(hf.end) });
+        await sleep(1100);
+
+        const rawData = raw.collect();
+        parts.push({
+          name: 'raw',
+          sampleRate: fs,
+          baseLatency: raw.context.baseLatency || 0,
+          outputLatency: raw.context.outputLatency || 0,
+          requestedConstraint: raw.requestedConstraint,
+          trackSettings: raw.trackSettings,
+          trackLabel: raw.trackLabel,
+          mic: rawData.mic,
+          ref: rawData.ref,
+          events: rawEvents,
+        });
+        await raw.close();
+        activeSession = null;
+        if (abortFlag) throw new Error('aborted');
+
+        // --- PART B: Browser AEC (echoCancellation: "all" / true) ---
+        setBanner('quiet', '5/5 · Browser-Echo-Unterdrückung testen…', 'Prüfe WebAudio & <audio>-Ausgabe mit AEC. Bitte nichts spielen.');
+        ui.progress.style.width = '78%';
+        let aecEvents = [];
+        let aecError = null;
+        try {
+          const aec = await openSession('aec');
+          activeSession = aec;
+          const fsAec = aec.sampleRate;
+          await sleep(300);
+          const anchorAec = aec.collect().startContextTime;
+          const toSampleAec = (t) => Math.max(0, Math.round((t - anchorAec) * fsAec));
+
+          // 5a: WebAudio direct destination under AEC
+          for (const [midi, name] of [[60, 'C4'], [62, 'D4'], [64, 'E4']]) {
+            if (abortFlag) throw new Error('aborted');
+            const t = aec.playBufferWebAudio(renderCleanTone(midi, fsAec), 0.03);
+            aecEvents.push({ kind: 'aec_webaudio', label: `aec_webaudio_${name}`, midi, startSample: toSampleAec(t.start), endSample: toSampleAec(t.end) });
+            await sleep(1150);
+          }
+
+          // 5b: HTML5 <audio> element under AEC (tests crbug.com/687574 workaround!)
+          ui.progress.style.width = '90%';
+          for (const [midi, name] of [[62, 'D4'], [64, 'E4']]) {
+            if (abortFlag) throw new Error('aborted');
+            const t = await aec.playBufferHtmlAudio(renderCleanTone(midi, fsAec));
+            aecEvents.push({ kind: 'aec_htmlaudio', label: `aec_htmlaudio_${name}`, midi, playError: t.playError || null, startSample: toSampleAec(t.start), endSample: toSampleAec(t.end) });
+            await sleep(1250);
+          }
+
+          const aecData = aec.collect();
+          parts.push({
+            name: 'aec',
+            sampleRate: fsAec,
+            baseLatency: aec.context.baseLatency || 0,
+            outputLatency: aec.context.outputLatency || 0,
+            requestedConstraint: aec.requestedConstraint,
+            trackSettings: aec.trackSettings,
+            trackLabel: aec.trackLabel,
+            mic: aecData.mic,
+            ref: aecData.ref,
+            events: aecEvents,
+          });
+          await aec.close();
+          activeSession = null;
+        } catch (err) {
+          if (err.message === 'aborted') throw err;
+          aecError = String(err);
+          if (activeSession) { await activeSession.close(); activeSession = null; }
+        }
+
+        // Combine (if sampleRates match, combine into 1 WAV; otherwise save both)
+        const slug = safeSlug();
+        const combined = parts.length === 2 && parts[0].sampleRate === parts[1].sampleRate ? concatRecordings(parts) : null;
+        const meta = {
+          version: 1,
+          testType: 'device_auto',
+          createdAt: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          platform: navigator.platform || '',
+          volumePercent: Number(ui.volume.value),
+          volumeGain: volumeGain(),
+          sampleRate: parts[0].sampleRate,
+          aecError,
+          sessions: combined ? combined.sessions : parts.map(({ mic, ref, ...rest }) => rest),
+          events: combined ? combined.events : parts[0].events,
+        };
+
+        if (combined) {
+          const wav = encodeStereoDiagnosticWav(combined.mic, combined.ref, combined.sampleRate, meta);
+          addDownload(`geraet-${slug}.wav`, wav, `Roh + AEC · ${combined.sampleRate} Hz · ${(combined.mic.length / combined.sampleRate).toFixed(1)} s`);
+        } else {
+          for (const p of parts) {
+            const m = { ...meta, sampleRate: p.sampleRate, sessions: [{ ...p, mic: undefined, ref: undefined }], events: p.events };
+            const wav = encodeStereoDiagnosticWav(p.mic, p.ref, p.sampleRate, m);
+            addDownload(`geraet-${p.name}-${slug}.wav`, wav, `${p.name} · ${p.sampleRate} Hz`);
+          }
+        }
+
+        // Instant on-screen diagnostic summary
+        const rMic = parts[0].mic, rRef = parts[0].ref, rFs = parts[0].sampleRate;
+        const evSil = rawEvents.find((e) => e.kind === 'silence');
+        const evSw = rawEvents.find((e) => e.kind === 'sweep');
+        const evCleanD = rawEvents.find((e) => e.label === 'raw_clean_D4');
+        const evRingD = rawEvents.find((e) => e.label === 'raw_ringmod_D4');
+        const evHf = rawEvents.find((e) => e.kind === 'hf_probe');
+
+        const noiseRms = rmsRange(rMic, evSil.startSample + rFs * 0.2, evSil.endSample);
+        const cleanDRms = rmsRange(rMic, evCleanD.startSample, evCleanD.endSample + rFs * 0.2);
+        const ringDRms = rmsRange(rMic, evRingD.startSample, evRingD.endSample + rFs * 0.2);
+        const latMs = estimateSweepLatencyMs(rMic, rRef, evSw.startSample, evSw.endSample - evSw.startSample, rFs);
+
+        const hfStart = evHf.startSample + Math.round((latMs || 60) * rFs / 1000) + Math.round(0.08 * rFs);
+        const hfEnd = evHf.endSample - Math.round(0.08 * rFs);
+        const hfFund = goertzelMag(rMic, hfStart, hfEnd, midiToHz(62), rFs);
+        const hf85 = goertzelMag(rMic, hfStart, hfEnd, 8500, rFs);
+        const hf135 = goertzelMag(rMic, hfStart, hfEnd, 13500, rFs);
+        const hf175 = goertzelMag(rMic, hfStart, hfEnd, 17500, rFs);
+
+        logLines.push(`Gerät: ${navigator.userAgent}`);
+        logLines.push(`SampleRate: Roh=${rFs} Hz${parts[1] ? `, AEC=${parts[1].sampleRate} Hz` : ''} | baseLatency=${(parts[0].baseLatency * 1000).toFixed(1)} ms, outputLatency=${(parts[0].outputLatency * 1000).toFixed(1)} ms`);
+        logLines.push(`Track-Settings Roh: echoCancellation=${parts[0].trackSettings.echoCancellation}, AGC=${parts[0].trackSettings.autoGainControl}, NS=${parts[0].trackSettings.noiseSuppression}`);
+        if (parts[1]) {
+          logLines.push(`Track-Settings AEC: echoCancellation=${parts[1].trackSettings.echoCancellation}, AGC=${parts[1].trackSettings.autoGainControl}, NS=${parts[1].trackSettings.noiseSuppression}`);
+        } else if (aecError) {
+          logLines.push(`AEC-Test fehlgeschlagen: ${aecError}`);
+        }
+        logLines.push(`Geschätzte echte Rundlauf-Latenz (Sweep): ${latMs !== null ? latMs + ' ms' : 'nicht bestimmbar'}`);
+        logLines.push(`Grundrauschen (Stille):     ${toDb(noiseRms)} dBFS`);
+        logLines.push(`Echo D4 Roh (sauber):       ${toDb(cleanDRms)} dBFS (SNR +${(Number(toDb(cleanDRms)) - Number(toDb(noiseRms))).toFixed(1)} dB)`);
+        logLines.push(`Echo D4 Roh (Ringmod):      ${toDb(ringDRms)} dBFS`);
+        if (parts[1]) {
+          const aMic = parts[1].mic, aFs = parts[1].sampleRate;
+          const evAecWebD = aecEvents.find((e) => e.label === 'aec_webaudio_D4');
+          const evAecHtmlD = aecEvents.find((e) => e.label === 'aec_htmlaudio_D4');
+          const aecWebDRms = rmsRange(aMic, evAecWebD.startSample, evAecWebD.endSample + aFs * 0.2);
+          const aecHtmlDRms = rmsRange(aMic, evAecHtmlD.startSample, evAecHtmlD.endSample + aFs * 0.2);
+          logLines.push(`Echo D4 AEC (WebAudio):     ${toDb(aecWebDRms)} dBFS (Dämpfung: ${(Number(toDb(cleanDRms)) - Number(toDb(aecWebDRms))).toFixed(1)} dB)`);
+          logLines.push(`Echo D4 AEC (<audio>-Tag):  ${toDb(aecHtmlDRms)} dBFS (Dämpfung: ${(Number(toDb(cleanDRms)) - Number(toDb(aecHtmlDRms))).toFixed(1)} dB)`);
+        }
+        logLines.push(`HF-Durchlass (D4=294 Hz: ${toDb(hfFund)} dB) → 8.5 kHz: ${toDb(hf85)} dB | 13.5 kHz: ${toDb(hf135)} dB | 17.5 kHz: ${toDb(hf175)} dB`);
+
+        ui.report.textContent = logLines.join('\n');
+        ui.progress.style.width = '100%';
+        setBanner('idle', 'Geräte-Test fertig!', 'Lade die WAV-Datei unten herunter. Danach gern noch Test 2 (mit Instrument).');
+      } catch (err) {
+        if (activeSession) { await activeSession.close(); activeSession = null; }
+        if (err.message !== 'aborted') {
+          setBanner('error', 'Fehler bei der Aufnahme', String(err));
+          ui.report.textContent = `Fehler: ${err.stack || err}`;
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    // TEST 2: Guided real instrument test (captures playing AFTER cue, DURING cue, and piano ringing!)
+    ui.btnInst.addEventListener('click', async () => {
+      abortFlag = false;
+      setBusy(true);
+      try {
+        setBanner('quiet', 'Öffne Mikrofon (Instrumenten-Test)…', 'Instrument bereithalten.');
+        const sess = await openSession('raw');
+        activeSession = sess;
+        const fs = sess.sampleRate;
+        const events = [];
+        await sleep(300);
+        const anchor = sess.collect().startContextTime;
+        const toSample = (t) => Math.max(0, Math.round((t - anchor) * fs));
+
+        // Step 1: Quiet C4 reference -> user plays C4 right after
+        ui.progress.style.width = '10%';
+        setBanner('quiet', '1/4 · App spielt C4 …', 'Gleich C4 nachspielen.');
+        const c4 = sess.playBufferWebAudio(renderCleanTone(60, fs), 0.03);
+        events.push({ kind: 'cue', label: 'inst_cue_C4', midi: 60, startSample: toSample(c4.start), endSample: toSample(c4.end) });
+        await sleep(1100);
+        if (abortFlag) throw new Error('aborted');
+        const p1Start = sess.context.currentTime;
+        setBanner('play', 'JETZT C4 spielen!', 'Normal anschlagen und kurz klingen lassen.');
+        await sleep(2200);
+        events.push({ kind: 'play', label: 'inst_play_C4', midi: 60, startSample: toSample(p1Start), endSample: toSample(sess.context.currentTime) });
+        if (abortFlag) throw new Error('aborted');
+
+        // Step 2: Play D4 DURING the running D4 reference tone!
+        ui.progress.style.width = '35%';
+        setBanner('play', '2/4 · App spielt D4 → SOFORT D4 reinspielen!', 'Spiele D4 noch WÄHREND der App-Ton läuft!');
+        const d4 = sess.playBufferWebAudio(renderCleanTone(62, fs), 0.03);
+        events.push({ kind: 'cue_overlap', label: 'inst_cue_D4_overlap', midi: 62, startSample: toSample(d4.start), endSample: toSample(d4.end) });
+        await sleep(2600);
+        if (abortFlag) throw new Error('aborted');
+
+        // Step 3: Ringing G4 + App plays E4 (do NOT play E4 first, let G4 ring, then play E4)
+        ui.progress.style.width = '62%';
+        const gStart = sess.context.currentTime;
+        setBanner('play', '3/4 · Spiele G4 und lass es AUSKLINGEN!', 'Gleich spielt die App E4 — warte dann 2 Sekunden, bevor du E4 spielst.');
+        await sleep(1800);
+        events.push({ kind: 'play_ring', label: 'inst_play_G4_ring', midi: 67, startSample: toSample(gStart), endSample: toSample(sess.context.currentTime) });
+        if (abortFlag) throw new Error('aborted');
+        setBanner('quiet', 'G4 weiter klingen lassen — NICHTS spielen!', 'App spielt jetzt E4 über das nachklingende G4…');
+        const e4 = sess.playBufferWebAudio(renderCleanTone(64, fs), 0.03);
+        events.push({ kind: 'cue_over_ring', label: 'inst_cue_E4_over_G4', midi: 64, startSample: toSample(e4.start), endSample: toSample(e4.end) });
+        await sleep(2200);
+        if (abortFlag) throw new Error('aborted');
+        const eStart = sess.context.currentTime;
+        setBanner('play', 'JETZT E4 spielen!', '');
+        await sleep(1800);
+        events.push({ kind: 'play', label: 'inst_play_E4', midi: 64, startSample: toSample(eStart), endSample: toSample(sess.context.currentTime) });
+        if (abortFlag) throw new Error('aborted');
+
+        // Step 4: Small a (A3 = 220 Hz)
+        ui.progress.style.width = '85%';
+        setBanner('play', '4/4 · Spiele das kleine a (A3) …', 'Normal anschlagen und ausklingen lassen.');
+        const aCue = sess.playBufferWebAudio(renderCleanTone(57, fs), 0.03);
+        events.push({ kind: 'cue', label: 'inst_cue_A3', midi: 57, startSample: toSample(aCue.start), endSample: toSample(aCue.end) });
+        await sleep(3000);
+
+        const data = sess.collect();
+        const meta = {
+          version: 1,
+          testType: 'instrument_live',
+          createdAt: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          platform: navigator.platform || '',
+          volumePercent: Number(ui.volume.value),
+          volumeGain: volumeGain(),
+          sampleRate: fs,
+          sessions: [{
+            name: 'raw_instrument',
+            startSample: 0,
+            lengthSamples: data.mic.length,
+            sampleRate: fs,
+            baseLatency: sess.context.baseLatency || 0,
+            outputLatency: sess.context.outputLatency || 0,
+            requestedConstraint: sess.requestedConstraint,
+            trackSettings: sess.trackSettings,
+            trackLabel: sess.trackLabel,
+          }],
+          events,
+        };
+        await sess.close();
+        activeSession = null;
+
+        const slug = safeSlug();
+        const wav = encodeStereoDiagnosticWav(data.mic, data.ref, fs, meta);
+        addDownload(`instrument-${slug}.wav`, wav, `Instrumenten-Test · ${fs} Hz · ${(data.mic.length / fs).toFixed(1)} s`);
+
+        const cueRms = rmsRange(data.mic, events[0].startSample, events[0].endSample);
+        const playRms = rmsRange(data.mic, events[1].startSample, events[1].endSample);
+        ui.report.textContent = [
+          `Instrumenten-Test gespeichert (${(data.mic.length / fs).toFixed(1)} s, ${fs} Hz).`,
+          `Lautsprecher-Echo C4: ${toDb(cueRms)} dBFS`,
+          `Dein Instrument C4:   ${toDb(playRms)} dBFS (Abstand Instrument vs. Lautsprecher: ${(Number(toDb(playRms)) - Number(toDb(cueRms))).toFixed(1)} dB)`,
+          `Lade die Datei herunter und lege sie in tests/recordings/ ab.`,
+        ].join('\n');
+        ui.progress.style.width = '100%';
+        setBanner('idle', 'Instrumenten-Test fertig!', 'Lade die WAV-Datei unten herunter.');
+      } catch (err) {
+        if (activeSession) { await activeSession.close(); activeSession = null; }
+        if (err.message !== 'aborted') {
+          setBanner('error', 'Fehler bei der Aufnahme', String(err));
+          ui.report.textContent = `Fehler: ${err.stack || err}`;
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+  </script>
+</body>
+</html>
