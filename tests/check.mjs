@@ -12,10 +12,10 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference,
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, playbackPeriod,
 } = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference })`, context);
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, playbackPeriod })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -522,4 +522,134 @@ test('clipped speaker playback and delayed reflections never supply an answer', 
       assert.ok(events[0].time >= start && events[0].time - start < .22, `MIDI ${midi}, delay ${delay}: recognised outside the response window`);
     }
   }
+});
+
+test('E4 and H4 reference grid lines stay clear of neighboring semitones F4 and C5', () => {
+  for (const midi of [64, 71]) {
+    const base = midiToHz(midi);
+    const period = playbackPeriod(base, rate);
+    const lower = Math.floor(base * period);
+    for (const gridHz of [lower / period, (lower + 1) / period]) {
+      for (const semi of [-1, 1]) {
+        const neighbor = base * 2 ** (semi / 12);
+        const cents = Math.abs(1200 * Math.log2(gridHz / neighbor));
+        assert.ok(cents > 25, `MIDI ${midi} grid line ${gridHz.toFixed(1)} Hz is only ${cents.toFixed(1)} cents from neighbor`);
+      }
+    }
+  }
+});
+
+test('rapid minor-second cue transitions E4 -> F4 and H4 -> C5 never self-trigger over room reverb', () => {
+  for (const [firstMidi, secondMidi] of [[64, 65], [71, 72]]) {
+    const cues = [renderCue(firstMidi, .14, 'felt', .015)];
+    const cancelledAt = [Infinity];
+    const events = collect((time) => {
+      let room = 0;
+      for (const [delay, gain] of [[.015, .42], [.06, .22], [.14, -.12], [.28, .08], [.45, .04]]) {
+        const emitted = time - delay;
+        for (const [idx, c] of cues.entries()) {
+          if (emitted < c.start || emitted >= c.end) continue;
+          const vg = Math.exp(-Math.max(0, emitted - cancelledAt[idx]) / .007);
+          room += gain * vg * c.tone(emitted);
+        }
+      }
+      return room + (time >= .32 && time < .67 ? piano(firstMidi, .32, .06, time) : 0);
+    }, {
+      cue: cues[0],
+      end: 2.5,
+      nextCue: (time, count) => {
+        if (count !== 1) return { start: time + .012 };
+        cancelledAt[0] = time;
+        const next = renderCue(secondMidi, time + .012, 'felt', .015);
+        cues.push(next);
+        cancelledAt.push(Infinity);
+        return next;
+      },
+    });
+    assert.equal(events.length, 1, `${firstMidi}->${secondMidi}: ${JSON.stringify(events)}`);
+    assert.ok(Math.abs(events[0].midi - firstMidi) < .3);
+  }
+});
+
+test('a ringing three-string beating piano G4 does not false-trigger during cue E4 and allows a softer E4', () => {
+  const threeString = (midi, start, volume) => {
+    const f0 = midiToHz(midi);
+    const partials = [[1, .6, .72], [2, .36, .95], [3, .19, 1.3], [4, .17, 1.8], [5, .09, 2.2]];
+    return (time) => {
+      const age = time - start;
+      if (age <= 0) return 0;
+      let val = 0;
+      for (const [m, amp, decay] of partials) {
+        const f = f0 * m * Math.sqrt(1 + .000052 * m * m);
+        val += amp * Math.exp(-age * decay) * (.38 * wave(f, age) + .34 * wave(f + 1.2 * m, age) + .28 * wave(f - .9 * m, age));
+      }
+      return volume * Math.min(1, age / .008) * val;
+    };
+  };
+  const runCase = (playE4) => {
+    const cues = [renderCue(67, .14, 'felt', .015)];
+    const cancelledAt = [Infinity];
+    const g4 = threeString(67, .32, .24);
+    const e4 = playE4 ? threeString(64, 1.25, .045) : () => 0;
+    return collect((time) => {
+      let room = 0;
+      for (const [delay, gain] of [[.027, .41], [.081, .15], [.17, -.06]]) {
+        const emitted = time - delay;
+        for (const [idx, c] of cues.entries()) {
+          if (emitted < c.start || emitted >= c.end) continue;
+          const vg = Math.exp(-Math.max(0, emitted - cancelledAt[idx]) / .007);
+          room += gain * vg * c.tone(emitted);
+        }
+      }
+      return room + g4(time) + e4(time);
+    }, {
+      cue: cues[0],
+      end: playE4 ? 2.5 : 3.8,
+      nextCue: (time, count) => {
+        if (count !== 1) return { start: time + .012 };
+        cancelledAt[0] = time;
+        const next = renderCue(64, time + .012, 'felt', .015);
+        cues.push(next);
+        cancelledAt.push(Infinity);
+        return next;
+      },
+    });
+  };
+  const silent = runCase(false);
+  assert.equal(silent.length, 1, `Ringing G4 false-triggered: ${JSON.stringify(silent)}`);
+  const withE4 = runCase(true);
+  assert.equal(withE4.length, 2, `Soft E4 over ringing G4: ${JSON.stringify(withE4)}`);
+  assert.ok(Math.abs(withE4[1].midi - 64) < .35 && withE4[1].time - 1.25 < .28);
+});
+
+test('a ringing piano A3 with ambient mains hum does not trigger false attempts', () => {
+  const cues = [renderCue(57, .14, 'felt', .015)];
+  const cancelledAt = [Infinity];
+  const a3 = beatingPiano(57, .32, .22, 1.1);
+  const events = collect((time) => {
+    let room = 0;
+    for (const [delay, gain] of [[.027, .41], [.081, .15], [.17, -.06]]) {
+      const emitted = time - delay;
+      for (const [idx, c] of cues.entries()) {
+        if (emitted < c.start || emitted >= c.end) continue;
+        const vg = Math.exp(-Math.max(0, emitted - cancelledAt[idx]) / .007);
+        room += gain * vg * c.tone(emitted);
+      }
+    }
+    const hum = .0015 * (wave(50, time) + .7 * wave(100, time) + .4 * wave(150, time) + .3 * wave(220, time));
+    return room + a3(time) + hum;
+  }, {
+    cue: cues[0],
+    end: 3.8,
+    nextCue: (time, count) => {
+      if (count !== 1) return { start: time + .012 };
+      cancelledAt[0] = time;
+      const next = renderCue(60, time + .012, 'felt', .015);
+      cues.push(next);
+      cancelledAt.push(Infinity);
+      return next;
+    },
+  });
+  assert.equal(events.length, 1, `Ringing A3 + hum false-triggered: ${JSON.stringify(events)}`);
+  assert.ok(Math.abs(events[0].midi - 57) < .35);
 });

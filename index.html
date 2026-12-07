@@ -1240,15 +1240,31 @@
     // the same repeating pattern. A played unison (or octave) changes phase.
     function playbackPeriod(base, analysisRate) {
       // An integral number of capture samples puts reflected and aliased
-      // loudspeaker components on the same frequency grid.
-      const preferredCycles = Math.max(4, Math.min(12, Math.round(base * .031)));
+      // loudspeaker components on the same frequency grid while keeping
+      // high-register sidebands clear of neighboring semitones.
+      const preferredCycles = Math.max(4, Math.min(18, Math.round(base * .031)));
       let lag = 0;
       let best = -Infinity;
       for (let cycles = Math.max(4, preferredCycles - 3); cycles <= preferredCycles + 2; cycles++) {
         const candidate = Math.round(analysisRate * (cycles + 1 / 3) / base);
-        const separation = (offset) => Math.abs(Math.sin(Math.PI * base * 2 ** (offset / 12) * candidate / analysisRate));
+        const period = candidate / analysisRate;
+        const separation = (offset) => Math.abs(Math.sin(Math.PI * base * 2 ** (offset / 12) * period));
+        let penalty = 0;
+        if (base > 400) {
+          const pos = base * period;
+          const lower = Math.max(1, Math.floor(pos));
+          const upper = lower + 1;
+          let minSemiCents = Infinity;
+          for (const gridHz of [lower / period, upper / period]) {
+            for (const semi of [-1, 1]) {
+              const neighbor = base * 2 ** (semi / 12);
+              minSemiCents = Math.min(minSemiCents, Math.abs(1200 * Math.log2(gridHz / neighbor)));
+            }
+          }
+          if (minSemiCents < 25) penalty = (25 - minSemiCents) * .04;
+        }
         const score = Math.min(separation(-1), separation(1), separation(-12), separation(12)) -
-          .10 * Math.abs(cycles - preferredCycles);
+          .10 * Math.abs(cycles - preferredCycles) - penalty;
         if (score > best) {
           lag = candidate;
           best = score;
@@ -1264,15 +1280,17 @@
         this.owned = new Map();
         this.clean = new Float32Array(FRAME_SIZE);
         this.previous = new Float32Array(FRAME_SIZE);
+        this.ambient = new Float64Array(FRAME_SIZE / 2 + 1);
         this.input = null;
         this.unowned = new Float32Array(CAPTURE_SIZE);
+        this.lastTime = null;
       }
 
       begin(start, end, base, latency) {
         this.sources = this.sources.filter(source => source.until >= start && source.base !== base);
         if (base) {
-          for (const old of this.sources) old.until = Math.min(old.until, start + latency + .60);
-          this.sources.push({ base, period: playbackPeriod(base, this.sampleRate), start, until: end + latency + 1.2 });
+          for (const old of this.sources) old.until = Math.min(old.until, start + latency + .70);
+          this.sources.push({ base, period: playbackPeriod(base, this.sampleRate), start, end, until: end + latency + 1.2 });
         }
       }
 
@@ -1303,15 +1321,15 @@
           let rawEnergy = 0, residualEnergy = 0;
           for (let i = 0; i < FRAME_SIZE; i++) {
             const j = start + i;
-            const prev = input[j-i1] + f1*(input[j-i1-1]-input[j-i1]);
-            const older = input[j-i2] + f2*(input[j-i2-1]-input[j-i2]);
-            const value = input[j] - 2*prev + older;
+            const prev = input[j - i1] + f1 * (input[j - i1 - 1] - input[j - i1]);
+            const older = input[j - i2] + f2 * (input[j - i2 - 1] - input[j - i2]);
+            const value = input[j] - 2 * prev + older;
             this.previous[i] = value / 3;
             rawEnergy += this.unfiltered[j] ** 2;
-            residualEnergy += value**2;
+            residualEnergy += value ** 2;
           }
-          this.rawLevel=Math.sqrt(rawEnergy/FRAME_SIZE);
-          if (rawEnergy>MIN_SIGNAL**2*FRAME_SIZE && residualEnergy < rawEnergy * 1.8) source.heard = true;
+          this.rawLevel = Math.sqrt(rawEnergy / FRAME_SIZE);
+          if (rawEnergy > MIN_SIGNAL ** 2 * FRAME_SIZE && residualEnergy < rawEnergy * 1.8) source.heard = true;
           if (time < source.start) continue;
           this.active.push(source);
           if (residualEnergy < rawEnergy * .002) this.clean.fill(0);
@@ -1342,50 +1360,64 @@
 
       // Fit an independently rotating tone with the repeating speaker response
       // removed. Measure its frequency from the rotation between blocks.
-      evidence(hz,source,input = this.input) {
-        const lag=Math.round(source.period*this.sampleRate);
-        const angle=2*Math.PI*hz/this.sampleRate, step=angle*lag;
-        const cs=Math.cos(angle), sn=Math.sin(angle);
-        const count=4, start=input.length-count*lag;
-        const re=[0,0,0,0], im=[0,0,0,0];
-        let c=1,s=0;
-        for(let j=0;j<lag;j++) {
-          for(let k=0;k<count;k++) {
-            const v=input[start + k*lag+j];
-            re[k]+=v*c;im[k]-=v*s;
+      evidence(hz, source, input = this.input) {
+        const lag = Math.round(source.period * this.sampleRate);
+        const count = 4, start = input.length - count * lag;
+        if (start < 0) return null;
+        const angle = 2 * Math.PI * hz / this.sampleRate, step = angle * lag;
+        const cs = Math.cos(angle), sn = Math.sin(angle);
+        const re = [0, 0, 0, 0], im = [0, 0, 0, 0];
+        let c = 1, s = 0;
+        for (let j = 0; j < lag; j++) {
+          for (let k = 0; k < count; k++) {
+            const v = input[start + k * lag + j];
+            re[k] += v * c; im[k] -= v * s;
           }
-          const nc=c*cs-s*sn;s=s*cs+c*sn;c=nc;
+          const nc = c * cs - s * sn; s = s * cs + c * sn; c = nc;
         }
-        let energy=0,mag=0,real=0,imag=0,min=Infinity,max=0;
-        for(let k=0;k<3;k++){
-          re[k]=re[k+1]-re[k]; im[k]=im[k+1]-im[k];
-          const a=Math.hypot(re[k],im[k]); min=Math.min(min,a);max=Math.max(max,a);energy+=a;
+        let energy = 0, mag = 0, real = 0, imag = 0, min = Infinity, max = 0;
+        for (let k = 0; k < 3; k++) {
+          re[k] = re[k + 1] - re[k]; im[k] = im[k + 1] - im[k];
+          const a = Math.hypot(re[k], im[k]); min = Math.min(min, a); max = Math.max(max, a); energy += a;
         }
-        if(min<max*.22)return null;
-        for(let k=0;k<2;k++){
-          const x=re[k],y=im[k],u=re[k+1],v=im[k+1];
-          real+=x*u+y*v;imag+=x*v-y*u;mag+=Math.hypot(x,y)*Math.hypot(u,v);
+        if (min < max * .22) return null;
+        for (let k = 0; k < 2; k++) {
+          const x = re[k], y = im[k], u = re[k + 1], v = im[k + 1];
+          real += x * u + y * v; imag += x * v - y * u; mag += Math.hypot(x, y) * Math.hypot(u, v);
         }
-        if(!mag || Math.hypot(real,imag)<mag*.87)return null;
-        const measured=Math.atan2(imag,real);
-        const phase=measured+2*Math.PI*Math.round((step-measured)/(2*Math.PI));
-        const freq=phase*this.sampleRate/(2*Math.PI*lag);
-        if(freq<=0 || Math.abs(freq-hz)>Math.max(3, hz*.012))return null;
-        const gain=2*Math.abs(Math.sin(.5*measured));
-        if(gain<.22 || gain<1.12 && Math.hypot(real,imag)<mag*.96)return null;
-        return {hz:freq,amp:2*energy/(3*lag*gain),phase:Math.atan2(im[2],re[2])};
+        if (!mag || Math.hypot(real, imag) < mag * .87) return null;
+        const measured = Math.atan2(imag, real);
+        const phase = measured + 2 * Math.PI * Math.round((step - measured) / (2 * Math.PI));
+        const freq = phase * this.sampleRate / (2 * Math.PI * lag);
+        if (freq <= 0 || Math.abs(freq - hz) > Math.max(3, hz * .012)) return null;
+        const gain = 2 * Math.abs(Math.sin(.5 * measured));
+        if (gain < .22 || gain < 1.12 && Math.hypot(real, imag) < mag * .96) return null;
+        return { hz: freq, amp: 2 * energy / (3 * lag * gain), phase: Math.atan2(im[2], re[2]) };
       }
-      score(input,time,tracker) {
-        if(!this.active?.length)return null;
-        const source=this.active.at(-1), fft=tracker.spectrum;
+
+      score(input, time, tracker) {
+        if (!this.active?.length) return null;
+        const source = this.active.at(-1), fft = tracker.spectrum;
         const previousLevel = source.level;
         source.level = this.rawLevel;
+        source.peakLevel = Math.max(source.peakLevel || 0, this.rawLevel);
+        const dt = this.lastTime === null ? ANALYSIS_INTERVAL : Math.max(0, time - this.lastTime);
+        this.lastTime = time;
         if (this.active.length > 1 && time - source.start < 4 * source.period) return { level: this.rawLevel };
+
         fft.read(input);
-        const candidates=tracker.ringing.rankPitches(fft.magnitudes,MIN_SIGNAL).slice(0,10);
-        const values=[];
+        const floor = Math.max(MIN_SIGNAL, tracker.noise * 1.8);
+        tracker.previousSpectrum.set(fft.magnitudes);
+        tracker.ringing.advance(time, floor);
+        if (tracker.ringing.active) tracker.ringing.follow(fft.magnitudes);
+
+        const candidates = tracker.ringing.rankPitches(fft.magnitudes, MIN_SIGNAL).slice(0, 10);
+        const values = [];
         for (const [midi, held] of this.owned) {
+          held.level *= Math.exp(-dt * .65);
           let audible = false;
+          let h1Amp = 0;
+          let h234Amp = 0;
           for (let harmonic = 1; harmonic <= 8; harmonic++) {
             const frequency = midiToHz(midi) * harmonic;
             if (frequency >= this.sampleRate * .47) break;
@@ -1398,33 +1430,70 @@
                 (sameReference || Math.abs(preferred.hz - frequency) < frequency * .009) ||
                 nominal && nominal.amp > minimum) {
               audible = true;
-              break;
+              if (preferred) {
+                if (harmonic === 1) h1Amp = preferred.amp;
+                else if (harmonic <= 4) h234Amp += preferred.amp;
+              }
             }
           }
+          // Detect genuine re-attack on an owned ringing note vs slow beating swell
+          if (time - held.committedAt > .30 && h1Amp > MIN_SIGNAL * 8 && held.h234Base > MIN_SIGNAL * 2) {
+            const phaseBreakReturn = held.prevH1 === 0 && h234Amp > held.h234Base * 1.55;
+            const jointSwell = held.prevAmp > MIN_SIGNAL * 4 && h1Amp > held.prevAmp * 1.24 &&
+              h234Amp > held.h234Base * 1.55;
+            if (phaseBreakReturn || jointSwell) {
+              this.owned.delete(midi);
+              continue;
+            }
+          }
+          held.prevH1 = h1Amp;
+          if (h1Amp > 0) {
+            held.prevAmp = .90 * (held.prevAmp || h1Amp) + .10 * h1Amp;
+            held.level = Math.max(held.level, h1Amp);
+          } else {
+            held.prevAmp = (held.prevAmp || 0) * Math.exp(-dt * 1.5);
+          }
+          held.h234Base = held.h234Base === 0 ? h234Amp : .88 * held.h234Base + .12 * h234Amp;
           held.quietSince = audible ? null : held.quietSince ?? time;
           if (held.quietSince !== null && time - held.quietSince > .14) this.owned.delete(midi);
         }
-        const seen=new Set();
-        for(const candidate of candidates) {
-          const key=Math.round(candidate.midi);
-          if(seen.has(key))continue;
+        const seen = new Set();
+        for (const candidate of candidates) {
+          const key = Math.round(candidate.midi);
+          if (seen.has(key)) continue;
           seen.add(key);
-          const f=midiToHz(candidate.midi);
-          const e=this.evidence(f,source);
-          if(!e || e.amp < Math.max(MIN_SIGNAL*1.1,this.rawLevel*.055))continue;
+          const f = midiToHz(candidate.midi);
+          if (f < 52) continue;
+          const e = this.evidence(f, source);
+          if (!e || e.amp < Math.max(MIN_SIGNAL * 1.1, this.rawLevel * .055) || e.hz < 52) continue;
           const phaseOffset = Math.abs(Math.sin(Math.PI * e.hz * source.period));
           if (phaseOffset < .23) continue;
-          const midi=hzToMidi(e.hz);
+          if (time > source.end) {
+            if (Math.abs(e.hz / source.base - 1) < .04 && Math.abs(hzToMidi(e.hz) - hzToMidi(source.base)) > .35 &&
+                e.amp < (source.peakLevel || 0) * .10) continue;
+            if (e.hz > source.base * 1.8) {
+              const h = Math.round(e.hz / source.base);
+              if (h >= 2 && Math.abs(e.hz / (h * source.base) - 1) < .04 &&
+                  e.amp < Math.max(this.rawLevel * .25, h >= 3 ? (source.peakLevel || 0) * .15 : 0)) continue;
+            }
+          }
+          const midi = hzToMidi(e.hz);
+          const continuingVote = this.vote && Math.abs(this.vote.midi - midi) < .5;
+          if (!continuingVote) {
+            const nowPeak = tracker.ringing.peak(fft.magnitudes, e.hz);
+            const ambPeak = tracker.ringing.peak(this.ambient, e.hz);
+            if (ambPeak > floor * FRAME_SIZE * .20 && nowPeak < ambPeak * 1.38) continue;
+          }
           const competingSources = this.active.slice(0, -1).filter((other) => {
             const ratio = e.hz / other.base;
             const partial = Math.round(ratio);
-            return partial > 0 && Math.abs(ratio / partial - 1) < .083 && other.period !== source.period;
+            return partial > 0 && Math.abs(ratio / partial - 1) < .10 && other.period !== source.period;
           });
           // A line on another reference's grid cannot identify an independent attack
           // while that reference can still be reaching the microphone.
-          if (competingSources.some(other => Math.abs(Math.sin(Math.PI * e.hz * other.period)) < .15)) continue;
+          if (competingSources.some(other => Math.abs(Math.sin(Math.PI * e.hz * other.period)) < .20)) continue;
           const clashesWithPrevious = competingSources.some((other) => {
-            const observation = this.evidence(f, other);
+            const observation = this.evidence(f, other, this.input);
             return !observation || Math.abs(hzToMidi(observation.hz) - midi) > .33;
           });
           if (clashesWithPrevious) {
@@ -1432,14 +1501,14 @@
             if (!overtone || overtone.amp < Math.max(this.rawLevel * .055, e.amp * .12) ||
                 Math.abs(overtone.hz / (2 * e.hz) - 1) > .005) continue;
           }
-          if([...this.owned.keys()].some(m=>{
-            const ratio=2**((midi-m)/12), h=Math.round(ratio);
-            return h>=1&&h<=8&&Math.abs(ratio/h-1)<.031;
-          }))continue;
-          const score=e.amp * (1+Math.min(.6,candidate.score/(fft.size*Math.max(e.amp,.0001))));
-          values.push({midi,score,phase:e.phase,hz:e.hz, amp:e.amp});
+          if ([...this.owned.keys()].some(m => {
+            const ratio = 2 ** ((midi - m) / 12), h = Math.round(ratio);
+            return h >= 1 && h <= 8 && Math.abs(ratio / h - 1) < .031;
+          })) continue;
+          const score = e.amp * (1 + Math.min(.6, candidate.score / (fft.size * Math.max(e.amp, .0001))));
+          values.push({ midi, score, phase: e.phase, hz: e.hz, amp: e.amp });
         }
-        values.sort((a,b)=>b.score-a.score);
+        values.sort((a, b) => b.score - a.score);
         const previous = this.vote;
         // A newly arriving reflection can mask a tone already observed in a
         // quieter part of the window. Only count the samples before that jump.
@@ -1457,6 +1526,13 @@
         const loudest = values[0];
         if (!loudest) {
           this.vote = null;
+          const cap = floor * FRAME_SIZE * 4;
+          for (let i = 0; i < fft.magnitudes.length; i++) {
+            const delta = fft.magnitudes[i] - this.ambient[i];
+            if (delta < 0 || fft.magnitudes[i] < cap) {
+              this.ambient[i] += delta * (delta < 0 ? .25 : .06);
+            }
+          }
           return { level: this.rawLevel };
         }
         const best = values.find(candidate => {
@@ -1472,7 +1548,7 @@
         } else {
           this.vote = { ...best, midi: .55 * previous.midi + .45 * best.midi, start: previous.start, time };
         }
-        return {midi:this.vote.midi,stableFor:time-this.vote.start+source.period,level:this.rawLevel};
+        return { midi: this.vote.midi, stableFor: time - this.vote.start + source.period, level: this.rawLevel, amp: best.amp };
       }
 
     }
@@ -1530,17 +1606,45 @@
 
       commit(midi) {
         this.lastPlayed = midi;
-        this.separator.owned.set(midi, { quietSince: null, source: this.separator.active?.at(-1) });
-        this.separator.vote=null;
+        const level = this.separator.vote?.amp || this.separator.rawLevel || MIN_SIGNAL * 4;
+        if (this.separator.unfiltered && this.separator.active?.length) {
+          this.spectrum.read(this.separator.unfiltered.subarray(this.separator.unfiltered.length - FRAME_SIZE));
+          this.previousSpectrum.set(this.spectrum.magnitudes);
+        }
+        this.separator.owned.set(midi, {
+          quietSince: null,
+          source: this.separator.active?.at(-1),
+          level,
+          prevAmp: level,
+          prevH1: level,
+          h234Base: 0,
+          committedAt: this.lastTime ?? 0,
+        });
+        this.separator.vote = null;
         this.ringing.remember(midi, this.previousSpectrum);
         this.background.set(this.previousSpectrum);
         this.clearAttack();
       }
 
       process(input, time) {
+        this.lastTime = time;
+        const wasActive = this.separator.active?.length > 0;
         const signal = this.separator.instrument(input, time);
-        const observed=this.separator.score(signal,time,this);
-        if(observed) return observed;
+        const observed = this.separator.score(signal, time, this);
+        if (observed) return observed;
+        if (wasActive && !this.separator.active?.length) {
+          this.spectrum.read(signal);
+          this.previousSpectrum.set(this.spectrum.magnitudes);
+          this.background.set(this.spectrum.magnitudes);
+          const handoffFloor = Math.max(MIN_SIGNAL, this.noise * 1.8);
+          this.ringing.time = time;
+          this.ringing.advance(time, handoffFloor);
+          if (this.ringing.active) this.ringing.follow(this.spectrum.magnitudes);
+          this.clearAttack();
+          let handoffPower = 0;
+          for (let i = 0; i < signal.length; i++) handoffPower += signal[i] * signal[i];
+          return { level: Math.sqrt(handoffPower / signal.length) };
+        }
         let power = 0;
         let tailPower = 0;
         const tailStart = signal.length * 3 / 4;
