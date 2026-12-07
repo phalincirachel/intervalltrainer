@@ -150,8 +150,75 @@
     .control-label { color: var(--muted); font-size: .74rem; font-weight: 550; }
     .volume { display: flex; align-items: center; gap: 6px; }
     .volume input { accent-color: var(--accent); width: clamp(44px, 8vw, 84px); margin: 0; min-height: 30px; }
-    .echo-setting { display: inline-flex; gap: 5px; align-items: center; }
-    .echo-setting input { accent-color: var(--accent); }
+    .control[aria-expanded="true"] { background: var(--accent-light); border-color: #b7cbb8; }
+    .control-sm { min-height: 34px; padding: 5px 10px; font-size: .78rem; }
+    .settings-panel {
+      margin: 0 calc(clamp(13px, 4.5vw, 40px) * -1);
+      padding: 18px clamp(13px, 4.5vw, 40px) 22px;
+      border-top: 1px solid var(--line);
+      background: #f8f7ef;
+      border-radius: 0 0 27px 27px;
+    }
+    .settings-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 10px 14px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .settings-header h2 { margin: 0; font-size: .95rem; font-weight: 700; }
+    .settings-summary {
+      margin: 2px 0 0; font-size: .8rem; color: var(--accent); font-weight: 620;
+      font-variant-numeric: tabular-nums;
+    }
+    .settings-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .settings-group {
+      margin: 0; padding: 12px 14px; border: 1px solid var(--line);
+      border-radius: 14px; background: var(--surface);
+      display: grid; gap: 11px; align-content: start;
+    }
+    .settings-group legend {
+      padding: 0 6px; font-size: .76rem; font-weight: 700;
+      color: var(--muted); letter-spacing: .02em;
+    }
+    .setting-slider { display: grid; gap: 3px; }
+    .setting-slider.is-dimmed { opacity: .55; }
+    .setting-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      font-size: .83rem; font-weight: 600;
+    }
+    .setting-head output {
+      color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .setting-slider input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; min-height: 26px; }
+    .setting-slider small, .setting-check small { display: block; font-size: .73rem; color: var(--muted); line-height: 1.35; }
+    .setting-check {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px;
+      align-items: start; cursor: pointer;
+    }
+    .setting-check input { accent-color: var(--accent); margin-top: 3px; width: 16px; height: 16px; cursor: pointer; }
+    .setting-check strong { display: block; font-size: .82rem; font-weight: 650; }
+    .setting-inline-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .live-meter-wrap { display: grid; gap: 5px; }
+    .live-bar-track {
+      position: relative; height: 10px; border-radius: 6px; background: #e3e7dc; overflow: hidden;
+    }
+    .live-bar-fill {
+      height: 100%; width: 0%; background: var(--accent); border-radius: inherit;
+      transition: width .07s linear;
+    }
+    .live-bar-mark {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: var(--wrong); left: 5%;
+    }
+    .diag-list { margin: 2px 0 0; display: grid; gap: 6px; font-size: .77rem; }
+    .diag-list div {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+      border-bottom: 1px dashed #e7e8dc; padding-bottom: 4px;
+    }
+    .diag-list div:last-child { border-bottom: 0; padding-bottom: 0; }
+    .diag-list dt { color: var(--muted); }
+    .diag-list dd {
+      margin: 0; font-weight: 620; text-align: right; font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
     .flight-panel { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
     .flight-controls { display: flex; flex-wrap: wrap; gap: 6px; }
     .flight-panel p { margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
@@ -201,6 +268,8 @@
       .control, .select-wrap { padding: 6px 7px; font-size: .75rem; min-height: 37px; }
       .select-wrap .control-label { display: none; }
       .select-wrap select { font-size: .78rem; }
+      .settings-panel { border-radius: 0 0 19px 19px; padding-block: 14px 16px; }
+      .settings-grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 380px) {
       .shell { padding-inline: 11px; }
@@ -298,8 +367,120 @@
               </select>
             </label>
             <label class="volume"><span class="control-label">Lautstärke</span><input id="volume" type="range" min="0" max="100" value="70"></label>
-            <label class="echo-setting"><input id="strict-echo" type="checkbox"><span class="control-label">Erst nach Vorgabe zuhören</span></label>
+            <button class="control" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span aria-hidden="true">⚙</span>Einstellungen</button>
           </div>
+          <section class="settings-panel" id="settings-panel" aria-label="Einstellungen" hidden>
+            <div class="settings-header">
+              <div>
+                <h2>Einstellungen &amp; Audio-Einblick</h2>
+                <p class="settings-summary" id="timing-summary">Vorgabe: 250 ms · Abstand: 300 ms · Zuhören nach 550 ms</p>
+              </div>
+              <div class="settings-actions">
+                <button type="button" class="control control-sm" id="test-tone">Testton</button>
+                <button type="button" class="control control-sm" id="reset-settings">Standard</button>
+              </div>
+            </div>
+            <div class="settings-grid">
+              <fieldset class="settings-group">
+                <legend>Vorgabeton &amp; Freischaltung</legend>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Tonlänge (Vorgabe)</span><output id="cue-duration-value">250 ms</output></span>
+                  <input id="cue-duration" type="range" min="80" max="1500" step="10" value="250">
+                  <small>Exakte Dauer in Millisekunden, wie lange der gespielte Ton erklingt.</small>
+                </label>
+                <label class="setting-slider" id="listen-gap-row">
+                  <span class="setting-head"><span>Abstand nach Tonende</span><output id="listen-gap-value">300 ms</output></span>
+                  <input id="listen-gap" type="range" min="0" max="1200" step="10" value="300">
+                  <small>Abstand zwischen Verklingen der Frage und Freischaltung der Klavier-Bewertung.</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Ausklang (Release)</span><output id="cue-release-value">40 ms</output></span>
+                  <input id="cue-release" type="range" min="10" max="250" step="5" value="40">
+                  <small>Sanftes Ausblenden am Ende der Tonlänge (Teil der Tonlänge).</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Pause vor nächster Frage</span><output id="next-delay-value">0 ms</output></span>
+                  <input id="next-delay" type="range" min="0" max="1000" step="20" value="0">
+                  <small>Wartezeit nach einem erkannten Ton, bevor die nächste Vorgabe startet.</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Lautstärke</span><output id="volume-value">70 %</output></span>
+                  <input id="volume-detail" type="range" min="0" max="100" step="1" value="70">
+                </label>
+              </fieldset>
+              <fieldset class="settings-group">
+                <legend>Klavier-Erkennung</legend>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Mikrofon-Schwelle</span><output id="mic-threshold-value">-82 dB</output></span>
+                  <input id="mic-threshold" type="range" min="-85" max="-30" step="1" value="-82">
+                  <small>Signale leiser als dieser Pegel (Rauschen / Nachhall) werden ignoriert.</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Stabilität (richtiger Ton)</span><output id="stable-correct-value">60 ms</output></span>
+                  <input id="stable-correct" type="range" min="18" max="250" step="5" value="60">
+                  <small>Mindestdauer, wie lange ein richtiger Klavierton stabil anliegen muss.</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Stabilität (falscher Ton)</span><output id="stable-wrong-value">110 ms</output></span>
+                  <input id="stable-wrong" type="range" min="35" max="350" step="5" value="110">
+                  <small>Mindestdauer, bis ein abweichender Ton als Fehler gewertet wird.</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Sperrzeit nach Bewertung</span><output id="commit-cooldown-value">200 ms</output></span>
+                  <input id="commit-cooldown" type="range" min="50" max="600" step="10" value="200">
+                  <small>Verhindert Doppel-Wertungen desselben Klavieranschlags.</small>
+                </label>
+                <label class="setting-slider">
+                  <span class="setting-head"><span>Stimm-Toleranz</span><output id="tuning-tolerance-value">±42 Cent</output></span>
+                  <input id="tuning-tolerance" type="range" min="15" max="50" step="1" value="42">
+                  <small>Erlaubte Abweichung von der exakten Tonhöhe (50 Cent = Viertelton).</small>
+                </label>
+              </fieldset>
+              <fieldset class="settings-group">
+                <legend>Zuhör-Modus &amp; Filter</legend>
+                <label class="setting-check">
+                  <input id="strict-echo" type="checkbox" checked>
+                  <span><strong>Erst nach Vorgabe zuhören (Halb-Duplex)</strong><small>Bewertet das Klavier erst nach Tonlänge + Abstand nach Tonende.</small></span>
+                </label>
+                <label class="setting-check">
+                  <input id="ringing-protection" type="checkbox" checked>
+                  <span><strong>Nachklang-Schutz für Klaviertasten</strong><small>Verhindert, dass eine ausklingende vorherige Taste erneut gewertet wird.</small></span>
+                </label>
+                <label class="setting-check">
+                  <input id="echo-canceller" type="checkbox">
+                  <span><strong>Raum-Echo-Filter (AEC) &amp; Einmessen</strong><small>Optional zum Reinspielen während langer Vorgaben. Aus = sofortiger Start ohne Filter-Eingriff.</small></span>
+                </label>
+                <label class="setting-check">
+                  <input id="browser-processing" type="checkbox">
+                  <span><strong>Browser-Mikrofonfilter (AEC / AGC / NR)</strong><small>System-Filter des Browsers aktivieren (wirkt ab nächstem Start).</small></span>
+                </label>
+                <div class="setting-inline-actions" id="recalibrate-row" hidden>
+                  <button type="button" class="control control-sm" id="recalibrate">Raum neu einmessen</button>
+                </div>
+              </fieldset>
+              <fieldset class="settings-group">
+                <legend>Live-Einblick &amp; Systemwerte</legend>
+                <div class="live-meter-wrap">
+                  <span class="setting-head"><span>Mikrofonpegel (live)</span><output id="diag-level">— dB</output></span>
+                  <div class="live-bar-track" aria-hidden="true">
+                    <div class="live-bar-fill" id="diag-level-bar"></div>
+                    <div class="live-bar-mark" id="diag-threshold-mark" title="Mikrofon-Schwelle"></div>
+                  </div>
+                </div>
+                <dl class="diag-list">
+                  <div><dt>Zuhör-Gate</dt><dd id="diag-gate">Inaktiv</dd></div>
+                  <div><dt>Aktuell gehört</dt><dd id="diag-pitch">—</dd></div>
+                  <div><dt>Aktiver Rauschboden</dt><dd id="diag-floor">—</dd></div>
+                  <div><dt>Abtastrate</dt><dd id="diag-rates">—</dd></div>
+                  <div><dt>Erfassungspfad</dt><dd id="diag-path">—</dd></div>
+                  <div><dt>Browser-Latenz</dt><dd id="diag-latency">—</dd></div>
+                  <div><dt>Raum-Echo-Filter</dt><dd id="diag-room">Aus (Halb-Duplex)</dd></div>
+                  <div><dt>Stufen-Tonraum</dt><dd id="diag-stage-range">C4–G4</dd></div>
+                  <div><dt>Analyse-Parameter</dt><dd id="diag-analysis">48–1850 Hz · 18 ms Takt · 1024 Samples</dd></div>
+                </dl>
+              </fieldset>
+            </div>
+          </section>
         </div>
         <div class="feedback">
           <output id="bonus" aria-live="polite"></output>
@@ -420,12 +601,42 @@
       stage.skills = stage.final ? stage.pool : [...new Set(edges.filter(stage.isNew).map((edge) => edge.keys.directions))];
     }
 
+    const DEFAULT_PREFERENCES = {
+      timbre: AUTO_TIMBRE,
+      volume: 70,
+      cueDurationMs: 250,
+      listenGapMs: 300,
+      cueReleaseMs: 40,
+      nextDelayMs: 0,
+      strictEcho: true,
+      echoCanceller: false,
+      browserProcessing: false,
+      micThresholdDb: -82,
+      minStableCorrectMs: 60,
+      minStableWrongMs: 110,
+      commitCooldownMs: 200,
+      tuningToleranceCents: TUNING_TOLERANCE,
+      ringingProtection: true,
+    };
+    const PREFERENCE_RANGES = {
+      volume: [0, 100],
+      cueDurationMs: [80, 1500],
+      listenGapMs: [0, 1200],
+      cueReleaseMs: [10, 250],
+      nextDelayMs: [0, 1000],
+      micThresholdDb: [-85, -30],
+      minStableCorrectMs: [18, 250],
+      minStableWrongMs: [35, 350],
+      commitCooldownMs: [50, 600],
+      tuningToleranceCents: [15, 50],
+    };
+
     function createProfile() {
       return {
         format: 'intervalltrainer', version: 3,
         stage: 1, points: 0, rounds: 0,
         stageNew: 0, stageLog: [], newLog: [],
-        preferences: { timbre: AUTO_TIMBRE, volume: 70 },
+        preferences: { ...DEFAULT_PREFERENCES },
         skills: Object.create(null),
         memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
         accuracyMilestones: [],
@@ -450,8 +661,12 @@
       if ([AUTO_TIMBRE, ...TIMBRES].includes(data.preferences.timbre)) {
         profile.preferences.timbre = data.preferences.timbre;
       }
-      if (Number.isFinite(data.preferences.volume)) profile.preferences.volume = clamp(data.preferences.volume, 0, 100);
-      if (data.preferences.strictEcho === true) profile.preferences.strictEcho = true;
+      for (const [key, [low, high]] of Object.entries(PREFERENCE_RANGES)) {
+        if (Number.isFinite(data.preferences[key])) profile.preferences[key] = clamp(data.preferences[key], low, high);
+      }
+      for (const key of ['strictEcho', 'echoCanceller', 'browserProcessing', 'ringingProtection']) {
+        if (typeof data.preferences[key] === 'boolean') profile.preferences[key] = data.preferences[key];
+      }
       for (const type of MEMORY_TYPES) {
         const entries = Object.entries(data.memory[type] || {});
         if (entries.length > 2000) throw new Error('Zu viele Profileinträge');
@@ -600,17 +815,20 @@
       return probability;
     }
 
-    function checkAnswer(targetMidi, midi) {
+    function checkAnswer(targetMidi, midi, tuningTolerance = TUNING_TOLERANCE) {
       const note = Math.round(midi);
       const cents = (midi - note) * 100;
-      if (!Number.isFinite(midi) || Math.abs(cents) > TUNING_TOLERANCE + 1e-8) return 'uncertain';
+      if (!Number.isFinite(midi) || Math.abs(cents) > tuningTolerance + 1e-8) return 'uncertain';
       return note === targetMidi ? 'correct' : 'wrong';
     }
 
-    function responseDecision(targetMidi, midi, stableFor, strongAttack = false) {
-      const answer = checkAnswer(targetMidi, midi);
+    function responseDecision(targetMidi, midi, stableFor, strongAttack = false, options = null) {
+      const tolerance = options?.tuningToleranceCents ?? TUNING_TOLERANCE;
+      const answer = checkAnswer(targetMidi, midi, tolerance);
       if (answer === 'uncertain') return answer;
-      const minimum = answer === 'correct' ? (strongAttack ? .033 : .062) : .108;
+      const correctMin = options?.minStableCorrectMs !== undefined ? options.minStableCorrectMs / 1000 : .062;
+      const wrongMin = options?.minStableWrongMs !== undefined ? options.minStableWrongMs / 1000 : .108;
+      const minimum = answer === 'correct' ? (strongAttack ? Math.min(correctMin, .033) : correctMin) : wrongMin;
       return stableFor < minimum ? 'unstable' : answer;
     }
 
@@ -785,7 +1003,7 @@
       submit(midi, stableFor, elapsed, strongAttack = false) {
         const task = this.current;
         if (!task) return null;
-        const answer = responseDecision(task.note.midi, midi, stableFor, strongAttack);
+        const answer = responseDecision(task.note.midi, midi, stableFor, strongAttack, this.profile?.preferences);
         if (answer !== 'correct' && answer !== 'wrong') return null;
         if (answer === 'wrong') {
           if (task.status !== 'miss') {
@@ -2712,14 +2930,51 @@
         this.withoutHeldNotes = new Float32Array(FRAME_SIZE);
         this.attackAt = null;
         this.stable = [];
+        this.settings = {
+          minSignal: MIN_SIGNAL,
+          commitCooldown: .20,
+          ringingProtection: true,
+          echoCanceller: true,
+        };
+      }
+
+      configure(settings = {}) {
+        if (Number.isFinite(settings.micThresholdDb)) {
+          this.settings.minSignal = 10 ** (clamp(settings.micThresholdDb, -85, -30) / 20);
+        }
+        if (Number.isFinite(settings.commitCooldownMs)) {
+          this.settings.commitCooldown = clamp(settings.commitCooldownMs, 50, 600) / 1000;
+        }
+        if (typeof settings.ringingProtection === 'boolean') {
+          this.settings.ringingProtection = settings.ringingProtection;
+          if (!settings.ringingProtection) {
+            this.ringing.clear();
+            this.heldNotes.length = 0;
+          }
+        }
+        if (typeof settings.echoCanceller === 'boolean') {
+          this.settings.echoCanceller = settings.echoCanceller;
+          if (!settings.echoCanceller) {
+            this.canceller.sources.length = 0;
+            this.canceller.history.length = 0;
+          }
+        }
       }
 
       cue({ start, end = start, frequencies = [], latency = 0, base = frequencies[0], reference = null, referenceRate = null,
-        referenceGain = 1, strictEcho = false }) {
+        referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller }) {
         const delay = (this.canceller.room.delay ?? 0) / this.yin.sampleRate;
-        const prompt = { start, end, responseAt: strictEcho ? end + Math.max(.54, delay + .33) : start };
+        const gap = listenGapMs !== null && Number.isFinite(listenGapMs)
+          ? Math.max(0, listenGapMs) / 1000
+          : Math.max(.54, delay + .33);
+        const prompt = { start, end, gap, strictEcho: Boolean(strictEcho), responseAt: strictEcho ? end + gap : start };
         this.prompt = prompt;
-        this.canceller.begin(start, end, frequencies, latency, base, reference, referenceRate, referenceGain);
+        if (echoCanceller) {
+          this.canceller.begin(start, end, frequencies, latency, base, reference, referenceRate, referenceGain);
+        } else {
+          this.canceller.sources.length = 0;
+          this.canceller.history.length = 0;
+        }
         this.clearAttack();
         return prompt;
       }
@@ -2735,14 +2990,19 @@
       commit(midi) {
         this.lastPlayed = midi;
         this.lastCommitTime = this.lastTime ?? -Infinity;
-        if (Number.isFinite(this.lastCommitTime)) {
-          const frequency = midiToHz(midi);
-          const level = this.heldAmplitude(this.canceller.clean, frequency);
-          this.heldNotes = this.heldNotes.filter(note => Math.abs(note.midi - midi) >= .64);
-          this.heldNotes.push({ midi, frequency, level, below: null });
-          if (this.heldNotes.length > 4) this.heldNotes.shift();
+        if (this.settings.ringingProtection) {
+          if (Number.isFinite(this.lastCommitTime)) {
+            const frequency = midiToHz(midi);
+            const level = this.heldAmplitude(this.canceller.clean, frequency);
+            this.heldNotes = this.heldNotes.filter(note => Math.abs(note.midi - midi) >= .64);
+            this.heldNotes.push({ midi, frequency, level, below: null });
+            if (this.heldNotes.length > 4) this.heldNotes.shift();
+          }
+          this.ringing.remember(midi, this.previousSpectrum);
+        } else {
+          this.heldNotes.length = 0;
+          this.ringing.clear();
         }
-        this.ringing.remember(midi, this.previousSpectrum);
         this.background.set(this.previousSpectrum);
         this.clearAttack();
       }
@@ -2780,22 +3040,23 @@
         const tail = Math.sqrt(tailPower / (signal.length - tailStart));
         const previousTail = this.tail;
         this.tail = tail;
-        const floor = Math.max(MIN_SIGNAL, this.noise * 1.8, ec.active ? Math.min(.0035, ec.echoLevel * .045) : 0);
+        const minSignal = this.settings.minSignal;
+        const started = this.prompt && time >= this.prompt.responseAt;
+        const floor = Math.max(minSignal, this.noise * 1.8, ec.active ? Math.min(.0035, ec.echoLevel * .045) : 0);
 
-        if (level < Math.max(MIN_SIGNAL * .7, ec.active ? Math.min(.0022, ec.echoLevel * .030) : 0)) {
-          for (let i = 0; i < this.background.length; i++) this.background[i] *= .68;
+        if (level < Math.max(minSignal * .7, ec.active ? Math.min(.0022, ec.echoLevel * .030) : 0)) {
+          for (let i = 0; i < this.background.length; i++) this.background[i] *= started ? .68 : .52;
           this.previousSpectrum.fill(0);
           if (this.ringing.notes.length) this.ringing.clear();
-          if (!ec.active) this.learnNoise(level);
+          if (!ec.active && started) this.learnNoise(level);
           this.clearAttack();
           if (trace) trace.pitchReason = 'below-floor';
-          return { level: ec.rawLevel };
+          return { level: ec.rawLevel, floor };
         }
 
         this.spectrum.read(signal);
         const magnitudes = this.spectrum.magnitudes;
         const scale = Math.SQRT2 / signal.length;
-        const started = this.prompt && time >= this.prompt.responseAt;
         this.ringing.advance(time, floor);
         this.backgroundFrequencies.set(this.ringing.frequencies);
         let changedPower = 0;
@@ -2856,10 +3117,10 @@
             const delta = magnitudes[i] - this.background[i];
             this.background[i] += delta * (!started ? .45 : delta < 0 ? .22 : .075);
           }
-          if (this.ringing.active) this.ringing.follow(magnitudes);
-          if (!ec.active && level < floor * 2.2 && flux < level * .12) this.learnNoise(level);
+          if (started && this.ringing.active) this.ringing.follow(magnitudes);
+          if (!ec.active && started && level < floor * 2.2 && flux < level * .12) this.learnNoise(level);
           if (trace) trace.pitchReason = 'no-attack';
-          return { level: ec.rawLevel };
+          return { level: ec.rawLevel, floor };
         }
 
         // A mixture can mimic a lower note through the harmonics of two different sources.
@@ -2931,7 +3192,7 @@
         }
 
         // Prevent double-scoring the still-rising attack envelope of a just-committed note.
-        if (pitch && this.lastPlayed !== null && time - this.lastCommitTime < .20 && Math.abs(pitch.midi - this.lastPlayed) < .65) {
+        if (pitch && this.lastPlayed !== null && time - this.lastCommitTime < this.settings.commitCooldown && Math.abs(pitch.midi - this.lastPlayed) < .65) {
           if (trace) trace.pitchReason = 'recent-commit';
           pitch = null;
         }
@@ -2989,9 +3250,9 @@
 
         if (!pitch) {
           if (recentPitch && time - recentPitch.time > .052) this.stable.length = 0;
-          if (!ec.active && time - this.attackAt > .19 && flux < level * .19) this.learnNoise(level);
+          if (!ec.active && started && time - this.attackAt > .19 && flux < level * .19) this.learnNoise(level);
           if (trace) trace.pitchReason ??= 'no-candidate';
-          return { level: ec.rawLevel };
+          return { level: ec.rawLevel, floor };
         }
 
         const oldest = this.stable[0];
@@ -3005,7 +3266,7 @@
           this.yin.partialAmplitude(pitchSignal, candidateHz) > Math.max(.010, floor * 3.2,
             .17 * this.yin.partialAmplitude(this.canceller.shapedEcho, candidateHz));
         this.stable.push({ time, midi: pitch.midi, confirmsAttack });
-        if (this.stable.length > 9) this.stable.shift();
+        if (this.stable.length > 25) this.stable.shift();
         const recent = this.stable.slice(-5).map((frame) => frame.midi).sort((a, b) => a - b);
         const mid = Math.floor(recent.length / 2);
         const midi = (recent[mid] + recent[Math.floor((recent.length - 1) / 2)]) / 2;
@@ -3013,7 +3274,7 @@
         const stableFor = Math.min(time - this.stable[0].time, (this.stable.length - 1) * ANALYSIS_INTERVAL);
         const strongAttack = this.stable.length >= 3 && this.stable.slice(-3).every(frame => frame.confirmsAttack);
         if (trace) trace.pitchReason = 'candidate';
-        return { level: ec.rawLevel, midi, stableFor, strongAttack };
+        return { level: ec.rawLevel, floor, midi, stableFor, strongAttack, clarity: pitch.clarity };
       }
 
       beginCalibration(options) {
@@ -3147,7 +3408,7 @@
       }
 
       learnNoise(level) {
-        this.noise = clamp(this.noise + (level - this.noise) * (level < this.noise ? .11 : .024), MIN_SIGNAL / 5, .025);
+        this.noise = clamp(this.noise + (level - this.noise) * (level < this.noise ? .11 : .024), this.settings.minSignal / 5, .025);
       }
     }
   </script>
@@ -3161,8 +3422,15 @@
       wood: { attack: .013, partials: [[1, .53, 1.0], [2, .18, .95], [3, .16, .86], [5, .045, .78]] },
     };
 
-    function renderReference(base, sound, sampleRate) {
-      const duration = sound.partials[0][2];
+    function volumeGain(percent) {
+      const requested = .62 * (clamp(percent, 0, 100) / 100) ** 1.65;
+      return requested <= .40 ? requested : .40 + .15 * Math.tanh((requested - .40) / .15);
+    }
+
+    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null) {
+      const duration = durationSec ?? sound.partials[0][2];
+      const attackTime = Math.min(sound.attack, duration * .25);
+      const releaseTime = Math.min(releaseSec ?? Math.min(CUE_RELEASE, duration * .35), Math.max(.005, duration - attackTime));
       const samples = new Float32Array(Math.ceil(sampleRate * duration));
       let noise = 193, softened = 0, low = 0;
       const softening = 1 - Math.exp(-2 * Math.PI * 2300 / sampleRate);
@@ -3170,8 +3438,9 @@
       // Clean, natural harmonic tone — no ring modulation or detuned sidebands.
       for (let i = 0; i < samples.length; i++) {
         const age = i / sampleRate;
-        const attack = Math.min(1, age / sound.attack);
-        const release = clamp((duration - age) / CUE_RELEASE, 0, 1);
+        const attack = attackTime > 0 ? Math.min(1, age / attackTime) : 1;
+        const releaseLinear = releaseTime > 0 ? clamp((duration - age) / releaseTime, 0, 1) : 1;
+        const release = durationSec !== null ? .5 - .5 * Math.cos(Math.PI * releaseLinear) : releaseLinear;
         let value = 0;
         for (const [multiple, amplitude, decay] of sound.partials) {
           value += amplitude * Math.sin(2 * Math.PI * base * multiple * age) *
@@ -3280,19 +3549,26 @@
         this.closed = false;
         this.voice = null;
         this.inputLatency = 0;
+        this.reportedLatency = 0;
+        this.analysisRate = 0;
+        this.capturePath = '—';
         this.recorder = recorder;
         this.cueBuffers = new Map();
       }
 
-      async open() {
+      async open(options = {}) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext || !navigator.mediaDevices?.getUserMedia) throw new Error('insecure-context');
         this.context = new AudioContext({ latencyHint: 'interactive' });
         const context = this.context;
         const resume = context.resume();
+        const browserProcessing = Boolean(options.browserProcessing);
         try {
           const permission = navigator.mediaDevices.getUserMedia({ audio: {
-            channelCount: { ideal: 1 }, autoGainControl: false, echoCancellation: false, noiseSuppression: false,
+            channelCount: { ideal: 1 },
+            autoGainControl: browserProcessing,
+            echoCancellation: browserProcessing,
+            noiseSuppression: browserProcessing,
           } }).then((stream) => {
             this.stream = stream;
             if (this.closed) stream.getTracks().forEach((track) => track.stop());
@@ -3303,6 +3579,7 @@
           const tracks = this.stream.getAudioTracks();
           for (const track of tracks) track.addEventListener('ended', this.onInterruption, { once: true });
           this.inputLatency = tracks[0]?.getSettings?.().latency || 0;
+          this.reportedLatency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
 
           this.output = context.createGain();
           this.output.gain.value = 0;
@@ -3326,11 +3603,13 @@
           const refLowpass = makeBandpass(this.output);
 
           const stride = Math.max(1, Math.round(context.sampleRate / 12000));
-          this.tracker = new PitchTracker(context.sampleRate / stride);
+          this.analysisRate = context.sampleRate / stride;
+          this.tracker = new PitchTracker(this.analysisRate);
           this.recorder?.configure(context, tracks[0], stride, this.tracker.canceller.refRingSize);
           if (context.audioWorklet && window.AudioWorkletNode) {
             try {
               await this.setupWorklet(lowpass, refLowpass, stride);
+              this.capturePath = 'AudioWorklet';
               return;
             } catch (error) {
               if (this.closed) return;
@@ -3339,6 +3618,7 @@
             }
           }
           this.setupAnalyser(lowpass, refLowpass, stride);
+          this.capturePath = 'AnalyserNode';
         } catch (error) {
           this.close();
           throw error;
@@ -3441,8 +3721,7 @@
 
       volume(percent) {
         const gain = this.output.gain;
-        const requested = .62 * (percent / 100) ** 1.65;
-        const level = requested <= .40 ? requested : .40 + .15 * Math.tanh((requested - .40) / .15);
+        const level = volumeGain(percent);
         const time = this.context.currentTime;
         if (this.voice) gain.setTargetAtTime(level, time, .024);
         else gain.setValueAtTime(level, time);
@@ -3485,13 +3764,23 @@
         });
       }
 
-      cue(midi, timbre, reason, strictEcho = false) {
+      cue(midi, timbre, reason, options = false) {
+        const opts = typeof options === 'boolean' ? { strictEcho: options } : (options || {});
+        const strictEcho = Boolean(opts.strictEcho);
+        const durationMs = Number.isFinite(opts.cueDurationMs) ? opts.cueDurationMs : null;
+        const releaseMs = Number.isFinite(opts.cueReleaseMs) ? opts.cueReleaseMs : null;
+        const listenGapMs = Number.isFinite(opts.listenGapMs) ? opts.listenGapMs : null;
+        const startDelay = Number.isFinite(opts.startDelayMs) ? Math.max(0, opts.startDelayMs) / 1000 : 0;
+        const echoCanceller = opts.echoCanceller !== undefined ? Boolean(opts.echoCanceller) : this.tracker.settings.echoCanceller;
         const context = this.context;
         const sound = SOUND[timbre];
         const base = midiToHz(midi);
-        const key = timbre + '/' + midi;
+        const durationSec = durationMs !== null ? durationMs / 1000 : sound.partials[0][2];
+        const releaseSec = releaseMs !== null ? Math.min(releaseMs / 1000, durationSec * .6) : Math.min(CUE_RELEASE, durationSec * .35);
+        const key = `${timbre}/${midi}/${Math.round(durationSec * 1000)}/${Math.round(releaseSec * 1000)}`;
         if (!this.cueBuffers.has(key)) {
-          const samples = renderReference(base, sound, context.sampleRate);
+          if (this.cueBuffers.size > 64) this.cueBuffers.clear();
+          const samples = renderReference(base, sound, context.sampleRate, durationSec, releaseSec);
           const buffer = context.createBuffer(1, samples.length, context.sampleRate);
           buffer.copyToChannel(samples, 0);
           this.cueBuffers.set(key, { buffer, samples });
@@ -3510,18 +3799,22 @@
           previous.gain.cancelScheduledValues(now);
           previous.gain.setTargetAtTime(0, now, .007);
         }
-        const start = now + .012;
+        const start = now + .012 + startDelay;
         oscillator.start(start);
         const end = start + buffer.duration;
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
+        this.reportedLatency = latency;
         const frequencies = sound.partials.map(([multiple]) => base * multiple);
         const referenceGain = this.outputLevel;
         const prompt = this.tracker.cue({
-          start, end, frequencies, latency, base, reference: samples, referenceRate: context.sampleRate, referenceGain, strictEcho,
+          start, end, frequencies, latency, base, reference: samples, referenceRate: context.sampleRate, referenceGain,
+          strictEcho, listenGapMs, echoCanceller,
         });
+        prompt.release = releaseSec;
         if (this.recorder?.active) {
           this.recorder.event('cue', now, {
-            midi, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain, strictEcho,
+            midi, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain,
+            strictEcho, listenGapMs, cueDurationMs: Math.round(durationSec * 1000), echoCanceller,
           });
           this.recorder.beginQuiet(start);
         }
@@ -3807,16 +4100,25 @@
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
-      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'strict-echo', 'achievement-feed', 'bonus', 'notice',
+      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel',
+      'timing-summary', 'test-tone', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
+      'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-detail', 'volume-value',
+      'mic-threshold', 'mic-threshold-value', 'stable-correct', 'stable-correct-value', 'stable-wrong', 'stable-wrong-value',
+      'commit-cooldown', 'commit-cooldown-value', 'tuning-tolerance', 'tuning-tolerance-value', 'strict-echo',
+      'ringing-protection', 'echo-canceller', 'browser-processing', 'recalibrate-row', 'recalibrate', 'diag-level',
+      'diag-level-bar', 'diag-threshold-mark', 'diag-gate', 'diag-pitch', 'diag-floor', 'diag-rates', 'diag-path',
+      'diag-latency', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
     const bars = [...document.querySelectorAll('.meter i')];
     const numbers = new Intl.NumberFormat('de-DE');
+    const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'H'];
     const ACHIEVEMENT_DURATION = 3400;
     const pendingAchievements = [];
     let profile = readProfile();
     let training = new Training(profile);
     let audio = null;
+    let previewContext = null;
     let phase = 'idle';
     let cue = null;
     let achievementTimer = null;
@@ -3825,6 +4127,19 @@
     const flight = new URLSearchParams(location.search).get('debug') === '1'
       ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'))
       : null;
+
+    function midiToNoteName(midi) {
+      const rounded = Math.round(midi);
+      return `${NOTE_NAMES[mod(rounded, 12)]}${Math.floor(rounded / 12) - 1}`;
+    }
+
+    function ampToDb(amplitude) {
+      return 20 * Math.log10(Math.max(amplitude || 0, 1e-6));
+    }
+
+    function formatDb(db) {
+      return `${db.toFixed(1).replace('.', ',')} dB`;
+    }
 
     function readProfile() {
       try {
@@ -3842,6 +4157,113 @@
         if (discardLegacy) LEGACY_PROFILE_STORAGES.forEach((key) => localStorage.removeItem(key));
       } catch (error) {
         ui.notice.textContent = 'Speichern nicht möglich';
+      }
+    }
+
+    function syncTrackerSettings() {
+      audio?.tracker?.configure(profile.preferences);
+    }
+
+    function renderSettings() {
+      const p = profile.preferences;
+      ui.timbre.value = p.timbre;
+      ui.volume.value = p.volume;
+      ui['volume-detail'].value = p.volume;
+      ui['volume-value'].textContent = `${Math.round(p.volume)} %`;
+      ui['cue-duration'].value = p.cueDurationMs;
+      ui['cue-duration-value'].textContent = `${Math.round(p.cueDurationMs)} ms`;
+      ui['listen-gap'].value = p.listenGapMs;
+      ui['listen-gap-value'].textContent = `${Math.round(p.listenGapMs)} ms`;
+      ui['listen-gap-row'].classList.toggle('is-dimmed', !p.strictEcho);
+      ui['cue-release'].value = p.cueReleaseMs;
+      ui['cue-release-value'].textContent = `${Math.round(p.cueReleaseMs)} ms`;
+      ui['next-delay'].value = p.nextDelayMs;
+      ui['next-delay-value'].textContent = `${Math.round(p.nextDelayMs)} ms`;
+      ui['mic-threshold'].value = p.micThresholdDb;
+      ui['mic-threshold-value'].textContent = `${Math.round(p.micThresholdDb)} dB`;
+      ui['stable-correct'].value = p.minStableCorrectMs;
+      ui['stable-correct-value'].textContent = `${Math.round(p.minStableCorrectMs)} ms`;
+      ui['stable-wrong'].value = p.minStableWrongMs;
+      ui['stable-wrong-value'].textContent = `${Math.round(p.minStableWrongMs)} ms`;
+      ui['commit-cooldown'].value = p.commitCooldownMs;
+      ui['commit-cooldown-value'].textContent = `${Math.round(p.commitCooldownMs)} ms`;
+      ui['tuning-tolerance'].value = p.tuningToleranceCents;
+      ui['tuning-tolerance-value'].textContent = `±${Math.round(p.tuningToleranceCents)} Cent`;
+      ui['strict-echo'].checked = Boolean(p.strictEcho);
+      ui['ringing-protection'].checked = Boolean(p.ringingProtection);
+      ui['echo-canceller'].checked = Boolean(p.echoCanceller);
+      ui['browser-processing'].checked = Boolean(p.browserProcessing);
+      ui['recalibrate-row'].hidden = !p.echoCanceller;
+      const totalMs = Math.round(p.cueDurationMs + p.listenGapMs);
+      ui['timing-summary'].textContent = p.strictEcho
+        ? `Vorgabe: ${Math.round(p.cueDurationMs)} ms · Abstand: ${Math.round(p.listenGapMs)} ms · Freischaltung nach ${totalMs} ms`
+        : `Vorgabe: ${Math.round(p.cueDurationMs)} ms · Sofortiges Zuhören (ohne Wartezeit)`;
+      const markPct = clamp((p.micThresholdDb + 90) / 90, 0, 1) * 100;
+      ui['diag-threshold-mark'].style.left = `${markPct}%`;
+      const stage = STAGES[profile.stage - 1];
+      ui['diag-stage-range'].textContent = `Stufe ${profile.stage} · ${midiToNoteName(stage.low)}–${midiToNoteName(stage.high)}`;
+      updateDiagnostics(null, audio?.context?.currentTime ?? 0);
+    }
+
+    function updateDiagnostics(observation, time) {
+      if (ui['settings-panel'].hidden) return;
+      const p = profile.preferences;
+      if (observation) {
+        const db = ampToDb(observation.level);
+        ui['diag-level'].textContent = formatDb(db);
+        ui['diag-level-bar'].style.width = `${clamp((db + 90) / 90, 0, 1) * 100}%`;
+        if (observation.floor !== undefined) {
+          ui['diag-floor'].textContent = formatDb(ampToDb(observation.floor));
+        }
+        if (observation.midi !== undefined) {
+          const hz = midiToHz(observation.midi);
+          const clarity = observation.clarity !== undefined ? ` · ${Math.round(observation.clarity * 100)} %` : '';
+          ui['diag-pitch'].textContent = `${midiToNoteName(observation.midi)} · ${hz.toFixed(1).replace('.', ',')} Hz${clarity}`;
+        } else {
+          ui['diag-pitch'].textContent = '—';
+        }
+      } else if (!audio) {
+        ui['diag-level'].textContent = '— dB';
+        ui['diag-level-bar'].style.width = '0%';
+        ui['diag-pitch'].textContent = '—';
+        ui['diag-floor'].textContent = `${Math.round(p.micThresholdDb)} dB (Schwelle)`;
+      }
+
+      if (!audio) {
+        ui['diag-gate'].textContent = 'Inaktiv';
+        ui['diag-rates'].textContent = '—';
+        ui['diag-path'].textContent = '—';
+        ui['diag-latency'].textContent = '—';
+      } else {
+        if (phase === 'opening') ui['diag-gate'].textContent = ui.status.textContent;
+        else if (!cue) ui['diag-gate'].textContent = 'Bereit';
+        else if (time < cue.start) ui['diag-gate'].textContent = `Pause vor Ton (${Math.round((cue.start - time) * 1000)} ms)`;
+        else if (time < cue.end) ui['diag-gate'].textContent = `Gesperrt · Ton (${Math.round((cue.end - time) * 1000)} ms)`;
+        else if (time < cue.responseAt) ui['diag-gate'].textContent = `Gesperrt · Abstand (${Math.round((cue.responseAt - time) * 1000)} ms)`;
+        else ui['diag-gate'].textContent = 'Offen · Klavier wird bewertet';
+
+        const ctxRate = audio.context ? Math.round(audio.context.sampleRate) : 0;
+        const anRate = Math.round(audio.analysisRate || 0);
+        ui['diag-rates'].textContent = ctxRate ? `${ctxRate} Hz → ${anRate} Hz` : '—';
+        ui['diag-path'].textContent = audio.capturePath || '—';
+        ui['diag-latency'].textContent = `${Math.round((audio.reportedLatency || 0) * 1000)} ms`;
+      }
+
+      if (!p.echoCanceller) {
+        ui['diag-room'].textContent = 'Aus (Halb-Duplex)';
+      } else if (!audio?.tracker) {
+        ui['diag-room'].textContent = 'Aktiv (misst bei Start)';
+      } else {
+        const room = audio.tracker.canceller.room;
+        if (room.mode === 'speaker') {
+          const delayMs = Math.round((room.delay || 0) / audio.analysisRate * 1000);
+          const errPct = Math.round((room.errorRatio || 0) * 100);
+          ui['diag-room'].textContent = `Lautsprecher · ${delayMs} ms · Fehler ${errPct} %`;
+        } else if (room.mode === 'headphones') {
+          ui['diag-room'].textContent = 'Kopfhörer erkannt';
+        } else {
+          ui['diag-room'].textContent = 'Unbekannt / Fallback';
+        }
       }
     }
 
@@ -3866,9 +4288,7 @@
       ui['progress-value'].textContent = percent;
       ui.progress.setAttribute('aria-valuenow', percent);
       ui.progress.style.setProperty('--progress', `${fill}%`);
-      ui.timbre.value = profile.preferences.timbre;
-      ui.volume.value = profile.preferences.volume;
-      ui['strict-echo'].checked = Boolean(profile.preferences.strictEcho);
+      renderSettings();
 
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
@@ -3897,13 +4317,49 @@
 
     function promptNote(reason = 'follow-up') {
       if (!audio || !training.current) return;
+      const p = profile.preferences;
       const retry = reason === 'retry';
-      cue = audio.cue(training.current.note.midi, currentTimbre(), reason, profile.preferences.strictEcho);
+      const startDelayMs = reason === 'follow-up' || retry ? p.nextDelayMs : 0;
+      cue = audio.cue(training.current.note.midi, currentTimbre(), reason, {
+        strictEcho: p.strictEcho,
+        cueDurationMs: p.cueDurationMs,
+        cueReleaseMs: p.cueReleaseMs,
+        listenGapMs: p.listenGapMs,
+        startDelayMs,
+        echoCanceller: p.echoCanceller,
+      });
       if (cue.responseAt > cue.start) {
         showPhase(retry ? 'wrong' : 'cue', retry ? 'Noch einmal' : 'Vorgabe abwarten');
       } else {
         showPhase(retry ? 'wrong' : 'listen', retry ? 'Noch einmal' : 'Nachspielen');
       }
+    }
+
+    function playTestTone() {
+      if (audio && training.current && phase !== 'opening') {
+        promptNote('test');
+        return;
+      }
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      if (!previewContext || previewContext.state === 'closed') {
+        previewContext = new AudioContext({ latencyHint: 'interactive' });
+      }
+      previewContext.resume().catch(() => {});
+      const p = profile.preferences;
+      const sound = SOUND[currentTimbre()];
+      const durationSec = p.cueDurationMs / 1000;
+      const releaseSec = Math.min(p.cueReleaseMs / 1000, durationSec * .6);
+      const samples = renderReference(midiToHz(60), sound, previewContext.sampleRate, durationSec, releaseSec);
+      const buffer = previewContext.createBuffer(1, samples.length, previewContext.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      const source = previewContext.createBufferSource();
+      source.buffer = buffer;
+      const gain = previewContext.createGain();
+      gain.gain.value = volumeGain(p.volume);
+      source.connect(gain).connect(previewContext.destination);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.start();
     }
 
     function showNextAchievement() {
@@ -3964,6 +4420,7 @@
       }
       if (phase === 'opening' || !cue) {
         if (trace) trace.decision = 'no-cue';
+        updateDiagnostics(observation, time);
         return;
       }
       if ((phase === 'cue' && time >= cue.responseAt) ||
@@ -3971,8 +4428,11 @@
       if (time - lastMeterTime > .072) {
         const microphone = clamp((Math.log10(Math.max(observation.level, MIN_SIGNAL)) + 4.1) / 2.75, 0, 1);
         const cueAge = Math.max(0, time - cue.start);
-        const playback = clamp(cueAge / .04, 0, 1) * Math.exp(-1.06 * cueAge) * clamp((cue.end - time) / CUE_RELEASE, 0, 1);
+        const cueRelease = Math.max(.005, cue.release || CUE_RELEASE);
+        const playback = time < cue.start ? 0 :
+          clamp(cueAge / .04, 0, 1) * Math.exp(-1.06 * cueAge) * clamp((cue.end - time) / cueRelease, 0, 1);
         meter(phase === 'cue' || phase === 'wrong' ? playback : microphone);
+        updateDiagnostics(observation, time);
         lastMeterTime = time;
       }
       if (time < cue.responseAt || observation.midi === undefined) {
@@ -3983,7 +4443,9 @@
       const task = training.current;
       const answer = training.submit(observation.midi, observation.stableFor, Math.max(0, time - cue.start), observation.strongAttack);
       if (trace) {
-        trace.decision = task ? responseDecision(task.note.midi, observation.midi, observation.stableFor, observation.strongAttack) : 'no-task';
+        trace.decision = task
+          ? responseDecision(task.note.midi, observation.midi, observation.stableFor, observation.strongAttack, profile.preferences)
+          : 'no-task';
         if (answer) flight.submitted(trace, answer);
       }
       if (!answer) return;
@@ -4018,6 +4480,7 @@
       lastMeterTime = 0;
       meter(0);
       showPhase(value, text);
+      updateDiagnostics(null, 0);
     }
 
     function microphoneError(error) {
@@ -4026,6 +4489,16 @@
       if (error.name === 'NotFoundError') return 'Kein Mikrofon gefunden';
       if (error.name === 'NotReadableError') return 'Mikrofon nicht verfügbar';
       return 'Audio konnte nicht starten';
+    }
+
+    async function calibrateActiveSession() {
+      const session = audio;
+      if (!session || phase === 'opening') return;
+      showPhase('opening', 'Raum wird eingemessen');
+      await session.calibrate();
+      if (audio !== session) return;
+      render();
+      promptNote('settings');
     }
 
     async function toggleSession() {
@@ -4041,12 +4514,15 @@
       audio = session;
       showPhase('opening', 'Mikrofon');
       try {
-        await session.open();
+        await session.open({ browserProcessing: profile.preferences.browserProcessing });
         if (audio !== session) return;
+        syncTrackerSettings();
         session.volume(profile.preferences.volume);
-        showPhase('opening', 'Raum wird eingemessen');
-        await session.calibrate();
-        if (audio !== session) return;
+        if (profile.preferences.echoCanceller) {
+          showPhase('opening', 'Raum wird eingemessen');
+          await session.calibrate();
+          if (audio !== session) return;
+        }
         training.nextRound();
         render();
         promptNote('start');
@@ -4079,21 +4555,92 @@
 
     ui.replay.addEventListener('click', () => repeatPrompt());
 
+    ui['settings-toggle'].addEventListener('click', () => {
+      const open = ui['settings-panel'].hidden;
+      ui['settings-panel'].hidden = !open;
+      ui['settings-toggle'].setAttribute('aria-expanded', String(open));
+      if (open) updateDiagnostics(null, audio?.context?.currentTime ?? 0);
+    });
+
+    ui['test-tone'].addEventListener('click', playTestTone);
+
+    ui['reset-settings'].addEventListener('click', () => {
+      profile.preferences = { ...DEFAULT_PREFERENCES };
+      if (audio?.output) audio.volume(profile.preferences.volume);
+      syncTrackerSettings();
+      renderSettings();
+      saveProfile();
+      ui.notice.textContent = 'Einstellungen zurückgesetzt';
+    });
+
+    ui.recalibrate.addEventListener('click', () => {
+      if (audio && profile.preferences.echoCanceller) calibrateActiveSession();
+    });
+
     ui.timbre.addEventListener('change', () => {
       profile.preferences.timbre = ui.timbre.value;
       saveProfile();
     });
 
-    ui.volume.addEventListener('input', () => {
-      profile.preferences.volume = Number(ui.volume.value);
+    const setVolume = (value) => {
+      profile.preferences.volume = clamp(Number(value), 0, 100);
       if (audio?.output) audio.volume(profile.preferences.volume);
-    });
+      renderSettings();
+    };
+    ui.volume.addEventListener('input', () => setVolume(ui.volume.value));
     ui.volume.addEventListener('change', () => saveProfile());
+    ui['volume-detail'].addEventListener('input', () => setVolume(ui['volume-detail'].value));
+    ui['volume-detail'].addEventListener('change', () => saveProfile());
+
+    const bindSlider = (id, key, onLive = null) => {
+      const input = ui[id];
+      const [low, high] = PREFERENCE_RANGES[key];
+      input.addEventListener('input', () => {
+        profile.preferences[key] = clamp(Number(input.value), low, high);
+        onLive?.();
+        renderSettings();
+      });
+      input.addEventListener('change', () => saveProfile());
+    };
+    bindSlider('cue-duration', 'cueDurationMs');
+    bindSlider('listen-gap', 'listenGapMs');
+    bindSlider('cue-release', 'cueReleaseMs');
+    bindSlider('next-delay', 'nextDelayMs');
+    bindSlider('mic-threshold', 'micThresholdDb', syncTrackerSettings);
+    bindSlider('stable-correct', 'minStableCorrectMs');
+    bindSlider('stable-wrong', 'minStableWrongMs');
+    bindSlider('commit-cooldown', 'commitCooldownMs', syncTrackerSettings);
+    bindSlider('tuning-tolerance', 'tuningToleranceCents');
+
     ui['strict-echo'].addEventListener('change', () => {
-      if (ui['strict-echo'].checked) profile.preferences.strictEcho = true;
-      else delete profile.preferences.strictEcho;
+      profile.preferences.strictEcho = ui['strict-echo'].checked;
+      renderSettings();
       saveProfile();
-      if (cue) promptNote('settings');
+      if (cue && phase !== 'opening') promptNote('settings');
+    });
+
+    ui['ringing-protection'].addEventListener('change', () => {
+      profile.preferences.ringingProtection = ui['ringing-protection'].checked;
+      syncTrackerSettings();
+      renderSettings();
+      saveProfile();
+    });
+
+    ui['echo-canceller'].addEventListener('change', () => {
+      profile.preferences.echoCanceller = ui['echo-canceller'].checked;
+      syncTrackerSettings();
+      renderSettings();
+      saveProfile();
+      if (profile.preferences.echoCanceller && audio && phase !== 'opening' && audio.tracker.canceller.room.mode === 'unknown') {
+        calibrateActiveSession();
+      }
+    });
+
+    ui['browser-processing'].addEventListener('change', () => {
+      profile.preferences.browserProcessing = ui['browser-processing'].checked;
+      renderSettings();
+      saveProfile();
+      if (audio) ui.notice.textContent = 'Browser-Mikrofonfilter wirkt ab nächstem Start';
     });
 
     ui.export.addEventListener('click', () => {
@@ -4159,7 +4706,10 @@
       replaceProfile(readProfile());
       ui.notice.textContent = 'Profil aktualisiert';
     });
-    window.addEventListener('pagehide', () => { if (audio) stopSession(); });
+    window.addEventListener('pagehide', () => {
+      if (audio) stopSession();
+      if (previewContext && previewContext.state !== 'closed') previewContext.close().catch(() => {});
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden && audio && phase !== 'opening') stopSession(); });
     render();
   </script>
