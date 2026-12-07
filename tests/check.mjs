@@ -12,10 +12,10 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, playbackPeriod,
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference,
 } = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, playbackPeriod })`, context);
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -524,18 +524,26 @@ test('clipped speaker playback and delayed reflections never supply an answer', 
   }
 });
 
-test('E4 and H4 reference grid lines stay clear of neighboring semitones F4 and C5', () => {
-  for (const midi of [64, 71]) {
+test('E4 and H4 reference tones are pure harmonics with no ring-modulator sidebands at F4 or C5', () => {
+  for (const [midi, neighbor] of [[64, 65], [71, 72]]) {
     const base = midiToHz(midi);
-    const period = playbackPeriod(base, rate);
-    const lower = Math.floor(base * period);
-    for (const gridHz of [lower / period, (lower + 1) / period]) {
-      for (const semi of [-1, 1]) {
-        const neighbor = base * 2 ** (semi / 12);
-        const cents = Math.abs(1200 * Math.log2(gridHz / neighbor));
-        assert.ok(cents > 25, `MIDI ${midi} grid line ${gridHz.toFixed(1)} Hz is only ${cents.toFixed(1)} cents from neighbor`);
+    const samples = renderReference(base, SOUND.felt, rate);
+    const start = Math.round(.15 * rate);
+    const len = Math.round(.5 * rate); // 500 ms window (2 Hz resolution) cleanly resolves semitones
+    const goertzel = (hz) => {
+      const w = 2 * Math.PI * hz / rate, c = 2 * Math.cos(w);
+      let q1 = 0, q2 = 0;
+      for (let i = 0; i < len; i++) {
+        const win = .5 - .5 * Math.cos(2 * Math.PI * i / (len - 1));
+        const q0 = c * q1 - q2 + samples[start + i] * win;
+        q2 = q1; q1 = q0;
       }
-    }
+      return 4 * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - c * q1 * q2)) / len;
+    };
+    const fund = goertzel(base);
+    const side = goertzel(midiToHz(neighbor));
+    assert.ok(fund > .15, `MIDI ${midi} fundamental too weak: ${fund}`);
+    assert.ok(side < fund * .01, `MIDI ${midi} leaks ${side} into neighbor MIDI ${neighbor} (fund ${fund})`);
   }
 });
 
