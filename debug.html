@@ -105,6 +105,24 @@
       padding: 7px 12px; border-radius: 8px; font-weight: 600; white-space: nowrap;
     }
     a.back { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    .steps {
+      list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;
+    }
+    .steps li {
+      display: flex; gap: 10px; align-items: flex-start;
+      background: #121620; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 0.92rem; color: var(--muted);
+    }
+    .steps li strong { color: var(--text); }
+    .steps li .num {
+      flex: 0 0 24px; height: 24px; border-radius: 50%;
+      background: #232a38; color: var(--text); font-weight: 700; font-size: 0.82rem;
+      display: grid; place-items: center;
+    }
+    .steps li[data-state="active"] { border-color: var(--accent); background: #101a2a; color: var(--text); }
+    .steps li[data-state="active"] .num { background: var(--accent); color: #09111f; }
+    .steps li[data-state="done"] { border-color: var(--ok); background: #102018; }
+    .steps li[data-state="done"] .num { background: var(--ok); color: #08180e; }
   </style>
 </head>
 <body>
@@ -113,10 +131,28 @@
       <h1>Intervalltrainer · Audio-Diagnose</h1>
       <a class="back" href="./index.html">← Zurück zur App</a>
     </div>
-    <p>
-      Nimmt das echte Mikrofonsignal (Kanal L) zusammen mit dem exakten digitalen Referenzton (Kanal R) als WAV-Datei auf.
-      Die Dateien bleiben komplett lokal auf deinem Gerät, bis du sie herunterlädst.
-    </p>
+
+    <section class="card">
+      <strong>Was du hier tun musst (dauert ca. 1 Minute):</strong>
+      <ol class="steps">
+        <li id="step-1" data-state="active">
+          <span class="num">1</span>
+          <div><strong>Gerät normal hinstellen</strong> – so wie beim Üben, ohne Kopfhörer, normale Lautstärke.</div>
+        </li>
+        <li id="step-2" data-state="active">
+          <span class="num">2</span>
+          <div><strong>„Test 1 starten“ drücken und 24 Sekunden lang NICHTS spielen.</strong> Leise bleiben – die App misst dein Gerät &amp; lädt danach automatisch <code>geraet-….wav</code> herunter.</div>
+        </li>
+        <li id="step-3" data-state="todo">
+          <span class="num">3</span>
+          <div><strong>„Test 2 starten“ drücken und am Instrument mitspielen.</strong> Das große Feld unten sagt dir exakt wann du welchen Ton spielen sollst (C4, D4, G4 → E4, kleines a). Danach lädt <code>instrument-….wav</code> herunter.</div>
+        </li>
+        <li id="step-4" data-state="todo">
+          <span class="num">4</span>
+          <div><strong>Beide <code>.wav</code>-Dateien in <code>tests/recordings/</code> legen</strong> (am PC im Intervalltrainer-Ordner) – dann kann die Auswertung direkt laufen.</div>
+        </li>
+      </ol>
+    </section>
 
     <section class="card">
       <div class="row">
@@ -131,22 +167,22 @@
         </label>
       </div>
       <div class="row">
-        <button id="btn-auto" class="primary">1. Geräte-Test (ohne Spielen, ~24 s)</button>
-        <button id="btn-inst" class="secondary">2. Instrumenten-Test (mit Spielen, ~18 s)</button>
+        <button id="btn-auto" class="primary">Test 1 starten (ohne Spielen, ~24 s)</button>
+        <button id="btn-inst" class="secondary">Test 2 starten (mit Instrument, ~18 s)</button>
         <button id="btn-stop" class="danger" disabled>Abbrechen</button>
       </div>
       <div id="banner" class="banner" data-state="idle">
-        <strong id="banner-title">Bereit</strong>
-        <span id="banner-sub">Gerät in normaler Übe-Position platzieren. Zuerst Test 1 (nichts spielen!), dann Test 2 (mit Instrument).</span>
+        <strong id="banner-title">Bereit für Test 1</strong>
+        <span id="banner-sub">Drücke oben auf „Test 1 starten“ und spiele 24 Sekunden lang nichts.</span>
       </div>
       <div class="meter-wrap"><div id="meter" class="meter-bar"></div></div>
       <div class="progress-wrap"><div id="progress" class="progress-bar"></div></div>
     </section>
 
     <section class="card">
-      <strong>Downloads (für <code>tests/recordings/</code>)</strong>
+      <strong>Heruntergeladene Aufnahmen (Zielordner: <code>tests/recordings/</code>)</strong>
       <div id="downloads" class="downloads">
-        <p>Noch keine Aufnahme erstellt.</p>
+        <p>Noch keine Aufnahme erstellt. Nach jedem Test startet der Download automatisch (oder hier nochmal klicken).</p>
       </div>
     </section>
 
@@ -617,6 +653,14 @@
       return Math.round(bestLag * stride / fs * 1000);
     }
 
+    function markStep(num, state) {
+      const el = document.getElementById(`step-${num}`);
+      if (!el) return;
+      el.dataset.state = state;
+      const badge = el.querySelector('.num');
+      if (badge) badge.textContent = state === 'done' ? '✓' : String(num);
+    }
+
     function addDownload(filename, blob, subtitle) {
       if (ui.downloads.querySelector('p')) ui.downloads.replaceChildren();
       const url = URL.createObjectURL(blob);
@@ -627,9 +671,11 @@
       const link = document.createElement('a');
       link.href = url;
       link.download = filename;
-      link.textContent = 'Herunterladen';
+      link.textContent = 'Nochmal speichern';
       row.append(info, link);
       ui.downloads.prepend(row);
+      // Automatically trigger download (manual button remains above as fallback)
+      try { link.click(); } catch {}
     }
 
     let abortFlag = false;
@@ -914,7 +960,10 @@
 
         ui.report.textContent = logLines.join('\n');
         ui.progress.style.width = '100%';
-        setBanner('idle', 'Geräte-Test fertig!', 'Lade die WAV-Datei unten herunter. Danach gern noch Test 2 (mit Instrument).');
+        markStep(1, 'done');
+        markStep(2, 'done');
+        markStep(3, 'active');
+        setBanner('play', 'Test 1 fertig! Datei wurde gespeichert.', 'Jetzt Instrument bereithalten und „Test 2 starten“ drücken.');
       } catch (err) {
         if (activeSession) { await activeSession.close(); activeSession = null; }
         if (err.message !== 'aborted') {
@@ -1025,7 +1074,9 @@
           `Lade die Datei herunter und lege sie in tests/recordings/ ab.`,
         ].join('\n');
         ui.progress.style.width = '100%';
-        setBanner('idle', 'Instrumenten-Test fertig!', 'Lade die WAV-Datei unten herunter.');
+        markStep(3, 'done');
+        markStep(4, 'active');
+        setBanner('play', 'Alles fertig! Beide Dateien sind gespeichert.', 'Lege die beiden .wav-Dateien in den Ordner tests/recordings/ am PC.');
       } catch (err) {
         if (activeSession) { await activeSession.close(); activeSession = null; }
         if (err.message !== 'aborted') {
