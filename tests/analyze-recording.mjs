@@ -18,6 +18,7 @@ export function readDiagnosticWav(filePath) {
   let dataStart = 0;
   let dataSize = 0;
   let micWindows = new Float32Array(0);
+  let refWindows = new Float32Array(0);
   let meta = null;
 
   while (offset + 8 <= buf.length) {
@@ -36,9 +37,11 @@ export function readDiagnosticWav(filePath) {
       dataSize = size;
     } else if (id === 'JMET') {
       meta = JSON.parse(buf.toString('utf8', body, body + size));
-    } else if (id === 'MICF') {
-      if (size % 4) throw new Error(`${filePath}: invalid microphone window chunk`);
-      micWindows = Float32Array.from({ length: size / 4 }, (_, i) => buf.readFloatLE(body + i * 4));
+    } else if (id === 'MICF' || id === 'REFF') {
+      if (size % 4) throw new Error(`${filePath}: invalid ${id} window chunk`);
+      const windows = Float32Array.from({ length: size / 4 }, (_, i) => buf.readFloatLE(body + i * 4));
+      if (id === 'MICF') micWindows = windows;
+      else refWindows = windows;
     }
     offset = body + size + (size % 2);
   }
@@ -57,7 +60,7 @@ export function readDiagnosticWav(filePath) {
     mic[i] = read(index);
     ref[i] = read(index + step);
   }
-  return { mic, ref, sampleRate, meta, micWindows };
+  return { mic, ref, sampleRate, meta, micWindows, refWindows };
 }
 
 function loadAppPitchEngine() {

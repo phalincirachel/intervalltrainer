@@ -13,7 +13,7 @@ function assertClose(actual, expected, message) {
     message + ': ' + actual + ' != ' + expected);
 }
 
-export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine = loadTrainer(trainerHtml)) {
+export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindows }, engine = loadTrainer(trainerHtml)) {
   assert.equal(meta?.format, 'intervalltrainer-flight', 'Expected a flight recording from index.html?debug=1');
   assert.equal(meta.version, 1, 'Unsupported flight recording version');
   const { audio, frames, events } = meta;
@@ -22,6 +22,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine 
   assert.equal(audio.contextRate / audio.stride, analysisRate);
   assert.equal(micWindowSize, engine.CAPTURE_SIZE);
   assert.equal(micWindows.length % micWindowSize, 0);
+  assert.equal(refWindows.length % refWindowSize, 0);
   assert.ok(frames.length > 0 && mic.length === ref.length && events.length > 0, 'Empty flight recording');
   const tracker = new engine.PitchTracker(analysisRate);
   assert.equal(refWindowSize, tracker.canceller.refRingSize);
@@ -61,9 +62,19 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine 
       assertClose(frame.capture.contextFrameEnd / audio.contextRate, time, label + ': audio clock');
       assert.ok(frame.capture.refInputFrames >= 0 && frame.capture.refInputFrames <= frame.capture.inputFrames,
         label + ': worklet reference input');
+    }
+    let reference = null;
+    if (frame.refRms !== null) {
       assert.ok(end >= refWindowSize, label + ': reference window');
+      reference = ref.subarray(end - refWindowSize, end);
+      if (frame.refWindow !== undefined) {
+        const start = frame.refWindow * refWindowSize;
+        assert.ok(!worklet && Number.isInteger(frame.refWindow) && start >= 0 && start + refWindowSize <= refWindows.length,
+          label + ': analyser reference window');
+        reference = refWindows.subarray(start, start + refWindowSize);
+      }
       let referencePower = 0;
-      for (let i = end - engine.FRAME_SIZE; i < end; i++) referencePower += ref[i] ** 2;
+      for (let i = reference.length - engine.FRAME_SIZE; i < reference.length; i++) referencePower += reference[i] ** 2;
       assertClose(Math.sqrt(referencePower / engine.FRAME_SIZE), frame.refRms, label + ': reference RMS');
     }
     const skipped = time <= lastTime ? 'out-of-order' : time < (tracker.prompt?.start ?? -Infinity) ? 'before-cue' : undefined;
@@ -71,7 +82,6 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine 
     if (skipped) continue;
     lastTime = time;
 
-    const reference = worklet ? ref.subarray(end - refWindowSize, end) : null;
     let input = mic.subarray(end - micWindowSize, end);
     if (frame.micWindow !== undefined) {
       const start = frame.micWindow * micWindowSize;
@@ -84,6 +94,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine 
     assertClose(observation.level, frame.observation.level, label + ': level');
     assertClose(observation.midi, frame.observation.midi, label + ': MIDI');
     assertClose(observation.stableFor, frame.observation.stableFor, label + ': stable duration');
+    assert.equal(observation.strongAttack, frame.observation.strongAttack, label + ': qualified attack');
     assertClose(trace.yin?.midi, frame.yin?.midi, label + ': YIN MIDI');
     assertClose(trace.echoLevel, frame.echoLevel, label + ': echo level');
     assert.equal(trace.bulkDelay, frame.bulkDelay, label + ': bulk delay');
@@ -105,7 +116,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows }, engine 
     else if (observation.midi === undefined) decision = 'no-pitch';
     else {
       assert.equal(target, frame.target, label + ': target');
-      decision = engine.responseDecision(target, observation.midi, observation.stableFor);
+      decision = engine.responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack);
     }
     assert.equal(decision, frame.decision, label + ': submit decision');
     if (decision === 'correct' || decision === 'wrong') {
@@ -130,7 +141,7 @@ export function replayCapturedAudio(recording, {
   engine = loadTrainer(trainerHtml), from = -Infinity, until = Infinity,
   microphone = recording.mic, reference = recording.ref,
 } = {}) {
-  const { meta, micWindows } = recording;
+  const { meta, micWindows, refWindows } = recording;
   const { analysisRate, micWindowSize, refWindowSize } = meta.audio;
   const tracker = new engine.PitchTracker(analysisRate);
   let eventIndex = 0;
@@ -161,11 +172,14 @@ export function replayCapturedAudio(recording, {
       const start = frame.micWindow * micWindowSize;
       input = micWindows.subarray(start, start + micWindowSize);
     }
-    const ref = reference && frame.path === 'AudioWorklet'
-      ? reference.subarray(frame.end - refWindowSize, frame.end) : null;
+    let ref = reference && frame.refRms !== null ? reference.subarray(frame.end - refWindowSize, frame.end) : null;
+    if (ref && frame.refWindow !== undefined && reference === recording.ref) {
+      const start = frame.refWindow * refWindowSize;
+      ref = refWindows.subarray(start, start + refWindowSize);
+    }
     const obs = tracker.process(input, frame.time, ref);
-    if (target === null || obs.midi === undefined) continue;
-    const answer = engine.responseDecision(target, obs.midi, obs.stableFor);
+    if (target === null || frame.time < tracker.prompt?.responseAt || obs.midi === undefined) continue;
+    const answer = engine.responseDecision(target, obs.midi, obs.stableFor, obs.strongAttack);
     if (answer !== 'correct' && answer !== 'wrong') continue;
     tracker.commit(obs.midi);
     submissions.push({ frame: frame.index, time: frame.time, target, midi: obs.midi, answer, section: frame.section });

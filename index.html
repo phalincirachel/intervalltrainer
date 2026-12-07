@@ -607,10 +607,11 @@
       return note === targetMidi ? 'correct' : 'wrong';
     }
 
-    function responseDecision(targetMidi, midi, stableFor) {
+    function responseDecision(targetMidi, midi, stableFor, strongAttack = false) {
       const answer = checkAnswer(targetMidi, midi);
       if (answer === 'uncertain') return answer;
-      return stableFor < (answer === 'correct' ? .062 : .108) ? 'unstable' : answer;
+      const minimum = answer === 'correct' ? (strongAttack ? .033 : .062) : .108;
+      return stableFor < minimum ? 'unstable' : answer;
     }
 
     // Number of moves inside a stage before an interval with the wanted property can be played.
@@ -781,10 +782,10 @@
         }
       }
 
-      submit(midi, stableFor, elapsed) {
+      submit(midi, stableFor, elapsed, strongAttack = false) {
         const task = this.current;
         if (!task) return null;
-        const answer = responseDecision(task.note.midi, midi, stableFor);
+        const answer = responseDecision(task.note.midi, midi, stableFor, strongAttack);
         if (answer !== 'correct' && answer !== 'wrong') return null;
         if (answer === 'wrong') {
           if (task.status !== 'miss') {
@@ -864,7 +865,7 @@
     const REF_RING_SECONDS = .80;
     const ANALYSIS_INTERVAL = .018;
     const MIN_SIGNAL = .000075;
-    const ECHO_ENGINE = 'room-response-v1';
+    const ECHO_ENGINE = 'room-response-v2';
 
 
     class Yin {
@@ -1503,7 +1504,7 @@
         }
         const transfer = dot / Math.max(1e-10, power);
         this.echoCoherence = dot / Math.sqrt(Math.max(1e-20, power * rawPower));
-        const compressed = peak > .018 && transfer < .80 * this.roomGain && this.echoCoherence > .65;
+        const compressed = peak > .018 && transfer < .80 * this.roomGain && this.echoCoherence > .86;
         this.room.compressionObserved ||= compressed;
         this.linearRoomFrame &&= !compressed;
         if (this.linearRoomFrame) {
@@ -1512,7 +1513,9 @@
           if (power > 1e-5 && this.echoCoherence > .992 && Math.abs(transfer - this.roomGain) < .20) {
             this.roomGain += .018 * (transfer - this.roomGain);
           }
-          const gain = Math.min(this.roomGain, Math.max(0, 1.20 * transfer));
+          // A musician can reduce the measured transfer by playing in
+          // opposite phase. Use the measured room gain through that overlap.
+          const gain = Math.min(this.roomGain, Math.max(0, 1.95 * transfer));
           for (let i = 0; i < FRAME_SIZE; i++) {
             const echo = this.prediction[i] * gain;
             this.shapedEcho[i] = echo;
@@ -1674,6 +1677,7 @@
           referenceGain,
           frequencies: frequencies.slice(),
           residualEvidenceUntil: new Float64Array(10).fill(-Infinity),
+          harmonicAttackUntil: new Float64Array(10).fill(-Infinity),
         };
         this.sources.push(entry);
         this.history.push(entry);
@@ -1764,9 +1768,18 @@
         const high = partials.slice(4).reduce((max, partial) => Math.max(max, partial.amp), 0);
         const sourceIsTonal = amplitude > MIN_SIGNAL * 6;
 
+        if (previous && this.usedRoomFilter) {
+          for (let h = 2; h <= partials.length; h++) {
+            const current = partials[h - 1], prior = previous[h - 1];
+            const change = Math.hypot(current.re - prior.re, current.im - prior.im);
+            if (change > Math.max(.0038, .14 * current.amp, .12 * prior.amp)) {
+              source.harmonicAttackUntil[h] = time + .165;
+            }
+          }
+        }
+
         if (!source.originAt && sourceIsTonal) {
           source.originAt = time;
-          source.initialAmplitude = amplitude;
         }
         const previousAmplitude = previous?.[0].amp ?? 0;
         const step = previous ? Math.hypot(fundamental.re - previous[0].re, fundamental.im - previous[0].im) : 0;
@@ -1787,6 +1800,19 @@
           amplitude > .022 && growth ||
           independentHigh && amplitude > .012 && upper > amplitude * .04
         );
+        if (this.usedRoomFilter && this.room.compressionObserved) {
+          const predicted = this.demod(this.prediction, 0, source.base, t0);
+          const forecast = Math.hypot(predicted.re, predicted.im);
+          const afterArrival = age - this.room.delay / this.sampleRate;
+          // A player can also cancel the cue fundamental through opposite
+          // phase. A whole-frame compression fit can otherwise absorb it.
+          const suddenDip = afterArrival > .082 && forecast > .040 &&
+            forecast >= (source.lastForecast ?? Infinity) * .93 &&
+            amplitude < (source.originPeak ?? 0) * .82 &&
+            previousAmplitude - amplitude > Math.max(.004, previousAmplitude * .07);
+          if (suddenDip) source.dipEvidenceUntil = time + .125;
+          source.lastForecast = forecast;
+        }
         if (fromPlayerFirst || unexpectedEnergy || attack || releaseAttack) {
           source.originEvidenceUntil = time + .22;
         }
@@ -1852,7 +1878,8 @@
         const hz = source.base;
         const fundamental = yin.partialAmplitude(signal, hz);
         const octave = yin.partialAmplitude(signal, hz * 2);
-        if (octave < Math.max(.007, fundamental * 1.45)) return null;
+        const third = yin.partialAmplitude(signal, hz * 3);
+        if (octave < Math.max(.009, fundamental * 1.30, third * 1.20)) return null;
         // The odd harmonics of the cue identify its register. Remove them to
         // test a competing octave while keeping the octave's own harmonic series.
         this.withoutCueLines.set(signal);
@@ -1880,7 +1907,8 @@
           const raw = source.originPartials?.[0]?.amp ?? 0;
           const held = previousMidi !== null && Math.abs(previousMidi - pitch.midi) > .56
             ? this.demod(rawFrame, 0, midiToHz(previousMidi), t0) : { re: 0, im: 0 };
-          const hasHeldNeighbour = Math.hypot(held.re, held.im) > Math.max(.010, mic * 1.30);
+          const heldLevel = Math.hypot(held.re, held.im);
+          const hasHeldNeighbour = heldLevel > Math.max(.010, mic * 1.30);
           if (!belongs) {
             // A room cannot create a lower fundamental from a single periodic source.
             if (mic > Math.max(.0007, raw * .10)) continue;
@@ -1894,6 +1922,7 @@
             const residualLevel = Math.hypot(residual.re, residual.im);
             const audibleSince = time - source.start - (this.room.delay ?? 0) / this.sampleRate;
             const preEcho = audibleSince < .012 && prediction < .0018 && residualLevel > .00065;
+            if (harmonic > 1 && !preEcho && source.harmonicAttackUntil[harmonic] < time) return false;
             const linear = this.linearRoomFrame;
             const coherent = this.echoCoherence > .985;
             const uncertainty = linear
@@ -1908,15 +1937,22 @@
             const harmonicEvidence = source.originIndependentHigh && residualLevel > residualFloor * 1.2;
             const independent = Number(phaseEvidence) + Number(envelopeEvidence) + Number(harmonicEvidence);
             const separablePhase = prediction > .002 && perpendicular >= residualLevel * .66;
-            const addedPartial = harmonic > 1 && residualLevel > Math.max(.009, prediction * .30) &&
-              (mic > prediction * 1.32 || mic < prediction * .70);
-            const speechOrInstrument = linear && this.echoCoherence > .75 ||
+            const third = harmonic === 2 ? this.demod(signal, 0, 3 * source.base, t0) : null;
+            const addedPartial = third && residualLevel >
+              Math.max(.012, prediction * .33, Math.hypot(third.re, third.im) * 1.28) &&
+              (mic > prediction * 1.28 || mic < prediction * .70);
+            const separatesHeld = !hasHeldNeighbour || residualLevel > Math.max(.0038, heldLevel * .14);
+            const audibleThroughHeld = hasHeldNeighbour && prediction > .012 &&
+              residualLevel > Math.max(.010, prediction * .14);
+            const speechOrInstrument = linear && (this.echoCoherence > .75 || audibleThroughHeld) ||
               phaseEvidence && (independent >= 2 || separablePhase) || addedPartial;
-            if (preEcho || outsidePrediction && speechOrInstrument && (!hasHeldNeighbour || residualLevel > .018)) {
+            const oppositePhase = harmonic === 1 && source.dipEvidenceUntil >= time && separatesHeld;
+            if (oppositePhase && residualLevel > Math.max(.0014, prediction * .027)) continue;
+            if (preEcho || outsidePrediction && speechOrInstrument && separatesHeld) {
               source.residualEvidenceUntil[harmonic] = time + .058;
             }
             if (source.residualEvidenceUntil[harmonic] >= time &&
-                (preEcho || outsidePrediction) && (!hasHeldNeighbour || residualLevel > .018)) {
+                (preEcho || outsidePrediction) && separatesHeld) {
               continue;
             }
             return false;
@@ -2422,6 +2458,7 @@
         this.lastPlayed = null;
         this.lastCommitTime = -Infinity;
         this.heldNotes = [];
+        this.withoutHeldNotes = new Float32Array(FRAME_SIZE);
         this.attackAt = null;
         this.stable = [];
       }
@@ -2451,7 +2488,7 @@
           const frequency = midiToHz(midi);
           const level = this.heldAmplitude(this.canceller.clean, frequency);
           this.heldNotes = this.heldNotes.filter(note => Math.abs(note.midi - midi) >= .64);
-          this.heldNotes.push({ midi, frequency, level, since: this.lastCommitTime, below: null });
+          this.heldNotes.push({ midi, frequency, level, below: null });
           if (this.heldNotes.length > 4) this.heldNotes.shift();
         }
         this.ringing.remember(midi, this.previousSpectrum);
@@ -2478,8 +2515,8 @@
           trace.doubleTalk = ec.doubleTalk;
           trace.suppressedBands = ec.suppressedBands;
         }
+        this.updateHeldNotes(ec.signal, time);
         const signal = ec.signal;
-        this.updateHeldNotes(signal, time);
         let power = 0;
         let tailPower = 0;
         const tailStart = signal.length * 3 / 4;
@@ -2576,6 +2613,8 @@
 
         // A mixture can mimic a lower note through the harmonics of two different sources.
         let pitch = this.yin.estimate(signal, !this.ringing.active);
+        let directEstimate = pitch;
+        let pitchSignal = signal;
         if (trace) {
           trace.yin = pitch;
           trace.attackAt = this.attackAt;
@@ -2649,7 +2688,7 @@
         const rawFrame = input.subarray(input.length - FRAME_SIZE);
         if (pitch) {
           const octave = this.canceller.isolateOctave(signal, pitch, time, this.yin);
-          if (octave && this.canceller.allowsPitch(octave, signal, rawFrame, time, this.lastPlayed)) pitch = octave;
+          if (octave && this.canceller.allowsPitch(octave, ec.signal, rawFrame, time, this.lastPlayed)) pitch = octave;
         }
         if (pitch && ec.active && this.heldNotes.some(note => Math.abs(note.midi - pitch.midi) < .58)) {
           if (trace) trace.pitchReason = 'held-note';
@@ -2661,22 +2700,40 @@
           pitch = null;
         }
 
-        if (pitch && !this.canceller.allowsPitch(pitch, signal, rawFrame, time, this.lastPlayed)) {
+        if (pitch && !this.canceller.allowsPitch(pitch, ec.signal, rawFrame, time, this.lastPlayed)) {
           if (trace) trace.pitchReason = 'echo-band';
           pitch = null;
         }
 
-        if (!pitch && ec.active) {
-          const distinctSignal = this.canceller.isolateDistinctNote(signal, time, this.lastPlayed);
-          const distinct = this.yin.estimate(distinctSignal);
-          if (distinct && distinct.clarity >= .88 &&
-              (this.lastPlayed === null || Math.abs(distinct.midi - this.lastPlayed) >= .64) &&
-              !this.heldNotes.some(note => Math.abs(note.midi - distinct.midi) < .58) &&
-              this.yin.partialAmplitude(distinctSignal, midiToHz(distinct.midi)) > Math.max(floor * 1.65, level * .13) &&
-              this.supportsNeighbour(input, distinct.midi, floor, time) &&
-              this.canceller.allowsPitch(distinct, signal, rawFrame, time, this.lastPlayed)) {
-            pitch = distinct;
+        const distinctPitch = (frame, competing = null) => {
+          const candidate = this.yin.estimate(frame);
+          if (!candidate || candidate.clarity < .88 ||
+              this.lastPlayed !== null && Math.abs(candidate.midi - this.lastPlayed) < .64 ||
+              this.heldNotes.some(note => Math.abs(note.midi - candidate.midi) < .58) ||
+              this.yin.partialAmplitude(frame, midiToHz(candidate.midi)) < Math.max(floor * 1.65, level * .13) ||
+              !this.supportsNeighbour(input, candidate.midi, floor, time) ||
+              !this.canceller.allowsPitch(candidate, signal, rawFrame, time, this.lastPlayed)) return null;
+          if (competing) {
+            const distance = Math.abs(candidate.midi - competing.midi);
+            if (distance < .63 || distance > 2.45 || candidate.clarity < .91) return null;
           }
+          pitchSignal = frame;
+          directEstimate = candidate;
+          return candidate;
+        };
+        const matchingCue = pitch && this.canceller.usedRoomFilter && !this.canceller.linearRoomFrame &&
+          this.canceller.sources.some(source => this.canceller.activeSource(source, time) &&
+            Math.abs(hzToMidi(source.base) - pitch.midi) < .44);
+        if (matchingCue) {
+          const separated = this.canceller.isolateDistinctNote(signal, time, this.lastPlayed);
+          pitch = distinctPitch(separated, pitch) ?? pitch;
+        } else if (ec.active) {
+          // Keep the full signal for tracking ringing strings. Separate the
+          // held note for this candidate only, including answers in unison.
+          if (this.heldNotes.length && this.canceller.usedRoomFilter && this.canceller.linearRoomFrame) {
+            pitch = distinctPitch(this.isolateNewAttack(signal)) ?? pitch;
+          }
+          pitch ??= distinctPitch(this.canceller.isolateDistinctNote(signal, time, this.lastPlayed));
         }
 
         if (!pitch) {
@@ -2690,15 +2747,22 @@
         if (oldest && (Math.abs(pitch.midi - oldest.midi) > .58 || time - this.stable.at(-1).time > .07)) {
           this.stable.length = 0;
         }
-        this.stable.push({ time, midi: pitch.midi });
+        const candidateHz = midiToHz(pitch.midi);
+        const confirmsAttack = this.canceller.usedRoomFilter && this.canceller.linearRoomFrame &&
+          this.canceller.room.errorRatio < .055 && directEstimate?.clarity >= .90 &&
+          Math.abs(directEstimate.midi - pitch.midi) < .24 &&
+          this.yin.partialAmplitude(pitchSignal, candidateHz) > Math.max(.010, floor * 3.2,
+            .17 * this.yin.partialAmplitude(this.canceller.shapedEcho, candidateHz));
+        this.stable.push({ time, midi: pitch.midi, confirmsAttack });
         if (this.stable.length > 9) this.stable.shift();
         const recent = this.stable.slice(-5).map((frame) => frame.midi).sort((a, b) => a - b);
         const mid = Math.floor(recent.length / 2);
         const midi = (recent[mid] + recent[Math.floor((recent.length - 1) / 2)]) / 2;
         // Allow a single ambiguous frame without counting it as pitch evidence.
         const stableFor = Math.min(time - this.stable[0].time, (this.stable.length - 1) * ANALYSIS_INTERVAL);
+        const strongAttack = this.stable.length >= 3 && this.stable.slice(-3).every(frame => frame.confirmsAttack);
         if (trace) trace.pitchReason = 'candidate';
-        return { level: ec.rawLevel, midi, stableFor };
+        return { level: ec.rawLevel, midi, stableFor, strongAttack };
       }
 
       beginCalibration(options) {
@@ -2710,13 +2774,23 @@
           .45 * this.yin.partialAmplitude(signal, hz * 2) + .25 * this.yin.partialAmplitude(signal, hz * 3);
       }
 
+      isolateNewAttack(signal) {
+        this.withoutHeldNotes.set(signal);
+        for (const { frequency } of this.heldNotes) {
+          for (let h = 1; h <= 6 && h * frequency < this.yin.sampleRate * .46; h++) {
+            this.canceller.subtractLine(this.withoutHeldNotes, h * frequency);
+          }
+        }
+        return this.withoutHeldNotes;
+      }
+
       updateHeldNotes(signal, time) {
         this.heldNotes = this.heldNotes.filter(note => {
           const level = this.heldAmplitude(signal, note.frequency);
-          const released = level < Math.max(MIN_SIGNAL * 2.2, note.level * .28);
+          const released = level < Math.max(MIN_SIGNAL * 2.2, note.level * .12);
           note.below = released ? note.below ?? time : null;
           note.level = Math.max(note.level * .994, level);
-          return time - note.since < 5 && (note.below === null || time - note.below < .052);
+          return note.below === null || time - note.below < .052;
         });
       }
 
@@ -2956,6 +3030,7 @@
         this.voice = null;
         this.inputLatency = 0;
         this.recorder = recorder;
+        this.cueBuffers = new Map();
       }
 
       async open() {
@@ -3012,7 +3087,7 @@
               // Some browsers allow microphone capture from a local file but reject a Blob worklet.
             }
           }
-          this.setupAnalyser(lowpass, stride);
+          this.setupAnalyser(lowpass, refLowpass, stride);
         } catch (error) {
           this.close();
           throw error;
@@ -3048,23 +3123,49 @@
         node.connect(silent).connect(this.context.destination);
       }
 
-      setupAnalyser(source, stride) {
-        const analyser = this.context.createAnalyser();
-        analyser.fftSize = 2 ** Math.ceil(Math.log2(CAPTURE_SIZE * stride));
-        const input = new Float32Array(analyser.fftSize);
-        const signal = new Float32Array(CAPTURE_SIZE);
-        const silent = this.context.createGain();
+      setupAnalyser(source, refSource, stride) {
+        const context = this.context;
+        const silent = context.createGain();
         silent.gain.value = 0;
-        source.connect(analyser).connect(silent).connect(this.context.destination);
+        silent.connect(context.destination);
+        const capture = (node, size) => {
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 2 ** Math.ceil(Math.log2(size * stride));
+          const input = new Float32Array(analyser.fftSize);
+          const output = new Float32Array(size);
+          const offset = input.length - size * stride;
+          node.connect(analyser).connect(silent);
+          return {
+            output,
+            read() { analyser.getFloatTimeDomainData(input); },
+            downsample() {
+              for (let i = 0; i < size; i++) {
+                let sum = 0;
+                for (let j = 0; j < stride; j++) sum += input[offset + i * stride + j];
+                output[i] = sum / stride;
+              }
+            },
+          };
+        };
+        const microphone = capture(source, CAPTURE_SIZE);
+        const referenceSize = this.tracker.canceller.refRingSize;
+        const reference = capture(refSource, Math.min(referenceSize, Math.floor(32768 / stride)));
+        const referenceRing = new Float32Array(referenceSize);
+        let lastReferenceEnd = 0;
         this.interval = setInterval(() => {
-          analyser.getFloatTimeDomainData(input);
-          const offset = input.length - CAPTURE_SIZE * stride;
-          for (let i = 0; i < signal.length; i++) {
-            let sum = 0;
-            for (let j = 0; j < stride; j++) sum += input[offset + i * stride + j];
-            signal[i] = sum / stride;
-          }
-          this.analyse(signal, this.context.currentTime);
+          const time = context.currentTime;
+          microphone.read();
+          reference.read();
+          if (context.currentTime !== time) return; // Reads crossed a render quantum.
+          microphone.downsample();
+          reference.downsample();
+          const end = Math.round(time * context.sampleRate / stride);
+          const hop = Math.min(referenceSize, end - lastReferenceEnd);
+          referenceRing.copyWithin(0, hop);
+          referenceRing.fill(0, referenceSize - hop);
+          referenceRing.set(reference.output, referenceSize - reference.output.length);
+          lastReferenceEnd = end;
+          this.analyse(microphone.output, time, referenceRing);
         }, ANALYSIS_INTERVAL * 1000);
       }
 
@@ -3136,23 +3237,29 @@
       cue(midi, timbre, reason, strictEcho = false) {
         const context = this.context;
         const sound = SOUND[timbre];
-        const now = context.currentTime;
-        if (this.voice) {
-          this.voice.gain.cancelScheduledValues(now);
-          this.voice.gain.setTargetAtTime(0, now, .007);
+        const base = midiToHz(midi);
+        const key = timbre + '/' + midi;
+        if (!this.cueBuffers.has(key)) {
+          const samples = renderReference(base, sound, context.sampleRate);
+          const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+          buffer.copyToChannel(samples, 0);
+          this.cueBuffers.set(key, { buffer, samples });
         }
+        const { buffer, samples } = this.cueBuffers.get(key);
+        const previous = this.voice;
         const voice = context.createGain();
         voice.connect(this.output);
         this.voice = voice;
-        const start = now + .012;
-        const base = midiToHz(midi);
-        const samples = renderReference(base, sound, context.sampleRate);
-        const buffer = context.createBuffer(1, samples.length, context.sampleRate);
-        buffer.copyToChannel(samples, 0);
         const oscillator = context.createBufferSource();
         oscillator.buffer = buffer;
         oscillator.connect(voice);
         oscillator.onended = () => { oscillator.disconnect(); voice.disconnect(); };
+        const now = context.currentTime;
+        if (previous) {
+          previous.gain.cancelScheduledValues(now);
+          previous.gain.setTargetAtTime(0, now, .007);
+        }
+        const start = now + .012;
         oscillator.start(start);
         const end = start + buffer.duration;
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
@@ -3190,18 +3297,23 @@
     const FLIGHT_REPEAT_SECONDS = 6;
     const FLIGHT_MAX_SECONDS = FLIGHT_QUIET_SECONDS + FLIGHT_WAIT_SECONDS + FLIGHT_PLAY_SECONDS + 2;
 
-    function encodeFlightWav(wave, frames, micWindows, meta) {
+    function encodeFlightWav(wave, frames, micWindows, refWindows, meta) {
       const wavRate = Math.round(meta.audio.analysisRate);
       const audio = new Uint8Array(wave.buffer, 0, frames * 8);
       const json = new TextEncoder().encode(JSON.stringify(meta));
-      const mic = new DataView(new ArrayBuffer(micWindows.length * CAPTURE_SIZE * 4));
-      let offset = 0;
-      for (const window of micWindows) {
-        for (const sample of window) {
-          mic.setFloat32(offset, sample, true);
-          offset += 4;
+      const encodeWindows = (windows, size) => {
+        const view = new DataView(new ArrayBuffer(windows.length * size * 4));
+        let offset = 0;
+        for (const window of windows) {
+          for (const sample of window) {
+            view.setFloat32(offset, sample, true);
+            offset += 4;
+          }
         }
-      }
+        return view;
+      };
+      const mic = encodeWindows(micWindows, CAPTURE_SIZE);
+      const ref = encodeWindows(refWindows, meta.audio.refWindowSize);
 
       const header = new DataView(new ArrayBuffer(58));
       function fourCC(view, offset, id) {
@@ -3217,7 +3329,7 @@
       const jsonPad = new Uint8Array(json.length % 2);
       fourCC(header, 0, 'RIFF');
       header.setUint32(4, header.byteLength - 8 + audio.length + 8 + json.length + jsonPad.length +
-        (mic.byteLength ? 8 + mic.byteLength : 0), true);
+        (mic.byteLength ? 8 + mic.byteLength : 0) + (ref.byteLength ? 8 + ref.byteLength : 0), true);
       fourCC(header, 8, 'WAVE');
       fourCC(header, 12, 'fmt ');
       header.setUint32(16, 18, true);
@@ -3234,6 +3346,7 @@
       header.setUint32(54, audio.length, true);
       const parts = [header, audio, chunk('JMET', json.length), json, jsonPad];
       if (mic.byteLength) parts.push(chunk('MICF', mic.byteLength), mic);
+      if (ref.byteLength) parts.push(chunk('REFF', ref.byteLength), ref);
       return new Blob(parts, { type: 'audio/wav' });
     }
 
@@ -3257,7 +3370,7 @@
         this.downloadUrl = null;
         this.recording = {
           startedAt: new Date().toISOString(), stage: 'starting', deadline: Infinity, correct: 0,
-          origin: null, length: 0, frames: [], events: [], micWindows: [],
+          origin: null, length: 0, frames: [], events: [], micWindows: [], refWindows: [],
         };
         this.quietButton.disabled = true;
         this.playButton.disabled = true;
@@ -3337,7 +3450,7 @@
 
         const micStart = end - samples.length;
         const refStart = end - (reference?.length ?? 0);
-        const path = reference ? 'AudioWorklet' : 'AnalyserNode';
+        const path = capture ? 'AudioWorklet' : 'AnalyserNode';
         const trace = {
           index: rec.frames.length, time, receivedAt, section: rec.stage, eventIndex: rec.events.length, end, path,
           capture, refRms: null, sources: [],
@@ -3345,13 +3458,18 @@
 
         // The analyser timer and the render clock can be out of phase. Save its exact
         // input window if any overlapping sample differs from the continuous WAV.
-        if (!reference) {
-          for (let i = micStart; i < Math.min(rec.length, end); i++) {
-            if (Object.is(rec.wave.getFloat32(i * 8, true), samples[i - micStart])) continue;
-            trace.micWindow = rec.micWindows.push(samples.slice()) - 1;
-            break;
+        if (!capture) {
+          const saveWindow = (window, start, channel, windows) => {
+            for (let i = start; i < Math.min(rec.length, end); i++) {
+              if (!Object.is(rec.wave.getFloat32(i * 8 + channel, true), window[i - start])) {
+                return windows.push(window.slice()) - 1;
+              }
+            }
           }
-        } else {
+          trace.micWindow = saveWindow(samples, micStart, 0, rec.micWindows);
+          if (reference) trace.refWindow = saveWindow(reference, refStart, 4, rec.refWindows);
+        }
+        if (reference) {
           let power = 0;
           for (let i = reference.length - FRAME_SIZE; i < reference.length; i++) power += reference[i] ** 2;
           trace.refRms = Math.sqrt(power / FRAME_SIZE);
@@ -3415,7 +3533,7 @@
           audio: rec.audio, sampleOrigin: rec.origin, reason, correct: rec.correct,
           events: rec.events, frames: rec.frames,
         };
-        const file = encodeFlightWav(rec.wave, rec.length, rec.micWindows, meta);
+        const file = encodeFlightWav(rec.wave, rec.length, rec.micWindows, rec.refWindows, meta);
         this.downloadUrl = URL.createObjectURL(file);
         this.filename = 'flight-' + device + rec.startedAt.replace(/[:.]/g, '-') + '.wav';
         this.status.textContent = 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.';
@@ -3450,7 +3568,6 @@
     let audio = null;
     let phase = 'idle';
     let cue = null;
-    let roundTimer = null;
     let achievementTimer = null;
     let bonusTimer = null;
     let lastMeterTime = 0;
@@ -3613,9 +3730,9 @@
       }
 
       const task = training.current;
-      const answer = training.submit(observation.midi, observation.stableFor, Math.max(0, time - cue.start));
+      const answer = training.submit(observation.midi, observation.stableFor, Math.max(0, time - cue.start), observation.strongAttack);
       if (trace) {
-        trace.decision = task ? responseDecision(task.note.midi, observation.midi, observation.stableFor) : 'no-task';
+        trace.decision = task ? responseDecision(task.note.midi, observation.midi, observation.stableFor, observation.strongAttack) : 'no-task';
         if (answer) flight.submitted(trace, answer);
       }
       if (!answer) return;
@@ -3625,14 +3742,9 @@
         render();
       } else {
         const review = training.review;
-        if (review) {
-          render();
-          training.nextRound();
-          clearTimeout(roundTimer);
-          roundTimer = setTimeout(render, 210);
-        }
+        if (review) training.nextRound();
         promptNote();
-        if (!review) render();
+        render();
         if (task.status === 'hit') {
           const milestone = recordAccuracyMilestone(profile, task.interval);
           if (milestone) announceAchievement(milestone);
@@ -3648,7 +3760,6 @@
     }
 
     function stopSession(value = 'paused', text = 'Pausiert') {
-      clearTimeout(roundTimer);
       audio?.close();
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
       audio = null;

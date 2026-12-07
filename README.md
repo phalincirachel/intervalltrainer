@@ -8,7 +8,7 @@ Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. D
 
 Jedes Training beginnt mit C4, dem mittleren C. Die Tonfolge läuft in Fünferrunden weiter und erschließt den Tonraum zwischen A2 und E5 schrittweise. In 16 aufeinander aufbauenden Stufen kommt immer nur eine kleine neue Idee hinzu, während das Bisherige weiter geübt wird. Die ersten sechs Stufen bleiben ausschließlich bei Sekunden und Terzen – beginnend im engen Fünftonraum (C4–G4) über die Oktave und Dreiklangsterzen bis zu allen Terzen im vollen Tonraum. Erst ab Stufe 7 kommen reine Quarten hinzu, danach Quinten, Tritonus und schrittweise größere Intervalle bis zur Dezime. Nach einem falschen Ton wiederholt die App die Aufgabe. Der Kreis hält die erste nötige Wiederholung fest. Die Runde zählt den Ton als abgeschlossen, sobald er richtig nachgespielt wurde.
 
-Du kannst den Zielton nachspielen, sobald du ihn hörst, auch während die Vorgabe noch klingt. Je nach Klangfarbe dauert die Vorgabe ungefähr eine Sekunde. Sobald die App einen Treffer erkennt, spielt sie den nächsten Zielton und blendet die vorige Vorgabe aus. Mit **Wiederholen** hörst du den aktuellen Zielton erneut.
+Du kannst den Zielton nachspielen, sobald du ihn hörst, auch während die Vorgabe noch klingt. Je nach Klangfarbe dauert die Vorgabe ungefähr eine Sekunde. Sobald die App einen Treffer erkennt, spielt sie den nächsten Zielton und blendet die vorige Vorgabe aus. Mit **Wiederholen** hörst du den aktuellen Zielton erneut. Beim Start misst die App mit einem kurzen Klang den Raum ein. Die Einstellung **Erst nach Vorgabe zuhören** ist optional und schaltet die Wertung erst nach Tonende und Nachhall frei.
 
 Bei jeder Aufgabe zählt die vorgespielte Tonhöhe in ihrer genauen Oktavlage. Die Intonationstoleranz beträgt ±42 Cent. Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
 
@@ -45,7 +45,7 @@ node tests/browser.mjs
 
 Sobald **2 Minuten normal spielen** aktiv ist, tippe darauf und trainiere wie gewohnt über mehrere Runden. Nach Ablauf der Zeit lädt der Browser die WAV-Datei herunter. Mit **Diagnose-Log speichern** kannst du sie auch früher herunterladen oder den Download wiederholen.
 
-Die Aufnahme bleibt bis zum Download im Browser. Der linke Kanal enthält das Mikrofonsignal für die Tonhöhenerkennung, der rechte das zugehörige Referenzsignal aus dem AudioWorklet. Bei AnalyserNode enthält der rechte Kanal Stille. Im Replay wird dann dieselbe synthetische Referenz wie im Training berechnet.
+Die Aufnahme bleibt bis zum Download im Browser. Der linke Kanal enthält das Mikrofonsignal für die Tonhöhenerkennung, der rechte die Wiedergabereferenz aus dem AudioWorklet oder aus AnalyserNode. Bei fehlender Wiedergabereferenz rekonstruiert der Trainer das Signal aus den geplanten Vorgaben. Der Replay verwendet dieselben Eingangsdaten wie das Training und kann ältere Aufnahmen mit der aktuellen Tonerkennung auswerten.
 
 Für die Vorschau auf einem anderen Gerät im selben WLAN kann Windows die Trainingsseite lokal über HTTPS bereitstellen. Starte im Projektordner `.\tests\serve-flight.ps1 -Address <IPv4-Adresse-des-PCs>`. Das Skript zeigt den Link zum WLAN-Check und zur HTTPS-Vorschau an. Letztere verwendet ein selbstsigniertes Zertifikat für die angegebene lokale Adresse. Mit `-Port 443 -CheckPort 80` laufen beide Seiten auf den Standard-Webports.
 
@@ -53,6 +53,7 @@ Lege die `flight-*.wav`-Dateien in den Projektordner oder übergib ihre Pfade an
 
 ```sh
 node tests/flight-recordings.mjs --trace
+node tests/real-stress.mjs
 node tests/browser.mjs --flight-only
 ```
 

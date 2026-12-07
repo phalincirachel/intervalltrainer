@@ -172,7 +172,7 @@ function installMicrophone({
     attachEcho(this);
     const metadata = originalCue.call(this, midi, timbre, reason, strictEcho);
     const index = state.cues.length;
-    state.cues.push({ midi, start: metadata.start, end: metadata.end });
+    state.cues.push({ midi, start: metadata.start, end: metadata.end, responseAt: metadata.responseAt });
     for (const pulse of pulses) {
       if (pulse.cue !== index) continue;
       playPulse(index, pulse.midi, metadata.start + pulse.offset, pulse.duration, pulse.volume ?? .09);
@@ -306,6 +306,7 @@ try {
     assertClean(state, 20, [firstTarget, nextTarget]);
     assert.deepEqual(state.slots.slice(0, 2), ['hit', 'open'], JSON.stringify(state));
     const [attack] = state.attacks;
+    assert.ok(state.cues.every(cue => cue.responseAt === cue.start), JSON.stringify(state));
     const latency = state.cues[1].start - attack.start;
     assert.ok(latency > 0 && latency < .25, 'Expected next cue within 250 ms of the attack: ' + JSON.stringify(state));
     assert.ok(state.cues[1].start < firstCue.end, 'Expected next cue before original end: ' + JSON.stringify(state));
@@ -355,6 +356,23 @@ try {
     }],
     ['held C4 attacked during the first cue scores exactly once', () => assertEarlyResponse(null)],
     ['held C4 mixed with 24 ms loudspeaker echo scores exactly once', () => assertEarlyResponse(.024)],
+    ['a short answer during the preceding held note needs no repeat', async () => {
+      const { cues: [cue] } = await boot({
+        echoDelay: .024,
+        pulses: [
+          { cue: 0, midi: firstTarget, offset: .058, duration: .44, volume: .11 },
+          { cue: 1, midi: nextTarget, offset: .07, duration: .15, volume: .065 },
+        ],
+      });
+      const state = await untilTime(cue.start + 1.7);
+      assert.deepEqual(state.slots.slice(0, 3), ['hit', 'hit', 'open'], JSON.stringify(state));
+      assert.equal(state.cues.length, 3, JSON.stringify(state));
+      assert.ok(state.attacks[1].start < state.attacks[0].start + state.attacks[0].duration, JSON.stringify(state));
+      assert.ok(state.cues.every(note => note.responseAt === note.start), JSON.stringify(state));
+      const latency = state.cues[2].start - state.attacks[1].start;
+      assert.ok(latency > 0 && latency < .20, JSON.stringify(state));
+      return Math.round(latency * 1000) + ' ms from short attack to next cue';
+    }],
   ];
   if (html.includes('id="strict-echo"')) {
     cases.push(['strict mode waits for playback and room tail', async () => {
@@ -463,8 +481,9 @@ try {
         if (capturePath === 'AudioWorklet') {
           assert.ok(frames.some(frame => frame.capture.refInputFrames > 0 && frame.refRms > .03));
         } else {
-          assert.ok(frames.every(frame => frame.capture === null && frame.refRms === null));
-          assert.ok(recording.ref.every(sample => sample === 0));
+          assert.ok(frames.every(frame => frame.capture === null));
+          assert.ok(frames.some(frame => frame.refRms > .03));
+          assert.ok(recording.ref.some(sample => Math.abs(sample) > .03));
         }
         console.log('PASS ' + capturePath + ' | flight recorder auto-download and replay (' + frames.length + ' frames)');
         await assertCaptureStopped();

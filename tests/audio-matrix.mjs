@@ -276,7 +276,7 @@ export function simulateTraining(trainer, {
     referenceFrame.set(refRing.subarray(0, refCursor), refRing.length - refCursor);
     const observation = tracker.process(frame, frameTime, trainer.renderCalibration ? referenceFrame : null);
     if (observation.midi === undefined) continue;
-    const answer = training.submit(observation.midi, observation.stableFor, frameTime - cue.start);
+    const answer = training.submit(observation.midi, observation.stableFor, frameTime - cue.start, observation.strongAttack);
     if (!answer) continue;
     events.push({ time: frameTime, midi: observation.midi, target: cue.midi, answer });
     tracker.commit(observation.midi);
