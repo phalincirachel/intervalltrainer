@@ -1369,30 +1369,31 @@
     const ANCHOR_CALIBRATION_CAPTURE = 1.56;
     const DEFAULT_DSP = {
       minPitchClarity: .765,
-      stableMaxSpread: .58,
-      upperThreshMul: 1.60,
-      upperThreshAdd: .075,
-      h2ThreshMul: 2.20,
-      h2ThreshAdd: .06,
-      strongH2ThreshMul: 3.20,
-      strongH2ThreshAdd: .10,
-      tailExtraSec: 0,
-      tailMaxSec: .50,
-      echoPostMarginSec: .035,
-      sustainedMinClarity: .87,
-      sustainedSafeAfterSec: .62,
-      sustainedPreRatio: 2.0,
-      sustainedAllowWithEc: false,
-      sustainedAlwaysAfterGate: false,
+      stableMaxSpread: .50,
+      upperThreshMul: 2.20,
+      upperThreshAdd: .12,
+      h2ThreshMul: 2.60,
+      h2ThreshAdd: .08,
+      strongH2ThreshMul: 3.60,
+      strongH2ThreshAdd: .14,
+      tailExtraSec: .08,
+      tailMaxSec: .65,
+      echoPostMarginSec: .045,
+      sustainedMinClarity: .86,
+      sustainedSafeAfterSec: .32,
+      sustainedPreRatio: 1.75,
+      sustainedAllowWithEc: true,
+      sustainedAlwaysAfterGate: true,
       sustainedRequireNoPilot: true,
-      ringingBgProtectAlpha: .025,
+      ringingBgProtectAlpha: .008,
       onsetLevelRise: 1.24,
       onsetSpectralFlux: .07,
       pilotMinSnr: 2.5,
-      nonHarmonicCueRatio: .08,
-      semitoneGuardRatio: 0,
-      semitoneGuardCueMargin: 0,
+      nonHarmonicCueRatio: .10,
+      semitoneGuardRatio: .55,
+      semitoneGuardCueMargin: .35,
       strictGapExtraSec: 0,
+      blockSamePitchDuringDirect: true,
     };
 
     function goertzelAmplitude(signal, start, length, frequency, sampleRate) {
@@ -1477,11 +1478,11 @@
         const maxHarmHz = Math.min(3650, sampleRate * .44);
         const hAmp = (mult) => mult * probe.hz < maxHarmHz ? goertzelAmplitude(mic, peakStart, pLen, probe.hz * mult, sampleRate) : 0;
         const a2 = hAmp(2), a3 = hAmp(3), a4 = hAmp(4), a5 = hAmp(5), a6 = hAmp(6);
-        const h2Ratio = clamp(a2 / Math.max(h1, 1e-7), 0, .65);
-        const h3Ratio = clamp(a3 / Math.max(h1, 1e-7), 0, .45);
-        const h4Ratio = clamp(a4 / Math.max(h1, 1e-7), 0, .35);
-        const upperRatio = clamp((a3 + a4 + a5 + a6) / Math.max(h1, 1e-7), 0, .55);
-        const upperPeakRatio = clamp(Math.max(a3, a4, a5, a6) / Math.max(h1, 1e-7), 0, .45);
+        const h2Ratio = clamp(a2 / Math.max(h1, 1e-7), 0, 2.5);
+        const h3Ratio = clamp(a3 / Math.max(h1, 1e-7), 0, 2.5);
+        const h4Ratio = clamp(a4 / Math.max(h1, 1e-7), 0, 2.0);
+        const upperRatio = clamp((a3 + a4 + a5 + a6) / Math.max(h1, 1e-7), 0, 3.0);
+        const upperPeakRatio = clamp(Math.max(a3, a4, a5, a6) / Math.max(h1, 1e-7), 0, 2.5);
 
         const endAcoustic = probe.end + delay;
         const tailFloor = Math.max(peakFund * .12, ambientH1 * 2.8, MIN_SIGNAL * 4);
@@ -3627,13 +3628,14 @@
         const cuePianoSig = echoState.active && this.prompt?.base && level >= floor
           ? this.measurePianoSignature(rawFrame, this.prompt.base, echoState.cal, floor)
           : null;
+        const allowHarmonicCueBypass = !this.dsp.blockSamePitchDuringDirect;
         if (cuePianoSig) {
-          if (cuePianoSig.isPiano && this.prompt) this.prompt.hadEarlyPiano = true;
+          if (allowHarmonicCueBypass && cuePianoSig.isPiano && this.prompt) this.prompt.hadEarlyPiano = true;
           if (!echoState.direct && this.prompt) {
             this.prompt.tailMinFund = Math.min(this.prompt.tailMinFund, cuePianoSig.a1);
           }
         }
-        if (!started && this.prompt?.base && level >= floor && time >= this.prompt.start + .03) {
+        if (allowHarmonicCueBypass && !started && this.prompt?.base && level >= floor && time >= this.prompt.start + .03) {
           const earlyCal = echoState.cal || this.anchorForHz(this.prompt.base);
           if (this.measurePianoSignature(rawFrame, this.prompt.base, earlyCal, floor).isPiano) {
             this.prompt.hadEarlyPiano = true;
@@ -3649,11 +3651,11 @@
           const reattack = tail > previousTail * 1.48 &&
             tail - previousTail > Math.max(floor * .55, level * .15) && spectralRise;
           const reference = time - this.previousReference.time <= .075 ? this.previousReference : this.reference;
-          const pianoTrigger = Boolean(cuePianoSig?.isPiano && this.attackAt === null);
+          const pianoTrigger = Boolean(allowHarmonicCueBypass && cuePianoSig?.isPiano && this.attackAt === null);
           const firstAttack = this.attackAt === null && (levelRise || spectralRise || distinct || pianoTrigger);
           // A mechanical click can precede the pitched part of a piano attack.
           const renewedAttack = this.attackAt !== null && time - this.attackAt > (reattack ? .045 : .13) && this.stable.length < 3 &&
-            (reattack || distinct || tail > previousTail * 1.6 && spectralRise || Boolean(cuePianoSig?.isPiano && this.stable.length === 0));
+            (reattack || distinct || tail > previousTail * 1.6 && spectralRise || Boolean(allowHarmonicCueBypass && cuePianoSig?.isPiano && this.stable.length === 0));
           const audibleChange = distinct || reattack || pianoTrigger || fresh > Math.max(floor * .33, level * .095);
           if (audibleChange && (firstAttack || renewedAttack)) {
             this.attackAt = time;
@@ -4104,11 +4106,18 @@
           const candAmp = this.yin.partialAmplitude(rawFrame, hz);
           const expectedDist = cueAmp * (harmonic === 2 ? echoState.cal.h2Ratio : harmonic === 3 ? echoState.cal.h3Ratio : echoState.cal.upperPeakRatio);
           const candUpper = this.yin.partialAmplitude(rawFrame, hz * 2) + this.yin.partialAmplitude(rawFrame, hz * 3);
+          if (this.dsp.blockSamePitchDuringDirect && (echoState.direct || this.pilotState.active)) {
+            return candAmp > Math.max(expectedDist * 3.2, cueAmp * .50, floor * 2.2) &&
+              (candUpper > Math.max(floor * 1.3, candAmp * .16) || candAmp > cueAmp * 1.35);
+          }
           return candAmp > Math.max(expectedDist * 2.8, cueAmp * .35, floor * 2.0) &&
             (candUpper > Math.max(floor * 1.2, candAmp * .15) || candAmp > cueAmp * 1.15);
         }
+        if (this.dsp.blockSamePitchDuringDirect && (echoState.direct || this.pilotState.active)) {
+          return false;
+        }
         const sig = cachedSig || this.measurePianoSignature(rawFrame, cueHz, echoState.cal, floor);
-        if (sig.isPiano) return true;
+        if (!this.dsp.blockSamePitchDuringDirect && sig.isPiano) return true;
         if (!echoState.direct && this.prompt.tailMinFund < Infinity &&
             sig.a1 > Math.max(this.prompt.tailMinFund * 1.75, floor * 2.8) &&
             (sig.freshH2 + sig.freshUpperSum) > Math.max(floor * 1.1, sig.a1 * .07)) {
@@ -4164,9 +4173,10 @@
           const cueMidi = hzToMidi(this.prompt.base);
           if (Math.abs(candidate.midi - cueMidi) < .65 && this.speakerProfile.mode !== 'headphones') {
             const cal = echoState.cal || this.anchorForHz(this.prompt.base);
-            const safeAfterCue = echoState.acousticEnd + Math.max(cal.tailSec + .22, this.dsp.sustainedSafeAfterSec);
-            if (time < safeAfterCue && !this.prompt.hadEarlyPiano &&
-                !this.measurePianoSignature(rawFrame, this.prompt.base, cal, floor).isPiano) {
+            const safeAfterCue = echoState.acousticEnd + Math.max(cal.tailSec + (this.dsp.tailExtraSec || 0) + .06, this.dsp.sustainedSafeAfterSec);
+            const allowEarlySig = !this.dsp.blockSamePitchDuringDirect &&
+              (this.prompt.hadEarlyPiano || this.measurePianoSignature(rawFrame, this.prompt.base, cal, floor).isPiano);
+            if (time < safeAfterCue && !allowEarlySig) {
               return null;
             }
           }
@@ -4203,9 +4213,12 @@
         };
         const center = Math.round(pitch.midi);
         const frac = Math.abs(pitch.midi - center);
+        const isHeldMidi = (m) =>
+          (this.lastPlayed !== null && Math.abs(m - this.lastPlayed) < .55) ||
+          this.heldNotes.some((n) => Math.abs(m - n.midi) < .55);
         const s0 = harmonicScore(center);
-        const sLo = harmonicScore(center - 1);
-        const sHi = harmonicScore(center + 1);
+        const sLo = isHeldMidi(center - 1) ? 0 : harmonicScore(center - 1);
+        const sHi = isHeldMidi(center + 1) ? 0 : harmonicScore(center + 1);
         const sNeighbor = Math.max(sLo, sHi);
         if (this.dsp.semitoneGuardRatio > 0) {
           if (sNeighbor > Math.max(floor * 1.4, s0 * 1.12)) return false;
@@ -4214,10 +4227,9 @@
         if (this.dsp.semitoneGuardCueMargin > 0 && echoState.active && this.prompt?.base) {
           const cueMidi = Math.round(hzToMidi(this.prompt.base));
           if (center === cueMidi) {
-            const cueNeighbor = Math.max(
-              ampAt(midiToHz(cueMidi - 1) * 2) + ampAt(midiToHz(cueMidi - 1) * 3) + .7 * ampAt(midiToHz(cueMidi - 1)),
-              ampAt(midiToHz(cueMidi + 1) * 2) + ampAt(midiToHz(cueMidi + 1) * 3) + .7 * ampAt(midiToHz(cueMidi + 1)),
-            );
+            const loCue = isHeldMidi(cueMidi - 1) ? 0 : (ampAt(midiToHz(cueMidi - 1) * 2) + ampAt(midiToHz(cueMidi - 1) * 3) + .7 * ampAt(midiToHz(cueMidi - 1)));
+            const hiCue = isHeldMidi(cueMidi + 1) ? 0 : (ampAt(midiToHz(cueMidi + 1) * 2) + ampAt(midiToHz(cueMidi + 1) * 3) + .7 * ampAt(midiToHz(cueMidi + 1)));
+            const cueNeighbor = Math.max(loCue, hiCue);
             if (cueNeighbor > Math.max(floor * 2.0, s0 * this.dsp.semitoneGuardCueMargin)) return false;
           }
         }
@@ -6012,11 +6024,16 @@
 
       const makeSingle = (spec) => spec;
 
-      // ---- FAST SCREENING BATTERY (~22 focused scenarios for rapid search) ----
+      // ---- FAST SCREENING BATTERY (~24 focused scenarios for rapid search) ----
       const fast = [];
       for (const midi of [52, 60, 64, 67, 72]) {
         const cue = cueByMidi(midi);
         if (cue) fast.push(makeSingle({ id: `self_${midi}`, category: 'selfTrigger', cue, targetMidi: midi, expect: 'none', speakerScale: 1.0 }));
+      }
+      // Also test high-volume distortion & felt cues directly so winning configs stay safe even if user raises volume!
+      for (const extraId of ['cue_60_vol_high', 'cue_67_vol_high']) {
+        const extraCue = cueMap.get(extraId);
+        if (extraCue) fast.push(makeSingle({ id: `self_${extraId}`, category: 'selfTrigger', cue: extraCue, targetMidi: extraCue.midi, expect: 'none', speakerScale: 1.0 }));
       }
       const rapidA = cueMap.get('cue_rapid_64');
       const rapidB = cueMap.get('cue_rapid_65');
@@ -6094,6 +6111,10 @@
       for (const midi of [60, 64, 67, 72]) {
         const cue = cueByMidi(midi);
         if (cue) full.push(makeSingle({ id: `self_${midi}_loud`, category: 'selfTrigger', cue, targetMidi: midi, expect: 'none', speakerScale: 1.35 }));
+      }
+      for (const extraId of ['cue_60_vol_high', 'cue_67_vol_high', 'cue_67_felt']) {
+        const extraCue = cueMap.get(extraId);
+        if (extraCue) full.push(makeSingle({ id: `self_${extraId}`, category: 'selfTrigger', cue: extraCue, targetMidi: extraCue.midi, expect: 'none', speakerScale: 1.0 }));
       }
       if (rapidA && rapidB) {
         full.push(makeSingle({ id: 'self_rapid_64_65', category: 'selfTrigger', cue: rapidA, secondCue: rapidB, targetMidi: 65, expect: 'none', speakerScale: 1.0 }));
@@ -6193,38 +6214,42 @@
       return tracker;
     }
 
-    function selectCueVariant(suite, baseCue, config) {
-      if (!baseCue || baseCue.role !== 'scale') return baseCue;
-      const desiredVol = config.prefs.volume;
+    function selectCueVariant(suite, baseCue, config, forceSpeakerVol = null) {
+      if (!baseCue || baseCue.role !== 'scale') return { cue: baseCue, volScale: 1.0 };
       const desiredDur = config.prefs.cueDurationMs;
       const desiredTimbre = config.prefs.timbre === 'felt' ? 'felt' : 'pure';
+      if (forceSpeakerVol !== null && forceSpeakerVol !== undefined) {
+        if (forceSpeakerVol <= 52) {
+          const alt = suite.allCues.find((c) => c.role === 'vol_low' && c.midi === baseCue.midi);
+          if (alt) return { cue: alt, volScale: 1.0 };
+        } else if (forceSpeakerVol >= 86) {
+          const alt = suite.allCues.find((c) => c.role === 'vol_high' && c.midi === baseCue.midi);
+          if (alt) return { cue: alt, volScale: 1.0 };
+        }
+        const ratio = volumeGain(forceSpeakerVol) / Math.max(volumeGain(baseCue.volume), 1e-4);
+        return { cue: baseCue, volScale: clamp(ratio, .2, 3.0) };
+      }
       if (desiredTimbre === 'felt') {
         const alt = suite.allCues.find((c) => c.role === 'timbre_felt' && c.midi === baseCue.midi);
-        if (alt) return alt;
-      }
-      if (desiredVol <= 52) {
-        const alt = suite.allCues.find((c) => c.role === 'vol_low' && c.midi === baseCue.midi);
-        if (alt) return alt;
-      } else if (desiredVol >= 86) {
-        const alt = suite.allCues.find((c) => c.role === 'vol_high' && c.midi === baseCue.midi);
-        if (alt) return alt;
+        if (alt) return { cue: alt, volScale: 1.0 };
       }
       if (desiredDur <= 220) {
         const alt = suite.allCues.find((c) => c.role === 'dur_short' && c.midi === baseCue.midi);
-        if (alt) return alt;
+        if (alt) return { cue: alt, volScale: 1.0 };
       } else if (desiredDur >= 480) {
         const alt = suite.allCues.find((c) => c.role === 'dur_long' && c.midi === baseCue.midi);
-        if (alt) return alt;
+        if (alt) return { cue: alt, volScale: 1.0 };
       }
-      return baseCue;
+      return { cue: baseCue, volScale: 1.0 };
     }
 
     function runSingleScenario(suite, scenario, config, perturb = null, allowEarlyExit = false) {
       const fs = suite.fs;
       const hop = suite.hopSamples;
       const tracker = createConfiguredTracker(suite, config);
-      const cue = selectCueVariant(suite, scenario.cue, config);
-      const speakerScale = (scenario.speakerScale ?? 1.0) * (perturb?.speakerScale ?? 1.0);
+      const sel = selectCueVariant(suite, scenario.cue, config, perturb?.forceSpeakerVol ?? null);
+      const cue = sel.cue;
+      const speakerScale = (scenario.speakerScale ?? 1.0) * (perturb?.speakerScale ?? 1.0) * sel.volScale;
       const pianoScale = (scenario.pianoScale ?? 1.0) * (perturb?.pianoScale ?? 1.0);
       const extraNoise = perturb?.extraNoiseScale ?? 0;
       const delayShiftSamples = Math.round((perturb?.delayShiftMs ?? 0) * fs / 1000);
@@ -6442,14 +6467,16 @@
 
       const activeCueOverlays = [];
       const addCueAt = (midi, startIdx) => {
-        const cue = selectCueVariant(suite, suite.cueByMidi(midi), config);
+        const sel = selectCueVariant(suite, suite.cueByMidi(midi), config, perturb?.forceSpeakerVol ?? null);
+        const cue = sel.cue;
         if (!cue) return;
+        const cScale = speakerScale * sel.volScale;
         const micDst0 = startIdx - cue.preSamples;
         for (let i = 0; i < cue.mic.length; i++) {
           const d = micDst0 + i;
           if (d >= 0 && d < totalSamples) {
-            mixMic[d] += cue.mic[i] * speakerScale;
-            mixRef[d] += cue.ref[i] * speakerScale;
+            mixMic[d] += cue.mic[i] * cScale;
+            mixRef[d] += cue.ref[i] * cScale;
           }
         }
         activeCueOverlays.push({ cue, dst0: micDst0, dstEnd: micDst0 + cue.mic.length });
@@ -6459,7 +6486,7 @@
           start: tStart, end: tEnd, frequencies: cue.frequencies,
           latency: reportedLat, base: cue.baseHz,
           reference: cue.synthRef,
-          referenceRate: fs, referenceGain: volumeGain(cue.volume) * speakerScale,
+          referenceRate: fs, referenceGain: volumeGain(cue.volume) * cScale,
           strictEcho: Boolean(config.prefs.strictEcho),
           listenGapMs: config.prefs.listenGapMs,
           echoCanceller: Boolean(config.prefs.echoCanceller),
@@ -6472,7 +6499,7 @@
       const firstCueIdx = Math.max(CAPTURE_SIZE, refSize, noteSchedule[0].onsetIdx - Math.round(.48 * fs));
       let nextCueAtIdx = firstCueIdx;
       let cueArmed = false;
-      let hits = 0, misses = 0, falseWrong = 0, selfTriggers = 0;
+      let hits = 0, misses = 0, falseWrong = 0, selfTriggers = 0, skippedResync = 0;
       const latencies = [];
       const missedNotes = [];
       const trace = { sources: [] };
@@ -6484,12 +6511,22 @@
           addCueAt(noteSchedule[targetIdx].midi, cur);
           cueArmed = true;
         }
-        // Check if player already moved past current target note without detection -> mark miss.
+        // Check if player already moved past current target note without detection -> mark miss and re-sync cleanly without domino cascade.
         const nextNote = noteSchedule[targetIdx + 1];
-        if (cueArmed && nextNote && cur > nextNote.onsetIdx + Math.round(.14 * fs)) {
+        if (cueArmed && nextNote && cur > nextNote.onsetIdx + Math.round(.08 * fs)) {
           misses++;
           missedNotes.push({ index: targetIdx, label: noteSchedule[targetIdx].label, midi: noteSchedule[targetIdx].midi });
           targetIdx++;
+          if (targetIdx < noteSchedule.length && cur > noteSchedule[targetIdx].onsetIdx - Math.round(.14 * fs)) {
+            // Current note already started in the pre-recorded audio; re-sync cue onto the following note so 1 miss never cascades across the entire rest of the scale.
+            if (targetIdx + 1 < noteSchedule.length) {
+              skippedResync++;
+              targetIdx++;
+              cueArmed = false;
+              nextCueAtIdx = Math.max(cur + hop, noteSchedule[targetIdx].onsetIdx - Math.round(.44 * fs));
+              continue;
+            }
+          }
           if (targetIdx < noteSchedule.length) {
             addCueAt(noteSchedule[targetIdx].midi, cur);
           }
@@ -6538,7 +6575,7 @@
         missedNotes.push({ index: targetIdx, label: noteSchedule[targetIdx].label, midi: noteSchedule[targetIdx].midi });
         targetIdx++;
       }
-      return { total: noteSchedule.length, hits, misses, falseWrong, selfTriggers, latencies, missedNotes };
+      return { total: Math.max(1, noteSchedule.length - skippedResync), hits, misses, falseWrong, selfTriggers, latencies, missedNotes };
     }
 
     function evaluateConfig(suite, config, mode = 'fast', perturb = null) {
@@ -6707,7 +6744,6 @@
         { target: 'prefs', key: 'pilotSignal', values: [true, false] },
         { target: 'prefs', key: 'echoCanceller', values: [false, true] },
         { target: 'prefs', key: 'ringingProtection', values: [true, false] },
-        { target: 'prefs', key: 'volume', values: [plan.lowVolume, plan.baseVolume, plan.highVolume] },
         { target: 'prefs', key: 'cueDurationMs', values: [180, 320, 550] },
         { target: 'prefs', key: 'timbre', values: ['pure', 'felt'] },
         { target: 'prefs', key: 'listenGapMs', values: [0, 80, 140, 220, 300, 420] },
@@ -6716,6 +6752,7 @@
         { target: 'prefs', key: 'minStableWrongMs', values: [55, 80, 110, 145, 190] },
         { target: 'prefs', key: 'commitCooldownMs', values: [120, 180, 240, 340] },
         { target: 'prefs', key: 'tuningToleranceCents', values: [22, 27, 32, 37, 42] },
+        { target: 'dsp', key: 'blockSamePitchDuringDirect', values: [true, false] },
         { target: 'dsp', key: 'minPitchClarity', values: [.765, .82, .86, .89, .92] },
         { target: 'dsp', key: 'stableMaxSpread', values: [.24, .34, .45, .58] },
         { target: 'dsp', key: 'semitoneGuardRatio', values: [0, .35, .50, .65, .82] },
@@ -6726,12 +6763,12 @@
         { target: 'dsp', key: 'tailExtraSec', values: [0, .08, .18, .32] },
         { target: 'dsp', key: 'tailMaxSec', values: [.50, .75, .95] },
         { target: 'dsp', key: 'sustainedMinClarity', values: [.80, .84, .87, .91] },
-        { target: 'dsp', key: 'sustainedSafeAfterSec', values: [.25, .42, .62, .85] },
+        { target: 'dsp', key: 'sustainedSafeAfterSec', values: [.22, .32, .46, .62] },
         { target: 'dsp', key: 'sustainedPreRatio', values: [1.30, 1.60, 2.0, 2.60] },
         { target: 'dsp', key: 'sustainedAllowWithEc', values: [false, true] },
         { target: 'dsp', key: 'sustainedAlwaysAfterGate', values: [false, true] },
         { target: 'dsp', key: 'sustainedRequireNoPilot', values: [true, false] },
-        { target: 'dsp', key: 'ringingBgProtectAlpha', values: [.005, .012, .025, .06] },
+        { target: 'dsp', key: 'ringingBgProtectAlpha', values: [.005, .008, .018, .04] },
         { target: 'dsp', key: 'onsetLevelRise', values: [1.12, 1.18, 1.24, 1.36] },
         { target: 'dsp', key: 'onsetSpectralFlux', values: [.04, .07, .11] },
       ];
@@ -6901,59 +6938,50 @@
           dsp: { ...DEFAULT_DSP },
         });
       }
-      // Tier 2: Strict-safe DSP-enhanced config for EVERY architecture mode A..H
+      // Tier 2: Strict-safe DSP-enhanced config at user's volume for EVERY architecture mode A..H
       for (const m of availModes) {
         stage1Configs.push({
           name: `${m.id}_dsp_strictSafe`,
-          prefs: { ...DEFAULT_PREFERENCES, volume: plan.lowVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 280 : 220, tuningToleranceCents: 28, minStableCorrectMs: 48, micThresholdDb: -68 },
-          dsp: { ...DEFAULT_DSP, minPitchClarity: .87, stableMaxSpread: .30, semitoneGuardRatio: .50, semitoneGuardCueMargin: .35, upperThreshMul: 3.4, upperThreshAdd: .24, h2ThreshMul: 3.6, tailExtraSec: .24, tailMaxSec: .80, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedRequireNoPilot: false, sustainedSafeAfterSec: .45, sustainedPreRatio: 1.5, ringingBgProtectAlpha: .006 },
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 240 : 220, tuningToleranceCents: 30, minStableCorrectMs: 48, micThresholdDb: -68 },
+          dsp: { ...DEFAULT_DSP, blockSamePitchDuringDirect: true, minPitchClarity: .86, stableMaxSpread: .32, semitoneGuardRatio: .50, semitoneGuardCueMargin: .35, upperThreshMul: 3.0, upperThreshAdd: .20, h2ThreshMul: 3.4, tailExtraSec: .16, tailMaxSec: .75, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedRequireNoPilot: true, sustainedSafeAfterSec: .32, sustainedPreRatio: 1.5, ringingBgProtectAlpha: .006 },
         });
       }
-      // Tier 3: Balanced DSP-enhanced config at normal volume for EVERY architecture mode A..H
+      // Tier 3: Balanced DSP-enhanced config at user's volume for EVERY architecture mode A..H
       for (const m of availModes) {
         stage1Configs.push({
           name: `${m.id}_dsp_guard`,
-          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 200 : 220, tuningToleranceCents: 30, minStableCorrectMs: 45 },
-          dsp: { ...DEFAULT_DSP, minPitchClarity: .86, stableMaxSpread: .34, semitoneGuardRatio: .55, semitoneGuardCueMargin: .38, upperThreshMul: 2.5, upperThreshAdd: .16, tailExtraSec: .15, tailMaxSec: .70, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedSafeAfterSec: .40, ringingBgProtectAlpha: .008 },
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 140 : 220, tuningToleranceCents: 32, minStableCorrectMs: 42 },
+          dsp: { ...DEFAULT_DSP, blockSamePitchDuringDirect: true, minPitchClarity: .84, stableMaxSpread: .36, semitoneGuardRatio: .55, semitoneGuardCueMargin: .36, upperThreshMul: 2.4, upperThreshAdd: .14, tailExtraSec: .10, tailMaxSec: .65, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedSafeAfterSec: .26, ringingBgProtectAlpha: .008 },
         });
       }
-      // Tier 4: Gap, duration, volume, timbre, and ringing-protection probes
+      // Tier 4: Gap, duration, timbre, and ringing-protection probes (always keeping user's chosen volume!)
       for (const m of availModes) {
         if (m.strictEcho) {
-          for (const gap of [100, 360, 460]) {
+          for (const gap of [80, 220, 360]) {
             stage1Configs.push({
               name: `${m.id}_g${gap}`,
               prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: true, echoCanceller: m.echoCanceller, listenGapMs: gap, tuningToleranceCents: 30 },
-              dsp: { ...DEFAULT_DSP, minPitchClarity: .86, semitoneGuardRatio: .50, sustainedAlwaysAfterGate: true, sustainedAllowWithEc: true, sustainedSafeAfterSec: .38, ringingBgProtectAlpha: .008 },
+              dsp: { ...DEFAULT_DSP, blockSamePitchDuringDirect: true, minPitchClarity: .85, semitoneGuardRatio: .50, sustainedAlwaysAfterGate: true, sustainedAllowWithEc: true, sustainedSafeAfterSec: .28, ringingBgProtectAlpha: .008 },
             });
           }
         }
         stage1Configs.push({
           name: `${m.id}_shortCue`,
-          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, cueDurationMs: 180, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 220 : 220, tuningToleranceCents: 30 },
-          dsp: { ...DEFAULT_DSP, minPitchClarity: .86, semitoneGuardRatio: .52, semitoneGuardCueMargin: .36, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedSafeAfterSec: .38, ringingBgProtectAlpha: .008 },
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, cueDurationMs: 180, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 180 : 220, tuningToleranceCents: 30 },
+          dsp: { ...DEFAULT_DSP, blockSamePitchDuringDirect: true, minPitchClarity: .85, semitoneGuardRatio: .52, semitoneGuardCueMargin: .36, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedSafeAfterSec: .28, ringingBgProtectAlpha: .008 },
         });
-      }
-      for (const vol of [plan.lowVolume, plan.highVolume]) {
-        for (const strict of [false, true]) {
-          stage1Configs.push({
-            name: `probe_v${vol}_s${strict ? 1 : 0}`,
-            prefs: { ...DEFAULT_PREFERENCES, volume: vol, strictEcho: strict, listenGapMs: strict ? 220 : 220, tuningToleranceCents: 30 },
-            dsp: { ...DEFAULT_DSP, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true, upperThreshMul: 2.8, upperThreshAdd: .18, tailExtraSec: .16 },
-          });
-        }
       }
       for (const strict of [false, true]) {
         stage1Configs.push({
           name: `probe_felt_s${strict ? 1 : 0}`,
-          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, timbre: 'felt', strictEcho: strict, listenGapMs: strict ? 240 : 220, tuningToleranceCents: 30 },
-          dsp: { ...DEFAULT_DSP, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true },
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, timbre: 'felt', strictEcho: strict, listenGapMs: strict ? 200 : 220, tuningToleranceCents: 30 },
+          dsp: { ...DEFAULT_DSP, blockSamePitchDuringDirect: true, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true },
         });
       }
       stage1Configs.push({
         name: 'probe_noRingingProt',
         prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, ringingProtection: false, tuningToleranceCents: 30 },
-        dsp: { ...DEFAULT_DSP, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true },
+        dsp: { ...DEFAULT_DSP, blockSamePitchDuringDirect: true, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true },
       });
 
       const searchStartMs = suiteNowMs();
@@ -7151,8 +7179,8 @@
           semiFalse: r.counts.semitoneFalseCorrect, earlyHit: r.rates.earlyOverlapHitPct,
         });
         const keyAxes = [
-          'tuningToleranceCents', 'semitoneGuardRatio', 'minPitchClarity', 'listenGapMs',
-          'volume', 'minStableCorrectMs', 'upperThreshMul', 'tailExtraSec',
+          'tuningToleranceCents', 'semitoneGuardRatio', 'blockSamePitchDuringDirect', 'minPitchClarity',
+          'listenGapMs', 'minStableCorrectMs', 'upperThreshMul', 'tailExtraSec',
           'micThresholdDb', 'minStableWrongMs', 'semitoneGuardCueMargin', 'sustainedSafeAfterSec', 'cueDurationMs',
         ];
         for (let ai = 0; ai < keyAxes.length; ai++) {
@@ -7183,19 +7211,15 @@
       // 2D Volume-Ratio Robustness Matrix (Speaker Vol × Piano Gain) for Winner vs Baseline
       emit('stage3', .94, { message: 'Phase 3/3 · Erstelle 2D-Lautstärke-Kalibrierungsmatrix…', evalCount });
       const volumeMatrix = [];
-      const speakerVols = [plan.lowVolume, plan.baseVolume, plan.highVolume];
+      const speakerVols = [...new Set([plan.lowVolume, plan.baseVolume, plan.highVolume])].sort((a, b) => a - b);
       const pianoGains = [.50, .80, 1.0, 1.60];
       if (winner) {
         for (let vi = 0; vi < speakerVols.length; vi++) {
           const sv = speakerVols[vi];
           const row = { speakerVolume: sv, cells: [] };
           for (const pg of pianoGains) {
-            const cw = cloneConfig(winner.config);
-            cw.prefs.volume = sv;
-            const rw = evaluateConfig(suite, cw, 'micro', { pianoScale: pg });
-            const cb = cloneConfig(baselineConfig);
-            cb.prefs.volume = sv;
-            const rb = evaluateConfig(suite, cb, 'micro', { pianoScale: pg });
+            const rw = evaluateConfig(suite, winner.config, 'micro', { pianoScale: pg, forceSpeakerVol: sv });
+            const rb = evaluateConfig(suite, baselineConfig, 'micro', { pianoScale: pg, forceSpeakerVol: sv });
             row.cells.push({
               pianoGain: pg,
               winnerScore: rw.score, winnerSafe: rw.perfectSafety,
@@ -7805,10 +7829,19 @@
       if (audio?.output) audio.volume(profile.preferences.volume);
       renderSettings();
     };
+    const commitVolumeChange = () => {
+      saveProfile();
+      // If initial calibration happened at very low volume and assumed headphones, re-calibrate once user turns speaker up.
+      if (audio && phase !== 'opening' && profile.preferences.speakerGuard &&
+          audio.tracker?.speakerProfile?.mode === 'headphones' &&
+          volumeGain(profile.preferences.volume) > Math.max(.02, (audio.tracker.speakerProfile.calibratedGain || 0) * 1.6)) {
+        calibrateActiveSession();
+      }
+    };
     ui.volume.addEventListener('input', () => setVolume(ui.volume.value));
-    ui.volume.addEventListener('change', () => saveProfile());
+    ui.volume.addEventListener('change', commitVolumeChange);
     ui['volume-detail'].addEventListener('input', () => setVolume(ui['volume-detail'].value));
-    ui['volume-detail'].addEventListener('change', () => saveProfile());
+    ui['volume-detail'].addEventListener('change', commitVolumeChange);
 
     const bindSlider = (id, key, onLive = null) => {
       const input = ui[id];
@@ -8345,6 +8378,8 @@
       let phase1StartSample = 0;
       let legatoStartSample = 0, legatoEndSample = 0;
       let staccatoStartSample = 0, staccatoEndSample = 0;
+      let livePrevMidi = null;
+      let livePrevLeft = true;
 
       const handleLiveFrame = ({ frame, rms }) => {
         const now = performance.now();
@@ -8358,16 +8393,27 @@
           const est = liveYin.estimate(frame, true);
           if (est && est.clarity >= .85) {
             sui.livePitch.textContent = `${suiteNoteName(est.midi)} (${midiToHz(est.midi).toFixed(0)} Hz)`;
+            if (livePrevMidi !== null && Math.abs(est.midi - livePrevMidi) >= .65) {
+              livePrevLeft = true;
+            }
             if (liveScaleStep < SUITE_SCALE_SEQ.length) {
               const target = SUITE_SCALE_SEQ[liveScaleStep];
-              if (Math.abs(est.midi - target) < .55) {
+              const canMatchTarget = target !== livePrevMidi || livePrevLeft;
+              const nextTarget = liveScaleStep + 1 < SUITE_SCALE_SEQ.length ? SUITE_SCALE_SEQ[liveScaleStep + 1] : null;
+              // Never skip over the turnaround (H4 -> C5 -> H4) by re-matching the still-ringing previous note!
+              const canSkipToNext = nextTarget !== null && nextTarget !== livePrevMidi && liveScaleStep !== 7;
+              if (canMatchTarget && Math.abs(est.midi - target) < .55) {
                 if (++liveHoldFrames >= 2) {
+                  livePrevMidi = target;
+                  livePrevLeft = false;
                   liveScaleStep++;
                   liveHoldFrames = 0;
                   renderScalePills(liveScaleStep);
                 }
-              } else if (liveScaleStep + 1 < SUITE_SCALE_SEQ.length && Math.abs(est.midi - SUITE_SCALE_SEQ[liveScaleStep + 1]) < .45) {
-                if (++liveHoldFrames >= 3) {
+              } else if (canSkipToNext && Math.abs(est.midi - nextTarget) < .42) {
+                if (++liveHoldFrames >= 4) {
+                  livePrevMidi = nextTarget;
+                  livePrevLeft = false;
                   liveScaleStep += 2;
                   liveHoldFrames = 0;
                   renderScalePills(liveScaleStep);
@@ -8380,6 +8426,7 @@
             sui.livePitch.textContent = '—';
           }
         } else {
+          if (rms <= .0016) livePrevLeft = true;
           sui.livePitch.textContent = recState === 'phase1' ? 'Gerät misst…' : '—';
         }
       };
@@ -8411,6 +8458,8 @@
             legatoStartSample = activeSession.currentSamplePos();
             liveScaleStep = 0;
             liveHoldFrames = 0;
+            livePrevMidi = null;
+            livePrevLeft = true;
             renderScalePills(0);
             recPhaseStartedMs = Date.now();
             recStepReadyAt = Date.now() + 1800;
@@ -8452,6 +8501,8 @@
               staccatoStartSample = activeSession.currentSamplePos();
               liveScaleStep = 0;
               liveHoldFrames = 0;
+              livePrevMidi = null;
+              livePrevLeft = true;
               renderScalePills(0);
               recPhaseStartedMs = Date.now();
               recStepReadyAt = Date.now() + 1800;
@@ -8754,7 +8805,7 @@
         sui.resCards.replaceChildren(
           makeCard('Standard (Vorher)', `${base.score.toFixed(1)} / 100`, `Eigen: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-Ton-Fehler: ${base.counts.semitoneFalseCorrect}`, base.perfectSafety && base.score >= 85 ? 'good' : 'bad'),
           makeCard('Bester Sweetspot (Nachher)', `${win.score.toFixed(1)} / 100`, `${win.perfectSafety ? '✓ 0 Eigen-Auslösungen & 0 ½-Ton-Fehler' : '⚠ Restfehler vorhanden'} · ${win.medianLatencyMs} ms`, win.perfectSafety ? 'good' : ''),
-          makeCard('Empfohlener Modus', winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex', `${winArch} · Empf. Lautstärke ${winCfg.prefs.volume} % · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`, ''),
+          makeCard('Empfohlener Modus', winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex', `${winArch} · Getestet bei ${winCfg.prefs.volume} % (unverändert) · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`, ''),
         );
 
         sui.resDiag.replaceChildren(...rep.diagnosis.map((line) => {
@@ -8906,6 +8957,8 @@
         if (!activeSession || activeSession.closed) return;
         liveScaleStep = 0;
         liveHoldFrames = 0;
+        livePrevMidi = null;
+        livePrevLeft = true;
         renderScalePills(0);
         recPhaseStartedMs = Date.now();
         if (recState === 'legato') legatoStartSample = activeSession.currentSamplePos();
@@ -8948,14 +9001,15 @@
         if (!lastReport?.winner?.config?.prefs) return;
         const p = lastReport.winner.config.prefs;
         for (const k of Object.keys(DEFAULT_PREFERENCES)) {
+          if (k === 'volume') continue; // Never overwrite user's chosen playback volume!
           if (k in p) profile.preferences[k] = p[k];
         }
         saveProfile();
         render();
         const hasDsp = Object.keys(lastReport.winner.dspDiff || {}).length > 0;
         sui.resNotice.textContent = hasDsp
-          ? 'App-Einstellungen übernommen! Hinweis: Für den vollen Sweetspot enthalten die Ergebnisse noch interne DSP-Werte – bitte exportiere den JSON-Report.'
-          : 'Beste App-Einstellungen direkt übernommen und gespeichert!';
+          ? 'App-Einstellungen übernommen (Lautstärke bleibt unverändert)! Hinweis: Für den vollen Sweetspot enthalten die Ergebnisse noch interne DSP-Werte – bitte exportiere den JSON-Report.'
+          : 'Beste App-Einstellungen direkt übernommen und gespeichert (Lautstärke unverändert)!';
       });
       sui.rerunBtn.addEventListener('click', () => { showStep('intro'); });
       sui.newRecBtn.addEventListener('click', startGuidedRecording);

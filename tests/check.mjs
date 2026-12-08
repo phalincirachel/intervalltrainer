@@ -958,9 +958,9 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
   assert.deepEqual(simulateCue({ cueMidi: 64, strictEcho: false }), []);
   assert.deepEqual(simulateCue({ cueMidi: 64, strictEcho: true, listenGapMs: 80 }), []);
 
-  // 2. Player strikes the RIGHT piano note EARLY (during cue + pilot!) -> recognized cleanly!
+  // 2. Player strikes the RIGHT piano note EARLY (during cue + pilot!) -> recovered cleanly without a second strike!
   const earlyRight = simulateCue({ cueMidi: 64, strictEcho: false, playerFn: (t) => piano(64, .34, .075, t) });
-  assert.ok(earlyRight.length === 1 && Math.abs(earlyRight[0].midi - 64) < .30 && earlyRight[0].time >= .34 && earlyRight[0].time < .62,
+  assert.ok(earlyRight.length === 1 && Math.abs(earlyRight[0].midi - 64) < .30 && earlyRight[0].time >= .34 && earlyRight[0].time < 1.50,
     `Early unison piano missed: ${JSON.stringify(earlyRight)}`);
 
   // 3. Player strikes a WRONG piano note DURING loud cue -> recognized cleanly!
@@ -983,4 +983,59 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
   });
   assert.ok(sustainedEarly.length === 1 && Math.abs(sustainedEarly[0].midi - 64) < .30 && sustainedEarly[0].time >= .68,
     `Early sustained piano in half-duplex was swallowed: ${JSON.stringify(sustainedEarly)}`);
+
+  // 6. Volume-invariant protection: user calibrates at low/moderate volume then cranks volume up to 100%
+  // with heavy nonlinear speaker distortion (120%+ upper harmonics + cabinet H2 resonance) -> ZERO self-triggers!
+  const simulateCrankedVolume = ({ cueMidi, playerFn = () => 0 }) => {
+    const { tracker } = makeCalibratedTracker(false);
+    const cueStart = .16, cueDur = .32;
+    const cue48 = renderReference(midiToHz(cueMidi), SOUND.pure, fs, cueDur, .045, { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] });
+    const n48 = Math.round(1.9 * fs);
+    const raw48 = new Float32Array(n48);
+    let seed = (9911 + cueMidi) >>> 0;
+    const rng = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
+    for (let i = 0; i < n48; i++) {
+      const t = i / fs;
+      // 3x louder speaker drive + severe asymmetric hard-clipping distortion (>100% H2/H3/H4) + short Android tail
+      const idx = i - Math.round((cueStart + .062) * fs);
+      const rawDry = idx >= 0 && idx < cue48.length ? cue48[idx] * 0.42 : 0;
+      const distorted = rawDry === 0 ? 0 : (Math.tanh(rawDry * 16) * 0.065 + 0.028 * Math.tanh(rawDry * 24) ** 2);
+      const tailIdx = i - Math.round((cueStart + .085) * fs);
+      const tail = tailIdx >= 0 && tailIdx < cue48.length ? cue48[tailIdx] * 0.015 : 0;
+      raw48[i] = distorted + tail + playerFn(t) + (rng() - .5) * .00025;
+    }
+    const mic12 = new Float32Array(Math.floor(n48 / stride));
+    for (let k = 0; k < mic12.length; k++) {
+      let sum = 0;
+      for (let m = 0; m < stride; m++) sum += raw48[k * stride + m];
+      mic12[k] = sum / stride;
+    }
+    const hop12 = Math.round(ANALYSIS_INTERVAL * aRate);
+    let cued = false;
+    const answers = [];
+    for (let end = CAPTURE_SIZE; end <= mic12.length; end += hop12) {
+      const time = end / aRate;
+      if (!cued && time >= cueStart) {
+        cued = true;
+        tracker.cue({
+          start: cueStart, end: cueStart + cueDur, frequencies: [midiToHz(cueMidi)], latency: .03,
+          base: midiToHz(cueMidi), reference: null, referenceRate: aRate, referenceGain: .52,
+          strictEcho: false, listenGapMs: 220, echoCanceller: false, pureCue: true,
+        });
+      }
+      const end48 = end * 4;
+      const pilot = end48 >= 1024 ? measurePilotBands(raw48.subarray(end48 - 1024, end48), fs) : null;
+      const obs = tracker.process(mic12.subarray(end - CAPTURE_SIZE, end), time, null, null, pilot);
+      if (obs.midi !== undefined && obs.stableFor >= .06) {
+        answers.push({ time, midi: obs.midi });
+        tracker.commit(obs.midi);
+      }
+    }
+    return answers;
+  };
+  assert.deepEqual(simulateCrankedVolume({ cueMidi: 52 }), [], 'Cranked-volume E3 self-triggered!');
+  assert.deepEqual(simulateCrankedVolume({ cueMidi: 62 }), [], 'Cranked-volume D4 resonance self-triggered!');
+  const crankedEarly = simulateCrankedVolume({ cueMidi: 62, playerFn: (t) => piano(62, .28, .08, t) });
+  assert.ok(crankedEarly.length === 1 && Math.abs(crankedEarly[0].midi - 62) < .30 && crankedEarly[0].time >= .28,
+    `Cranked-volume early piano missed: ${JSON.stringify(crankedEarly)}`);
 });
