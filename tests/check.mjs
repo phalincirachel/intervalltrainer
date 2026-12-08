@@ -13,10 +13,14 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
   recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter, measureRoomResponse,
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
+  renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
+  RoomFilter, measureRoomResponse,
 } = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, checkAnswer, Training, recordAccuracyMilestone,
-  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration, RoomFilter, measureRoomResponse })`, context);
+  Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
+  renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
+  RoomFilter, measureRoomResponse })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -748,4 +752,235 @@ test('room calibration separates nonlinear speaker distortion without Farina pre
   const minRatio = Math.min(...ratios);
   const maxRatio = Math.max(...ratios);
   assert.ok(minRatio > .45 && maxRatio - minRatio < .04, `Inconsistent tap ratios ${JSON.stringify(ratios)}`);
+});
+
+test('pure cue tone has minimal upper partials and an ultrasonic pilot separable from broadband clicks', () => {
+  const fs = 48000;
+  const base = midiToHz(64); // E4
+  const pilot = { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] };
+  const samples = renderReference(base, SOUND.pure, fs, .32, .045, pilot);
+  const mid = Math.round(.10 * fs);
+  const len = Math.round(.14 * fs);
+  const goertzel = (buf, offset, n, hz) => {
+    const c = 2 * Math.cos(2 * Math.PI * hz / fs);
+    let q1 = 0, q2 = 0;
+    for (let i = 0; i < n; i++) {
+      const w = .5 - .5 * Math.cos(2 * Math.PI * i / (n - 1));
+      const q0 = c * q1 - q2 + buf[offset + i] * w;
+      q2 = q1; q1 = q0;
+    }
+    return 4 * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - c * q1 * q2)) / n;
+  };
+  const h1 = goertzel(samples, mid, len, base);
+  const h3 = goertzel(samples, mid, len, base * 3);
+  const h4 = goertzel(samples, mid, len, base * 4);
+  assert.ok(h1 > .45, `Pure cue fundamental too weak: ${h1}`);
+  assert.ok((h3 + h4) < h1 * .01, `Pure cue upper partials too high: h3=${h3}, h4=${h4}`);
+
+  const bands = measurePilotBands(samples.subarray(mid, mid + 1024), fs);
+  assert.ok(bands && bands.c0.mag > .02, `Pilot missing: ${JSON.stringify(bands)}`);
+  assert.ok(bands.c0.mag / Math.max(bands.c0.guard, 1e-7) > 20, `Pilot SNR too low: ${JSON.stringify(bands)}`);
+
+  // Broadband click noise hits pilot and guard bands equally (ratio near 1, never a false pilot).
+  const rng = randomSource(99);
+  const click = Float32Array.from({ length: 1024 }, () => (rng() - .5) * .35);
+  const clickBands = measurePilotBands(click, fs);
+  assert.ok(clickBands.c0.mag / Math.max(clickBands.c0.guard, 1e-7) < 2.2, `Click spoofed pilot: ${JSON.stringify(clickBands)}`);
+});
+
+test('3-anchor calibration detects headphones, delayed speakers, distortion, and ultrasonic pilot fallback', () => {
+  const fs = 48000;
+  const stride = 4;
+  const aRate = fs / stride;
+  const gain = .32;
+  const probe48 = renderAnchorCalibration(fs, SOUND.pure, true);
+  const totalSec = 1.56;
+  const total48 = Math.ceil(totalSec * fs);
+
+  const runCal = ({ taps = [], saturation = 0, asymmetric = false, pilot0Gain = 1, pilot1Gain = 1, psuWhine = 0 }) => {
+    const rng = randomSource(7);
+    const mic12 = new Float32Array(Math.ceil(totalSec * aRate));
+    const raw48 = new Float32Array(total48);
+    for (let i = 0; i < total48; i++) {
+      let s = 0;
+      for (const [d, g] of taps) {
+        const j = i - Math.round(d * fs);
+        if (j >= 0 && j < probe48.length) s += g * gain * probe48[j];
+      }
+      if (saturation) s = saturation * Math.tanh(s / saturation);
+      if (asymmetric) s += 3.2 * s * s;
+      const t = i / fs;
+      // Optional 15.2 kHz rolloff / interference simulation on raw ultrasonic path.
+      const p0Tone = pilot0Gain !== 1 ? (pilot0Gain - 1) * (taps[0] ? taps[0][1] * gain : 0) * (
+        (() => {
+          const j = i - Math.round((taps[0]?.[0] || 0) * fs);
+          if (j < 0 || j >= probe48.length) return 0;
+          const p = ANCHOR_PROBES.find((pr) => j / fs >= pr.start && j / fs <= pr.end && pr.pilotIndex === 0);
+          return p ? PILOT_AMPS[0] * Math.sin(2 * Math.PI * PILOT_CANDIDATES[0] * (j / fs - p.start)) : 0;
+        })()
+      ) : 0;
+      raw48[i] = s + p0Tone + (psuWhine ? psuWhine * Math.sin(2 * Math.PI * PILOT_CANDIDATES[0] * t) : 0) + (rng() - .5) * .0002;
+    }
+    for (let k = 0; k < mic12.length; k++) {
+      let sum = 0;
+      for (let m = 0; m < stride; m++) sum += raw48[k * stride + m] || 0;
+      mic12[k] = sum / stride;
+    }
+    const pilotFrames = [];
+    const hop48 = Math.round(ANALYSIS_INTERVAL * fs);
+    for (let end = 1024; end < total48; end += hop48) {
+      const bands = measurePilotBands(raw48.subarray(end - 1024, end), fs);
+      if (pilot0Gain === 0 && bands) bands.c0.mag = bands.c0.guard * .9;
+      if (pilot1Gain === 0 && bands) bands.c1.mag = bands.c1.guard * .9;
+      pilotFrames.push({ tRel: end / fs, c0: bands.c0, c1: bands.c1 });
+    }
+    return measureAnchorProfile(mic12, aRate, gain, pilotFrames, ANCHOR_PROBES, 0);
+  };
+
+  const hp = runCal({ taps: [] });
+  assert.equal(hp.mode, 'headphones');
+  assert.equal(hp.pilot, null);
+
+  const delayed = runCal({ taps: [[.18, .42], [.24, .16], [.32, .07]] });
+  assert.equal(delayed.mode, 'speaker');
+  assert.ok(delayed.delay > .14 && delayed.delay < .22, `Expected ~180 ms delay, got ${delayed.delay}`);
+  assert.ok(delayed.tailSec >= .10 && delayed.tailSec <= .45, `Tail ${delayed.tailSec}`);
+  assert.equal(delayed.pilot?.freq, PILOT_CANDIDATES[0]);
+  assert.ok(delayed.anchors.every((a) => a.upperRatio < .08), `Expected low upperRatio: ${JSON.stringify(delayed.anchors)}`);
+
+  // When 15.2 kHz is attenuated/jammed and speaker distorts nonlinearly, calibration falls back to 13.2 kHz and captures distortion.
+  const distorting = runCal({
+    taps: [[.045, .55], [.105, .20], [.185, .08]],
+    saturation: .045, asymmetric: true, pilot0Gain: 0, psuWhine: .004,
+  });
+  assert.equal(distorting.mode, 'speaker');
+  assert.equal(distorting.pilot?.freq, PILOT_CANDIDATES[1]);
+  assert.ok(distorting.anchors.some((a) => a.h2Ratio > .08 || a.upperRatio > .04),
+    `Expected measured speaker distortion: ${JSON.stringify(distorting.anchors)}`);
+});
+
+test('speaker guard with pure cue + pilot blocks delayed distorting echo and catches early, wrong, and sustained piano notes', () => {
+  const fs = 48000;
+  const stride = 4;
+  const aRate = fs / stride;
+  const gain = .35;
+  const taps = [[.16, .48], [.22, .19], [.31, .08], [.41, .03]];
+  const distort = (x) => {
+    const s = .055 * Math.tanh(x / .055);
+    return s + 2.5 * s * s;
+  };
+
+  const makeCalibratedTracker = (strictEcho = false) => {
+    const tracker = new PitchTracker(aRate);
+    tracker.configure({ echoCanceller: false, speakerGuard: true, pilotSignal: true });
+    const probe48 = renderAnchorCalibration(fs, SOUND.pure, true);
+    const totalSec = 1.56;
+    const total48 = Math.ceil(totalSec * fs);
+    const raw48 = new Float32Array(total48);
+    const mic12 = new Float32Array(Math.ceil(totalSec * aRate));
+    for (let i = 0; i < total48; i++) {
+      let s = 0;
+      for (const [d, g] of taps) {
+        const j = i - Math.round(d * fs);
+        if (j >= 0 && j < probe48.length) s += g * gain * probe48[j];
+      }
+      raw48[i] = distort(s);
+    }
+    for (let k = 0; k < mic12.length; k++) {
+      let sum = 0;
+      for (let m = 0; m < stride; m++) sum += raw48[k * stride + m] || 0;
+      mic12[k] = sum / stride;
+    }
+    const pilotFrames = [];
+    const hop48 = Math.round(ANALYSIS_INTERVAL * fs);
+    for (let end = 1024; end < total48; end += hop48) {
+      const b = measurePilotBands(raw48.subarray(end - 1024, end), fs);
+      pilotFrames.push({ tRel: end / fs, c0: b.c0, c1: b.c1 });
+    }
+    tracker.speakerProfile = measureAnchorProfile(mic12, aRate, gain, pilotFrames, ANCHOR_PROBES, 0);
+    assert.equal(tracker.speakerProfile.mode, 'speaker');
+    assert.equal(tracker.speakerProfile.pilot?.freq, PILOT_CANDIDATES[0]);
+    return { tracker, strictEcho };
+  };
+
+  const simulateCue = ({ cueMidi, strictEcho = false, listenGapMs = 220, playerFn = () => 0, preRingFn = () => 0, previousMidi = null, duration = 1.75 }) => {
+    const { tracker } = makeCalibratedTracker(strictEcho);
+    const cueStart = .12;
+    const cueDur = .32;
+    const cue48 = renderReference(midiToHz(cueMidi), SOUND.pure, fs, cueDur, .045, { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] });
+    const total48 = Math.ceil(duration * fs);
+    const raw48 = new Float32Array(total48);
+    const mic12 = new Float32Array(Math.ceil(duration * aRate));
+    for (let i = 0; i < total48; i++) {
+      const t = i / fs;
+      let spk = 0;
+      for (const [d, g] of taps) {
+        const j = i - Math.round((cueStart + d) * fs);
+        if (j >= 0 && j < cue48.length) spk += g * gain * cue48[j];
+      }
+      raw48[i] = distort(spk) + preRingFn(t) + playerFn(t);
+    }
+    for (let k = 0; k < mic12.length; k++) {
+      let sum = 0;
+      for (let m = 0; m < stride; m++) sum += raw48[k * stride + m] || 0;
+      mic12[k] = sum / stride;
+    }
+    const hop12 = Math.round(ANALYSIS_INTERVAL * aRate);
+    const frame12 = new Float32Array(CAPTURE_SIZE);
+    const events = [];
+    let cued = false;
+    for (let end12 = FRAME_SIZE; end12 < mic12.length; end12 += hop12) {
+      const time = end12 / aRate;
+      const start12 = Math.max(0, end12 - CAPTURE_SIZE);
+      frame12.fill(0);
+      frame12.set(mic12.subarray(start12, end12), CAPTURE_SIZE - (end12 - start12));
+      if (!cued && time >= cueStart) {
+        if (previousMidi !== null) tracker.commit(previousMidi);
+        tracker.cue({
+          start: cueStart, end: cueStart + cueDur, base: midiToHz(cueMidi),
+          frequencies: [midiToHz(cueMidi)], latency: .02, referenceGain: gain,
+          strictEcho, listenGapMs, echoCanceller: false, pureCue: true,
+        });
+        cued = true;
+      }
+      const end48 = Math.min(total48, end12 * stride);
+      const pilot = end48 >= 1024 ? measurePilotBands(raw48.subarray(end48 - 1024, end48), fs) : null;
+      const obs = tracker.process(frame12, time, null, null, pilot);
+      if (cued && obs.midi !== undefined && obs.stableFor >= (Math.abs(obs.midi - cueMidi) < .42 ? .06 : .11)) {
+        events.push({ time, midi: obs.midi });
+        break;
+      }
+    }
+    return events;
+  };
+
+  // 1. Silence with heavy speaker distortion + 160 ms unexpected latency + reverb -> NEVER self-triggers!
+  assert.deepEqual(simulateCue({ cueMidi: 64, strictEcho: false }), []);
+  assert.deepEqual(simulateCue({ cueMidi: 64, strictEcho: true, listenGapMs: 80 }), []);
+
+  // 2. Player strikes the RIGHT piano note EARLY (during cue + pilot!) -> recognized cleanly!
+  const earlyRight = simulateCue({ cueMidi: 64, strictEcho: false, playerFn: (t) => piano(64, .34, .075, t) });
+  assert.ok(earlyRight.length === 1 && Math.abs(earlyRight[0].midi - 64) < .30 && earlyRight[0].time >= .34 && earlyRight[0].time < .62,
+    `Early unison piano missed: ${JSON.stringify(earlyRight)}`);
+
+  // 3. Player strikes a WRONG piano note DURING loud cue -> recognized cleanly!
+  const earlyWrong = simulateCue({ cueMidi: 64, strictEcho: false, playerFn: (t) => piano(65, .30, .07, t) });
+  assert.ok(earlyWrong.length === 1 && Math.abs(earlyWrong[0].midi - 65) < .35 && earlyWrong[0].time >= .30,
+    `Early wrong piano missed: ${JSON.stringify(earlyWrong)}`);
+
+  // 4. Ringing previous piano C4 while cue plays pure G4 (shared harmonics 3*C4 = 2*G4): no false trigger on cue alone, real G4 recognized!
+  const fifthSilent = simulateCue({ cueMidi: 67, previousMidi: 60, preRingFn: (t) => piano(60, .01, .16, t) });
+  assert.deepEqual(fifthSilent, [], `Ringing fifth C4 false-triggered G4 cue: ${JSON.stringify(fifthSilent)}`);
+  const fifthPlayed = simulateCue({ cueMidi: 67, previousMidi: 60, preRingFn: (t) => piano(60, .01, .16, t), playerFn: (t) => piano(67, .42, .08, t) });
+  assert.ok(fifthPlayed.length === 1 && Math.abs(fifthPlayed[0].midi - 67) < .32 && fifthPlayed[0].time >= .42,
+    `Real G4 over ringing C4 missed: ${JSON.stringify(fifthPlayed)}`);
+
+  // 5. Half-duplex (strictEcho: true): player strikes right piano note EARLY before gate opens and holds it -> recovered once echo ends!
+  const sustainedEarly = simulateCue({
+    cueMidi: 64, strictEcho: true, listenGapMs: 260,
+    playerFn: (t) => piano(64, .36, .08, t),
+    duration: 2.1,
+  });
+  assert.ok(sustainedEarly.length === 1 && Math.abs(sustainedEarly[0].midi - 64) < .30 && sustainedEarly[0].time >= .68,
+    `Early sustained piano in half-duplex was swallowed: ${JSON.stringify(sustainedEarly)}`);
 });
