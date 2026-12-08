@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const browserPaths = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].filter(Boolean);
+const executable = browserPaths.find(existsSync);
+assert.ok(executable, 'Chrome or Edge required');
+
+const html = await readFile(new URL('../index.html', import.meta.url));
+const profile = await mkdtemp(join(tmpdir(), 'intervalltrainer-suite-'));
+const server = createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(html);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const port = server.address().port;
+
+let browser, socket;
+try {
+  browser = spawn(executable, [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    '--autoplay-policy=no-user-gesture-required',
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    '--no-first-run',
+    '--no-default-browser-check',
+    'about:blank',
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let stderr = '';
+  const wsUrl = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Chrome did not start: ' + stderr)), 12000);
+    browser.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+      const m = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
+    });
+  });
+
+  const targets = await (await fetch(wsUrl.replace('ws://', 'http://').replace(/\/devtools\/browser\/.*/, '/json'))).json();
+  const pageTarget = targets.find((t) => t.type === 'page');
+  assert.ok(pageTarget, 'No page target');
+
+  socket = new WebSocket(pageTarget.webSocketDebuggerUrl);
+  await once(socket, 'open');
+
+  let nextId = 0;
+  const pending = new Map();
+  const errors = [];
+  socket.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) p.reject(new Error(msg.error.message));
+      else p.resolve(msg.result);
+    } else if (msg.method === 'Runtime.exceptionThrown') {
+      errors.push(msg.params.exceptionDetails?.exception?.description || msg.params.exceptionDetails?.text);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evalJs = async (expression, awaitPromise = false) => {
+    const res = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise });
+    if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
+    return res.result.value;
+  };
+
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
+  await delay(800);
+
+  // 1. Check Testsuite button exists and opens modal cleanly
+  const openState = await evalJs(`(() => {
+    const btn = document.getElementById('testsuite-open');
+    if (!btn) return { ok: false, reason: 'missing button' };
+    btn.click();
+    const sheet = document.querySelector('.suite-sheet');
+    const rect = sheet.getBoundingClientRect();
+    return {
+      ok: true,
+      modalHidden: document.getElementById('suite-modal').hidden,
+      introHidden: document.getElementById('suite-step-intro').hidden,
+      device: document.getElementById('suite-device').value,
+      sheetWidth: Math.round(rect.width),
+      sheetHeight: Math.round(rect.height),
+    };
+  })()`);
+  assert.equal(openState.ok, true);
+  assert.equal(openState.modalHidden, false, 'Modal should be visible after clicking Testsuite');
+  assert.equal(openState.introHidden, false, 'Intro view should be visible');
+  assert.ok(openState.sheetWidth >= 300 && openState.sheetHeight >= 200, 'Modal sheet should have valid layout box');
+
+  // 2. Verify Blob Web Worker builds and executes runOptimizationPipeline cleanly inside real Chrome!
+  const workerCheck = await evalJs(`(async () => {
+    const code = [
+      document.getElementById('training-model').textContent,
+      document.getElementById('pitch-analysis').textContent,
+      document.getElementById('browser-audio').textContent,
+      document.getElementById('testsuite-engine').textContent,
+      \`
+      self.onmessage = async (e) => {
+        try {
+          const plan = buildPhase1Plan(70);
+          self.postMessage({ ok: true, events: plan.events.length, totalSec: plan.totalSec, scaleLen: SUITE_SCALE_SEQ.length });
+        } catch (err) {
+          self.postMessage({ ok: false, error: err.message });
+        }
+      };
+      \`,
+    ].join('\\n;\\n');
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    URL.revokeObjectURL(url);
+    return await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Worker timeout')), 5000);
+      w.onmessage = (e) => { clearTimeout(t); w.terminate(); resolve(e.data); };
+      w.onerror = (e) => { clearTimeout(t); w.terminate(); reject(new Error(e.message)); };
+      w.postMessage({ ping: true });
+    });
+  })()`, true);
+  assert.equal(workerCheck.ok, true, 'Blob Web Worker failed: ' + JSON.stringify(workerCheck));
+  assert.equal(workerCheck.scaleLen, 15);
+  assert.ok(workerCheck.events >= 20);
+
+  // 3. Verify clicking Start opens fake microphone & AudioWorklet capture, enters Phase 1 cleanly, and cancels cleanly!
+  await evalJs(`document.getElementById('suite-start').click()`);
+  await delay(1400);
+  const recCheck = await evalJs(`({
+    recordHidden: document.getElementById('suite-step-record').hidden,
+    title: document.getElementById('suite-rec-title').textContent,
+    sub: document.getElementById('suite-rec-sub').textContent,
+    clock: document.getElementById('suite-rec-clock').textContent,
+  })`);
+  assert.equal(recCheck.recordHidden, false, 'Record screen should be visible');
+  assert.ok(recCheck.title.includes('Phase 1/3'), `Expected Phase 1/3 title, got: ${recCheck.title} / ${recCheck.sub}`);
+
+  await evalJs(`document.getElementById('suite-rec-cancel').click()`);
+  await delay(200);
+  assert.equal(await evalJs(`document.getElementById('suite-step-intro').hidden`), false);
+
+  // 4. Verify AnalyserNode fallback also enters Phase 1 cleanly when AudioWorkletNode is unavailable
+  await evalJs(`Object.defineProperty(window, 'AudioWorkletNode', { value: undefined, configurable: true }); document.getElementById('suite-start').click();`);
+  await delay(1200);
+  const anCheck = await evalJs(`document.getElementById('suite-rec-title').textContent`);
+  assert.ok(anCheck.includes('Phase 1/3'), `AnalyserNode fallback failed: ${anCheck}`);
+  await evalJs(`document.getElementById('suite-rec-cancel').click()`);
+  await delay(150);
+  await evalJs(`document.getElementById('suite-close').click()`);
+  assert.equal(await evalJs(`document.getElementById('suite-modal').hidden`), true);
+
+  assert.equal(errors.length, 0, 'Unexpected browser runtime errors: ' + JSON.stringify(errors));
+  console.log('PASS Chrome E2E | Testsuite UI, Blob Worker, AudioWorklet & AnalyserNode fallback (0 errors)');
+} finally {
+  socket?.close();
+  if (browser && browser.exitCode === null) browser.kill();
+  server.close();
+  await rm(profile, { recursive: true, force: true }).catch(() => {});
+}

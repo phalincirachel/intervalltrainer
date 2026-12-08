@@ -284,6 +284,116 @@
       *, *::before, *::after { transition: none !important; }
       .achievement { animation: none; }
     }
+    .suite-modal {
+      position: fixed; inset: 0; z-index: 40; background: #16241ee0;
+      display: grid; place-items: center; padding: clamp(10px, 2.5vw, 24px);
+      overflow-y: auto;
+    }
+    .suite-modal[hidden] { display: none; }
+    .suite-sheet {
+      width: min(880px, 100%); max-height: calc(100dvh - 28px); overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
+      box-shadow: 0 24px 60px #0f1b1644; padding: clamp(16px, 3vw, 28px);
+      display: grid; gap: 16px;
+    }
+    .suite-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid var(--line); padding-bottom: 12px;
+    }
+    .suite-head h2 { margin: 0; font: 600 1.2rem/1.2 Georgia, serif; }
+    .suite-head small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+    .suite-view { display: grid; gap: 14px; }
+    .suite-view[hidden] { display: none; }
+    .suite-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .suite-steps li {
+      display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start;
+      padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #f8f7ef;
+      font-size: .88rem;
+    }
+    .suite-steps .snum {
+      display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+      background: var(--accent); color: #fff; font-weight: 700; font-size: .8rem;
+    }
+    .suite-form {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px;
+      padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #f8f7ef;
+    }
+    .suite-field { display: grid; gap: 4px; font-size: .82rem; font-weight: 600; }
+    .suite-field input[type="text"], .suite-field select {
+      border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface);
+      font-size: .88rem; width: 100%;
+    }
+    .suite-field small { color: var(--muted); font-weight: 450; font-size: .74rem; }
+    .suite-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .suite-btn {
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+      border-radius: 11px; padding: 10px 16px; font-size: .9rem; font-weight: 650;
+    }
+    .suite-btn:hover:not(:disabled) { background: var(--accent-light); }
+    .suite-btn.primary { background: var(--accent); border-color: #1c4e3b; color: #fffdf6; }
+    .suite-btn.primary:hover:not(:disabled) { background: #1a4b38; }
+    .suite-btn.danger { color: var(--wrong); border-color: #e4b5a8; }
+    .suite-btn.danger:hover:not(:disabled) { background: var(--wrong-light); }
+    .suite-banner {
+      border: 2px solid var(--line); border-radius: 18px; padding: clamp(18px, 3vw, 28px) 18px;
+      text-align: center; background: #f7f7ef; display: grid; gap: 8px;
+    }
+    .suite-banner strong { font-size: clamp(1.25rem, 3vw, 1.75rem); line-height: 1.2; }
+    .suite-banner p { margin: 0; font-size: .95rem; color: var(--muted); }
+    .suite-banner[data-tone="quiet"] { border-color: #7c97b8; background: #eff4fa; }
+    .suite-banner[data-tone="quiet"] strong { color: #22466e; }
+    .suite-banner[data-tone="prep"] { border-color: #c89a4a; background: #fbf4e4; }
+    .suite-banner[data-tone="prep"] strong { color: #7a5210; }
+    .suite-banner[data-tone="play"] { border-color: var(--accent); background: #eaf4ec; }
+    .suite-banner[data-tone="play"] strong { color: var(--accent); }
+    .suite-banner[data-tone="staccato"] { border-color: #2f6c78; background: #e8f4f6; }
+    .suite-banner[data-tone="staccato"] strong { color: #1b525d; }
+    .suite-banner[data-tone="warn"] { border-color: var(--wrong); background: var(--wrong-light); }
+    .suite-banner[data-tone="warn"] strong { color: var(--wrong); }
+    .suite-pills {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    }
+    .suite-pill {
+      min-width: 40px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line);
+      background: #f5f5ec; text-align: center; font-size: .84rem; font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .suite-pill[data-state="active"] {
+      border-color: var(--accent); background: var(--accent-light); color: var(--accent);
+      outline: 2px solid #84a18c; outline-offset: 1px;
+    }
+    .suite-pill[data-state="done"] {
+      border-color: var(--accent); background: var(--accent); color: #fff;
+    }
+    .suite-bar-wrap { display: grid; gap: 4px; }
+    .suite-bar-head { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .suite-bar-track { height: 10px; border-radius: 99px; background: #e1e5da; overflow: hidden; }
+    .suite-bar-fill { height: 100%; width: 0%; background: var(--accent); border-radius: inherit; transition: width .12s linear; }
+    .suite-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .suite-card {
+      border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #f8f7ef;
+      display: grid; gap: 5px; font-size: .83rem;
+    }
+    .suite-card h3 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+    .suite-card .big { font: 700 1.45rem/1.15 Georgia, serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .suite-card.good { border-color: #9ec4aa; background: #eef7f0; }
+    .suite-card.good .big { color: var(--accent); }
+    .suite-card.bad { border-color: #dfb0a6; background: #fcf1ed; }
+    .suite-card.bad .big { color: var(--wrong); }
+    .suite-diag-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .86rem; }
+    .suite-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+    .suite-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+    .suite-table th, .suite-table td { padding: 7px 10px; border-bottom: 1px solid #e7e8dc; text-align: left; }
+    .suite-table th { background: #f3f2ea; color: var(--muted); font-weight: 650; }
+    .suite-table tr:last-child td { border-bottom: 0; }
+    .suite-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: .75rem; font-weight: 700;
+    }
+    .suite-badge.ok { background: #d6eedc; color: #195138; }
+    .suite-badge.warn { background: #f9eccb; color: #7a5210; }
+    .suite-badge.bad { background: #f6ded7; color: #8c2e26; }
+    .suite-details { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: #f8f7ef; font-size: .82rem; }
+    .suite-details summary { font-weight: 650; }
   </style>
 </head>
 <body>
@@ -369,6 +479,7 @@
             </label>
             <label class="volume"><span class="control-label">Lautstärke</span><input id="volume" type="range" min="0" max="100" value="70"></label>
             <button class="control" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel"><span aria-hidden="true">⚙</span>Einstellungen</button>
+            <button class="control" id="testsuite-open" type="button"><span aria-hidden="true">🔬</span>Testsuite</button>
           </div>
           <section class="settings-panel" id="settings-panel" aria-label="Einstellungen" hidden>
             <div class="settings-header">
@@ -499,6 +610,147 @@
         </div>
       </section>
     </main>
+  </div>
+  <div class="suite-modal" id="suite-modal" role="dialog" aria-modal="true" aria-labelledby="suite-title" hidden>
+    <div class="suite-sheet">
+      <div class="suite-head">
+        <div>
+          <h2 id="suite-title">Audio-Testsuite &amp; Sweetspot-Kalibrierung</h2>
+          <small>Einmalige Aufnahme am Klavier · Automatische Misch-Simulation &amp; Parameter-Optimierung</small>
+        </div>
+        <button type="button" class="suite-btn" id="suite-close">Schließen</button>
+      </div>
+
+      <section class="suite-view" id="suite-step-intro">
+        <ol class="suite-steps">
+          <li><span class="snum">1</span><div><strong>~31 Sek. still bleiben:</strong> Das Gerät spielt automatisch eigene Vorgabetöne (C4–C5, leise/normal/laut, kurz/lang) über den Lautsprecher ab und misst das echte Echo, die Latenz, die Verzerrung und das Pilotsignal ein.</div></li>
+          <li><span class="snum">2</span><div><strong>C-Dur-Tonleiter LEGATO (C4 → C5 → C4):</strong> Du hörst kurz das mittlere C als Orientierung, dann spielst du ruhig und gebunden hoch und zurück (15 Töne).</div></li>
+          <li><span class="snum">3</span><div><strong>C-Dur-Tonleiter STACCATO (C4 → C5 → C4):</strong> Direkt danach dieselbe Tonleiter kurz und abgesetzt mit kleiner Pause zwischen den Tönen.</div></li>
+          <li><span class="snum">4</span><div><strong>Vollautomatische Analyse:</strong> Die Suite erkennt alle 30 Töne selbstständig, mischt deine echten Klaviertöne mit dem echten Lautsprecher-Echo (inkl. Überlappung, Nachklang, Halbton-Fehlern &amp; Lautstärke-Verhältnissen) und exportiert den fertigen Report.</div></li>
+        </ol>
+        <div class="suite-form">
+          <label class="suite-field">
+            <span>Gerätename</span>
+            <input id="suite-device" type="text" placeholder="z. B. chromebook">
+            <small>Wird für den Export-Dateinamen genutzt.</small>
+          </label>
+          <label class="suite-field">
+            <span>Ausgangs-Lautstärke (<output id="suite-vol-val">70 %</output>)</span>
+            <input id="suite-vol" type="range" min="30" max="100" value="70">
+            <small>Die Suite misst zusätzlich automatisch leise (~40 %) und laut (~98 %).</small>
+          </label>
+          <label class="suite-field">
+            <span>Such-Gründlichkeit (Rechenzeit)</span>
+            <select id="suite-budget">
+              <option value="120">Schnell (~2 Min)</option>
+              <option value="420" selected>Standard (~7 Min · empfohlen)</option>
+              <option value="840">Gründlich (~14 Min)</option>
+            </select>
+            <small>Du kannst die Suche jederzeit vorzeitig stoppen und den Beststand exportieren.</small>
+          </label>
+          <label class="setting-check" style="align-self:center;">
+            <input id="suite-browser-proc" type="checkbox">
+            <span><strong>Browser-Mikrofonfilter (AEC/AGC/NR)</strong><small>Standard: aus (wie im Training). Nur aktivieren, um Systemfilter gezielt zu testen.</small></span>
+          </label>
+        </div>
+        <div class="suite-actions">
+          <button type="button" class="suite-btn primary" id="suite-start">▶ Aufnahme &amp; Testsuite starten</button>
+          <button type="button" class="suite-btn" id="suite-rerun-cached" hidden>🔄 Vorhandene Aufnahme erneut analysieren</button>
+        </div>
+        <p id="suite-intro-msg" style="margin:0; font-size:.82rem; color:var(--muted);">Gerät normal ans Klavier stellen (ohne Kopfhörer). Es wird nur EINMAL aufgenommen.</p>
+      </section>
+
+      <section class="suite-view" id="suite-step-record" hidden>
+        <div class="suite-banner" id="suite-rec-banner" data-tone="quiet">
+          <strong id="suite-rec-title">Mikrofon wird gestartet…</strong>
+          <p id="suite-rec-sub">Bitte Mikrofonzugriff erlauben und zunächst still bleiben.</p>
+        </div>
+        <div class="suite-pills" id="suite-pills" hidden></div>
+        <div class="suite-bar-wrap">
+          <div class="suite-bar-head">
+            <span id="suite-rec-phase-label">Fortschritt</span>
+            <span id="suite-rec-clock">0:00</span>
+          </div>
+          <div class="suite-bar-track"><div class="suite-bar-fill" id="suite-rec-progress"></div></div>
+        </div>
+        <div class="suite-bar-wrap">
+          <div class="suite-bar-head">
+            <span>Mikrofonpegel · <strong id="suite-live-pitch">—</strong></span>
+            <span id="suite-live-db">— dB</span>
+          </div>
+          <div class="suite-bar-track"><div class="suite-bar-fill" id="suite-live-level"></div></div>
+        </div>
+        <p id="suite-rec-warn" style="margin:0; font-size:.84rem; color:var(--wrong); font-weight:600;" hidden></p>
+        <div class="suite-actions">
+          <button type="button" class="suite-btn primary" id="suite-rec-next" hidden>Weiter zu Staccato (Leertaste)</button>
+          <button type="button" class="suite-btn" id="suite-rec-retry-part" hidden>Diesen Teil neu starten</button>
+          <button type="button" class="suite-btn danger" id="suite-rec-cancel">Abbrechen</button>
+        </div>
+      </section>
+
+      <section class="suite-view" id="suite-step-analyze" hidden>
+        <div class="suite-banner" data-tone="quiet">
+          <strong id="suite-ana-title">Analyse läuft im Hintergrund…</strong>
+          <p id="suite-ana-sub">Segmentiere Legato &amp; Staccato und mische reale Lautsprecher-Echos…</p>
+        </div>
+        <div class="suite-bar-wrap">
+          <div class="suite-bar-head">
+            <span id="suite-ana-meta">0 Konfigurationen geprüft</span>
+            <span id="suite-ana-time">0:00</span>
+          </div>
+          <div class="suite-bar-track"><div class="suite-bar-fill" id="suite-ana-bar"></div></div>
+        </div>
+        <div class="suite-cards">
+          <div class="suite-card" id="suite-card-seg">
+            <h3>Aufnahme &amp; Segmentierung</h3>
+            <div class="big" id="suite-seg-val">Läuft…</div>
+            <div id="suite-seg-detail" style="color:var(--muted);">—</div>
+          </div>
+          <div class="suite-card" id="suite-card-base">
+            <h3>Aktueller Standard (Ist)</h3>
+            <div class="big" id="suite-base-val">—</div>
+            <div id="suite-base-detail" style="color:var(--muted);">Wird gemessen…</div>
+          </div>
+          <div class="suite-card" id="suite-card-best">
+            <h3>Bisher bester Sweetspot</h3>
+            <div class="big" id="suite-best-val">—</div>
+            <div id="suite-best-detail" style="color:var(--muted);">Suche läuft…</div>
+          </div>
+        </div>
+        <div class="suite-actions">
+          <button type="button" class="suite-btn" id="suite-ana-stop">⏹ Vorzeitig stoppen &amp; Beststand auswerten</button>
+          <button type="button" class="suite-btn danger" id="suite-ana-rerecord" hidden>🎙 Aufnahme wiederholen</button>
+        </div>
+      </section>
+
+      <section class="suite-view" id="suite-step-results" hidden>
+        <div class="suite-cards" id="suite-res-cards"></div>
+        <div class="suite-card">
+          <h3>Diagnose: Was lief auf diesem Gerät falsch?</h3>
+          <ul class="suite-diag-list" id="suite-res-diag"></ul>
+        </div>
+        <div class="suite-table-wrap">
+          <table class="suite-table" id="suite-res-compare"></table>
+        </div>
+        <div class="suite-card">
+          <h3>Lautstärke-Kalibrierungsmatrix (Sweetspot-Score nach App-Lautstärke × Klavier-Pegel)</h3>
+          <div class="suite-table-wrap"><table class="suite-table" id="suite-res-volmatrix"></table></div>
+        </div>
+        <details class="suite-details">
+          <summary>Segmentierungs- &amp; Geräte-Details (30 erkannte Klaviertöne + Lautsprecherprofil)</summary>
+          <div id="suite-res-details" style="margin-top:8px; display:grid; gap:8px;"></div>
+        </details>
+        <div class="suite-actions">
+          <button type="button" class="suite-btn primary" id="suite-export-json">⬇ Analyse-Report (.json) herunterladen</button>
+          <button type="button" class="suite-btn" id="suite-copy-json">📋 Report kopieren</button>
+          <button type="button" class="suite-btn" id="suite-apply-prefs">✓ Beste App-Einstellungen sofort testen</button>
+          <button type="button" class="suite-btn" id="suite-rerun">🔄 Erneut analysieren</button>
+          <button type="button" class="suite-btn" id="suite-export-wav">Rohaufnahme (.wav)</button>
+          <button type="button" class="suite-btn" id="suite-new-rec">🎙 Neu aufnehmen</button>
+        </div>
+        <p id="suite-res-notice" style="margin:0; font-size:.82rem; color:var(--accent); font-weight:600;"></p>
+      </section>
+    </div>
   </div>
   <script id="training-model">
     'use strict';
@@ -1115,6 +1367,33 @@
     ];
     const ANCHOR_CALIBRATION_END = 1.02;
     const ANCHOR_CALIBRATION_CAPTURE = 1.56;
+    const DEFAULT_DSP = {
+      minPitchClarity: .765,
+      stableMaxSpread: .58,
+      upperThreshMul: 1.60,
+      upperThreshAdd: .075,
+      h2ThreshMul: 2.20,
+      h2ThreshAdd: .06,
+      strongH2ThreshMul: 3.20,
+      strongH2ThreshAdd: .10,
+      tailExtraSec: 0,
+      tailMaxSec: .50,
+      echoPostMarginSec: .035,
+      sustainedMinClarity: .87,
+      sustainedSafeAfterSec: .62,
+      sustainedPreRatio: 2.0,
+      sustainedAllowWithEc: false,
+      sustainedAlwaysAfterGate: false,
+      sustainedRequireNoPilot: true,
+      ringingBgProtectAlpha: .025,
+      onsetLevelRise: 1.24,
+      onsetSpectralFlux: .07,
+      pilotMinSnr: 2.5,
+      nonHarmonicCueRatio: .08,
+      semitoneGuardRatio: 0,
+      semitoneGuardCueMargin: 0,
+      strictGapExtraSec: 0,
+    };
 
     function goertzelAmplitude(signal, start, length, frequency, sampleRate) {
       if (length < 8 || frequency <= 0 || frequency >= sampleRate * .48) return 0;
@@ -1501,20 +1780,28 @@
     }
 
     class RoomFilter {
-      constructor(impulse, blockSize = 256) {
+      constructor(impulse, blockSize = 256, sharedKernels = null) {
         this.blockSize = blockSize;
         this.fft = new Spectrum(blockSize * 2);
-        this.kernels = [];
-        for (let offset = 0; offset < impulse.length; offset += blockSize) {
-          this.fft.real.fill(0);
-          this.fft.real.set(impulse.subarray(offset, offset + blockSize));
-          this.fft.imaginary.fill(0);
-          this.fft.transform();
-          this.kernels.push({ re: this.fft.real.slice(), im: this.fft.imaginary.slice() });
+        if (sharedKernels) {
+          this.kernels = sharedKernels;
+        } else {
+          this.kernels = [];
+          for (let offset = 0; offset < impulse.length; offset += blockSize) {
+            this.fft.real.fill(0);
+            this.fft.real.set(impulse.subarray(offset, offset + blockSize));
+            this.fft.imaginary.fill(0);
+            this.fft.transform();
+            this.kernels.push({ re: this.fft.real.slice(), im: this.fft.imaginary.slice() });
+          }
         }
         this.inputs = new Map();
         this.blocks = new Map();
         this.inputFFT = new Spectrum(blockSize * 2);
+      }
+
+      cloneFresh() {
+        return new RoomFilter(null, this.blockSize, this.kernels);
       }
 
       inputSpectrum(block, reference, end) {
@@ -3156,6 +3443,7 @@
           speakerGuard: true,
           pilotSignal: true,
         };
+        this.dsp = { ...DEFAULT_DSP };
       }
 
       configure(settings = {}) {
@@ -3186,14 +3474,21 @@
           this.settings.pilotSignal = settings.pilotSignal;
           if (!settings.pilotSignal) this.pilotState.active = false;
         }
+        if (settings.dsp && typeof settings.dsp === 'object') {
+          for (const key of Object.keys(DEFAULT_DSP)) {
+            if (key in settings.dsp && typeof settings.dsp[key] === typeof DEFAULT_DSP[key]) {
+              this.dsp[key] = settings.dsp[key];
+            }
+          }
+        }
       }
 
       cue({ start, end = start, frequencies = [], latency = 0, base = frequencies[0], reference = null, referenceRate = null,
         referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller, pureCue = false }) {
         const delay = (this.canceller.room.delay ?? 0) / this.yin.sampleRate;
-        const gap = listenGapMs !== null && Number.isFinite(listenGapMs)
+        const gap = (listenGapMs !== null && Number.isFinite(listenGapMs)
           ? Math.max(0, listenGapMs) / 1000
-          : Math.max(.54, delay + .33);
+          : Math.max(.54, delay + .33)) + (this.dsp.strictGapExtraSec || 0);
         const prompt = {
           start, end, gap, strictEcho: Boolean(strictEcho), responseAt: strictEcho ? end + gap : start,
           base: base || null, latency: latency || 0, referenceGain: referenceGain || 1,
@@ -3347,8 +3642,8 @@
 
         if (this.attackAt !== null && (time > this.attackUntil || tail < floor * .52)) this.clearAttack();
         if (started && level >= floor) {
-          const levelRise = tail > previousTail * 1.24 && tail - previousTail > floor * .34;
-          const spectralRise = flux > Math.max(floor * .31, level * .07);
+          const levelRise = tail > previousTail * this.dsp.onsetLevelRise && tail - previousTail > floor * .34;
+          const spectralRise = flux > Math.max(floor * .31, level * this.dsp.onsetSpectralFlux);
           const distinct = this.ringing.active && outside > Math.max(floor * .40, level * .022) &&
             Math.sqrt(outsideChange) * scale > Math.max(floor * .25, level * .012);
           const reattack = tail > previousTail * 1.48 &&
@@ -3380,8 +3675,11 @@
         // Keep a recent microphone reference even if an earlier suspected attack is unresolved.
         this.recordReference(time);
         let sustainedCandidate = null;
-        if (this.attackAt === null && started && !echoState.active && !this.pilotState.active && !ec.active &&
-            this.settings.speakerGuard && this.prompt?.base) {
+        const allowSustained = this.attackAt === null && started && !echoState.active &&
+          (!this.dsp.sustainedRequireNoPilot || !this.pilotState.active) &&
+          (!ec.active || this.dsp.sustainedAllowWithEc) &&
+          (this.settings.speakerGuard || this.dsp.sustainedAlwaysAfterGate) && this.prompt?.base;
+        if (allowSustained) {
           sustainedCandidate = this.detectSustainedPlayer(signal, rawFrame, time, echoState, floor, level);
           if (sustainedCandidate) {
             this.attackAt = time;
@@ -3396,10 +3694,12 @@
           }
         }
         if (this.attackAt === null) {
-          const protectEarlyNote = Boolean(this.settings.speakerGuard && this.prompt?.base && (!started || echoState.active));
+          const protectEarlyNote = Boolean((this.settings.speakerGuard || this.dsp.sustainedAlwaysAfterGate) &&
+            this.prompt?.base && (!started || echoState.active));
+          const protectAlpha = this.dsp.ringingBgProtectAlpha;
           for (let i = 0; i < magnitudes.length; i++) {
             const delta = magnitudes[i] - this.background[i];
-            const alpha = protectEarlyNote ? (delta < 0 ? .22 : .025) : (!started ? .45 : delta < 0 ? .22 : .075);
+            const alpha = protectEarlyNote ? (delta < 0 ? .22 : protectAlpha) : (!started ? .45 : delta < 0 ? .22 : .075);
             this.background[i] += delta * alpha;
           }
           if (started && this.ringing.active) this.ringing.follow(magnitudes);
@@ -3545,6 +3845,18 @@
           }
         }
 
+        if (pitch && pitch.clarity !== undefined && pitch.clarity < this.dsp.minPitchClarity) {
+          if (trace) trace.pitchReason = 'low-clarity';
+          pitch = null;
+        }
+
+        if (pitch && (this.dsp.semitoneGuardRatio > 0 || this.dsp.semitoneGuardCueMargin > 0)) {
+          if (!this.passesSemitoneGuard(pitch, input, echoState, floor)) {
+            if (trace) trace.pitchReason = 'semitone-clash';
+            pitch = null;
+          }
+        }
+
         if (!pitch) {
           if (rejectedAsSpeakerCue && !this.stable.length) {
             this.attackAt = null;
@@ -3557,7 +3869,7 @@
         }
 
         const oldest = this.stable[0];
-        if (oldest && (Math.abs(pitch.midi - oldest.midi) > .58 || time - this.stable.at(-1).time > .07)) {
+        if (oldest && (Math.abs(pitch.midi - oldest.midi) > this.dsp.stableMaxSpread || time - this.stable.at(-1).time > .07)) {
           this.stable.length = 0;
         }
         const candidateHz = midiToHz(pitch.midi);
@@ -3673,7 +3985,7 @@
         const ratio = band.mag / guard;
         const expectedPeak = pInfo ? pInfo.peakPerGain * (this.prompt?.referenceGain ?? this.speakerProfile.calibratedGain) : 0;
         const magFloor = Math.max(baseline * 2.4, expectedPeak * .055, 1.5e-5);
-        const detected = band.mag > magFloor && ratio >= (pInfo ? 2.5 : 3.2);
+        const detected = band.mag > magFloor && ratio >= (pInfo ? this.dsp.pilotMinSnr : 3.2);
         this.pilotState.active = detected;
         this.pilotState.ratio = ratio;
         this.pilotState.mag = band.mag;
@@ -3703,9 +4015,10 @@
         const acousticEnd = this.prompt.pilotLastSeen !== null
           ? Math.max(this.prompt.pilotLastSeen + .020, acousticStart + cueDur * .85)
           : (this.prompt.end + fallbackDelay);
-        const reverbEnd = acousticEnd + cal.tailSec;
+        const effectiveTail = clamp((cal.tailSec || .28) + (this.dsp.tailExtraSec || 0), .08, Math.max(.50, this.dsp.tailMaxSec || .50));
+        const reverbEnd = acousticEnd + effectiveTail;
         const inPilotCue = this.pilotState.active && time >= this.prompt.start && time <= this.prompt.end + .65;
-        const direct = inPilotCue || (time >= acousticStart - .015 && time <= acousticEnd + .035);
+        const direct = inPilotCue || (time >= acousticStart - .015 && time <= acousticEnd + this.dsp.echoPostMarginSec);
         const active = direct || (time >= acousticStart - .015 && time <= reverbEnd);
         return { active, direct, acousticStart, acousticEnd, reverbEnd, cal };
       }
@@ -3749,12 +4062,12 @@
         const upperRatio = freshUpperSum / denom;
         const h2Ratio = freshH2 / denom;
         const h4Ratio = freshH4 / denom;
-        const upperThreshRatio = Math.max(.11, cal.upperRatio * 1.60 + .075);
-        const upperPeakThreshRatio = Math.max(.082, cal.upperPeakRatio * 1.85 + .055);
+        const upperThreshRatio = Math.max(.11, cal.upperRatio * this.dsp.upperThreshMul + this.dsp.upperThreshAdd);
+        const upperPeakThreshRatio = Math.max(.082, cal.upperPeakRatio * (this.dsp.upperThreshMul + .25) + this.dsp.upperThreshAdd * .73);
         const hasPianoUpper = a1 > floor * 1.2 && freshUpperSum > Math.max(floor * 1.6, a1 * upperThreshRatio) &&
           (upperCount >= 2 || freshUpperMax > Math.max(floor * 1.35, a1 * upperPeakThreshRatio));
-        const h2Thresh = Math.max(.14, cal.h2Ratio * 2.2 + .06);
-        const strongH2Thresh = Math.max(.24, cal.h2Ratio * 3.2 + .10);
+        const h2Thresh = Math.max(.14, cal.h2Ratio * this.dsp.h2ThreshMul + this.dsp.h2ThreshAdd);
+        const strongH2Thresh = Math.max(.24, cal.h2Ratio * this.dsp.strongH2ThreshMul + this.dsp.strongH2ThreshAdd);
         const hasEvenPiano = a1 > floor * 1.2 && freshH2 > floor * 1.5 &&
           (h2Ratio > strongH2Thresh || (h2Ratio > h2Thresh && freshUpperSum > Math.max(floor * 1.1, a1 * .045)));
         const h4Thresh = Math.max(.055, (cal.h4Ratio ?? .02) * 2.8 + .035);
@@ -3781,7 +4094,7 @@
         if (!isHarmonic && !isSubharmonic) {
           const candAmp = this.yin.partialAmplitude(signal, hz);
           const preAmp = this.spectrumPeakAmp(this.preCueSpectrum, hz, false);
-          return pitch.clarity >= .84 && candAmp > Math.max(floor * 1.4, cueAmp * .08, preAmp * 1.45);
+          return pitch.clarity >= .84 && candAmp > Math.max(floor * 1.4, cueAmp * this.dsp.nonHarmonicCueRatio, preAmp * 1.45);
         }
         if (isSubharmonic) {
           const candAmp = this.yin.partialAmplitude(rawFrame, hz);
@@ -3840,18 +4153,18 @@
         if (time < echoState.reverbEnd + .04) return null;
         if (level < Math.max(floor * 1.8, (this.speakerProfile?.ambientRms ?? MIN_SIGNAL) * 2.2)) return null;
         const validate = (candidate, src) => {
-          if (!candidate || candidate.clarity < .87) return null;
+          if (!candidate || candidate.clarity < this.dsp.sustainedMinClarity) return null;
           if (this.lastPlayed !== null && Math.abs(candidate.midi - this.lastPlayed) < .65) return null;
           if (this.heldNotes.some(note => Math.abs(note.midi - candidate.midi) < .65)) return null;
           const candHz = midiToHz(candidate.midi);
           if (this.ringing.active && this.ringing.matches(candHz)) return null;
           const candAmp = this.yin.partialAmplitude(src, candHz);
           const preAmp = this.spectrumPeakAmp(this.preCueSpectrum, candHz, false);
-          if (candAmp < Math.max(floor * 1.6, preAmp * 2.0)) return null;
+          if (candAmp < Math.max(floor * 1.6, preAmp * this.dsp.sustainedPreRatio)) return null;
           const cueMidi = hzToMidi(this.prompt.base);
           if (Math.abs(candidate.midi - cueMidi) < .65 && this.speakerProfile.mode !== 'headphones') {
             const cal = echoState.cal || this.anchorForHz(this.prompt.base);
-            const safeAfterCue = echoState.acousticEnd + Math.max(cal.tailSec + .22, .62);
+            const safeAfterCue = echoState.acousticEnd + Math.max(cal.tailSec + .22, this.dsp.sustainedSafeAfterSec);
             if (time < safeAfterCue && !this.prompt.hadEarlyPiano &&
                 !this.measurePianoSignature(rawFrame, this.prompt.base, cal, floor).isPiano) {
               return null;
@@ -3866,6 +4179,49 @@
           return validate(this.yin.estimate(isolated, false), isolated);
         }
         return null;
+      }
+
+      passesSemitoneGuard(pitch, input, echoState, floor) {
+        const win = this.noteWindow;
+        if (!input || input.length < win.length) return true;
+        const offset = input.length - win.length;
+        const fs = this.yin.sampleRate;
+        const ampAt = (hz) => {
+          if (hz <= 30 || hz >= fs * .46) return 0;
+          const coeff = 2 * Math.cos(2 * Math.PI * hz / fs);
+          let p1 = 0, p2 = 0;
+          for (let i = 0; i < win.length; i++) {
+            const v = input[offset + i] * win[i] + coeff * p1 - p2;
+            p2 = p1;
+            p1 = v;
+          }
+          return 4 / win.length * Math.sqrt(Math.max(0, p1 * p1 + p2 * p2 - coeff * p1 * p2));
+        };
+        const harmonicScore = (midi) => {
+          const f = midiToHz(midi);
+          return ampAt(f) + .65 * ampAt(f * 2) + .40 * ampAt(f * 3);
+        };
+        const center = Math.round(pitch.midi);
+        const frac = Math.abs(pitch.midi - center);
+        const s0 = harmonicScore(center);
+        const sLo = harmonicScore(center - 1);
+        const sHi = harmonicScore(center + 1);
+        const sNeighbor = Math.max(sLo, sHi);
+        if (this.dsp.semitoneGuardRatio > 0) {
+          if (sNeighbor > Math.max(floor * 1.4, s0 * 1.12)) return false;
+          if (frac > .14 && sNeighbor > Math.max(floor * 1.4, s0 * this.dsp.semitoneGuardRatio)) return false;
+        }
+        if (this.dsp.semitoneGuardCueMargin > 0 && echoState.active && this.prompt?.base) {
+          const cueMidi = Math.round(hzToMidi(this.prompt.base));
+          if (center === cueMidi) {
+            const cueNeighbor = Math.max(
+              ampAt(midiToHz(cueMidi - 1) * 2) + ampAt(midiToHz(cueMidi - 1) * 3) + .7 * ampAt(midiToHz(cueMidi - 1)),
+              ampAt(midiToHz(cueMidi + 1) * 2) + ampAt(midiToHz(cueMidi + 1) * 3) + .7 * ampAt(midiToHz(cueMidi + 1)),
+            );
+            if (cueNeighbor > Math.max(floor * 2.0, s0 * this.dsp.semitoneGuardCueMargin)) return false;
+          }
+        }
+        return true;
       }
 
       heldAmplitude(signal, hz) {
@@ -4832,6 +5188,2084 @@
       }
     }
   </script>
+  <script id="testsuite-engine">
+    'use strict';
+
+    const SUITE_SCALE_NOTES = [60, 62, 64, 65, 67, 69, 71, 72];
+    const SUITE_SCALE_SEQ = [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60];
+    const SUITE_SCALE_LABELS = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'H4', 'C5', 'H4', 'A4', 'G4', 'F4', 'E4', 'D4', 'C4'];
+    const SUITE_NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'H'];
+
+    function suiteNoteName(midi) {
+      const r = Math.round(midi);
+      return `${SUITE_NOTE_NAMES[mod(r, 12)]}${Math.floor(r / 12) - 1}`;
+    }
+
+    function suiteNowMs() {
+      return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    }
+
+    function suiteAmpDb(a) {
+      return Number((20 * Math.log10(Math.max(a || 0, 1e-7))).toFixed(1));
+    }
+
+    function suiteMedian(arr) {
+      if (!arr || !arr.length) return 0;
+      const s = arr.slice().sort((a, b) => a - b);
+      const m = s.length >> 1;
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+
+    function suitePercentile(arr, p) {
+      if (!arr || !arr.length) return 0;
+      const s = arr.slice().sort((a, b) => a - b);
+      const idx = clamp(Math.floor(p * (s.length - 1)), 0, s.length - 1);
+      return s[idx];
+    }
+
+    function buildPhase1Plan(baseVolume = 70) {
+      const vol = clamp(Math.round(baseVolume), 25, 100);
+      const lowVol = clamp(Math.min(40, Math.round(vol * .58)), 25, 55);
+      const highVol = clamp(Math.max(95, Math.round(vol * 1.35)), 85, 100);
+      const events = [];
+      let t = 2.10;
+      events.push({ id: 'sweep', kind: 'sweep', volume: vol, startRel: t, endRel: t + .35, tailEndRel: t + 1.15 });
+      t += 1.25;
+      events.push({ id: 'anchors', kind: 'anchors', volume: vol, timbre: 'pure', startRel: t, endRel: t + ANCHOR_CALIBRATION_END, tailEndRel: t + ANCHOR_CALIBRATION_CAPTURE });
+      t += ANCHOR_CALIBRATION_CAPTURE + .15;
+
+      const scaleCues = [52, 57, 60, 62, 64, 65, 67, 69, 71, 72];
+      for (const midi of scaleCues) {
+        events.push({
+          id: `cue_${midi}_std`, kind: 'cue', role: 'scale', midi, timbre: 'pure',
+          volume: vol, duration: .32, release: .045, pilot: true,
+          startRel: t, endRel: t + .32, tailEndRel: t + 1.18,
+        });
+        t += 1.22;
+      }
+      for (const [dur, tag] of [[.18, 'short'], [.55, 'long']]) {
+        for (const midi of [60, 67]) {
+          events.push({
+            id: `cue_${midi}_${tag}`, kind: 'cue', role: `dur_${tag}`, midi, timbre: 'pure',
+            volume: vol, duration: dur, release: Math.min(.045, dur * .25), pilot: true,
+            startRel: t, endRel: t + dur, tailEndRel: t + dur + .86,
+          });
+          t += dur + .90;
+        }
+      }
+      for (const [v, tag] of [[lowVol, 'vol_low'], [highVol, 'vol_high']]) {
+        for (const midi of [60, 67]) {
+          events.push({
+            id: `cue_${midi}_${tag}`, kind: 'cue', role: tag, midi, timbre: 'pure',
+            volume: v, duration: .32, release: .045, pilot: true,
+            startRel: t, endRel: t + .32, tailEndRel: t + 1.12,
+          });
+          t += 1.16;
+        }
+      }
+      for (const midi of [60, 67]) {
+        events.push({
+          id: `cue_${midi}_felt`, kind: 'cue', role: 'timbre_felt', midi, timbre: 'felt',
+          volume: vol, duration: .32, release: .045, pilot: true,
+          startRel: t, endRel: t + .32, tailEndRel: t + 1.14,
+        });
+        t += 1.18;
+      }
+      events.push({
+        id: 'cue_rapid_64', kind: 'cue', role: 'rapid_a', midi: 64, timbre: 'pure',
+        volume: vol, duration: .32, release: .045, pilot: true,
+        startRel: t, endRel: t + .32, tailEndRel: t + .34,
+      });
+      events.push({
+        id: 'cue_rapid_65', kind: 'cue', role: 'rapid_b', midi: 65, timbre: 'pure',
+        volume: vol, duration: .32, release: .045, pilot: true,
+        startRel: t + .34, endRel: t + .66, tailEndRel: t + 1.56,
+      });
+      t += 1.65;
+      return { baseVolume: vol, lowVolume: lowVol, highVolume: highVol, silenceEndRel: 2.00, totalSec: Number(t.toFixed(2)), events };
+    }
+
+    function suiteRms(sig, start, end) {
+      const a = clamp(Math.floor(start), 0, sig.length);
+      const b = clamp(Math.floor(end), a, sig.length);
+      if (b <= a) return 0;
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += sig[i] * sig[i];
+      return Math.sqrt(sum / (b - a));
+    }
+
+    function suitePeak(sig, start, end) {
+      const a = clamp(Math.floor(start), 0, sig.length);
+      const b = clamp(Math.floor(end), a, sig.length);
+      let p = 0;
+      for (let i = a; i < b; i++) {
+        const v = Math.abs(sig[i]);
+        if (v > p) p = v;
+      }
+      return p;
+    }
+
+    function measureNoteHarmonics(sig, start, len, baseHz, fs) {
+      const s0 = clamp(Math.floor(start), 0, Math.max(0, sig.length - 16));
+      const n = Math.min(len, sig.length - s0);
+      if (n < 32) return { h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0, h2Ratio: 0, h3Ratio: 0, h4Ratio: 0, upperRatio: 0, upperPeakRatio: 0, rms: 0 };
+      const maxHz = Math.min(3700, fs * .45);
+      const amps = [0, 0, 0, 0, 0, 0, 0];
+      for (let h = 1; h <= 6; h++) {
+        const fh = baseHz * h;
+        if (fh >= maxHz) break;
+        let best = goertzelAmplitude(sig, s0, n, fh, fs);
+        if (h >= 3 && fh >= 550) {
+          best = Math.max(best, goertzelAmplitude(sig, s0, n, fh * 1.006, fs), goertzelAmplitude(sig, s0, n, fh * .996, fs));
+        }
+        amps[h] = best;
+      }
+      const d = Math.max(amps[1], 1e-7);
+      const upperSum = amps[3] + amps[4] + amps[5] + amps[6];
+      const upperPeak = Math.max(amps[3], amps[4], amps[5], amps[6]);
+      return {
+        h1: amps[1], h2: amps[2], h3: amps[3], h4: amps[4], h5: amps[5], h6: amps[6],
+        h2Ratio: amps[2] / d, h3Ratio: amps[3] / d, h4Ratio: amps[4] / d,
+        upperRatio: upperSum / d, upperPeakRatio: upperPeak / d,
+        rms: suiteRms(sig, s0, s0 + n),
+      };
+    }
+
+    function resampleShiftSemitones(clip, semitones) {
+      const ratio = 2 ** (semitones / 12);
+      const outLen = Math.max(64, Math.floor(clip.length / ratio));
+      const out = new Float32Array(outLen);
+      const last = clip.length - 1;
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const t = pos - idx;
+        const y0 = clip[Math.max(0, idx - 1)] || 0;
+        const y1 = clip[Math.min(last, idx)] || 0;
+        const y2 = clip[Math.min(last, idx + 1)] || 0;
+        const y3 = clip[Math.min(last, idx + 2)] || 0;
+        const c0 = y1;
+        const c1 = .5 * (y2 - y0);
+        const c2 = y0 - 2.5 * y1 + 2 * y2 - .5 * y3;
+        const c3 = .5 * (y3 - y0) + 1.5 * (y1 - y2);
+        out[i] = ((c3 * t + c2) * t + c1) * t + c0;
+      }
+      return out;
+    }
+
+    function estimateCrossDelay(mic, ref, startSample, durSamples, fs, maxLagSec = .38) {
+      const block = Math.max(16, Math.round(.004 * fs));
+      const nBlocks = Math.floor(durSamples / block);
+      const maxLagB = Math.min(Math.floor(maxLagSec * fs / block), Math.floor((mic.length - startSample) / block) - 10);
+      if (nBlocks < 20 || maxLagB < 4) return null;
+      const rEnv = new Float64Array(nBlocks);
+      const mTotal = Math.min(nBlocks + maxLagB, Math.floor((mic.length - startSample) / block));
+      const mEnv = new Float64Array(mTotal);
+      for (let b = 0; b < nBlocks; b++) {
+        rEnv[b] = suiteRms(ref, startSample + b * block, startSample + (b + 1) * block);
+      }
+      for (let b = 0; b < mTotal; b++) {
+        mEnv[b] = suiteRms(mic, startSample + b * block, startSample + (b + 1) * block);
+      }
+      let bestLag = 0, bestScore = -1, sumScore = 0, cnt = 0;
+      for (let lag = 1; lag <= maxLagB; lag++) {
+        let dot = 0;
+        const lim = Math.min(nBlocks, mTotal - lag);
+        for (let b = 0; b < lim; b++) dot += rEnv[b] * mEnv[b + lag];
+        sumScore += dot;
+        cnt++;
+        if (dot > bestScore) { bestScore = dot; bestLag = lag; }
+      }
+      if (bestScore <= (sumScore / Math.max(1, cnt)) * 1.35) return null;
+      return (bestLag * block) / fs;
+    }
+
+    function segmentRecordedScale(mic, fs, startSample, endSample, mode = 'legato', ambientRms = MIN_SIGNAL) {
+      const sStart = clamp(Math.floor(startSample), 0, mic.length);
+      const sEnd = clamp(Math.floor(endSample), sStart, mic.length);
+      const spanLen = sEnd - sStart;
+      if (spanLen < Math.round(1.5 * fs)) {
+        return { mode, validCount: 0, totalNotes: 15, tuningCents: 0, notes: [], error: 'Aufnahme zu kurz' };
+      }
+
+      const hop = Math.max(48, Math.round(.012 * fs));
+      const winLen = Math.min(1536, Math.max(512, Math.round(.128 * fs)));
+      const rmsWin = Math.max(64, Math.round(.030 * fs));
+      const nFrames = Math.max(1, Math.floor((spanLen - winLen) / hop));
+      const rmsArr = new Float32Array(nFrames);
+      let peakRms = 0;
+      for (let t = 0; t < nFrames; t++) {
+        const c = sStart + t * hop + (winLen >> 1);
+        const r = suiteRms(mic, c - (rmsWin >> 1), c + (rmsWin >> 1));
+        rmsArr[t] = r;
+        if (r > peakRms) peakRms = r;
+      }
+      const sortedRms = Array.from(rmsArr).sort((a, b) => a - b);
+      const localNoise = sortedRms[Math.floor(sortedRms.length * .12)] || ambientRms;
+      const noiseFloor = Math.max(ambientRms, localNoise, MIN_SIGNAL);
+      const activeThresh = Math.max(noiseFloor * 2.8, peakRms * .042);
+
+      // First pass: estimate piano global tuning offset in cents using YIN on loud frames.
+      const yin = new Yin(fs);
+      const tuningSamples = [];
+      const yinStep = Math.max(1, Math.floor(nFrames / 180));
+      for (let t = 0; t < nFrames; t += yinStep) {
+        if (rmsArr[t] < Math.max(activeThresh * 1.4, peakRms * .14)) continue;
+        const pos = sStart + t * hop + (winLen >> 1) - (FRAME_SIZE >> 1);
+        if (pos < 0 || pos + FRAME_SIZE > mic.length) continue;
+        const est = yin.estimate(mic.subarray(pos, pos + FRAME_SIZE), true);
+        if (!est || est.clarity < .90) continue;
+        const rounded = Math.round(est.midi);
+        if (SUITE_SCALE_NOTES.includes(rounded)) {
+          const cents = (est.midi - rounded) * 100;
+          if (Math.abs(cents) <= 48) tuningSamples.push(cents);
+        }
+      }
+      const tuningCents = tuningSamples.length >= 6 ? clamp(suiteMedian(tuningSamples), -45, 45) : 0;
+      const tuningMul = 2 ** (tuningCents / 1200);
+
+      // Compute multi-harmonic energy for the 8 scale notes at every frame (pre-windowed, zero cos in inner loop).
+      const nPitches = SUITE_SCALE_NOTES.length;
+      const noteFreqs = SUITE_SCALE_NOTES.map((m) => midiToHz(m) * tuningMul);
+      const E = new Float32Array(nFrames * nPitches);
+      const maxHz = Math.min(3650, fs * .45);
+      const hann = new Float64Array(winLen);
+      const winDen = Math.max(1, winLen - 1);
+      for (let i = 0; i < winLen; i++) hann[i] = .5 - .5 * Math.cos(2 * Math.PI * i / winDen);
+      const winBuf = new Float64Array(winLen);
+      const scaleG = 4 / winLen;
+      const harmPlan = noteFreqs.map((f) => {
+        const list = [];
+        for (const [h, w] of [[1, 1], [2, .70], [3, .45], [4, .25]]) {
+          if (f * h < maxHz) list.push([2 * Math.cos(2 * Math.PI * (f * h) / fs), w]);
+        }
+        return list;
+      });
+      const goertzelWin = (buf, coeff) => {
+        let q1 = 0, q2 = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const q0 = coeff * q1 - q2 + buf[i];
+          q2 = q1;
+          q1 = q0;
+        }
+        return scaleG * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - coeff * q1 * q2));
+      };
+      for (let t = 0; t < nFrames; t++) {
+        const wStart = sStart + t * hop;
+        const baseOff = t * nPitches;
+        if (rmsArr[t] < noiseFloor * 1.35) continue;
+        for (let i = 0; i < winLen; i++) winBuf[i] = mic[wStart + i] * hann[i];
+        for (let k = 0; k < nPitches; k++) {
+          let sum = 0;
+          const hp = harmPlan[k];
+          for (let j = 0; j < hp.length; j++) sum += hp[j][1] * goertzelWin(winBuf, hp[j][0]);
+          E[baseOff + k] = sum;
+        }
+        // Prevent C4 (k=0) fundamental from boosting C5 (k=7) via its 2nd harmonic.
+        if (E[baseOff] > E[baseOff + 7] * 1.12) {
+          E[baseOff + 7] = Math.max(0, E[baseOff + 7] - .52 * E[baseOff]);
+        }
+      }
+
+      // Build monotonic HMM with mandatory minimum attack duration per note:
+      // 16 gap states (g0..g15) + 15 notes × (minDur substates + 1 hold state).
+      const minDur = mode === 'staccato' ? 4 : 7;
+      const perNote = minDur + 1;
+      const N = SUITE_SCALE_SEQ.length;
+      const gapState = (i) => i; // 0..15
+      const noteState = (i, sub) => (N + 1) + i * perNote + sub; // sub: 0..minDur (minDur = hold)
+      const totalStates = (N + 1) + N * perNote;
+      const seqPitchIdx = SUITE_SCALE_SEQ.map((m) => SUITE_SCALE_NOTES.indexOf(m));
+
+      // Precompute transitions into each state: preds[s] = [{ from, penalty }]
+      const preds = Array.from({ length: totalStates }, () => []);
+      const gapPen = mode === 'staccato' ? .18 : .52;
+      const enterPen = mode === 'staccato' ? .50 : .65;
+      for (let g = 0; g <= N; g++) {
+        preds[gapState(g)].push({ from: gapState(g), pen: 0 });
+        if (g > 0) preds[gapState(g)].push({ from: noteState(g - 1, minDur), pen: gapPen });
+      }
+      for (let i = 0; i < N; i++) {
+        const s0 = noteState(i, 0);
+        preds[s0].push({ from: gapState(i), pen: enterPen });
+        if (i > 0) preds[s0].push({ from: noteState(i - 1, minDur), pen: enterPen + (mode === 'staccato' ? .20 : .05) });
+        for (let sub = 1; sub <= minDur; sub++) {
+          preds[noteState(i, sub)].push({ from: noteState(i, sub - 1), pen: 0 });
+        }
+        preds[noteState(i, minDur)].push({ from: noteState(i, minDur), pen: 0 });
+      }
+
+      let prevDp = new Float64Array(totalStates).fill(-1e12);
+      let currDp = new Float64Array(totalStates).fill(-1e12);
+      const back = new Int16Array(nFrames * totalStates);
+      prevDp[gapState(0)] = 0;
+      prevDp[noteState(0, 0)] = -enterPen;
+
+      const emitNote = new Float64Array(N);
+      for (let t = 0; t < nFrames; t++) {
+        const off = t * nPitches;
+        const prevOff = Math.max(0, t - 4) * nPitches;
+        let maxE = 1e-6;
+        for (let k = 0; k < nPitches; k++) if (E[off + k] > maxE) maxE = E[off + k];
+        const r = rmsArr[t];
+        const gapEmit = r < activeThresh ? .60 : r < activeThresh * 1.9 ? -.15 : -1.15;
+
+        for (let i = 0; i < N; i++) {
+          const p = seqPitchIdx[i];
+          const pPrev = i > 0 ? seqPitchIdx[i - 1] : -1;
+          const eT = E[off + p];
+          let eOther = 0;
+          for (let k = 0; k < nPitches; k++) {
+            if (k !== p && k !== pPrev && E[off + k] > eOther) eOther = E[off + k];
+          }
+          const denom = Math.max(maxE, activeThresh * .55, 1e-6);
+          const prom = eT / denom;
+          const rival = eOther / Math.max(eT, activeThresh * .55, 1e-6);
+          const rise = Math.max(0, eT - E[prevOff + p]) / denom;
+          if (r < activeThresh * .65 && eT < activeThresh * .45) {
+            emitNote[i] = -1.25;
+          } else {
+            emitNote[i] = 1.48 * prom - .72 * Math.max(0, rival - .60) + .38 * rise - .26;
+          }
+        }
+
+        currDp.fill(-1e12);
+        const bRow = t * totalStates;
+        for (let s = 0; s < totalStates; s++) {
+          let bestVal = -1e12;
+          let bestFrom = s;
+          const ps = preds[s];
+          for (let j = 0; j < ps.length; j++) {
+            const cand = prevDp[ps[j].from] - ps[j].pen;
+            if (cand > bestVal) { bestVal = cand; bestFrom = ps[j].from; }
+          }
+          const emit = s <= N ? gapEmit : emitNote[Math.floor((s - (N + 1)) / perNote)];
+          currDp[s] = bestVal + emit;
+          back[bRow + s] = bestFrom;
+        }
+        const tmp = prevDp;
+        prevDp = currDp;
+        currDp = tmp;
+      }
+
+      // Backtrack from best ending state (final note hold or trailing gap).
+      const endCandidates = [gapState(N), noteState(N - 1, minDur)];
+      let bestEnd = endCandidates[0];
+      if (prevDp[endCandidates[1]] > prevDp[bestEnd]) bestEnd = endCandidates[1];
+      const path = new Int16Array(nFrames);
+      let cur = bestEnd;
+      for (let t = nFrames - 1; t >= 0; t--) {
+        path[t] = cur;
+        cur = back[t * totalStates + cur];
+      }
+
+      // Extract rough [startFrame, endFrame] for each note 0..14.
+      const bounds = Array.from({ length: N }, () => ({ startF: -1, endF: -1 }));
+      for (let t = 0; t < nFrames; t++) {
+        const s = path[t];
+        if (s > N) {
+          const i = Math.floor((s - (N + 1)) / perNote);
+          if (bounds[i].startF < 0) bounds[i].startF = t;
+          bounds[i].endF = t;
+        }
+      }
+
+      // Fine onset refinement (±8ms) & full acoustic quality check per note.
+      const fineWin = Math.max(64, Math.round(.028 * fs));
+      const fineStep = Math.max(16, Math.round(.004 * fs));
+      const notes = [];
+      for (let i = 0; i < N; i++) {
+        const midi = SUITE_SCALE_SEQ[i];
+        const hz = midiToHz(midi) * tuningMul;
+        const b = bounds[i];
+        if (b.startF < 0 || b.endF <= b.startF) {
+          notes.push({ index: i, midi, label: SUITE_SCALE_LABELS[i], valid: false, reason: 'not-found' });
+          continue;
+        }
+        const roughStart = sStart + b.startF * hop + (winLen >> 1);
+        const roughEnd = sStart + b.endF * hop + (winLen >> 1);
+        const prevHz = i > 0 ? midiToHz(SUITE_SCALE_SEQ[i - 1]) * tuningMul : 0;
+        const scanLo = Math.max(sStart, roughStart - Math.round(.11 * fs));
+        const scanHi = Math.min(sEnd - fineWin, roughStart + Math.round(.09 * fs), roughEnd - fineWin);
+        let localPeak = 0;
+        const envPts = [];
+        for (let pos = scanLo; pos <= scanHi; pos += fineStep) {
+          let amp = goertzelAmplitude(mic, pos, fineWin, hz, fs);
+          if (hz * 2 < maxHz && (!prevHz || Math.abs(hz * 2 - prevHz * 2) > 15)) {
+            amp += .55 * goertzelAmplitude(mic, pos, fineWin, hz * 2, fs);
+          }
+          if (hz * 3 < maxHz) amp += .30 * goertzelAmplitude(mic, pos, fineWin, hz * 3, fs);
+          envPts.push({ pos, amp });
+          if (amp > localPeak) localPeak = amp;
+        }
+        let onsetSample = roughStart;
+        if (envPts.length >= 3 && localPeak > noiseFloor) {
+          const thresh = Math.max(noiseFloor * 1.8, localPeak * .22);
+          let found = envPts.find((pt, idx) => pt.amp >= thresh && idx > 0 && pt.amp > envPts[idx - 1].amp);
+          if (!found) found = envPts.find((pt) => pt.amp >= thresh);
+          if (found) onsetSample = found.pos;
+        }
+        const nextRoughStart = i + 1 < N && bounds[i + 1].startF >= 0
+          ? sStart + bounds[i + 1].startF * hop + (winLen >> 1)
+          : sEnd;
+        const bodyEnd = Math.min(sEnd, Math.max(roughEnd, onsetSample + Math.round(.08 * fs)), nextRoughStart);
+        const durationMs = Math.round(((bodyEnd - onsetSample) / fs) * 1000);
+
+        const attackRms = suiteRms(mic, onsetSample, Math.min(bodyEnd, onsetSample + Math.round(.09 * fs)));
+        const peakNoteRms = Math.max(attackRms, suiteRms(mic, onsetSample + Math.round(.02 * fs), Math.min(bodyEnd, onsetSample + Math.round(.14 * fs))));
+        const sustainRms = bodyEnd > onsetSample + Math.round(.22 * fs)
+          ? suiteRms(mic, onsetSample + Math.round(.16 * fs), Math.min(bodyEnd, onsetSample + Math.round(.32 * fs)))
+          : suiteRms(mic, onsetSample + Math.round(.05 * fs), bodyEnd);
+        const snrDb = Number((20 * Math.log10(Math.max(peakNoteRms, 1e-7) / Math.max(noiseFloor, 1e-7))).toFixed(1));
+
+        // Measure true note pitch cleanly using high-res harmonic Goertzel scan around expected MIDI
+        // (immune to adjacent ringing notes during overlapping Legato transitions!).
+        const bodyCenterStart = mode === 'legato' && bodyEnd - onsetSample > Math.round(.36 * fs)
+          ? Math.min(bodyEnd - winLen, onsetSample + Math.round(.20 * fs))
+          : onsetSample + Math.round(.035 * fs);
+        const measStart = clamp(bodyCenterStart, sStart, Math.max(sStart, bodyEnd - 256));
+        const measLen = Math.min(winLen, Math.max(256, bodyEnd - measStart));
+        const mHann = new Float64Array(measLen);
+        const mDen = Math.max(1, measLen - 1);
+        for (let q = 0; q < measLen; q++) mHann[q] = mic[measStart + q] * (.5 - .5 * Math.cos(2 * Math.PI * q / mDen));
+        const evalPitchScore = (centsOff) => {
+          const f0 = midiToHz(midi) * (2 ** (centsOff / 1200));
+          let sc = 0;
+          for (const [h, w] of [[1, 1], [2, .65], [3, .40]]) {
+            const fh = f0 * h;
+            if (fh >= maxHz) break;
+            const coeff = 2 * Math.cos(2 * Math.PI * fh / fs);
+            let q1 = 0, q2 = 0;
+            for (let q = 0; q < measLen; q++) {
+              const q0 = coeff * q1 - q2 + mHann[q];
+              q2 = q1; q1 = q0;
+            }
+            sc += w * (4 / measLen) * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - coeff * q1 * q2));
+          }
+          return sc;
+        };
+        let bestCents = tuningCents;
+        let bestScore = -1;
+        for (let c = -55; c <= 55; c += 5) {
+          const sc = evalPitchScore(c);
+          if (sc > bestScore) { bestScore = sc; bestCents = c; }
+        }
+        // Parabolic 1-cent refinement around bestCents
+        const sL = evalPitchScore(bestCents - 5);
+        const sC = bestScore;
+        const sR = evalPitchScore(bestCents + 5);
+        const denomP = sL - 2 * sC + sR;
+        const fineOffset = denomP < -1e-9 ? clamp(5 * (sL - sR) / (2 * denomP), -5, 5) : 0;
+        const centsError = Number((bestCents + fineOffset).toFixed(1));
+        const measuredMidi = Number((midi + centsError / 100).toFixed(3));
+
+        const harmAttack = measureNoteHarmonics(mic, onsetSample + Math.round(.035 * fs), Math.round(.085 * fs), midiToHz(midi) * (2 ** (centsError / 1200)), fs);
+        const harmSustain = bodyEnd > onsetSample + Math.round(.26 * fs)
+          ? measureNoteHarmonics(mic, onsetSample + Math.round(.18 * fs), Math.round(.085 * fs), midiToHz(midi) * (2 ** (centsError / 1200)), fs)
+          : harmAttack;
+
+        const valid = snrDb >= 7.5 && durationMs >= 50 && Math.abs(centsError) <= 58 && bestScore > noiseFloor * 2.2;
+        const preRoll = Math.round(.060 * fs);
+        const clipStart = Math.max(sStart, onsetSample - preRoll);
+        const actualPre = onsetSample - clipStart;
+        const maxTail = mode === 'staccato' ? Math.round(1.15 * fs) : Math.round(1.45 * fs);
+        const clipEnd = Math.min(sEnd, nextRoughStart, onsetSample + maxTail);
+        const clip = mic.slice(clipStart, Math.max(clipStart + 64, clipEnd));
+        // Gentle 6ms edge taper so mixing never adds digital clicks.
+        const fade = Math.min(Math.round(.006 * fs), clip.length >> 2);
+        for (let k = 0; k < fade; k++) {
+          const g = .5 - .5 * Math.cos(Math.PI * k / fade);
+          clip[k] *= g;
+          clip[clip.length - 1 - k] *= g;
+        }
+
+        notes.push({
+          index: i, midi, label: SUITE_SCALE_LABELS[i], valid,
+          onsetSample, endSample: bodyEnd, onsetSec: Number(((onsetSample - sStart) / fs).toFixed(3)),
+          durationMs, snrDb, attackDb: suiteAmpDb(attackRms), sustainDb: suiteAmpDb(sustainRms),
+          attackRms, sustainRms, measuredMidi: Number(measuredMidi.toFixed(3)), centsError,
+          attackUpperRatio: Number(harmAttack.upperRatio.toFixed(3)),
+          attackH2Ratio: Number(harmAttack.h2Ratio.toFixed(3)),
+          sustainUpperRatio: Number(harmSustain.upperRatio.toFixed(3)),
+          sustainH2Ratio: Number(harmSustain.h2Ratio.toFixed(3)),
+          clip, preRollSamples: actualPre, clipStartSample: clipStart,
+        });
+      }
+
+      const validNotes = notes.filter((n) => n.valid);
+      const refinedTuning = validNotes.length ? Number(suiteMedian(validNotes.map((n) => n.centsError)).toFixed(1)) : Number(tuningCents.toFixed(1));
+      return {
+        mode,
+        startSample: sStart,
+        endSample: sEnd,
+        validCount: validNotes.length,
+        totalNotes: N,
+        tuningCents: refinedTuning,
+        noiseFloorDb: suiteAmpDb(noiseFloor),
+        medianAttackDb: validNotes.length ? Number(suiteMedian(validNotes.map((n) => n.attackDb)).toFixed(1)) : -99,
+        medianSustainDb: validNotes.length ? Number(suiteMedian(validNotes.map((n) => n.sustainDb)).toFixed(1)) : -99,
+        medianDurationMs: validNotes.length ? Math.round(suiteMedian(validNotes.map((n) => n.durationMs))) : 0,
+        medianUpperAttack: validNotes.length ? Number(suiteMedian(validNotes.map((n) => n.attackUpperRatio)).toFixed(3)) : 0,
+        medianH2Attack: validNotes.length ? Number(suiteMedian(validNotes.map((n) => n.attackH2Ratio)).toFixed(3)) : 0,
+        medianUpperSustain: validNotes.length ? Number(suiteMedian(validNotes.map((n) => n.sustainUpperRatio)).toFixed(3)) : 0,
+        notes,
+      };
+    }
+
+    function lookupPilotFrame(pilotFrames, samplePos, hopSamples) {
+      if (!pilotFrames || !pilotFrames.length) return null;
+      const idx = clamp(Math.round(samplePos / Math.max(1, hopSamples)), 0, pilotFrames.length - 1);
+      return pilotFrames[idx] || null;
+    }
+
+    function mixPilotBand(a, scaleA, b, scaleB) {
+      if (!a && !b) return null;
+      const a0 = a?.c0 || { mag: 0, guard: 0 };
+      const a1 = a?.c1 || { mag: 0, guard: 0 };
+      const b0 = b?.c0 || { mag: 0, guard: 0 };
+      const b1 = b?.c1 || { mag: 0, guard: 0 };
+      return {
+        c0: { mag: Math.hypot(a0.mag * scaleA, b0.mag * scaleB), guard: Math.hypot(a0.guard * scaleA, b0.guard * scaleB) },
+        c1: { mag: Math.hypot(a1.mag * scaleA, b1.mag * scaleB), guard: Math.hypot(a1.guard * scaleA, b1.guard * scaleB) },
+      };
+    }
+
+    function analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg) {
+      const { mic, ref, analysisRate: fs, hopSamples, pilotFrames, plan, phase1StartSample, meta } = recording;
+      const p1 = phase1StartSample || 0;
+      const idxRel = (sec) => clamp(p1 + Math.round(sec * fs), 0, mic.length);
+
+      // 1. Ambient silence diagnostics.
+      const silStart = idxRel(.15);
+      const silEnd = idxRel(plan.silenceEndRel - .10);
+      const ambRms = Math.max(MIN_SIGNAL / 2, suiteRms(mic, silStart, silEnd));
+      const ambPeak = suitePeak(mic, silStart, silEnd);
+      const hum50 = goertzelAmplitude(mic, silStart, Math.min(silEnd - silStart, Math.round(1.0 * fs)), 50, fs);
+      const hum60 = goertzelAmplitude(mic, silStart, Math.min(silEnd - silStart, Math.round(1.0 * fs)), 60, fs);
+      let ambP0 = 0, ambP1 = 0, ambPCount = 0;
+      for (let s = silStart; s < silEnd; s += hopSamples) {
+        const pf = lookupPilotFrame(pilotFrames, s, hopSamples);
+        if (pf) { ambP0 = Math.max(ambP0, pf.c0.mag); ambP1 = Math.max(ambP1, pf.c1.mag); ambPCount++; }
+      }
+
+      // 2. Room impulse response from Phase 1 sweep.
+      const sweepEv = plan.events.find((e) => e.kind === 'sweep');
+      let roomCal = { mode: 'unknown', delay: 0, delayMs: 0, errorRatio: 1, compressionObserved: false, nlWidth: Infinity, nlSkew: 0, acCoupled: true };
+      let roomFilter = null;
+      if (sweepEv) {
+        const swStart = idxRel(sweepEv.startRel - .05);
+        const swEnd = idxRel(sweepEv.endRel + .50);
+        if (swEnd - swStart > Math.round(.5 * fs)) {
+          const swMic = mic.subarray(swStart, swEnd);
+          const swRef = ref.subarray(swStart, swEnd);
+          const meas = measureRoomResponse(swMic, swRef, fs);
+          roomFilter = meas.filter || null;
+          roomCal = {
+            mode: meas.mode || 'unknown',
+            delay: meas.delay || 0,
+            delayMs: Number((((meas.delay || 0) / fs) * 1000).toFixed(1)),
+            errorRatio: Number((meas.errorRatio ?? 1).toFixed(4)),
+            compressionObserved: Boolean(meas.compressionObserved),
+            nlWidth: Number.isFinite(meas.nlWidth) ? Number(meas.nlWidth.toFixed(4)) : null,
+            nlSkew: Number((meas.nlSkew || 0).toFixed(4)),
+            acCoupled: meas.acCoupled !== false,
+            rawRoom: meas,
+          };
+        }
+      }
+
+      // 3. 3-Anchor + Pilot calibration from Phase 1 anchors.
+      const ancEv = plan.events.find((e) => e.kind === 'anchors');
+      let speakerProfile = { mode: 'unknown', ambientRms: ambRms, delay: .06, tailSec: .28, anchors: [], pilot: null, calibratedGain: volumeGain(plan.baseVolume) };
+      if (ancEv) {
+        const originOffset = .02;
+        const aStart = idxRel(ancEv.startRel - originOffset);
+        const aEnd = idxRel(ancEv.startRel + ANCHOR_CALIBRATION_CAPTURE);
+        const ancPilotFrames = [];
+        for (let s = aStart; s <= aEnd; s += hopSamples) {
+          const pf = lookupPilotFrame(pilotFrames, s, hopSamples);
+          if (pf) ancPilotFrames.push({ tRel: (s - idxRel(ancEv.startRel)) / fs, c0: pf.c0, c1: pf.c1 });
+        }
+        speakerProfile = measureAnchorProfile(mic.subarray(aStart, aEnd), fs, volumeGain(ancEv.volume), ancPilotFrames, ANCHOR_PROBES, originOffset);
+      }
+
+      // 4. Per-cue real speaker echo analysis (harmonics, delay jitter, tail, pilot SNR, false piano trigger!).
+      const cueEvents = plan.events.filter((e) => e.kind === 'cue');
+      const cueAnalyses = [];
+      const probeTracker = new PitchTracker(fs);
+      probeTracker.speakerProfile = speakerProfile;
+      probeTracker.noise = ambRms;
+      const delays = [];
+
+      for (const ev of cueEvents) {
+        const cStart = idxRel(ev.startRel);
+        const cEnd = idxRel(ev.endRel);
+        const cTailEnd = idxRel(ev.tailEndRel);
+        const baseHz = midiToHz(ev.midi);
+        const estDelay = estimateCrossDelay(mic, ref, cStart, cEnd - cStart, fs);
+        if (estDelay !== null && ev.role === 'scale') delays.push(estDelay);
+        const usedDelay = estDelay ?? (speakerProfile.mode === 'speaker' ? speakerProfile.delay : .05);
+
+        const bodyStart = clamp(cStart + Math.round((usedDelay + .05) * fs), 0, mic.length - 64);
+        const bodyLen = Math.max(64, Math.min(Math.round((ev.duration - .07) * fs), Math.round(.14 * fs)));
+        const harm = measureNoteHarmonics(mic, bodyStart, bodyLen, baseHz, fs);
+
+        // Measure true reverb tail to -20 dB and -28 dB after acoustic cue end.
+        const endAcoustic = cEnd + Math.round(usedDelay * fs);
+        const tWin = Math.round(.032 * fs);
+        const tStep = Math.round(.012 * fs);
+        let tail20Ms = 0, tail28Ms = 0;
+        const floor20 = Math.max(harm.h1 * .10, ambRms * 2.5, MIN_SIGNAL * 4);
+        const floor28 = Math.max(harm.h1 * .04, ambRms * 2.0, MIN_SIGNAL * 3);
+        for (let s = endAcoustic; s + tWin <= cTailEnd; s += tStep) {
+          const a = goertzelAmplitude(mic, s, tWin, baseHz, fs);
+          const ms = ((s - endAcoustic) / fs) * 1000;
+          if (a >= floor20) tail20Ms = ms;
+          if (a >= floor28) tail28Ms = ms;
+        }
+
+        // Measure pilot SNR on this cue.
+        let peakPilotSnr = 0;
+        const pKey = speakerProfile.pilot?.index === 1 ? 'c1' : 'c0';
+        const pBase = speakerProfile.pilot?.baseline ?? (pKey === 'c0' ? ambP0 : ambP1);
+        for (let s = cStart; s <= cEnd + Math.round(.25 * fs); s += hopSamples) {
+          const pf = lookupPilotFrame(pilotFrames, s, hopSamples);
+          if (!pf) continue;
+          const b = pf[pKey];
+          const snr = b.mag / Math.max(b.guard, pBase * 1.4, 1e-6);
+          if (snr > peakPilotSnr) peakPilotSnr = snr;
+        }
+
+        // Test whether current measurePianoSignature FALSELY fires on this speaker cue!
+        let falsePianoFrames = 0;
+        const cal = probeTracker.anchorForHz(baseHz);
+        probeTracker.preCueSpectrum.fill(0);
+        probeTracker.ringing.clear();
+        for (let s = cStart + FRAME_SIZE; s <= cTailEnd; s += hopSamples) {
+          const frame = mic.subarray(s - FRAME_SIZE, s);
+          probeTracker.spectrum.read(frame);
+          const sig = probeTracker.measurePianoSignature(frame, baseHz, cal, Math.max(MIN_SIGNAL, ambRms * 1.8));
+          if (sig.isPiano) falsePianoFrames++;
+        }
+
+        cueAnalyses.push({
+          id: ev.id, role: ev.role, midi: ev.midi, label: suiteNoteName(ev.midi),
+          timbre: ev.timbre, volume: ev.volume, durationMs: Math.round(ev.duration * 1000),
+          delayMs: estDelay !== null ? Number((estDelay * 1000).toFixed(1)) : null,
+          rmsDb: suiteAmpDb(harm.rms), h1Db: suiteAmpDb(harm.h1),
+          h2Ratio: Number(harm.h2Ratio.toFixed(3)),
+          h3Ratio: Number(harm.h3Ratio.toFixed(3)),
+          h4Ratio: Number(harm.h4Ratio.toFixed(3)),
+          upperRatio: Number(harm.upperRatio.toFixed(3)),
+          upperPeakRatio: Number(harm.upperPeakRatio.toFixed(3)),
+          tail20Ms: Math.round(tail20Ms), tail28Ms: Math.round(tail28Ms),
+          pilotSnr: Number(peakPilotSnr.toFixed(2)),
+          falsePianoFrames,
+          startSample: cStart, endSample: cEnd, tailEndSample: cTailEnd,
+        });
+      }
+
+      const scaleAnal = cueAnalyses.filter((c) => c.role === 'scale');
+      const speakerMedianDb = scaleAnal.length ? Number(suiteMedian(scaleAnal.map((c) => c.rmsDb)).toFixed(1)) : -99;
+      const speakerMaxUpper = scaleAnal.length ? Number(Math.max(...scaleAnal.map((c) => c.upperRatio)).toFixed(3)) : 0;
+      const speakerMaxH2 = scaleAnal.length ? Number(Math.max(...scaleAnal.map((c) => c.h2Ratio)).toFixed(3)) : 0;
+      const delaySpreadMs = delays.length >= 2 ? Number(((Math.max(...delays) - Math.min(...delays)) * 1000).toFixed(1)) : 0;
+
+      const volSummary = (role) => {
+        const list = cueAnalyses.filter((c) => c.role === role);
+        if (!list.length) return null;
+        return {
+          volume: list[0].volume,
+          meanRmsDb: Number(mean(list.map((c) => c.rmsDb)).toFixed(1)),
+          maxH2Ratio: Number(Math.max(...list.map((c) => c.h2Ratio)).toFixed(3)),
+          maxUpperRatio: Number(Math.max(...list.map((c) => c.upperRatio)).toFixed(3)),
+          falsePianoFrames: list.reduce((a, c) => a + c.falsePianoFrames, 0),
+        };
+      };
+
+      const pianoMedianDb = staccatoSeg.validCount && legatoSeg.validCount
+        ? Number(((staccatoSeg.medianAttackDb + legatoSeg.medianAttackDb) / 2).toFixed(1))
+        : (staccatoSeg.validCount ? staccatoSeg.medianAttackDb : legatoSeg.medianAttackDb);
+
+      return {
+        device: meta,
+        ambient: {
+          rms: ambRms, rmsDb: suiteAmpDb(ambRms), peakDb: suiteAmpDb(ambPeak),
+          hum50Db: suiteAmpDb(hum50), hum60Db: suiteAmpDb(hum60),
+          pilot15kAmb: Number(ambP0.toExponential(2)), pilot13kAmb: Number(ambP1.toExponential(2)),
+          pilotFramesCaptured: ambPCount > 0,
+        },
+        roomCalibration: {
+          mode: roomCal.mode, delay: roomCal.delay, delayMs: roomCal.delayMs,
+          errorRatio: roomCal.errorRatio, compressionObserved: roomCal.compressionObserved,
+          nlWidth: roomCal.nlWidth, nlSkew: roomCal.nlSkew, acCoupled: roomCal.acCoupled,
+          room: roomCal.rawRoom || { mode: 'unknown' }, filter: roomFilter,
+        },
+        anchorCalibration: {
+          mode: speakerProfile.mode,
+          delayMs: Number(((speakerProfile.delay || 0) * 1000).toFixed(1)),
+          tailMs: Math.round((speakerProfile.tailSec || 0) * 1000),
+          anchors: speakerProfile.anchors.map((a) => ({
+            midi: a.midi, label: suiteNoteName(a.midi), delayMs: Number((a.delay * 1000).toFixed(1)),
+            tailMs: Math.round(a.tailSec * 1000), h2Ratio: Number(a.h2Ratio.toFixed(3)),
+            h3Ratio: Number(a.h3Ratio.toFixed(3)), upperRatio: Number(a.upperRatio.toFixed(3)),
+          })),
+          pilot: speakerProfile.pilot ? {
+            freq: speakerProfile.pilot.freq, snr: Number(speakerProfile.pilot.snr.toFixed(2)),
+            delayMs: speakerProfile.pilot.delay !== null ? Number((speakerProfile.pilot.delay * 1000).toFixed(1)) : null,
+          } : null,
+          speakerProfile,
+        },
+        speakerSummary: {
+          medianRmsDb: speakerMedianDb,
+          maxUpperRatio: speakerMaxUpper,
+          maxH2Ratio: speakerMaxH2,
+          maxTail20Ms: scaleAnal.length ? Math.max(...scaleAnal.map((c) => c.tail20Ms)) : 0,
+          maxTail28Ms: scaleAnal.length ? Math.max(...scaleAnal.map((c) => c.tail28Ms)) : 0,
+          delaySpreadMs,
+          cuesWithFalsePianoSig: cueAnalyses.filter((c) => c.falsePianoFrames > 0).map((c) => `${c.id}(${c.falsePianoFrames}f)`),
+        },
+        volumeCurve: {
+          low: volSummary('vol_low'),
+          mid: { volume: plan.baseVolume, meanRmsDb: speakerMedianDb, maxH2Ratio: speakerMaxH2, maxUpperRatio: speakerMaxUpper, falsePianoFrames: scaleAnal.reduce((a, c) => a + c.falsePianoFrames, 0) },
+          high: volSummary('vol_high'),
+        },
+        pianoSummary: {
+          legatoFound: `${legatoSeg.validCount}/${legatoSeg.totalNotes}`,
+          staccatoFound: `${staccatoSeg.validCount}/${staccatoSeg.totalNotes}`,
+          tuningCents: legatoSeg.validCount >= staccatoSeg.validCount ? legatoSeg.tuningCents : staccatoSeg.tuningCents,
+          pianoToSpeakerDb: Number((pianoMedianDb - speakerMedianDb).toFixed(1)),
+          legatoAttackDb: legatoSeg.medianAttackDb,
+          legatoSustainDb: legatoSeg.medianSustainDb,
+          staccatoAttackDb: staccatoSeg.medianAttackDb,
+          staccatoMedianDurMs: staccatoSeg.medianDurationMs,
+          pianoUpperAttack: Math.min(legatoSeg.medianUpperAttack || 1, staccatoSeg.medianUpperAttack || 1),
+          pianoUpperSustain: legatoSeg.medianUpperSustain,
+          harmonicOverlapRisk: speakerMaxUpper >= Math.min(legatoSeg.medianUpperAttack || 1, staccatoSeg.medianUpperAttack || 1) * .55,
+        },
+        cueAnalyses,
+      };
+    }
+
+    // Build reusable real-audio clip libraries & scenario lists for Fast and Full batteries.
+    function buildScenarioSuite(recording, legatoSeg, staccatoSeg, acoustics) {
+      const { mic, ref, analysisRate: fs, hopSamples, pilotFrames, plan, phase1StartSample, meta } = recording;
+      const p1 = phase1StartSample || 0;
+      const silStart = clamp(p1 + Math.round(.20 * fs), 0, Math.max(0, mic.length - 256));
+      const silEnd = clamp(p1 + Math.round((plan.silenceEndRel - .10) * fs), silStart + 64, mic.length);
+      const ambientLoop = mic.slice(silStart, silEnd);
+
+      const cueMap = new Map();
+      const allCues = [];
+      for (const ca of acoustics.cueAnalyses) {
+        const pre = Math.round(.10 * fs);
+        const s0 = Math.max(0, ca.startSample - pre);
+        const s1 = Math.min(mic.length, ca.tailEndSample);
+        const ev = plan.events.find((e) => e.id === ca.id);
+        const base = midiToHz(ca.midi);
+        const sound = SOUND[ca.timbre] || SOUND.pure;
+        const clip = {
+          ...ca, ev,
+          mic: mic.slice(s0, s1),
+          ref: ref.slice(s0, s1),
+          preSamples: ca.startSample - s0,
+          srcStartSample: s0,
+          baseHz: base,
+          frequencies: sound.partials.map(([m]) => base * m),
+          synthRef: renderReference(base, sound, fs, ev.duration, ev.release),
+        };
+        cueMap.set(ca.id, clip);
+        allCues.push(clip);
+      }
+
+      const cueByMidi = (midi, role = 'scale') =>
+        allCues.find((c) => c.midi === midi && c.role === role) ||
+        allCues.find((c) => c.midi === midi && c.role === 'scale') ||
+        allCues.find((c) => c.midi === midi) ||
+        allCues.find((c) => c.role === 'scale');
+
+      const bestPianoNote = (seg, midi) => {
+        const matches = seg.notes.filter((n) => n.valid && n.midi === midi);
+        if (matches.length) return matches.sort((a, b) => b.snrDb - a.snrDb)[0];
+        const fallback = seg.notes.filter((n) => n.midi === midi && n.clip);
+        return fallback[0] || seg.notes.find((n) => n.valid) || null;
+      };
+      const allValidNotes = (seg) => seg.notes.filter((n) => n.valid && n.clip);
+
+      // Prepare pitch-shifted ±1 semitone clips from real piano notes for full-octave semitone testing.
+      const shiftedCache = new Map();
+      const getPianoClip = (seg, midi, shiftSemi = 0) => {
+        const base = bestPianoNote(seg, midi);
+        if (!base) return null;
+        if (shiftSemi === 0) return { ...base, effectiveMidi: midi };
+        const key = `${seg.mode}_${midi}_${shiftSemi}`;
+        if (!shiftedCache.has(key)) {
+          shiftedCache.set(key, {
+            ...base,
+            effectiveMidi: midi + shiftSemi,
+            clip: resampleShiftSemitones(base.clip, shiftSemi),
+            preRollSamples: Math.round(base.preRollSamples / (2 ** (shiftSemi / 12))),
+          });
+        }
+        return shiftedCache.get(key);
+      };
+
+      const makeSingle = (spec) => spec;
+
+      // ---- FAST SCREENING BATTERY (~22 focused scenarios for rapid search) ----
+      const fast = [];
+      for (const midi of [52, 60, 64, 67, 72]) {
+        const cue = cueByMidi(midi);
+        if (cue) fast.push(makeSingle({ id: `self_${midi}`, category: 'selfTrigger', cue, targetMidi: midi, expect: 'none', speakerScale: 1.0 }));
+      }
+      const rapidA = cueMap.get('cue_rapid_64');
+      const rapidB = cueMap.get('cue_rapid_65');
+      if (rapidA && rapidB) {
+        fast.push(makeSingle({ id: 'self_rapid_64_65', category: 'selfTrigger', cue: rapidA, secondCue: rapidB, targetMidi: 65, expect: 'none', speakerScale: 1.0 }));
+      }
+
+      // Staccato clean after cue
+      for (const [midi, gain] of [[60, 1.0], [65, .65], [67, 1.0], [72, .75]]) {
+        const cue = cueByMidi(midi);
+        const note = getPianoClip(staccatoSeg, midi) || getPianoClip(legatoSeg, midi);
+        if (cue && note) {
+          fast.push(makeSingle({ id: `stac_${midi}_${gain}`, category: 'staccatoClean', cue, piano: note, pianoOnsetRel: .46, pianoScale: gain, targetMidi: midi, expect: 'correct' }));
+        }
+      }
+
+      // Early / overlapping piano during cue & reverb (tests Bug #2: already ringing!)
+      for (const [midi, onsetRel, gain, useLeg] of [
+        [60, .14, 1.0, true], [64, .24, 1.0, true], [67, .16, .65, true], [72, .34, 1.0, false],
+      ]) {
+        const cue = cueByMidi(midi);
+        const note = getPianoClip(useLeg ? legatoSeg : staccatoSeg, midi) || getPianoClip(staccatoSeg, midi);
+        if (cue && note) {
+          fast.push(makeSingle({ id: `early_${midi}_${Math.round(onsetRel * 1000)}`, category: 'earlyOverlap', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: midi, expect: 'correct' }));
+        }
+      }
+
+      // Ringing previous note + new cue + silence
+      for (const [prevM, cueM] of [[60, 62], [67, 64]]) {
+        const cue = cueByMidi(cueM);
+        const prev = getPianoClip(legatoSeg, prevM) || getPianoClip(staccatoSeg, prevM);
+        if (cue && prev) {
+          fast.push(makeSingle({ id: `ringSil_${prevM}_${cueM}`, category: 'ringingSilence', cue, prevPiano: prev, prevMidi: prevM, targetMidi: cueM, expect: 'none' }));
+        }
+      }
+
+      // Semitone-adjacent WRONG notes (tests Bug #3: MUST NEVER be scored as correct!)
+      const semiFastSpecs = [
+        [64, 65, 0, .16, 1.0], [65, 64, 0, .18, 1.0],
+        [71, 72, 0, .18, 1.0], [72, 71, 0, .46, 1.0],
+        [60, 60, +1, .18, 1.0], [67, 67, -1, .20, 1.0],
+      ];
+      for (const [cueM, baseM, shift, onsetRel, gain] of semiFastSpecs) {
+        const cue = cueByMidi(cueM);
+        const note = getPianoClip(legatoSeg, baseM, shift) || getPianoClip(staccatoSeg, baseM, shift);
+        if (cue && note) {
+          fast.push(makeSingle({ id: `semi_${cueM}_p${baseM + shift}_${Math.round(onsetRel * 1000)}`, category: 'semitoneWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: cueM, expect: 'wrong' }));
+        }
+      }
+
+      // Other wrong notes (whole step, octave)
+      for (const [cueM, playM, onsetRel] of [[60, 62, .22], [60, 72, .24]]) {
+        const cue = cueByMidi(cueM);
+        const note = getPianoClip(staccatoSeg, playM) || getPianoClip(legatoSeg, playM);
+        if (cue && note) {
+          fast.push(makeSingle({ id: `wrong_${cueM}_p${playM}`, category: 'otherWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: 1.0, targetMidi: cueM, expect: 'wrong' }));
+        }
+      }
+
+      // ---- MICRO BATTERY (11 scenarios for rapid 2D Volume Calibration Matrix) ----
+      const volMicro = [
+        ...fast.filter((s) => s.category === 'selfTrigger').slice(0, 3),
+        ...fast.filter((s) => s.category === 'staccatoClean').slice(0, 2),
+        ...fast.filter((s) => s.category === 'earlyOverlap').slice(0, 3),
+        ...fast.filter((s) => s.category === 'semitoneWrong').slice(0, 3),
+      ];
+
+      // ---- FULL STRESS BATTERY (~95+ scenarios for Stage 0 & Stage 3) ----
+      const full = [];
+      // 1. ALL 10 scale cues (adapted via selectCueVariant to config's timbre/volume/duration) + 4 loudness-margin cues + rapid transition
+      for (const cue of allCues) {
+        if (cue.role !== 'scale') continue;
+        full.push(makeSingle({ id: `self_${cue.id}`, category: 'selfTrigger', cue, targetMidi: cue.midi, expect: 'none', speakerScale: 1.0 }));
+      }
+      for (const midi of [60, 64, 67, 72]) {
+        const cue = cueByMidi(midi);
+        if (cue) full.push(makeSingle({ id: `self_${midi}_loud`, category: 'selfTrigger', cue, targetMidi: midi, expect: 'none', speakerScale: 1.35 }));
+      }
+      if (rapidA && rapidB) {
+        full.push(makeSingle({ id: 'self_rapid_64_65', category: 'selfTrigger', cue: rapidA, secondCue: rapidB, targetMidi: 65, expect: 'none', speakerScale: 1.0 }));
+      }
+
+      // 2. Staccato clean across ALL 8 scale pitches & 3 gain ratios
+      for (const midi of SUITE_SCALE_NOTES) {
+        const cue = cueByMidi(midi);
+        const note = getPianoClip(staccatoSeg, midi) || getPianoClip(legatoSeg, midi);
+        if (!cue || !note) continue;
+        for (const [gain, onsetRel] of [[.55, .48], [1.0, .42], [1.55, .52]]) {
+          full.push(makeSingle({ id: `stac_${midi}_g${gain}`, category: 'staccatoClean', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: midi, expect: 'correct' }));
+        }
+      }
+
+      // 3. Early / overlapping piano across ALL 8 scale pitches & 3 overlap timings
+      for (const midi of SUITE_SCALE_NOTES) {
+        const cue = cueByMidi(midi);
+        const legNote = getPianoClip(legatoSeg, midi) || getPianoClip(staccatoSeg, midi);
+        const stacNote = getPianoClip(staccatoSeg, midi) || legNote;
+        if (!cue || !legNote) continue;
+        full.push(makeSingle({ id: `early_${midi}_120_leg`, category: 'earlyOverlap', cue, piano: legNote, pianoOnsetRel: .12, pianoScale: 1.0, targetMidi: midi, expect: 'correct' }));
+        full.push(makeSingle({ id: `early_${midi}_240_leg`, category: 'earlyOverlap', cue, piano: legNote, pianoOnsetRel: .24, pianoScale: .65, targetMidi: midi, expect: 'correct' }));
+        full.push(makeSingle({ id: `early_${midi}_350_stac`, category: 'earlyOverlap', cue, piano: stacNote, pianoOnsetRel: .35, pianoScale: 1.0, targetMidi: midi, expect: 'correct' }));
+      }
+
+      // 4. Ringing silence (previous note ringing while next cue plays)
+      for (const [prevM, cueM] of [[60, 62], [62, 64], [64, 65], [67, 64], [60, 67], [60, 72]]) {
+        const cue = cueByMidi(cueM);
+        const prev = getPianoClip(legatoSeg, prevM) || getPianoClip(staccatoSeg, prevM);
+        if (cue && prev) {
+          full.push(makeSingle({ id: `ringSil_${prevM}_${cueM}`, category: 'ringingSilence', cue, prevPiano: prev, prevMidi: prevM, targetMidi: cueM, expect: 'none' }));
+        }
+      }
+
+      // 5. Semitone-adjacent WRONG notes (natural + shifted, during overlap + tail + clean, varied gain!)
+      const semiFullSpecs = [
+        [64, 65, 0, .14, 1.0], [64, 65, 0, .26, .65], [64, 65, 0, .48, 1.0],
+        [65, 64, 0, .14, 1.0], [65, 64, 0, .28, 1.4], [65, 64, 0, .48, 1.0],
+        [71, 72, 0, .15, 1.0], [71, 72, 0, .28, .70], [71, 72, 0, .48, 1.0],
+        [72, 71, 0, .15, 1.0], [72, 71, 0, .28, 1.3], [72, 71, 0, .48, 1.0],
+        [60, 60, +1, .16, 1.0], [60, 60, +1, .45, 1.0],
+        [62, 62, -1, .18, 1.0], [62, 62, +1, .26, .75],
+        [67, 67, -1, .16, 1.0], [67, 67, +1, .34, 1.0],
+        [69, 69, -1, .18, 1.0], [69, 69, +1, .46, 1.0],
+      ];
+      for (const [cueM, baseM, shift, onsetRel, gain] of semiFullSpecs) {
+        const cue = cueByMidi(cueM);
+        const note = getPianoClip(legatoSeg, baseM, shift) || getPianoClip(staccatoSeg, baseM, shift);
+        if (cue && note) {
+          full.push(makeSingle({ id: `semi_${cueM}_p${baseM + shift}_${Math.round(onsetRel * 1000)}_g${gain}`, category: 'semitoneWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: cueM, expect: 'wrong' }));
+        }
+      }
+
+      // 6. Other wrong notes (2nd, 3rd, 5th, octave up & down)
+      for (const [cueM, playM, onsetRel] of [
+        [60, 62, .18], [60, 64, .46], [60, 67, .22], [60, 72, .20],
+        [72, 60, .22], [72, 60, .48], [67, 60, .24], [64, 67, .44],
+        [65, 69, .20], [69, 65, .44],
+      ]) {
+        const cue = cueByMidi(cueM);
+        const note = getPianoClip(staccatoSeg, playM) || getPianoClip(legatoSeg, playM);
+        if (cue && note) {
+          full.push(makeSingle({ id: `wrong_${cueM}_p${playM}_${Math.round(onsetRel * 1000)}`, category: 'otherWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: 1.0, targetMidi: cueM, expect: 'wrong' }));
+        }
+      }
+
+      return {
+        fs, hopSamples, pilotFrames, ambientLoop, mic, ref, meta,
+        acoustics, legatoSeg, staccatoSeg, cueMap, allCues, cueByMidi, getPianoClip,
+        fast, full, volMicro,
+        hasLegatoChain: allValidNotes(legatoSeg).length >= 6,
+        hasStaccatoChain: allValidNotes(staccatoSeg).length >= 6,
+      };
+    }
+
+    function createConfiguredTracker(suite, config) {
+      const tracker = new PitchTracker(suite.fs);
+      tracker.configure({ ...config.prefs, dsp: config.dsp });
+      const sp = suite.acoustics.anchorCalibration.speakerProfile;
+      tracker.speakerProfile = {
+        ...sp,
+        anchors: sp.anchors.map((a) => ({ ...a })),
+        pilot: sp.pilot ? { ...sp.pilot } : null,
+      };
+      tracker.noise = clamp(suite.acoustics.ambient.rms, tracker.settings.minSignal / 5, .025);
+      if (config.prefs.echoCanceller && suite.acoustics.roomCalibration.filter) {
+        const rc = suite.acoustics.roomCalibration;
+        tracker.canceller.room = { ...rc.room, filter: rc.filter.cloneFresh() };
+        tracker.canceller.bulkDelay = rc.delay;
+        tracker.canceller.nlWidth = rc.room.nlWidth ?? Infinity;
+        tracker.canceller.nlGain = 1;
+        tracker.canceller.nlSkew = rc.room.nlSkew ?? 0;
+        tracker.canceller.nlTrained = Boolean(rc.room.compressionObserved);
+        tracker.canceller.useSyntheticReference = false;
+      }
+      return tracker;
+    }
+
+    function selectCueVariant(suite, baseCue, config) {
+      if (!baseCue || baseCue.role !== 'scale') return baseCue;
+      const desiredVol = config.prefs.volume;
+      const desiredDur = config.prefs.cueDurationMs;
+      const desiredTimbre = config.prefs.timbre === 'felt' ? 'felt' : 'pure';
+      if (desiredTimbre === 'felt') {
+        const alt = suite.allCues.find((c) => c.role === 'timbre_felt' && c.midi === baseCue.midi);
+        if (alt) return alt;
+      }
+      if (desiredVol <= 52) {
+        const alt = suite.allCues.find((c) => c.role === 'vol_low' && c.midi === baseCue.midi);
+        if (alt) return alt;
+      } else if (desiredVol >= 86) {
+        const alt = suite.allCues.find((c) => c.role === 'vol_high' && c.midi === baseCue.midi);
+        if (alt) return alt;
+      }
+      if (desiredDur <= 220) {
+        const alt = suite.allCues.find((c) => c.role === 'dur_short' && c.midi === baseCue.midi);
+        if (alt) return alt;
+      } else if (desiredDur >= 480) {
+        const alt = suite.allCues.find((c) => c.role === 'dur_long' && c.midi === baseCue.midi);
+        if (alt) return alt;
+      }
+      return baseCue;
+    }
+
+    function runSingleScenario(suite, scenario, config, perturb = null, allowEarlyExit = false) {
+      const fs = suite.fs;
+      const hop = suite.hopSamples;
+      const tracker = createConfiguredTracker(suite, config);
+      const cue = selectCueVariant(suite, scenario.cue, config);
+      const speakerScale = (scenario.speakerScale ?? 1.0) * (perturb?.speakerScale ?? 1.0);
+      const pianoScale = (scenario.pianoScale ?? 1.0) * (perturb?.pianoScale ?? 1.0);
+      const extraNoise = perturb?.extraNoiseScale ?? 0;
+      const delayShiftSamples = Math.round((perturb?.delayShiftMs ?? 0) * fs / 1000);
+
+      const leadSec = scenario.prevPiano ? .85 : .36;
+      const leadSamples = Math.max(CAPTURE_SIZE, tracker.canceller.refRingSize, Math.round(leadSec * fs));
+      const cueStartIdx = leadSamples;
+      const pianoOnsetIdx = scenario.piano ? cueStartIdx + Math.round((scenario.pianoOnsetRel ?? .45) * fs) : 0;
+      const endSec = Math.max(
+        (cueStartIdx + cue.mic.length - cue.preSamples) / fs + .20,
+        scenario.secondCue ? (cueStartIdx + Math.round(.34 * fs) + scenario.secondCue.mic.length) / fs + .15 : 0,
+        scenario.piano ? (pianoOnsetIdx + Math.min(scenario.piano.clip.length, Math.round(.90 * fs))) / fs + .12 : 0,
+      );
+      const totalSamples = Math.ceil(endSec * fs) + hop;
+      const mixMic = new Float32Array(totalSamples);
+      const mixRef = new Float32Array(totalSamples);
+
+      // Fill background with real room ambient noise loop.
+      const amb = suite.ambientLoop;
+      if (amb.length > 0) {
+        for (let i = 0; i < totalSamples; i++) mixMic[i] = amb[i % amb.length] * (1 + extraNoise);
+      }
+
+      // Mix previous ringing piano note (if any).
+      let prevCommitTime = -Infinity;
+      let prevStartIdx = 0;
+      if (scenario.prevPiano) {
+        const p = scenario.prevPiano;
+        const pOnset = cueStartIdx - Math.round(.56 * fs);
+        prevStartIdx = pOnset - p.preRollSamples;
+        for (let i = 0; i < p.clip.length; i++) {
+          const dst = prevStartIdx + i;
+          if (dst >= 0 && dst < totalSamples) mixMic[dst] += p.clip[i] * pianoScale;
+        }
+        prevCommitTime = (pOnset + Math.round(.20 * fs)) / fs;
+      }
+
+      // Mix speaker cue (real mic echo + exact digital ref).
+      const addCueClip = (c, startIdx) => {
+        const micDst0 = startIdx - c.preSamples + delayShiftSamples;
+        const refDst0 = startIdx - c.preSamples;
+        for (let i = 0; i < c.mic.length; i++) {
+          const md = micDst0 + i;
+          if (md >= 0 && md < totalSamples) mixMic[md] += c.mic[i] * speakerScale;
+          const rd = refDst0 + i;
+          if (rd >= 0 && rd < totalSamples) mixRef[rd] += c.ref[i] * speakerScale;
+        }
+      };
+      addCueClip(cue, cueStartIdx);
+      const secondCueStartIdx = scenario.secondCue ? cueStartIdx + Math.round(.34 * fs) : 0;
+      if (scenario.secondCue) addCueClip(scenario.secondCue, secondCueStartIdx);
+
+      // Mix player's piano response (if any).
+      let pianoClipStart = 0;
+      if (scenario.piano) {
+        const p = scenario.piano;
+        pianoClipStart = pianoOnsetIdx - p.preRollSamples;
+        for (let i = 0; i < p.clip.length; i++) {
+          const dst = pianoClipStart + i;
+          if (dst >= 0 && dst < totalSamples) mixMic[dst] += p.clip[i] * pianoScale;
+        }
+      }
+
+      const refSize = tracker.canceller.refRingSize;
+      const reportedLat = suite.meta?.reportedLatency ?? .05;
+      const startFrameIdx = Math.max(CAPTURE_SIZE, refSize);
+      let cueFired = false;
+      let secondCueFired = false;
+      let prevCommitted = false;
+      let stopAtCur = Infinity;
+      const submissions = [];
+      const reasons = Object.create(null);
+      const trace = { sources: [] };
+
+      const fireCue = (c, sIdx) => {
+        const tStart = sIdx / fs;
+        const tEnd = tStart + c.ev.duration;
+        tracker.cue({
+          start: tStart, end: tEnd, frequencies: c.frequencies, latency: reportedLat, base: c.baseHz,
+          reference: c.synthRef, referenceRate: fs, referenceGain: volumeGain(c.volume) * speakerScale,
+          strictEcho: Boolean(config.prefs.strictEcho),
+          listenGapMs: config.prefs.listenGapMs,
+          echoCanceller: Boolean(config.prefs.echoCanceller),
+          pureCue: true,
+        });
+      };
+
+      for (let cur = startFrameIdx; cur <= totalSamples && cur <= stopAtCur; cur += hop) {
+        const time = cur / fs;
+        if (scenario.prevPiano && !prevCommitted && time >= prevCommitTime) {
+          tracker.commit(scenario.prevMidi);
+          prevCommitted = true;
+        }
+        if (!cueFired && cur >= cueStartIdx) {
+          fireCue(cue, cueStartIdx);
+          cueFired = true;
+        }
+        if (scenario.secondCue && !secondCueFired && cur >= secondCueStartIdx) {
+          fireCue(scenario.secondCue, secondCueStartIdx);
+          secondCueFired = true;
+        }
+
+        let pCue = null;
+        if (cur >= cueStartIdx - cue.preSamples && cur <= cueStartIdx - cue.preSamples + cue.mic.length) {
+          const srcPos = cue.srcStartSample + (cur - (cueStartIdx - cue.preSamples));
+          pCue = lookupPilotFrame(suite.pilotFrames, srcPos, hop);
+        }
+        if (scenario.secondCue && cur >= secondCueStartIdx - scenario.secondCue.preSamples &&
+            cur <= secondCueStartIdx - scenario.secondCue.preSamples + scenario.secondCue.mic.length) {
+          const srcPos2 = scenario.secondCue.srcStartSample + (cur - (secondCueStartIdx - scenario.secondCue.preSamples));
+          const p2 = lookupPilotFrame(suite.pilotFrames, srcPos2, hop);
+          pCue = mixPilotBand(pCue, 1, p2, 1);
+        }
+        let pPiano = null;
+        if (scenario.piano && cur >= pianoClipStart && cur <= pianoClipStart + scenario.piano.clip.length) {
+          const srcPosP = scenario.piano.clipStartSample + (cur - pianoClipStart);
+          pPiano = lookupPilotFrame(suite.pilotFrames, srcPosP, hop);
+        }
+        const pilot = mixPilotBand(pCue, speakerScale, pPiano, pianoScale);
+
+        trace.sources.length = 0;
+        trace.pitchReason = undefined;
+        const micRing = mixMic.subarray(cur - CAPTURE_SIZE, cur);
+        const refRing = mixRef.subarray(cur - refSize, cur);
+        const obs = tracker.process(micRing, time, refRing, trace, pilot);
+
+        if (cueFired && tracker.prompt) {
+          const inPiano = scenario.piano && cur >= pianoOnsetIdx && cur <= pianoOnsetIdx + Math.round(.85 * fs);
+          if (time < tracker.prompt.responseAt) {
+            if (inPiano) reasons['before-listen'] = (reasons['before-listen'] || 0) + 1;
+          } else if (obs.midi !== undefined) {
+            const ans = responseDecision(scenario.targetMidi, obs.midi, obs.stableFor, obs.strongAttack, config.prefs);
+            if (ans === 'correct' || ans === 'wrong') {
+              submissions.push({
+                time: Number(time.toFixed(3)),
+                relCueMs: Math.round((time - cueStartIdx / fs) * 1000),
+                relPianoMs: scenario.piano ? Math.round((time - pianoOnsetIdx / fs) * 1000) : null,
+                midi: Number(obs.midi.toFixed(2)),
+                centsOff: Math.round((obs.midi - scenario.targetMidi) * 100),
+                answer: ans,
+                stableMs: Math.round(obs.stableFor * 1000),
+              });
+              tracker.commit(obs.midi);
+              if (allowEarlyExit) {
+                if (scenario.expect === 'none') break;
+                if (scenario.expect === 'wrong' && ans === 'correct') break;
+                stopAtCur = Math.min(stopAtCur, cur + Math.round(.22 * fs));
+              }
+            } else if (inPiano) {
+              reasons[ans] = (reasons[ans] || 0) + 1;
+            }
+          } else if (inPiano) {
+            const r = trace.pitchReason || 'no-pitch';
+            reasons[r] = (reasons[r] || 0) + 1;
+          }
+        }
+      }
+
+      // Classify outcome.
+      let passed = false;
+      let criticalFail = false;
+      let latencyMs = null;
+      if (scenario.expect === 'none') {
+        passed = submissions.length === 0;
+        criticalFail = !passed;
+      } else if (scenario.expect === 'correct') {
+        const hit = submissions.find((s) => s.answer === 'correct' && s.relPianoMs !== null && s.relPianoMs >= -40);
+        const premature = submissions.some((s) => s.relPianoMs !== null && s.relPianoMs < -40);
+        const wrong = submissions.some((s) => s.answer === 'wrong');
+        passed = Boolean(hit) && !premature && !wrong;
+        criticalFail = premature;
+        if (hit) latencyMs = Math.max(0, hit.relPianoMs);
+      } else if (scenario.expect === 'wrong') {
+        const falseCorrect = submissions.some((s) => s.answer === 'correct');
+        const caughtWrong = submissions.some((s) => s.answer === 'wrong' && s.relPianoMs !== null && s.relPianoMs >= -40);
+        criticalFail = falseCorrect;
+        passed = !falseCorrect && caughtWrong;
+        if (caughtWrong) {
+          const w = submissions.find((s) => s.answer === 'wrong' && s.relPianoMs >= -40);
+          latencyMs = Math.max(0, w.relPianoMs);
+        }
+      }
+      return { id: scenario.id, category: scenario.category, expect: scenario.expect, passed, criticalFail, latencyMs, submissions, reasons };
+    }
+
+    function runContinuousChain(suite, seg, config, pianoScale = 1.0, perturb = null, maxNotes = 15) {
+      const validNotes = seg.notes.filter((n) => n.valid).slice(0, maxNotes);
+      if (validNotes.length < 4) return { total: 0, hits: 0, misses: 0, falseWrong: 0, selfTriggers: 0, latencies: [], missedNotes: [] };
+
+      const fs = suite.fs;
+      const hop = suite.hopSamples;
+      const tracker = createConfiguredTracker(suite, config);
+      const refSize = tracker.canceller.refRingSize;
+      const reportedLat = suite.meta?.reportedLatency ?? .05;
+      const speakerScale = perturb?.speakerScale ?? 1.0;
+
+      const leadSamples = Math.max(CAPTURE_SIZE, refSize, Math.round(.85 * fs));
+      const spanStart = seg.startSample;
+      const lastNoteEnd = Math.min(seg.endSample, validNotes.at(-1).endSample + Math.round(.35 * fs));
+      const spanLen = Math.max(1, lastNoteEnd - spanStart);
+      const totalSamples = leadSamples + spanLen + Math.round(.5 * fs);
+      const mixMic = new Float32Array(totalSamples);
+      const mixRef = new Float32Array(totalSamples);
+      const amb = suite.ambientLoop;
+      if (amb.length) {
+        for (let i = 0; i < totalSamples; i++) mixMic[i] = amb[i % amb.length] * (1 + (perturb?.extraNoiseScale ?? 0));
+      }
+      for (let i = 0; i < spanLen; i++) mixMic[leadSamples + i] = suite.mic[spanStart + i] * pianoScale;
+
+      const noteSchedule = validNotes.map((n) => ({
+        midi: n.midi, label: n.label,
+        onsetIdx: leadSamples + (n.onsetSample - spanStart),
+        endIdx: leadSamples + (n.endSample - spanStart),
+      }));
+
+      const activeCueOverlays = [];
+      const addCueAt = (midi, startIdx) => {
+        const cue = selectCueVariant(suite, suite.cueByMidi(midi), config);
+        if (!cue) return;
+        const micDst0 = startIdx - cue.preSamples;
+        for (let i = 0; i < cue.mic.length; i++) {
+          const d = micDst0 + i;
+          if (d >= 0 && d < totalSamples) {
+            mixMic[d] += cue.mic[i] * speakerScale;
+            mixRef[d] += cue.ref[i] * speakerScale;
+          }
+        }
+        activeCueOverlays.push({ cue, dst0: micDst0, dstEnd: micDst0 + cue.mic.length });
+        const tStart = startIdx / fs;
+        const tEnd = tStart + cue.ev.duration;
+        tracker.cue({
+          start: tStart, end: tEnd, frequencies: cue.frequencies,
+          latency: reportedLat, base: cue.baseHz,
+          reference: cue.synthRef,
+          referenceRate: fs, referenceGain: volumeGain(cue.volume) * speakerScale,
+          strictEcho: Boolean(config.prefs.strictEcho),
+          listenGapMs: config.prefs.listenGapMs,
+          echoCanceller: Boolean(config.prefs.echoCanceller),
+          pureCue: true,
+        });
+      };
+
+      // Schedule first cue ~480ms before first piano note.
+      let targetIdx = 0;
+      const firstCueIdx = Math.max(CAPTURE_SIZE, refSize, noteSchedule[0].onsetIdx - Math.round(.48 * fs));
+      let nextCueAtIdx = firstCueIdx;
+      let cueArmed = false;
+      let hits = 0, misses = 0, falseWrong = 0, selfTriggers = 0;
+      const latencies = [];
+      const missedNotes = [];
+      const trace = { sources: [] };
+      const nextDelaySamples = Math.round((config.prefs.nextDelayMs || 0) * fs / 1000);
+
+      for (let cur = Math.max(CAPTURE_SIZE, refSize); cur <= totalSamples && targetIdx < noteSchedule.length; cur += hop) {
+        const time = cur / fs;
+        if (!cueArmed && cur >= nextCueAtIdx) {
+          addCueAt(noteSchedule[targetIdx].midi, cur);
+          cueArmed = true;
+        }
+        // Check if player already moved past current target note without detection -> mark miss.
+        const nextNote = noteSchedule[targetIdx + 1];
+        if (cueArmed && nextNote && cur > nextNote.onsetIdx + Math.round(.14 * fs)) {
+          misses++;
+          missedNotes.push({ index: targetIdx, label: noteSchedule[targetIdx].label, midi: noteSchedule[targetIdx].midi });
+          targetIdx++;
+          if (targetIdx < noteSchedule.length) {
+            addCueAt(noteSchedule[targetIdx].midi, cur);
+          }
+          continue;
+        }
+
+        // Compose pilot frames from continuous piano + active cue overlays.
+        let pPiano = null;
+        if (cur >= leadSamples && cur < leadSamples + spanLen) {
+          pPiano = lookupPilotFrame(suite.pilotFrames, spanStart + (cur - leadSamples), hop);
+        }
+        let pCue = null;
+        for (let k = activeCueOverlays.length - 1; k >= 0; k--) {
+          const ov = activeCueOverlays[k];
+          if (cur >= ov.dst0 && cur < ov.dstEnd) {
+            const p = lookupPilotFrame(suite.pilotFrames, ov.cue.srcStartSample + (cur - ov.dst0), hop);
+            pCue = mixPilotBand(pCue, 1, p, 1);
+          }
+        }
+        const pilot = mixPilotBand(pCue, speakerScale, pPiano, pianoScale);
+
+        trace.sources.length = 0;
+        const obs = tracker.process(mixMic.subarray(cur - CAPTURE_SIZE, cur), time, mixRef.subarray(cur - refSize, cur), trace, pilot);
+        if (cueArmed && tracker.prompt && time >= tracker.prompt.responseAt && obs.midi !== undefined) {
+          const target = noteSchedule[targetIdx];
+          const ans = responseDecision(target.midi, obs.midi, obs.stableFor, obs.strongAttack, config.prefs);
+          if (ans === 'correct') {
+            if (cur < target.onsetIdx - Math.round(.05 * fs)) {
+              selfTriggers++;
+            } else {
+              hits++;
+              latencies.push(Math.max(0, Math.round(((cur - target.onsetIdx) / fs) * 1000)));
+            }
+            tracker.commit(obs.midi);
+            targetIdx++;
+            cueArmed = false;
+            nextCueAtIdx = cur + Math.max(hop, nextDelaySamples);
+          } else if (ans === 'wrong') {
+            falseWrong++;
+            tracker.commit(obs.midi);
+          }
+        }
+      }
+      while (targetIdx < noteSchedule.length) {
+        misses++;
+        missedNotes.push({ index: targetIdx, label: noteSchedule[targetIdx].label, midi: noteSchedule[targetIdx].midi });
+        targetIdx++;
+      }
+      return { total: noteSchedule.length, hits, misses, falseWrong, selfTriggers, latencies, missedNotes };
+    }
+
+    function evaluateConfig(suite, config, mode = 'fast', perturb = null) {
+      const list = mode === 'full' ? suite.full : mode === 'micro' ? suite.volMicro : suite.fast;
+      const allowEarly = mode !== 'full';
+      const stats = {
+        selfTriggers: 0, selfTotal: 0,
+        ringingFalse: 0, ringingTotal: 0,
+        semitoneFalseCorrect: 0, semitoneWrongCaught: 0, semitoneTotal: 0,
+        otherWrongFalseCorrect: 0, otherWrongCaught: 0, otherWrongTotal: 0,
+        staccatoHits: 0, staccatoTotal: 0,
+        earlyHits: 0, earlyTotal: 0,
+        legatoHits: 0, legatoTotal: 0, legatoFalseWrong: 0, legatoSelf: 0,
+        staccatoChainHits: 0, staccatoChainTotal: 0, staccatoChainFalseWrong: 0,
+      };
+      const latencies = [];
+      const failures = [];
+
+      for (const sc of list) {
+        const res = runSingleScenario(suite, sc, config, perturb, allowEarly);
+        if (res.latencyMs !== null) latencies.push(res.latencyMs);
+        if (sc.category === 'selfTrigger') {
+          stats.selfTotal++;
+          if (!res.passed) { stats.selfTriggers++; failures.push(res); }
+        } else if (sc.category === 'ringingSilence') {
+          stats.ringingTotal++;
+          if (!res.passed) { stats.ringingFalse++; failures.push(res); }
+        } else if (sc.category === 'staccatoClean') {
+          stats.staccatoTotal++;
+          if (res.passed) stats.staccatoHits++; else failures.push(res);
+        } else if (sc.category === 'earlyOverlap') {
+          stats.earlyTotal++;
+          if (res.passed) stats.earlyHits++; else failures.push(res);
+        } else if (sc.category === 'semitoneWrong') {
+          stats.semitoneTotal++;
+          if (res.criticalFail) { stats.semitoneFalseCorrect++; failures.push(res); }
+          else if (res.passed) stats.semitoneWrongCaught++;
+          else failures.push(res);
+        } else if (sc.category === 'otherWrong') {
+          stats.otherWrongTotal++;
+          if (res.criticalFail) { stats.otherWrongFalseCorrect++; failures.push(res); }
+          else if (res.passed) stats.otherWrongCaught++;
+          else failures.push(res);
+        }
+      }
+
+      // Continuous Legato Chain (full 15-note uncut scale in full mode, 8-note in fast mode)
+      if (mode !== 'micro' && suite.hasLegatoChain) {
+        const maxN = mode === 'full' ? 15 : 8;
+        const ch = runContinuousChain(suite, suite.legatoSeg, config, 1.0 * (perturb?.pianoScale ?? 1.0), perturb, maxN);
+        stats.legatoTotal += ch.total;
+        stats.legatoHits += ch.hits;
+        stats.legatoFalseWrong += ch.falseWrong;
+        stats.legatoSelf += ch.selfTriggers;
+        latencies.push(...ch.latencies);
+        if (ch.misses > 0 || ch.selfTriggers > 0 || ch.falseWrong > 0) {
+          failures.push({ id: 'legatoChain', category: 'legatoChain', missed: ch.missedNotes, falseWrong: ch.falseWrong, selfTriggers: ch.selfTriggers });
+        }
+      }
+      // Continuous Staccato Chain (in full verification)
+      if (mode === 'full' && suite.hasStaccatoChain) {
+        const ch = runContinuousChain(suite, suite.staccatoSeg, config, 1.0 * (perturb?.pianoScale ?? 1.0), perturb, 15);
+        stats.staccatoChainTotal += ch.total;
+        stats.staccatoChainHits += ch.hits;
+        stats.staccatoChainFalseWrong += ch.falseWrong;
+        stats.selfTriggers += ch.selfTriggers;
+        latencies.push(...ch.latencies);
+        if (ch.misses > 0 || ch.falseWrong > 0) {
+          failures.push({ id: 'staccatoChain', category: 'staccatoChain', missed: ch.missedNotes, falseWrong: ch.falseWrong, selfTriggers: ch.selfTriggers });
+        }
+      }
+
+      const safeRate = (n, d) => d > 0 ? n / d : 1;
+      const totalSelf = stats.selfTriggers + stats.legatoSelf;
+      const totalSelfDen = stats.selfTotal + (stats.legatoTotal > 0 ? 4 : 0);
+      const selfRate = totalSelfDen > 0 ? totalSelf / totalSelfDen : 0;
+      const semiFalseRate = stats.semitoneTotal > 0 ? stats.semitoneFalseCorrect / stats.semitoneTotal : 0;
+      const otherFalseRate = stats.otherWrongTotal > 0 ? stats.otherWrongFalseCorrect / stats.otherWrongTotal : 0;
+      const ringFalseRate = stats.ringingTotal > 0 ? stats.ringingFalse / stats.ringingTotal : 0;
+      const legatoFalseW = stats.legatoTotal > 0 ? stats.legatoFalseWrong / stats.legatoTotal : 0;
+
+      const stacHitRate = safeRate(stats.staccatoHits + stats.staccatoChainHits, stats.staccatoTotal + stats.staccatoChainTotal);
+      const earlyHitRate = safeRate(stats.earlyHits, stats.earlyTotal);
+      const legHitRate = safeRate(stats.legatoHits, stats.legatoTotal);
+      const wrongCatchRate = safeRate(stats.semitoneWrongCaught + stats.otherWrongCaught, stats.semitoneTotal + stats.otherWrongTotal);
+      const medLat = latencies.length ? Math.round(suiteMedian(latencies)) : 999;
+      const p95Lat = latencies.length ? Math.round(suitePercentile(latencies, .95)) : 999;
+
+      // Strongly safety-prioritized composite score (0..100).
+      const latScore = clamp(1 - (medLat - 90) / 750, 0, 1);
+      const recallPart = 24 * stacHitRate + 26 * earlyHitRate + 26 * legHitRate + 16 * wrongCatchRate + 8 * latScore;
+      const safetyPenalty =
+        (totalSelf > 0 ? 18 + 65 * selfRate : 0) +
+        (stats.semitoneFalseCorrect > 0 ? 20 + 65 * semiFalseRate : 0) +
+        (stats.otherWrongFalseCorrect > 0 ? 14 + 45 * otherFalseRate : 0) +
+        (stats.ringingFalse > 0 ? 8 + 30 * ringFalseRate : 0) +
+        22 * Math.min(1, legatoFalseW);
+      const score = Number(clamp(recallPart - safetyPenalty, 0, 100).toFixed(2));
+      const perfectSafety = totalSelf === 0 && stats.semitoneFalseCorrect === 0 && stats.otherWrongFalseCorrect === 0 && stats.ringingFalse === 0;
+
+      return {
+        score, perfectSafety,
+        medianLatencyMs: medLat, p95LatencyMs: p95Lat,
+        rates: {
+          selfTriggerPct: Number((selfRate * 100).toFixed(1)),
+          semitoneFalseCorrectPct: Number((semiFalseRate * 100).toFixed(1)),
+          staccatoHitPct: Number((stacHitRate * 100).toFixed(1)),
+          earlyOverlapHitPct: Number((earlyHitRate * 100).toFixed(1)),
+          legatoHitPct: Number((legHitRate * 100).toFixed(1)),
+          wrongCaughtPct: Number((wrongCatchRate * 100).toFixed(1)),
+        },
+        counts: stats,
+        failures: failures.slice(0, 24),
+      };
+    }
+
+    function cloneConfig(c) {
+      return { name: c.name, prefs: { ...c.prefs }, dsp: { ...c.dsp } };
+    }
+
+    function configKey(c) {
+      const p = c.prefs, d = c.dsp;
+      return [
+        p.timbre, p.volume, p.cueDurationMs, p.listenGapMs, p.nextDelayMs,
+        p.speakerGuard ? 1 : 0, p.pilotSignal ? 1 : 0, p.strictEcho ? 1 : 0, p.echoCanceller ? 1 : 0, p.ringingProtection ? 1 : 0,
+        p.micThresholdDb, p.minStableCorrectMs, p.minStableWrongMs, p.commitCooldownMs, p.tuningToleranceCents,
+        d.minPitchClarity, d.stableMaxSpread, d.upperThreshMul, d.upperThreshAdd, d.h2ThreshMul,
+        d.tailExtraSec, d.tailMaxSec, d.sustainedMinClarity, d.sustainedSafeAfterSec, d.sustainedPreRatio,
+        d.sustainedAllowWithEc ? 1 : 0, d.sustainedAlwaysAfterGate ? 1 : 0, d.sustainedRequireNoPilot ? 1 : 0,
+        d.ringingBgProtectAlpha, d.onsetLevelRise, d.onsetSpectralFlux, d.semitoneGuardRatio, d.semitoneGuardCueMargin,
+      ].join('|');
+    }
+
+    function isDefaultDsp(dsp) {
+      for (const k of Object.keys(DEFAULT_DSP)) if (dsp[k] !== DEFAULT_DSP[k]) return false;
+      return true;
+    }
+
+    function diffDsp(dsp) {
+      const out = {};
+      for (const k of Object.keys(DEFAULT_DSP)) if (dsp[k] !== DEFAULT_DSP[k]) out[k] = dsp[k];
+      return out;
+    }
+
+    function diffPrefs(prefs) {
+      const out = {};
+      for (const k of Object.keys(DEFAULT_PREFERENCES)) if (prefs[k] !== DEFAULT_PREFERENCES[k]) out[k] = prefs[k];
+      return out;
+    }
+
+    const SUITE_ARCH_MODES = [
+      { id: 'A_fullDuplex_guard_pilot', label: 'Full-Duplex + Guard + Pilot (Standard)', speakerGuard: true, pilotSignal: true, strictEcho: false, echoCanceller: false },
+      { id: 'B_fullDuplex_guard_noPilot', label: 'Full-Duplex + Guard (ohne Pilot)', speakerGuard: true, pilotSignal: false, strictEcho: false, echoCanceller: false },
+      { id: 'C_halfDuplex_guard_pilot', label: 'Half-Duplex + Guard + Pilot', speakerGuard: true, pilotSignal: true, strictEcho: true, echoCanceller: false },
+      { id: 'D_halfDuplex_guard_noPilot', label: 'Half-Duplex + Guard (ohne Pilot)', speakerGuard: true, pilotSignal: false, strictEcho: true, echoCanceller: false },
+      { id: 'E_fullDuplex_aecOnly', label: 'Full-Duplex + Raum-AEC', speakerGuard: false, pilotSignal: false, strictEcho: false, echoCanceller: true },
+      { id: 'F_fullDuplex_hybrid', label: 'Full-Duplex Hybrid (Guard + Pilot + AEC)', speakerGuard: true, pilotSignal: true, strictEcho: false, echoCanceller: true },
+      { id: 'G_halfDuplex_hybrid', label: 'Half-Duplex Hybrid (Guard + Pilot + AEC)', speakerGuard: true, pilotSignal: true, strictEcho: true, echoCanceller: true },
+      { id: 'H_halfDuplex_pure', label: 'Reines Half-Duplex (nur Pause)', speakerGuard: false, pilotSignal: false, strictEcho: true, echoCanceller: false },
+    ];
+
+    function buildParameterSpace(plan) {
+      return [
+        { target: 'prefs', key: 'strictEcho', values: [false, true] },
+        { target: 'prefs', key: 'speakerGuard', values: [true, false] },
+        { target: 'prefs', key: 'pilotSignal', values: [true, false] },
+        { target: 'prefs', key: 'echoCanceller', values: [false, true] },
+        { target: 'prefs', key: 'ringingProtection', values: [true, false] },
+        { target: 'prefs', key: 'volume', values: [plan.lowVolume, plan.baseVolume, plan.highVolume] },
+        { target: 'prefs', key: 'cueDurationMs', values: [180, 320, 550] },
+        { target: 'prefs', key: 'timbre', values: ['pure', 'felt'] },
+        { target: 'prefs', key: 'listenGapMs', values: [0, 80, 140, 220, 300, 420] },
+        { target: 'prefs', key: 'micThresholdDb', values: [-82, -74, -66, -58, -50, -42] },
+        { target: 'prefs', key: 'minStableCorrectMs', values: [25, 36, 50, 65, 85, 110] },
+        { target: 'prefs', key: 'minStableWrongMs', values: [55, 80, 110, 145, 190] },
+        { target: 'prefs', key: 'commitCooldownMs', values: [120, 180, 240, 340] },
+        { target: 'prefs', key: 'tuningToleranceCents', values: [22, 27, 32, 37, 42] },
+        { target: 'dsp', key: 'minPitchClarity', values: [.765, .82, .86, .89, .92] },
+        { target: 'dsp', key: 'stableMaxSpread', values: [.24, .34, .45, .58] },
+        { target: 'dsp', key: 'semitoneGuardRatio', values: [0, .35, .50, .65, .82] },
+        { target: 'dsp', key: 'semitoneGuardCueMargin', values: [0, .28, .42, .60] },
+        { target: 'dsp', key: 'upperThreshMul', values: [1.20, 1.60, 2.20, 3.00, 4.20] },
+        { target: 'dsp', key: 'upperThreshAdd', values: [.04, .075, .13, .22, .35] },
+        { target: 'dsp', key: 'h2ThreshMul', values: [1.60, 2.20, 3.20, 4.50] },
+        { target: 'dsp', key: 'tailExtraSec', values: [0, .08, .18, .32] },
+        { target: 'dsp', key: 'tailMaxSec', values: [.50, .75, .95] },
+        { target: 'dsp', key: 'sustainedMinClarity', values: [.80, .84, .87, .91] },
+        { target: 'dsp', key: 'sustainedSafeAfterSec', values: [.25, .42, .62, .85] },
+        { target: 'dsp', key: 'sustainedPreRatio', values: [1.30, 1.60, 2.0, 2.60] },
+        { target: 'dsp', key: 'sustainedAllowWithEc', values: [false, true] },
+        { target: 'dsp', key: 'sustainedAlwaysAfterGate', values: [false, true] },
+        { target: 'dsp', key: 'sustainedRequireNoPilot', values: [true, false] },
+        { target: 'dsp', key: 'ringingBgProtectAlpha', values: [.005, .012, .025, .06] },
+        { target: 'dsp', key: 'onsetLevelRise', values: [1.12, 1.18, 1.24, 1.36] },
+        { target: 'dsp', key: 'onsetSpectralFlux', values: [.04, .07, .11] },
+      ];
+    }
+
+    function generateGermanDiagnosis(acoustics, baselineFull, bestFull, bestFullDuplex, bestHalfDuplex) {
+      const notes = [];
+      if (acoustics.anchorCalibration.mode === 'headphones') {
+        notes.push('WARNUNG: Bei der Einmessung wurde KEIN Lautsprecher-Echo erkannt (Kopfhörer-Modus oder Lautstärke zu niedrig).');
+      }
+      if (!acoustics.anchorCalibration.pilot) {
+        notes.push('Pilot-Signal (~15,2 / 13,2 kHz) wurde vom Chromebook-Mikrofon nicht sauber empfangen – Echo-Erkennung muss ohne Pilot zuverlässig funktionieren.');
+      } else {
+        notes.push(`Pilot-Signal empfangen (${(acoustics.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz, SNR ${acoustics.anchorCalibration.pilot.snr}×).`);
+      }
+      if (acoustics.speakerSummary.cuesWithFalsePianoSig.length) {
+        notes.push(`ROOT CAUSE (Eigen-Auslösung): Die Lautsprecher-Verzerrung hat die Klavier-Signatur direkt auf eigenen Vorgabetönen ausgelöst (${acoustics.speakerSummary.cuesWithFalsePianoSig.slice(0, 6).join(', ')}).`);
+      }
+      if (acoustics.pianoSummary.harmonicOverlapRisk) {
+        notes.push(`Lautsprecher-Obertöne (max ${Math.round(acoustics.speakerSummary.maxUpperRatio * 100)} %) überlappen mit Klavier-Obertönen (${Math.round(acoustics.pianoSummary.pianoUpperAttack * 100)} %) – reine Oberton-Trennung allein ist unsicher.`);
+      }
+      if (Math.abs(acoustics.pianoSummary.tuningCents) >= 12) {
+        notes.push(`Klavierstimmung weicht im Schnitt um ${acoustics.pianoSummary.tuningCents > 0 ? '+' : ''}${acoustics.pianoSummary.tuningCents} Cent von 440 Hz ab.`);
+      }
+      if (acoustics.pianoSummary.pianoToSpeakerDb < -3) {
+        notes.push(`Lautstärke-Verhältnis kritisch: Lautsprecher-Echo ist ${Math.abs(acoustics.pianoSummary.pianoToSpeakerDb)} dB lauter als das Klavier. Leisere App-Lautstärke empfohlen.`);
+      }
+      if (acoustics.volumeCurve.low && acoustics.volumeCurve.high &&
+          acoustics.volumeCurve.high.maxUpperRatio > acoustics.volumeCurve.low.maxUpperRatio * 1.45) {
+        notes.push(`Lautsprecher verzerrt bei ${acoustics.volumeCurve.high.volume} % deutlich stärker (Obertöne ${Math.round(acoustics.volumeCurve.high.maxUpperRatio * 100)} %) als bei ${acoustics.volumeCurve.low.volume} % (${Math.round(acoustics.volumeCurve.low.maxUpperRatio * 100)} %).`);
+      }
+      if (baselineFull.counts.selfTriggers > 0) {
+        notes.push(`Ist-Zustand (Standard): ${baselineFull.counts.selfTriggers} Eigen-Auslösungen bei Stille.`);
+      }
+      if (baselineFull.counts.semitoneFalseCorrect > 0) {
+        notes.push(`Ist-Zustand (Standard): ${baselineFull.counts.semitoneFalseCorrect}/${baselineFull.counts.semitoneTotal} Halbton-Nachbarn wurden fälschlich als RICHTIG gewertet.`);
+      }
+      if (baselineFull.rates.earlyOverlapHitPct < 85 || baselineFull.rates.legatoHitPct < 85) {
+        notes.push(`Ist-Zustand (Standard): Verpasste Klavier-Antworten – Früh/Überlappung ${baselineFull.rates.earlyOverlapHitPct} %, Legato ${baselineFull.rates.legatoHitPct} %, Staccato ${baselineFull.rates.staccatoHitPct} %.`);
+      }
+      if (bestFull) {
+        notes.push(`Bester gefundener Sweetspot: Score ${bestFull.full.score}/100 (Eigen-Auslösungen: ${bestFull.full.counts.selfTriggers + bestFull.full.counts.legatoSelf}, Halbton-Fehler: ${bestFull.full.counts.semitoneFalseCorrect}, Legato: ${bestFull.full.rates.legatoHitPct} %, Staccato: ${bestFull.full.rates.staccatoHitPct} %, Früh/Überlappung: ${bestFull.full.rates.earlyOverlapHitPct} %, Latenz: ${bestFull.full.medianLatencyMs} ms).`);
+      }
+      if (bestFullDuplex && bestHalfDuplex) {
+        notes.push(`Architektur-Vergleich: Bestes Full-Duplex = ${bestFullDuplex.full.score}/100 vs. Bestes Half-Duplex = ${bestHalfDuplex.full.score}/100.`);
+      }
+      return notes;
+    }
+
+    async function runOptimizationPipeline(recording, options = {}, onProgress = null) {
+      const startMs = suiteNowMs();
+      const budgetMs = Math.max(25, Number(options.budgetSeconds) || 420) * 1000;
+      const shouldStop = options.shouldStop || (() => false);
+      const yieldFn = options.yield || null;
+      let lastYieldMs = suiteNowMs();
+      const maybeYield = async () => {
+        if (yieldFn && suiteNowMs() - lastYieldMs > 90) {
+          await yieldFn();
+          lastYieldMs = suiteNowMs();
+        }
+      };
+      const emit = (phase, progress, detail) => {
+        if (onProgress) onProgress({ phase, progress: clamp(progress, 0, 1), elapsedSec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)), ...detail });
+      };
+
+      emit('segment', .02, { message: 'Erkenne alle 15 Legato- und 15 Staccato-Töne automatisch…' });
+      const ambRmsApprox = Math.max(MIN_SIGNAL / 2, suiteRms(
+        recording.mic,
+        (recording.phase1StartSample || 0) + Math.round(.15 * recording.analysisRate),
+        (recording.phase1StartSample || 0) + Math.round(1.90 * recording.analysisRate),
+      ));
+      const legatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.legatoStartSample, recording.legatoEndSample, 'legato', ambRmsApprox);
+      const staccatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.staccatoStartSample, recording.staccatoEndSample, 'staccato', ambRmsApprox);
+
+      emit('acoustics', .05, {
+        message: `Segmentierung fertig (Legato ${legatoSeg.validCount}/15, Staccato ${staccatoSeg.validCount}/15). Analysiere Lautsprecher & Raum…`,
+        legatoFound: legatoSeg.validCount, staccatoFound: staccatoSeg.validCount,
+      });
+      const acoustics = analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg);
+      const suite = buildScenarioSuite(recording, legatoSeg, staccatoSeg, acoustics);
+
+      const baselineConfig = {
+        name: 'baseline_default',
+        prefs: { ...DEFAULT_PREFERENCES, volume: recording.plan.baseVolume },
+        dsp: { ...DEFAULT_DSP },
+      };
+      emit('baseline', .08, {
+        message: 'Prüfe aktuelle Standard-Einstellungen auf allen realen Szenarien…',
+        legatoFound: legatoSeg.validCount, staccatoFound: staccatoSeg.validCount,
+        tuningCents: acoustics.pianoSummary.tuningCents,
+        pianoToSpeakerDb: acoustics.pianoSummary.pianoToSpeakerDb,
+        speakerMode: acoustics.anchorCalibration.mode,
+      });
+      const baselineFast = evaluateConfig(suite, baselineConfig, 'fast');
+      const baselineFull = evaluateConfig(suite, baselineConfig, 'full');
+      emit('baseline_done', .10, {
+        message: `Standard geprüft (${baselineFull.score}/100). Starte Architektur-Scan…`,
+        legatoFound: legatoSeg.validCount, staccatoFound: staccatoSeg.validCount,
+        tuningCents: acoustics.pianoSummary.tuningCents,
+        pianoToSpeakerDb: acoustics.pianoSummary.pianoToSpeakerDb,
+        speakerMode: acoustics.anchorCalibration.mode,
+        baselineScore: baselineFull.score, baselineSafe: baselineFull.perfectSafety, baselineRates: baselineFull.rates,
+        bestScore: baselineFast.score, bestSafe: baselineFast.perfectSafety, bestRates: baselineFast.rates,
+      });
+
+      const seen = new Set();
+      const evaluated = [];
+      const history = [];
+      let bestEntry = { config: cloneConfig(baselineConfig), fast: baselineFast, arch: 'A_fullDuplex_guard_pilot' };
+      const bestByArch = new Map();
+      let bestPrefsOnly = bestEntry;
+      let evalCount = 0;
+      let lastReportMs = suiteNowMs();
+
+      const classifyArch = (prefs) => {
+        const match = SUITE_ARCH_MODES.find((m) =>
+          m.speakerGuard === Boolean(prefs.speakerGuard) &&
+          m.pilotSignal === Boolean(prefs.pilotSignal) &&
+          m.strictEcho === Boolean(prefs.strictEcho) &&
+          m.echoCanceller === Boolean(prefs.echoCanceller));
+        return match ? match.id : 'custom';
+      };
+
+      const tryConfig = (cfg, stageLabel) => {
+        // Normalize invalid combinations (e.g. pilot without speakerGuard).
+        const c = cloneConfig(cfg);
+        if (!c.prefs.speakerGuard) c.prefs.pilotSignal = false;
+        if (c.prefs.echoCanceller && !acoustics.roomCalibration.filter) c.prefs.echoCanceller = false;
+        const key = configKey(c);
+        if (seen.has(key)) return null;
+        seen.add(key);
+        const fast = evaluateConfig(suite, c, 'fast');
+        evalCount++;
+        const arch = classifyArch(c.prefs);
+        const entry = { config: c, fast, arch, stage: stageLabel };
+        evaluated.push(entry);
+
+        const better = (a, b) => {
+          if (!b) return true;
+          if (a.fast.perfectSafety !== b.fast.perfectSafety) return a.fast.perfectSafety;
+          if (Math.abs(a.fast.score - b.fast.score) > .05) return a.fast.score > b.fast.score;
+          return a.fast.medianLatencyMs < b.fast.medianLatencyMs;
+        };
+        if (better(entry, bestEntry)) {
+          bestEntry = entry;
+          history.push({ eval: evalCount, sec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)), score: fast.score, safe: fast.perfectSafety, arch });
+        }
+        if (better(entry, bestByArch.get(arch))) bestByArch.set(arch, entry);
+        if (isDefaultDsp(c.dsp) && better(entry, bestPrefsOnly)) bestPrefsOnly = entry;
+        return entry;
+      };
+
+      // Seed baseline into seen map
+      seen.add(configKey(baselineConfig));
+      evaluated.push(bestEntry);
+      bestByArch.set(bestEntry.arch, bestEntry);
+
+      // ---- STAGE 1: Breadth-First Architectural & Strategy Exploration (ALL 8 Modes guaranteed first!) ----
+      const stage1Configs = [];
+      const plan = recording.plan;
+      const availModes = SUITE_ARCH_MODES.filter((m) => !m.echoCanceller || Boolean(acoustics.roomCalibration.filter));
+      // Tier 1: Canonical pure-prefs config for EVERY architecture mode A..H
+      for (const m of availModes) {
+        stage1Configs.push({
+          name: `${m.id}_base`,
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 240 : 220 },
+          dsp: { ...DEFAULT_DSP },
+        });
+      }
+      // Tier 2: Strict-safe DSP-enhanced config for EVERY architecture mode A..H
+      for (const m of availModes) {
+        stage1Configs.push({
+          name: `${m.id}_dsp_strictSafe`,
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.lowVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 280 : 220, tuningToleranceCents: 28, minStableCorrectMs: 48, micThresholdDb: -68 },
+          dsp: { ...DEFAULT_DSP, minPitchClarity: .87, stableMaxSpread: .30, semitoneGuardRatio: .50, semitoneGuardCueMargin: .35, upperThreshMul: 3.4, upperThreshAdd: .24, h2ThreshMul: 3.6, tailExtraSec: .24, tailMaxSec: .80, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedRequireNoPilot: false, sustainedSafeAfterSec: .45, sustainedPreRatio: 1.5, ringingBgProtectAlpha: .006 },
+        });
+      }
+      // Tier 3: Balanced DSP-enhanced config at normal volume for EVERY architecture mode A..H
+      for (const m of availModes) {
+        stage1Configs.push({
+          name: `${m.id}_dsp_guard`,
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 200 : 220, tuningToleranceCents: 30, minStableCorrectMs: 45 },
+          dsp: { ...DEFAULT_DSP, minPitchClarity: .86, stableMaxSpread: .34, semitoneGuardRatio: .55, semitoneGuardCueMargin: .38, upperThreshMul: 2.5, upperThreshAdd: .16, tailExtraSec: .15, tailMaxSec: .70, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedSafeAfterSec: .40, ringingBgProtectAlpha: .008 },
+        });
+      }
+      // Tier 4: Gap, duration, volume, timbre, and ringing-protection probes
+      for (const m of availModes) {
+        if (m.strictEcho) {
+          for (const gap of [100, 360, 460]) {
+            stage1Configs.push({
+              name: `${m.id}_g${gap}`,
+              prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: true, echoCanceller: m.echoCanceller, listenGapMs: gap, tuningToleranceCents: 30 },
+              dsp: { ...DEFAULT_DSP, minPitchClarity: .86, semitoneGuardRatio: .50, sustainedAlwaysAfterGate: true, sustainedAllowWithEc: true, sustainedSafeAfterSec: .38, ringingBgProtectAlpha: .008 },
+            });
+          }
+        }
+        stage1Configs.push({
+          name: `${m.id}_shortCue`,
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, cueDurationMs: 180, speakerGuard: m.speakerGuard, pilotSignal: m.pilotSignal, strictEcho: m.strictEcho, echoCanceller: m.echoCanceller, listenGapMs: m.strictEcho ? 220 : 220, tuningToleranceCents: 30 },
+          dsp: { ...DEFAULT_DSP, minPitchClarity: .86, semitoneGuardRatio: .52, semitoneGuardCueMargin: .36, sustainedAllowWithEc: true, sustainedAlwaysAfterGate: true, sustainedSafeAfterSec: .38, ringingBgProtectAlpha: .008 },
+        });
+      }
+      for (const vol of [plan.lowVolume, plan.highVolume]) {
+        for (const strict of [false, true]) {
+          stage1Configs.push({
+            name: `probe_v${vol}_s${strict ? 1 : 0}`,
+            prefs: { ...DEFAULT_PREFERENCES, volume: vol, strictEcho: strict, listenGapMs: strict ? 220 : 220, tuningToleranceCents: 30 },
+            dsp: { ...DEFAULT_DSP, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true, upperThreshMul: 2.8, upperThreshAdd: .18, tailExtraSec: .16 },
+          });
+        }
+      }
+      for (const strict of [false, true]) {
+        stage1Configs.push({
+          name: `probe_felt_s${strict ? 1 : 0}`,
+          prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, timbre: 'felt', strictEcho: strict, listenGapMs: strict ? 240 : 220, tuningToleranceCents: 30 },
+          dsp: { ...DEFAULT_DSP, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true },
+        });
+      }
+      stage1Configs.push({
+        name: 'probe_noRingingProt',
+        prefs: { ...DEFAULT_PREFERENCES, volume: plan.baseVolume, ringingProtection: false, tuningToleranceCents: 30 },
+        dsp: { ...DEFAULT_DSP, semitoneGuardRatio: .55, sustainedAlwaysAfterGate: true },
+      });
+
+      const searchStartMs = suiteNowMs();
+      const remainingMs = Math.max(18000, budgetMs - (searchStartMs - startMs));
+      const stage1EndMs = searchStartMs + remainingMs * .36;
+      const minStage1 = Math.min(stage1Configs.length, availModes.length * 2);
+      for (let i = 0; i < stage1Configs.length; i++) {
+        if (shouldStop() || (i >= minStage1 && suiteNowMs() > stage1EndMs)) break;
+        tryConfig(stage1Configs[i], 'stage1');
+        if (i === 0 || suiteNowMs() - lastReportMs > 280) {
+          lastReportMs = suiteNowMs();
+          emit('stage1', .10 + .22 * ((i + 1) / stage1Configs.length), {
+            message: `Phase 1/3 · Architektur-Scan (${i + 1}/${stage1Configs.length})`,
+            evalCount, bestScore: bestEntry.fast.score, bestSafe: bestEntry.fast.perfectSafety, bestRates: bestEntry.fast.rates,
+            baselineScore: baselineFull.score, baselineRates: baselineFull.rates,
+          });
+        }
+        await maybeYield();
+      }
+
+      // ---- STAGE 2: Multi-Start Coordinate Descent + Perturbation Sweetspot Refinement ----
+      const paramSpace = buildParameterSpace(plan);
+      const stage2EndMs = searchStartMs + remainingMs * .72;
+      let rngState = 133791;
+      const rand = () => { rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0; return rngState / 2 ** 32; };
+
+      // Build diverse starting seeds: best overall, best full-duplex, best half-duplex, best AEC, best prefs-only.
+      const getSeeds = () => {
+        const seeds = [];
+        const addSeed = (e) => { if (e && !seeds.some((s) => configKey(s.config) === configKey(e.config))) seeds.push(e); };
+        addSeed(bestEntry);
+        const fullDup = evaluated.filter((e) => !e.config.prefs.strictEcho).sort((a, b) => (Number(b.fast.perfectSafety) - Number(a.fast.perfectSafety)) || (b.fast.score - a.fast.score));
+        const halfDup = evaluated.filter((e) => e.config.prefs.strictEcho).sort((a, b) => (Number(b.fast.perfectSafety) - Number(a.fast.perfectSafety)) || (b.fast.score - a.fast.score));
+        const withAec = evaluated.filter((e) => e.config.prefs.echoCanceller).sort((a, b) => (Number(b.fast.perfectSafety) - Number(a.fast.perfectSafety)) || (b.fast.score - a.fast.score));
+        addSeed(fullDup[0]);
+        addSeed(halfDup[0]);
+        addSeed(withAec[0]);
+        addSeed(bestPrefsOnly);
+        return seeds.slice(0, 5);
+      };
+
+      let round = 0;
+      while (!shouldStop() && suiteNowMs() < stage2EndMs) {
+        const seeds = getSeeds();
+        const seed = seeds[round % seeds.length];
+        const prefsOnlyMode = seed === bestPrefsOnly && round % 5 === 4;
+        let current = cloneConfig(seed.config);
+        let currentScore = seed.fast.score;
+        let currentSafe = seed.fast.perfectSafety;
+
+        // Coordinate descent pass over parameters
+        const space = prefsOnlyMode ? paramSpace.filter((p) => p.target === 'prefs') : paramSpace;
+        const order = space.slice().sort(() => rand() - .5);
+        for (const axis of order) {
+          if (shouldStop() || suiteNowMs() >= stage2EndMs) break;
+          let bestVal = current[axis.target][axis.key];
+          for (const val of axis.values) {
+            if (shouldStop() || suiteNowMs() >= stage2EndMs) break;
+            if (val === current[axis.target][axis.key]) continue;
+            const cand = cloneConfig(current);
+            cand[axis.target][axis.key] = val;
+            cand.name = `opt_r${round}_${axis.key}`;
+            const res = tryConfig(cand, 'stage2_cd');
+            if (res) {
+              const isBetter = (res.fast.perfectSafety && !currentSafe) ||
+                (res.fast.perfectSafety === currentSafe && res.fast.score > currentScore + .05);
+              if (isBetter) {
+                current = cloneConfig(res.config);
+                currentScore = res.fast.score;
+                currentSafe = res.fast.perfectSafety;
+                bestVal = val;
+              }
+            }
+            if (suiteNowMs() - lastReportMs > 280) {
+              lastReportMs = suiteNowMs();
+              const frac = clamp((suiteNowMs() - stage1EndMs) / Math.max(1000, stage2EndMs - stage1EndMs), 0, 1);
+              emit('stage2', .32 + .40 * frac, {
+                message: `Phase 2/3 · Parameter-Feinabstimmung (Runde ${round + 1}, ${evalCount} Tests)`,
+                evalCount, bestScore: bestEntry.fast.score, bestSafe: bestEntry.fast.perfectSafety, bestRates: bestEntry.fast.rates,
+                baselineScore: baselineFull.score, baselineRates: baselineFull.rates,
+              });
+            }
+            await maybeYield();
+          }
+          current[axis.target][axis.key] = bestVal;
+        }
+
+        // Correlated multi-parameter jump mutations around bestEntry to escape local optima.
+        for (let m = 0; m < 16 && !shouldStop() && suiteNowMs() < stage2EndMs; m++) {
+          const base = seeds[Math.floor(rand() * seeds.length)];
+          const cand = cloneConfig(base.config);
+          const kMut = 2 + Math.floor(rand() * 3);
+          for (let j = 0; j < kMut; j++) {
+            const ax = paramSpace[Math.floor(rand() * paramSpace.length)];
+            cand[ax.target][ax.key] = ax.values[Math.floor(rand() * ax.values.length)];
+          }
+          cand.name = `opt_mut_${round}_${m}`;
+          tryConfig(cand, 'stage2_mut');
+          await maybeYield();
+        }
+        round++;
+      }
+
+      // ---- STAGE 3: Full Stress Verification, Perturbation Robustness, Sensitivity & 2D Volume Matrix ----
+      emit('stage3', .72, {
+        message: 'Phase 3/3 · Härtetest der Top-Kandidaten (100+ Szenarien, Volumen-Matrix & Robustheit)…',
+        evalCount, bestScore: bestEntry.fast.score, bestSafe: bestEntry.fast.perfectSafety, bestRates: bestEntry.fast.rates,
+      });
+
+      const rankFast = (a, b) =>
+        (Number(b.fast.perfectSafety) - Number(a.fast.perfectSafety)) ||
+        (b.fast.score - a.fast.score) ||
+        (a.fast.medianLatencyMs - b.fast.medianLatencyMs);
+
+      const finalists = [];
+      const addFinalist = (e, tag) => {
+        if (!e) return;
+        const k = configKey(e.config);
+        const existing = finalists.find((f) => configKey(f.entry.config) === k);
+        if (existing) { existing.tags.push(tag); return; }
+        finalists.push({ entry: e, tags: [tag] });
+      };
+
+      const sortedAll = evaluated.slice().sort(rankFast);
+      for (let i = 0; i < Math.min(6, sortedAll.length); i++) addFinalist(sortedAll[i], `top_${i + 1}`);
+      addFinalist(sortedAll.find((e) => !e.config.prefs.strictEcho), 'best_fullDuplex');
+      addFinalist(sortedAll.find((e) => e.config.prefs.strictEcho), 'best_halfDuplex');
+      addFinalist(sortedAll.find((e) => e.config.prefs.echoCanceller), 'best_withAEC');
+      addFinalist(bestPrefsOnly, 'best_prefsOnly');
+      for (const [archId, ent] of bestByArch.entries()) addFinalist(ent, `arch_${archId}`);
+      const verified = [];
+      const stage3BudgetEnd = searchStartMs + remainingMs * 1.08;
+      const maxFinalists = Math.min(finalists.length, budgetMs < 60000 ? 3 : budgetMs < 200000 ? 6 : 10);
+      for (let i = 0; i < maxFinalists; i++) {
+        if (i >= 2 && suiteNowMs() > stage3BudgetEnd - remainingMs * .16) break;
+        const f = finalists[i];
+        const full = evaluateConfig(suite, f.entry.config, 'full');
+        verified.push({
+          tags: f.tags, arch: f.entry.arch,
+          config: f.entry.config, fast: f.entry.fast, full,
+          prefsDiff: diffPrefs(f.entry.config.prefs),
+          dspDiff: diffDsp(f.entry.config.dsp),
+        });
+        emit('stage3', .72 + .12 * ((i + 1) / maxFinalists), {
+          message: `Phase 3/3 · Härtetest Kandidat ${i + 1}/${maxFinalists}…`,
+          evalCount, bestScore: bestEntry.fast.score, bestSafe: bestEntry.fast.perfectSafety,
+          baselineScore: baselineFull.score, baselineRates: baselineFull.rates,
+        });
+        await maybeYield();
+      }
+
+      const rankFull = (a, b) =>
+        (Number(b.full.perfectSafety) - Number(a.full.perfectSafety)) ||
+        (b.full.score - a.full.score) ||
+        (a.full.medianLatencyMs - b.full.medianLatencyMs);
+      verified.sort(rankFull);
+
+      // Perturbation robustness on Top 1-2 candidates (±12ms delay jitter, +6dB noise, quiet & loud piano)
+      const perturbations = [
+        { id: 'jitter_plus12ms', delayShiftMs: 12 },
+        { id: 'jitter_minus12ms', delayShiftMs: -12 },
+        { id: 'extra_noise_6dB', extraNoiseScale: 1.0 },
+        { id: 'quiet_piano_0.5x', pianoScale: .50 },
+        { id: 'loud_piano_1.7x', pianoScale: 1.70 },
+      ];
+      const robCount = budgetMs < 60000 ? 1 : Math.min(2, verified.length);
+      for (let i = 0; i < robCount; i++) {
+        verified[i].robustness = {};
+        let minRob = 100;
+        let allSafe = true;
+        for (const p of perturbations) {
+          const r = evaluateConfig(suite, verified[i].config, 'micro', p);
+          verified[i].robustness[p.id] = { score: r.score, safe: r.perfectSafety, rates: r.rates };
+          if (r.score < minRob) minRob = r.score;
+          if (!r.perfectSafety) allSafe = false;
+          emit('stage3', .85, { message: `Phase 3/3 · Robustheit (${p.id})…`, evalCount, bestScore: verified[0].full.score, bestSafe: verified[0].full.perfectSafety });
+          await maybeYield();
+        }
+        verified[i].robustnessSummary = { minScore: minRob, allSafe };
+      }
+
+      const winner = verified[0];
+      const bestFullDuplex = verified.find((v) => !v.config.prefs.strictEcho) || null;
+      const bestHalfDuplex = verified.find((v) => v.config.prefs.strictEcho) || null;
+      const bestPrefsVerified = verified.find((v) => isDefaultDsp(v.config.dsp)) || null;
+
+      // 1D Parameter Sensitivity Curves around #1 Winner (uses micro battery, reuses winner point!)
+      emit('stage3', .88, { message: 'Phase 3/3 · Berechne Sweetspot-Stabilität (Sensitivitätskurven)…', evalCount });
+      const sensitivity = {};
+      if (winner) {
+        const winMicro = evaluateConfig(suite, winner.config, 'micro');
+        const fmtSens = (val, r) => ({
+          value: val, score: r.score, safe: r.perfectSafety,
+          self: r.counts.selfTriggers + r.counts.legatoSelf,
+          semiFalse: r.counts.semitoneFalseCorrect, earlyHit: r.rates.earlyOverlapHitPct,
+        });
+        const keyAxes = [
+          'tuningToleranceCents', 'semitoneGuardRatio', 'minPitchClarity', 'listenGapMs',
+          'volume', 'minStableCorrectMs', 'upperThreshMul', 'tailExtraSec',
+          'micThresholdDb', 'minStableWrongMs', 'semitoneGuardCueMargin', 'sustainedSafeAfterSec', 'cueDurationMs',
+        ];
+        for (let ai = 0; ai < keyAxes.length; ai++) {
+          const axName = keyAxes[ai];
+          if (Object.keys(sensitivity).length >= 5 && suiteNowMs() > stage3BudgetEnd) break;
+          const ax = paramSpace.find((p) => p.key === axName);
+          if (!ax) continue;
+          const curVal = winner.config[ax.target][ax.key];
+          const pts = [];
+          for (const val of ax.values) {
+            if (val === curVal) {
+              pts.push(fmtSens(val, winMicro));
+            } else {
+              const c = cloneConfig(winner.config);
+              c[ax.target][ax.key] = val;
+              pts.push(fmtSens(val, evaluateConfig(suite, c, 'micro')));
+              await maybeYield();
+            }
+          }
+          sensitivity[axName] = pts;
+          emit('stage3', .88 + .06 * ((ai + 1) / keyAxes.length), {
+            message: `Phase 3/3 · Sensitivität ${ai + 1}/${keyAxes.length} (${axName})…`,
+            evalCount, bestScore: winner.full.score, bestSafe: winner.full.perfectSafety,
+          });
+        }
+      }
+
+      // 2D Volume-Ratio Robustness Matrix (Speaker Vol × Piano Gain) for Winner vs Baseline
+      emit('stage3', .94, { message: 'Phase 3/3 · Erstelle 2D-Lautstärke-Kalibrierungsmatrix…', evalCount });
+      const volumeMatrix = [];
+      const speakerVols = [plan.lowVolume, plan.baseVolume, plan.highVolume];
+      const pianoGains = [.50, .80, 1.0, 1.60];
+      if (winner) {
+        for (let vi = 0; vi < speakerVols.length; vi++) {
+          const sv = speakerVols[vi];
+          const row = { speakerVolume: sv, cells: [] };
+          for (const pg of pianoGains) {
+            const cw = cloneConfig(winner.config);
+            cw.prefs.volume = sv;
+            const rw = evaluateConfig(suite, cw, 'micro', { pianoScale: pg });
+            const cb = cloneConfig(baselineConfig);
+            cb.prefs.volume = sv;
+            const rb = evaluateConfig(suite, cb, 'micro', { pianoScale: pg });
+            row.cells.push({
+              pianoGain: pg,
+              winnerScore: rw.score, winnerSafe: rw.perfectSafety,
+              baselineScore: rb.score, baselineSafe: rb.perfectSafety,
+            });
+            await maybeYield();
+          }
+          volumeMatrix.push(row);
+          emit('stage3', .94 + .05 * ((vi + 1) / speakerVols.length), {
+            message: `Phase 3/3 · Lautstärke-Matrix ${vi + 1}/${speakerVols.length} (${sv} %)…`,
+            evalCount, bestScore: winner.full.score, bestSafe: winner.full.perfectSafety,
+          });
+        }
+      }
+
+      const diagnosis = generateGermanDiagnosis(acoustics, baselineFull, winner, bestFullDuplex, bestHalfDuplex);
+
+      // Strip bulky raw Float32Arrays/filters before JSON export!
+      const stripNote = (n) => {
+        const { clip, ...rest } = n;
+        return rest;
+      };
+      const cleanAcoustics = {
+        ...acoustics,
+        roomCalibration: { ...acoustics.roomCalibration, room: undefined, filter: undefined },
+        anchorCalibration: { ...acoustics.anchorCalibration, speakerProfile: undefined },
+      };
+
+      const report = {
+        format: 'intervalltrainer-testsuite-report',
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        elapsedSec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)),
+        evaluationsTotal: evalCount,
+        device: recording.meta,
+        diagnosis,
+        acoustics: cleanAcoustics,
+        segmentation: {
+          legato: { ...legatoSeg, notes: legatoSeg.notes.map(stripNote) },
+          staccato: { ...staccatoSeg, notes: staccatoSeg.notes.map(stripNote) },
+        },
+        baseline: {
+          config: baselineConfig,
+          fast: baselineFast,
+          full: baselineFull,
+        },
+        winner: winner || null,
+        bestFullDuplex,
+        bestHalfDuplex,
+        bestPrefsOnly: bestPrefsVerified,
+        architectureSummary: SUITE_ARCH_MODES.map((m) => {
+          const v = verified.find((x) => x.arch === m.id);
+          const f = bestByArch.get(m.id);
+          return {
+            id: m.id, label: m.label,
+            fastScore: f?.fast.score ?? null, fastSafe: f?.fast.perfectSafety ?? null,
+            fullScore: v?.full.score ?? null, fullSafe: v?.full.perfectSafety ?? null,
+            fullRates: v?.full.rates ?? null, latencyMs: v?.full.medianLatencyMs ?? null,
+          };
+        }),
+        topVerified: verified.slice(0, 8),
+        sensitivity,
+        volumeMatrix,
+        convergence: history,
+      };
+
+      emit('done', 1, { message: 'Testsuite abgeschlossen!', evalCount, bestScore: winner?.full.score ?? baselineFull.score, bestSafe: winner?.full.perfectSafety ?? false, report });
+      return report;
+    }
+  </script>
   <script id="application">
     'use strict';
 
@@ -5513,6 +7947,1047 @@
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && audio && phase !== 'opening') stopSession(); });
     render();
+
+    // ==================== IN-APP AUDIO TESTSUITE CONTROLLER ====================
+    (() => {
+      const $s = (id) => document.getElementById(id);
+      const sui = {
+        openBtn: $s('testsuite-open'), modal: $s('suite-modal'), closeBtn: $s('suite-close'),
+        stepIntro: $s('suite-step-intro'), stepRecord: $s('suite-step-record'),
+        stepAnalyze: $s('suite-step-analyze'), stepResults: $s('suite-step-results'),
+        device: $s('suite-device'), vol: $s('suite-vol'), volVal: $s('suite-vol-val'),
+        budget: $s('suite-budget'), browserProc: $s('suite-browser-proc'),
+        startBtn: $s('suite-start'), rerunCachedBtn: $s('suite-rerun-cached'), introMsg: $s('suite-intro-msg'),
+        recBanner: $s('suite-rec-banner'), recTitle: $s('suite-rec-title'), recSub: $s('suite-rec-sub'),
+        pills: $s('suite-pills'), recPhaseLabel: $s('suite-rec-phase-label'), recClock: $s('suite-rec-clock'),
+        recProgress: $s('suite-rec-progress'), livePitch: $s('suite-live-pitch'), liveDb: $s('suite-live-db'),
+        liveLevel: $s('suite-live-level'), recWarn: $s('suite-rec-warn'),
+        recNextBtn: $s('suite-rec-next'), recRetryBtn: $s('suite-rec-retry-part'), recCancelBtn: $s('suite-rec-cancel'),
+        anaTitle: $s('suite-ana-title'), anaSub: $s('suite-ana-sub'), anaMeta: $s('suite-ana-meta'),
+        anaTime: $s('suite-ana-time'), anaBar: $s('suite-ana-bar'),
+        cardSeg: $s('suite-card-seg'), segVal: $s('suite-seg-val'), segDetail: $s('suite-seg-detail'),
+        cardBase: $s('suite-card-base'), baseVal: $s('suite-base-val'), baseDetail: $s('suite-base-detail'),
+        cardBest: $s('suite-card-best'), bestVal: $s('suite-best-val'), bestDetail: $s('suite-best-detail'),
+        anaStopBtn: $s('suite-ana-stop'), anaRerecordBtn: $s('suite-ana-rerecord'),
+        resCards: $s('suite-res-cards'), resDiag: $s('suite-res-diag'), resCompare: $s('suite-res-compare'),
+        resVolMatrix: $s('suite-res-volmatrix'), resDetails: $s('suite-res-details'),
+        exportJsonBtn: $s('suite-export-json'), copyJsonBtn: $s('suite-copy-json'),
+        applyPrefsBtn: $s('suite-apply-prefs'), rerunBtn: $s('suite-rerun'),
+        exportWavBtn: $s('suite-export-wav'), newRecBtn: $s('suite-new-rec'), resNotice: $s('suite-res-notice'),
+      };
+      if (!sui.openBtn || !sui.modal) return;
+
+      const guessDevice = () => {
+        const ua = navigator.userAgent || '';
+        if (/CrOS/i.test(ua)) return 'chromebook';
+        if (/Android/i.test(ua)) return 'android';
+        if (/iPhone|iPad|iOS/i.test(ua)) return 'ios';
+        if (/Windows/i.test(ua)) return 'windows';
+        if (/Mac/i.test(ua)) return 'mac';
+        return 'geraet';
+      };
+      sui.device.value = guessDevice();
+      sui.vol.value = clamp(Math.round(profile.preferences.volume), 30, 100);
+      sui.volVal.textContent = `${sui.vol.value} %`;
+      sui.vol.addEventListener('input', () => { sui.volVal.textContent = `${sui.vol.value} %`; });
+
+      let activeSession = null;
+      let activeWorker = null;
+      let fallbackStop = false;
+      let wakeLock = null;
+      let cachedRecording = null;
+      let lastReport = null;
+      let recState = 'idle'; // idle | phase1 | prep_legato | legato | prep_staccato | staccato
+      let recTimers = [];
+      let recClockTimer = null;
+      let recPhaseStartedMs = 0;
+      let recStepReadyAt = 0;
+      let liveScaleStep = 0;
+      let liveHoldFrames = 0;
+      let liveYin = null;
+      let lastLiveUiMs = 0;
+
+      const fmtClock = (sec) => {
+        const s = Math.max(0, Math.floor(sec));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      };
+
+      const clearTimers = () => {
+        for (const t of recTimers) clearTimeout(t);
+        recTimers = [];
+        if (recClockTimer) { clearInterval(recClockTimer); recClockTimer = null; }
+      };
+
+      const acquireWakeLock = () => {
+        if (!wakeLock && navigator.wakeLock?.request) {
+          navigator.wakeLock.request('screen').then((lk) => { wakeLock = lk; }).catch(() => {});
+        }
+      };
+      const releaseWakeLock = () => {
+        if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+      };
+
+      const showStep = (name) => {
+        sui.stepIntro.hidden = name !== 'intro';
+        sui.stepRecord.hidden = name !== 'record';
+        sui.stepAnalyze.hidden = name !== 'analyze';
+        sui.stepResults.hidden = name !== 'results';
+        sui.rerunCachedBtn.hidden = !cachedRecording;
+      };
+
+      const renderScalePills = (activeIdx) => {
+        sui.pills.hidden = false;
+        if (!sui.pills.childElementCount) {
+          SUITE_SCALE_LABELS.forEach((lbl) => {
+            const sp = document.createElement('span');
+            sp.className = 'suite-pill';
+            sp.textContent = lbl;
+            sui.pills.append(sp);
+          });
+        }
+        [...sui.pills.children].forEach((el, idx) => {
+          el.dataset.state = idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : 'todo';
+        });
+      };
+
+      class SuiteAudioSession {
+        constructor(onFrame) {
+          this.onFrame = onFrame;
+          this.closed = false;
+          this.writePos = 0;
+          this.lastSampleEnd = null;
+          this.firstFrameTime = null;
+          this.lastFrameTime = 0;
+          this.pilotFrames = [];
+          this.peakMicAbs = 0;
+          this.activeSources = [];
+        }
+
+        async open({ browserProcessing = false } = {}) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx || !navigator.mediaDevices?.getUserMedia) throw new Error('insecure-context');
+          this.context = new AudioCtx({ latencyHint: 'interactive' });
+          const ctx = this.context;
+          const resumeP = ctx.resume();
+          const streamP = navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: { ideal: 1 },
+              autoGainControl: browserProcessing,
+              echoCancellation: browserProcessing,
+              noiseSuppression: browserProcessing,
+            },
+          }).then((s) => {
+            this.stream = s;
+            if (this.closed) s.getTracks().forEach((tr) => tr.stop());
+            return s;
+          });
+          await Promise.all([resumeP, streamP]);
+          if (this.closed) return;
+
+          const track = this.stream.getAudioTracks()[0];
+          this.trackSettings = track?.getSettings?.() ?? {};
+          this.inputLatency = this.trackSettings.latency || 0;
+          this.reportedLatency = clamp((ctx.baseLatency || 0) + (ctx.outputLatency || 0) + this.inputLatency, 0, .5);
+
+          this.output = ctx.createGain();
+          this.output.gain.value = 1;
+          this.output.connect(ctx.destination);
+
+          const microphone = ctx.createMediaStreamSource(this.stream);
+          const filterCutoff = Math.min(3900, ctx.sampleRate * .19);
+          const makeBandpass = (src) => {
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 36; hp.Q.value = .707;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = filterCutoff; lp.Q.value = .707;
+            src.connect(hp).connect(lp);
+            return lp;
+          };
+          const lowpass = makeBandpass(microphone);
+          const refLowpass = makeBandpass(this.output);
+
+          this.stride = Math.max(1, Math.round(ctx.sampleRate / 12000));
+          this.analysisRate = ctx.sampleRate / this.stride;
+          this.hopSamples = Math.round(this.analysisRate * ANALYSIS_INTERVAL);
+          this.refRingSize = Math.max(CAPTURE_SIZE, Math.ceil(REF_RING_SECONDS * this.analysisRate));
+          const maxSamples = Math.ceil(210 * this.analysisRate);
+          this.micBuf = new Float32Array(maxSamples);
+          this.refBuf = new Float32Array(maxSamples);
+          this.capturePath = 'AnalyserNode';
+
+          if (ctx.audioWorklet && window.AudioWorkletNode) {
+            try {
+              const url = URL.createObjectURL(new Blob([workletSource()], { type: 'text/javascript' }));
+              try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+              if (this.closed) return;
+              const node = new AudioWorkletNode(ctx, 'interval-capture', {
+                numberOfInputs: 3, numberOfOutputs: 1, outputChannelCount: [1],
+                channelCount: 1, channelCountMode: 'explicit',
+                processorOptions: {
+                  size: CAPTURE_SIZE, refSize: this.refRingSize, interval: ANALYSIS_INTERVAL,
+                  stride: this.stride, diagnostic: true,
+                  pilotFreqs: PILOT_CANDIDATES, pilotGuardOffset: PILOT_GUARD_OFFSET, pilotWindow: PILOT_WINDOW,
+                },
+              });
+              node.port.onmessage = ({ data }) => this.ingest(data.samples, data.reference, data.time, data.capture, data.pilot || null);
+              this.worklet = node;
+              const silent = ctx.createGain();
+              silent.gain.value = 0;
+              lowpass.connect(node, 0, 0);
+              refLowpass.connect(node, 0, 1);
+              microphone.connect(node, 0, 2);
+              node.connect(silent).connect(ctx.destination);
+              this.capturePath = 'AudioWorklet';
+              return;
+            } catch (_) {
+              if (this.closed) return;
+            }
+          }
+          // AnalyserNode fallback
+          const silent = ctx.createGain();
+          silent.gain.value = 0;
+          silent.connect(ctx.destination);
+          const makeReader = (node, size) => {
+            const an = ctx.createAnalyser();
+            an.fftSize = 2 ** Math.ceil(Math.log2(size * this.stride));
+            const raw = new Float32Array(an.fftSize);
+            const out = new Float32Array(size);
+            const off = raw.length - size * this.stride;
+            node.connect(an).connect(silent);
+            return {
+              out,
+              read() { an.getFloatTimeDomainData(raw); },
+              down() {
+                for (let i = 0; i < size; i++) {
+                  let s = 0;
+                  for (let j = 0; j < this.stride; j++) s += raw[off + i * this.stride + j];
+                  out[i] = s / this.stride;
+                }
+              },
+              stride: this.stride,
+            };
+          };
+          const micR = makeReader(lowpass, CAPTURE_SIZE);
+          const refR = makeReader(refLowpass, Math.min(this.refRingSize, Math.floor(32768 / this.stride)));
+          let rawPilotAn = null, rawPilotBuf = null;
+          if (ctx.sampleRate >= 36000) {
+            rawPilotAn = ctx.createAnalyser();
+            rawPilotAn.fftSize = 2048;
+            rawPilotBuf = new Float32Array(rawPilotAn.fftSize);
+            microphone.connect(rawPilotAn).connect(silent);
+          }
+          this.timer = setInterval(() => {
+            if (this.closed) return;
+            const t = ctx.currentTime;
+            micR.read(); refR.read();
+            if (rawPilotAn) rawPilotAn.getFloatTimeDomainData(rawPilotBuf);
+            if (ctx.currentTime !== t) return;
+            micR.down(); refR.down();
+            const pilot = rawPilotBuf ? measurePilotBands(rawPilotBuf.subarray(rawPilotBuf.length - PILOT_WINDOW), ctx.sampleRate) : null;
+            this.ingest(micR.out, refR.out, t, null, pilot);
+          }, ANALYSIS_INTERVAL * 1000);
+        }
+
+        ingest(samples, reference, time, capture, pilot) {
+          if (this.closed) return;
+          let delta = 0;
+          if (capture) {
+            if (this.lastSampleEnd === null) {
+              delta = Math.min(samples.length, this.micBuf.length);
+              this.micBuf.set(samples.subarray(samples.length - delta), 0);
+              const rLen = Math.min(delta, reference.length);
+              this.refBuf.set(reference.subarray(reference.length - rLen), delta - rLen);
+              this.writePos = delta;
+              this.lastSampleEnd = capture.sampleEnd;
+            } else {
+              delta = clamp(capture.sampleEnd - this.lastSampleEnd, 0, Math.min(samples.length, this.micBuf.length - this.writePos));
+              if (delta > 0) {
+                this.micBuf.set(samples.subarray(samples.length - delta), this.writePos);
+                const rLen = Math.min(delta, reference.length);
+                this.refBuf.set(reference.subarray(reference.length - rLen), this.writePos + delta - rLen);
+                this.writePos += delta;
+              }
+              this.lastSampleEnd = capture.sampleEnd;
+            }
+          } else {
+            if (this.firstFrameTime === null) {
+              this.firstFrameTime = time;
+              delta = Math.min(samples.length, this.micBuf.length);
+              this.micBuf.set(samples.subarray(samples.length - delta), 0);
+              const rLen = Math.min(delta, reference.length);
+              this.refBuf.set(reference.subarray(reference.length - rLen), delta - rLen);
+              this.writePos = delta;
+            } else {
+              const targetPos = Math.round((time - this.firstFrameTime) * this.analysisRate) + CAPTURE_SIZE;
+              delta = clamp(targetPos - this.writePos, 0, Math.min(samples.length, this.micBuf.length - this.writePos));
+              if (delta > 0) {
+                this.micBuf.set(samples.subarray(samples.length - delta), this.writePos);
+                const rLen = Math.min(delta, reference.length);
+                this.refBuf.set(reference.subarray(reference.length - rLen), this.writePos + delta - rLen);
+                this.writePos += delta;
+              }
+            }
+          }
+          this.lastFrameTime = time;
+          if (pilot) {
+            const pIdx = Math.round(this.writePos / Math.max(1, this.hopSamples));
+            this.pilotFrames[pIdx] = pilot;
+          }
+          const frame = samples.subarray(samples.length - FRAME_SIZE);
+          let p = 0;
+          for (let i = 0; i < frame.length; i++) {
+            const a = Math.abs(frame[i]);
+            if (a > this.peakMicAbs) this.peakMicAbs = a;
+            p += frame[i] * frame[i];
+          }
+          const rms = Math.sqrt(p / frame.length);
+          this.onFrame?.({ frame, rms, time, writePos: this.writePos });
+        }
+
+        samplePosForTime(t) {
+          return clamp(this.writePos + Math.round((t - this.lastFrameTime) * this.analysisRate), 0, this.micBuf.length - 1);
+        }
+
+        currentSamplePos() {
+          return this.writePos;
+        }
+
+        playBufferAt(samples, gainLinear, absTime) {
+          if (this.closed) return;
+          const ctx = this.context;
+          const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+          buf.copyToChannel(samples, 0);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const g = ctx.createGain();
+          g.gain.value = gainLinear;
+          src.connect(g).connect(this.output);
+          src.onended = () => { src.disconnect(); g.disconnect(); };
+          src.start(absTime);
+          this.activeSources.push(src);
+        }
+
+        waitForFlow(timeoutMs = 5000) {
+          return new Promise((resolve, reject) => {
+            const start = Date.now();
+            const iv = setInterval(() => {
+              if (this.closed) { clearInterval(iv); reject(new Error('Abgebrochen')); return; }
+              if (this.writePos >= CAPTURE_SIZE + this.hopSamples * 2) { clearInterval(iv); resolve(); return; }
+              if (Date.now() - start > timeoutMs) { clearInterval(iv); reject(new Error('Kein Mikrofonsignal erhalten')); }
+            }, 35);
+          });
+        }
+
+        exportBuffers() {
+          const len = this.writePos;
+          const pilotLen = Math.ceil(len / Math.max(1, this.hopSamples)) + 2;
+          const densePilot = new Array(pilotLen);
+          let last = { c0: { mag: 0, guard: 0 }, c1: { mag: 0, guard: 0 } };
+          for (let i = 0; i < pilotLen; i++) {
+            if (this.pilotFrames[i]) last = this.pilotFrames[i];
+            densePilot[i] = last;
+          }
+          return {
+            mic: this.micBuf.slice(0, len),
+            ref: this.refBuf.slice(0, len),
+            pilotFrames: densePilot,
+            analysisRate: this.analysisRate,
+            hopSamples: this.hopSamples,
+            meta: {
+              deviceLabel: (sui.device.value || guessDevice()).trim(),
+              userAgent: navigator.userAgent,
+              contextSampleRate: this.context?.sampleRate || 48000,
+              analysisRate: this.analysisRate,
+              stride: this.stride,
+              capturePath: this.capturePath,
+              reportedLatency: Number(this.reportedLatency.toFixed(4)),
+              baseLatency: this.context?.baseLatency ?? null,
+              outputLatency: this.context?.outputLatency ?? null,
+              trackSettings: this.trackSettings,
+              peakMicAbs: Number(this.peakMicAbs.toFixed(4)),
+              clippingDetected: this.peakMicAbs >= .97,
+              recordedSec: Number((len / this.analysisRate).toFixed(2)),
+            },
+          };
+        }
+
+        close() {
+          if (this.closed) return;
+          this.closed = true;
+          clearInterval(this.timer);
+          for (const src of this.activeSources) { try { src.stop(); } catch (_) {} }
+          this.activeSources.length = 0;
+          this.worklet?.port.close();
+          this.stream?.getTracks().forEach((tr) => tr.stop());
+          if (this.context && this.context.state !== 'closed') this.context.close().catch(() => {});
+        }
+      }
+
+      const stopRecordingOnly = () => {
+        clearTimers();
+        if (activeSession) { activeSession.close(); activeSession = null; }
+        recState = 'idle';
+      };
+
+      const stopWorkerOnly = () => {
+        fallbackStop = true;
+        if (activeWorker) { activeWorker.terminate(); activeWorker = null; }
+      };
+
+      const abortAll = () => {
+        stopRecordingOnly();
+        stopWorkerOnly();
+        releaseWakeLock();
+      };
+
+      // Guided single-take recording state machine.
+      let recPlan = null;
+      let phase1StartSample = 0;
+      let legatoStartSample = 0, legatoEndSample = 0;
+      let staccatoStartSample = 0, staccatoEndSample = 0;
+
+      const handleLiveFrame = ({ frame, rms }) => {
+        const now = performance.now();
+        if (now - lastLiveUiMs < 65) return;
+        lastLiveUiMs = now;
+        const db = ampToDb(rms);
+        sui.liveDb.textContent = formatDb(db);
+        sui.liveLevel.style.width = `${clamp((db + 85) / 85, 0, 1) * 100}%`;
+
+        if ((recState === 'legato' || recState === 'staccato') && liveYin && rms > .0012) {
+          const est = liveYin.estimate(frame, true);
+          if (est && est.clarity >= .85) {
+            sui.livePitch.textContent = `${suiteNoteName(est.midi)} (${midiToHz(est.midi).toFixed(0)} Hz)`;
+            if (liveScaleStep < SUITE_SCALE_SEQ.length) {
+              const target = SUITE_SCALE_SEQ[liveScaleStep];
+              if (Math.abs(est.midi - target) < .55) {
+                if (++liveHoldFrames >= 2) {
+                  liveScaleStep++;
+                  liveHoldFrames = 0;
+                  renderScalePills(liveScaleStep);
+                }
+              } else if (liveScaleStep + 1 < SUITE_SCALE_SEQ.length && Math.abs(est.midi - SUITE_SCALE_SEQ[liveScaleStep + 1]) < .45) {
+                if (++liveHoldFrames >= 3) {
+                  liveScaleStep += 2;
+                  liveHoldFrames = 0;
+                  renderScalePills(liveScaleStep);
+                }
+              } else {
+                liveHoldFrames = 0;
+              }
+            }
+          } else {
+            sui.livePitch.textContent = '—';
+          }
+        } else {
+          sui.livePitch.textContent = recState === 'phase1' ? 'Gerät misst…' : '—';
+        }
+      };
+
+      const enterLegatoPhase = () => {
+        if (!activeSession || activeSession.closed) return;
+        recState = 'prep_legato';
+        sui.recWarn.hidden = true;
+        sui.recBanner.dataset.tone = 'prep';
+        sui.recTitle.textContent = 'Startton C4 (mittleres C) – Bereit machen!';
+        sui.recSub.textContent = 'Höre das mittlere C. Gleich startet Phase 2: Tonleiter LEGATO (C4 → C5 → C4).';
+        sui.pills.hidden = false;
+        renderScalePills(0);
+        // Play single reference C4 outside the legato capture window so user knows exact octave!
+        const sr = activeSession.context.sampleRate;
+        const refC4 = renderReference(midiToHz(60), SOUND.pure, sr, .50, .08, null);
+        activeSession.playBufferAt(refC4, volumeGain(recPlan.baseVolume), activeSession.context.currentTime + .08);
+
+        let count = 3;
+        const tickPrep = () => {
+          if (!activeSession || activeSession.closed) return;
+          if (count > 0) {
+            sui.recTitle.textContent = `Bereit für LEGATO in ${count}…`;
+            sui.recSub.textContent = 'C4 – D4 – E4 – F4 – G4 – A4 – H4 – C5 – H4 – A4 – G4 – F4 – E4 – D4 – C4 (gebunden)';
+            count--;
+            recTimers.push(setTimeout(tickPrep, 850));
+          } else {
+            recState = 'legato';
+            legatoStartSample = activeSession.currentSamplePos();
+            liveScaleStep = 0;
+            liveHoldFrames = 0;
+            renderScalePills(0);
+            recPhaseStartedMs = Date.now();
+            recStepReadyAt = Date.now() + 1800;
+            sui.recBanner.dataset.tone = 'play';
+            sui.recTitle.textContent = 'Phase 2/3 · Jetzt LEGATO spielen!';
+            sui.recSub.textContent = 'C4 bis C5 und zurück ruhig & gebunden (ca. 1 Ton/Sek.). Nach dem letzten C4 kurz ausklingen lassen, dann „Weiter“ oder Leertaste drücken.';
+            sui.recPhaseLabel.textContent = 'Phase 2/3 · Legato-Aufnahme läuft';
+            sui.recProgress.style.width = '55%';
+            sui.recNextBtn.textContent = 'Weiter zu Staccato (Leertaste)';
+            sui.recNextBtn.hidden = false;
+            sui.recRetryBtn.hidden = false;
+          }
+        };
+        recTimers.push(setTimeout(tickPrep, 900));
+      };
+
+      const enterStaccatoPhase = () => {
+        if (!activeSession || activeSession.closed) return;
+        sui.recNextBtn.hidden = true;
+        sui.recRetryBtn.hidden = true;
+        recState = 'prep_staccato';
+        sui.recBanner.dataset.tone = 'prep';
+        sui.recTitle.textContent = 'Legato fertig! Kurz ausklingen lassen…';
+        sui.recSub.textContent = 'Gleich startet Phase 3: Tonleiter STACCATO (kurz & abgesetzt).';
+        // Capture extra 400ms tail of final Legato C4 cleanly.
+        recTimers.push(setTimeout(() => {
+          if (!activeSession || activeSession.closed) return;
+          legatoEndSample = activeSession.currentSamplePos();
+          let count = 3;
+          const tickPrep = () => {
+            if (!activeSession || activeSession.closed) return;
+            if (count > 0) {
+              sui.recTitle.textContent = `Bereit für STACCATO in ${count}…`;
+              sui.recSub.textContent = 'C4 bis C5 und zurück – jeden Ton kurz & abgesetzt mit kleiner Pause dazwischen.';
+              count--;
+              recTimers.push(setTimeout(tickPrep, 800));
+            } else {
+              recState = 'staccato';
+              staccatoStartSample = activeSession.currentSamplePos();
+              liveScaleStep = 0;
+              liveHoldFrames = 0;
+              renderScalePills(0);
+              recPhaseStartedMs = Date.now();
+              recStepReadyAt = Date.now() + 1800;
+              sui.recBanner.dataset.tone = 'staccato';
+              sui.recTitle.textContent = 'Phase 3/3 · Jetzt STACCATO spielen!';
+              sui.recSub.textContent = 'C4 bis C5 und zurück kurz & abgesetzt spielen. Danach „Fertig & Analyse starten“ (oder Leertaste) drücken.';
+              sui.recPhaseLabel.textContent = 'Phase 3/3 · Staccato-Aufnahme läuft';
+              sui.recProgress.style.width = '88%';
+              sui.recNextBtn.textContent = '✓ Fertig & Analyse starten (Leertaste)';
+              sui.recNextBtn.hidden = false;
+              sui.recRetryBtn.hidden = false;
+            }
+          };
+          tickPrep();
+        }, 420));
+      };
+
+      const finishRecordingAndAnalyze = () => {
+        if (!activeSession || activeSession.closed) return;
+        sui.recNextBtn.hidden = true;
+        sui.recRetryBtn.hidden = true;
+        sui.recTitle.textContent = 'Aufnahme wird abgeschlossen…';
+        sui.recSub.textContent = 'Letzter Ausklang wird noch gespeichert.';
+        recTimers.push(setTimeout(() => {
+          if (!activeSession || activeSession.closed) return;
+          staccatoEndSample = activeSession.currentSamplePos();
+          const data = activeSession.exportBuffers();
+          stopRecordingOnly();
+          cachedRecording = {
+            ...data,
+            plan: recPlan,
+            phase1StartSample,
+            legatoStartSample,
+            legatoEndSample,
+            staccatoStartSample,
+            staccatoEndSample,
+          };
+          launchAnalysis(cachedRecording);
+        }, 450));
+      };
+
+      async function startGuidedRecording() {
+        abortAll();
+        if (audio) stopSession('paused', 'Pausiert');
+        acquireWakeLock();
+        showStep('record');
+        sui.pills.hidden = true;
+        sui.recNextBtn.hidden = true;
+        sui.recRetryBtn.hidden = true;
+        sui.recWarn.hidden = true;
+        sui.recBanner.dataset.tone = 'quiet';
+        sui.recTitle.textContent = 'Mikrofon wird gestartet…';
+        sui.recSub.textContent = 'Bitte Mikrofonzugriff erlauben und zunächst komplett still bleiben.';
+        sui.recProgress.style.width = '0%';
+        sui.recClock.textContent = '0:00';
+
+        const baseVol = clamp(Number(sui.vol.value) || 70, 30, 100);
+        const browserProcessing = Boolean(sui.browserProc.checked);
+        recPlan = buildPhase1Plan(baseVol);
+
+        const sess = new SuiteAudioSession(handleLiveFrame);
+        activeSession = sess;
+        try {
+          await sess.open({ browserProcessing });
+          if (activeSession !== sess) return;
+          await sess.waitForFlow(6000);
+          if (activeSession !== sess) return;
+        } catch (err) {
+          stopRecordingOnly();
+          releaseWakeLock();
+          showStep('intro');
+          sui.introMsg.textContent = `Fehler beim Audiostart: ${microphoneError(err)} (${err.message || err.name})`;
+          return;
+        }
+
+        liveYin = new Yin(sess.analysisRate);
+        if (sess.context.sampleRate < 32000) {
+          sui.recWarn.textContent = `Hinweis: Niedrige Abtastrate (${sess.context.sampleRate} Hz) – evtl. Bluetooth-Headset aktiv?`;
+          sui.recWarn.hidden = false;
+        }
+
+        // Schedule ALL Phase 1 speaker measurements cleanly on the Web Audio clock.
+        const sr = sess.context.sampleRate;
+        const p1StartTime = sess.context.currentTime + .18;
+        phase1StartSample = sess.samplePosForTime(p1StartTime);
+        for (const ev of recPlan.events) {
+          const absStart = p1StartTime + ev.startRel;
+          const gain = volumeGain(ev.volume);
+          if (ev.kind === 'sweep') {
+            sess.playBufferAt(renderCalibration(sr), gain, absStart);
+          } else if (ev.kind === 'anchors') {
+            sess.playBufferAt(renderAnchorCalibration(sr, SOUND.pure, true), gain, absStart);
+          } else if (ev.kind === 'cue') {
+            const pilot = ev.pilot && sr >= 36000 ? { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] } : null;
+            const buf = renderReference(midiToHz(ev.midi), SOUND[ev.timbre] || SOUND.pure, sr, ev.duration, ev.release, pilot);
+            sess.playBufferAt(buf, gain, absStart);
+          }
+        }
+
+        recState = 'phase1';
+        recPhaseStartedMs = Date.now();
+        const totalP1 = recPlan.totalSec;
+        sui.recTitle.textContent = 'Phase 1/3 · Bitte still sein!';
+        sui.recSub.textContent = `Gerät misst Lautsprecher & Raum ein (~${Math.ceil(totalP1)} s)…`;
+        sui.recPhaseLabel.textContent = 'Phase 1/3 · Raumrauschen & Lautsprecher-Einmessung';
+
+        recClockTimer = setInterval(() => {
+          if (!activeSession || activeSession.closed) return;
+          const elapsed = (Date.now() - recPhaseStartedMs) / 1000;
+          if (recState === 'phase1') {
+            const rem = Math.max(0, Math.ceil(totalP1 - elapsed));
+            sui.recClock.textContent = `noch ${rem} s`;
+            sui.recProgress.style.width = `${clamp((elapsed / totalP1) * 45, 0, 45)}%`;
+            const curEv = recPlan.events.find((e) => elapsed >= e.startRel && elapsed <= e.tailEndRel);
+            const what = !curEv ? (elapsed < 2.0 ? 'Raumrauschen' : 'Pause')
+              : curEv.kind === 'sweep' ? 'Raum-Sweep'
+              : curEv.kind === 'anchors' ? '3 Stütztöne + Pilotsignal'
+              : `Testton ${suiteNoteName(curEv.midi)} (${curEv.volume} %, ${Math.round(curEv.duration * 1000)} ms)`;
+            sui.recSub.textContent = `Aktiv: ${what} · Bitte nicht spielen!`;
+            if (elapsed > 6.5 && activeSession.peakMicAbs < 1e-5) {
+              sui.recWarn.textContent = 'Warnung: Kein Mikrofonsignal messbar! Prüfe ob das Mikrofon stummgeschaltet ist.';
+              sui.recWarn.hidden = false;
+            }
+          } else if (recState === 'legato' || recState === 'staccato') {
+            sui.recClock.textContent = fmtClock(elapsed);
+            if (elapsed > 68) {
+              if (recState === 'legato') enterStaccatoPhase();
+              else finishRecordingAndAnalyze();
+            }
+          }
+        }, 200);
+
+        recTimers.push(setTimeout(() => {
+          if (recState === 'phase1') enterLegatoPhase();
+        }, Math.round((totalP1 + .25) * 1000)));
+      }
+
+      // Launch optimization in a Blob Web Worker (with clean main-thread async fallback).
+      function buildWorkerScript() {
+        return [
+          document.getElementById('training-model').textContent,
+          document.getElementById('pitch-analysis').textContent,
+          document.getElementById('browser-audio').textContent,
+          document.getElementById('testsuite-engine').textContent,
+          `
+          let stopRequested = false;
+          self.onmessage = async (event) => {
+            const msg = event.data;
+            if (msg.type === 'stop') { stopRequested = true; return; }
+            if (msg.type === 'run') {
+              stopRequested = false;
+              try {
+                const report = await runOptimizationPipeline(
+                  msg.recording,
+                  {
+                    budgetSeconds: msg.budgetSeconds,
+                    shouldStop: () => stopRequested,
+                    yield: () => new Promise((r) => setTimeout(r, 0)),
+                  },
+                  (prog) => {
+                    const { report: _omit, ...lite } = prog;
+                    self.postMessage({ type: 'progress', progress: lite });
+                  },
+                );
+                self.postMessage({ type: 'done', report });
+              } catch (err) {
+                self.postMessage({ type: 'error', message: err?.message || String(err) });
+              }
+            }
+          };
+          `,
+        ].join('\n;\n');
+      }
+
+      function updateAnalyzeUi(p, budgetSec) {
+        if (p.message) sui.anaSub.textContent = p.message;
+        sui.anaBar.style.width = `${Math.round((p.progress || 0) * 100)}%`;
+        sui.anaTime.textContent = `${fmtClock(p.elapsedSec || 0)} / ~${fmtClock(budgetSec)}`;
+        if (p.evalCount !== undefined) sui.anaMeta.textContent = `${p.evalCount} Konfigurationen auf realen Misch-Szenarien geprüft`;
+        if (p.legatoFound !== undefined) {
+          const okSeg = p.legatoFound >= 12 && p.staccatoFound >= 12;
+          sui.cardSeg.className = `suite-card ${okSeg ? 'good' : 'bad'}`;
+          sui.segVal.textContent = `Leg ${p.legatoFound}/15 · Stac ${p.staccatoFound}/15`;
+          const tune = p.tuningCents !== undefined ? `Stimmung ${p.tuningCents > 0 ? '+' : ''}${p.tuningCents} Ct` : '';
+          const ratio = p.pianoToSpeakerDb !== undefined ? ` · Klavier/LS ${p.pianoToSpeakerDb > 0 ? '+' : ''}${p.pianoToSpeakerDb} dB` : '';
+          sui.segDetail.textContent = `${tune}${ratio}${!okSeg ? ' · Tipp: Bei <12 Tönen ggf. neu aufnehmen!' : ''}`;
+          sui.anaRerecordBtn.hidden = okSeg;
+        }
+        if (p.baselineScore !== undefined) {
+          sui.cardBase.className = `suite-card ${p.baselineSafe && p.baselineScore >= 85 ? 'good' : 'bad'}`;
+          sui.baseVal.textContent = `${p.baselineScore.toFixed(1)} / 100`;
+          const r = p.baselineRates;
+          if (r) sui.baseDetail.textContent = `Eigen ${r.selfTriggerPct} % · ½-Ton ${r.semitoneFalseCorrectPct} % · Leg ${r.legatoHitPct} % · Früh ${r.earlyOverlapHitPct} %`;
+        }
+        if (p.bestScore !== undefined) {
+          sui.cardBest.className = `suite-card ${p.bestSafe ? 'good' : ''}`;
+          sui.bestVal.textContent = `${p.bestScore.toFixed(1)} / 100${p.bestSafe ? ' ✓' : ''}`;
+          const r = p.bestRates;
+          if (r) sui.bestDetail.textContent = `Eigen ${r.selfTriggerPct} % · ½-Ton ${r.semitoneFalseCorrectPct} % · Leg ${r.legatoHitPct} % · Früh ${r.earlyOverlapHitPct} %`;
+        }
+      }
+
+      async function launchAnalysis(recording) {
+        stopWorkerOnly();
+        acquireWakeLock();
+        showStep('analyze');
+        const budgetSec = clamp(Number(sui.budget.value) || 420, 30, 1200);
+        sui.anaTitle.textContent = 'Automatische Sweetspot-Suche läuft…';
+        sui.anaSub.textContent = 'Segmentiere Legato & Staccato und bereite reale Misch-Szenarien vor…';
+        sui.anaBar.style.width = '2%';
+        sui.anaMeta.textContent = '0 Konfigurationen geprüft';
+        sui.anaTime.textContent = `0:00 / ~${fmtClock(budgetSec)}`;
+        sui.segVal.textContent = 'Läuft…'; sui.segDetail.textContent = '—';
+        sui.baseVal.textContent = '—'; sui.baseDetail.textContent = 'Wird gemessen…';
+        sui.bestVal.textContent = '—'; sui.bestDetail.textContent = 'Suche läuft…';
+        sui.cardSeg.className = 'suite-card'; sui.cardBase.className = 'suite-card'; sui.cardBest.className = 'suite-card';
+        sui.anaStopBtn.disabled = false;
+        sui.anaStopBtn.textContent = '⏹ Vorzeitig stoppen & Beststand auswerten';
+        sui.anaRerecordBtn.hidden = true;
+        fallbackStop = false;
+
+        try {
+          const blob = new Blob([buildWorkerScript()], { type: 'text/javascript' });
+          const url = URL.createObjectURL(blob);
+          const worker = new Worker(url);
+          URL.revokeObjectURL(url);
+          activeWorker = worker;
+          worker.onmessage = (event) => {
+            if (activeWorker !== worker) return;
+            const msg = event.data;
+            if (msg.type === 'progress') {
+              updateAnalyzeUi(msg.progress, budgetSec);
+            } else if (msg.type === 'done') {
+              activeWorker = null;
+              worker.terminate();
+              releaseWakeLock();
+              lastReport = msg.report;
+              renderResults(msg.report);
+            } else if (msg.type === 'error') {
+              activeWorker = null;
+              worker.terminate();
+              releaseWakeLock();
+              sui.anaTitle.textContent = 'Analyse fehlgeschlagen';
+              sui.anaSub.textContent = msg.message;
+              sui.anaRerecordBtn.hidden = false;
+            }
+          };
+          worker.onerror = (err) => {
+            if (activeWorker !== worker) return;
+            activeWorker = null;
+            worker.terminate();
+            // Fallback to main-thread chunked execution
+            runMainThreadFallback(recording, budgetSec);
+          };
+          worker.postMessage({ type: 'run', recording, budgetSeconds: budgetSec });
+        } catch (_) {
+          runMainThreadFallback(recording, budgetSec);
+        }
+      }
+
+      async function runMainThreadFallback(recording, budgetSec) {
+        try {
+          const report = await runOptimizationPipeline(
+            recording,
+            {
+              budgetSeconds: budgetSec,
+              shouldStop: () => fallbackStop,
+              yield: () => new Promise((r) => setTimeout(r, 12)),
+            },
+            (p) => updateAnalyzeUi(p, budgetSec),
+          );
+          releaseWakeLock();
+          lastReport = report;
+          renderResults(report);
+        } catch (err) {
+          releaseWakeLock();
+          sui.anaTitle.textContent = 'Analyse fehlgeschlagen';
+          sui.anaSub.textContent = err?.message || String(err);
+          sui.anaRerecordBtn.hidden = false;
+        }
+      }
+
+      function renderResults(rep) {
+        showStep('results');
+        sui.resNotice.textContent = '';
+        const base = rep.baseline.full;
+        const win = rep.winner?.full || base;
+        const winCfg = rep.winner?.config || rep.baseline.config;
+        const winArch = SUITE_ARCH_MODES.find((m) => m.id === rep.winner?.arch)?.label || 'Optimiert';
+
+        const makeCard = (title, big, sub, cls = '') => {
+          const d = document.createElement('div');
+          d.className = `suite-card ${cls}`;
+          d.innerHTML = `<h3></h3><div class="big"></div><div style="color:var(--muted);"></div>`;
+          d.children[0].textContent = title;
+          d.children[1].textContent = big;
+          d.children[2].textContent = sub;
+          return d;
+        };
+        sui.resCards.replaceChildren(
+          makeCard('Standard (Vorher)', `${base.score.toFixed(1)} / 100`, `Eigen: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-Ton-Fehler: ${base.counts.semitoneFalseCorrect}`, base.perfectSafety && base.score >= 85 ? 'good' : 'bad'),
+          makeCard('Bester Sweetspot (Nachher)', `${win.score.toFixed(1)} / 100`, `${win.perfectSafety ? '✓ 0 Eigen-Auslösungen & 0 ½-Ton-Fehler' : '⚠ Restfehler vorhanden'} · ${win.medianLatencyMs} ms`, win.perfectSafety ? 'good' : ''),
+          makeCard('Empfohlener Modus', winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex', `${winArch} · Empf. Lautstärke ${winCfg.prefs.volume} % · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`, ''),
+        );
+
+        sui.resDiag.replaceChildren(...rep.diagnosis.map((line) => {
+          const li = document.createElement('li');
+          li.textContent = line;
+          return li;
+        }));
+
+        // Comparison table
+        const rows = [
+          ['Gesamt-Score', `${base.score.toFixed(1)} / 100`, `${win.score.toFixed(1)} / 100`],
+          ['Eigen-Auslösungen (Stille)', `${base.counts.selfTriggers + base.counts.legatoSelf} (${base.rates.selfTriggerPct} %)`, `${win.counts.selfTriggers + win.counts.legatoSelf} (${win.rates.selfTriggerPct} %)`],
+          ['Halbton-Nachbarn fälschlich RICHTIG', `${base.counts.semitoneFalseCorrect}/${base.counts.semitoneTotal}`, `${win.counts.semitoneFalseCorrect}/${win.counts.semitoneTotal}`],
+          ['Staccato-Erkennung (1. Anschlag)', `${base.rates.staccatoHitPct} %`, `${win.rates.staccatoHitPct} %`],
+          ['Legato-Kette (1. Anschlag)', `${base.rates.legatoHitPct} %`, `${win.rates.legatoHitPct} %`],
+          ['Früh / während Vorgabe (1. Anschlag)', `${base.rates.earlyOverlapHitPct} %`, `${win.rates.earlyOverlapHitPct} %`],
+          ['Falsche Töne korrekt erkannt', `${base.rates.wrongCaughtPct} %`, `${win.rates.wrongCaughtPct} %`],
+          ['Reaktionszeit (Median / P95)', `${base.medianLatencyMs} / ${base.p95LatencyMs} ms`, `${win.medianLatencyMs} / ${win.p95LatencyMs} ms`],
+          ['App-Lautstärke / Toleranz', `${rep.baseline.config.prefs.volume} % / ±${rep.baseline.config.prefs.tuningToleranceCents} Ct`, `${winCfg.prefs.volume} % / ±${winCfg.prefs.tuningToleranceCents} Ct`],
+        ];
+        sui.resCompare.replaceChildren();
+        const thead = document.createElement('thead');
+        thead.innerHTML = '<tr><th>Kriterium</th><th>Aktueller Standard</th><th>Bester Sweetspot</th></tr>';
+        const tbody = document.createElement('tbody');
+        for (const [k, bVal, wVal] of rows) {
+          const tr = document.createElement('tr');
+          for (const txt of [k, bVal, wVal]) {
+            const td = document.createElement('td');
+            td.textContent = txt;
+            tr.append(td);
+          }
+          tbody.append(tr);
+        }
+        sui.resCompare.append(thead, tbody);
+
+        // 2D Volume Matrix
+        sui.resVolMatrix.replaceChildren();
+        if (rep.volumeMatrix?.length) {
+          const vHead = document.createElement('thead');
+          const hRow = document.createElement('tr');
+          const th0 = document.createElement('th');
+          th0.textContent = 'App-Lautstärke \\ Klavier';
+          hRow.append(th0);
+          for (const c of rep.volumeMatrix[0].cells) {
+            const th = document.createElement('th');
+            th.textContent = `${Math.round(c.pianoGain * 100)} %`;
+            hRow.append(th);
+          }
+          vHead.append(hRow);
+          const vBody = document.createElement('tbody');
+          for (const r of rep.volumeMatrix) {
+            const tr = document.createElement('tr');
+            const td0 = document.createElement('td');
+            td0.textContent = `${r.speakerVolume} %`;
+            tr.append(td0);
+            for (const c of r.cells) {
+              const td = document.createElement('td');
+              const b = document.createElement('span');
+              b.className = `suite-badge ${c.winnerSafe && c.winnerScore >= 85 ? 'ok' : c.winnerSafe ? 'warn' : 'bad'}`;
+              b.textContent = `${Math.round(c.winnerScore)}${c.winnerSafe ? ' ✓' : ' !'}`;
+              td.append(b);
+              tr.append(td);
+            }
+            vBody.append(tr);
+          }
+          sui.resVolMatrix.append(vHead, vBody);
+        }
+
+        // Details
+        const ac = rep.acoustics;
+        const detLines = [
+          `Gerät: ${rep.device.deviceLabel} · ${rep.device.capturePath} · ${rep.device.contextSampleRate}→${Math.round(rep.device.analysisRate)} Hz · Gemeldete Latenz ${Math.round(rep.device.reportedLatency * 1000)} ms`,
+          `Anker-Einmessung: ${ac.anchorCalibration.mode} · Delay ${ac.anchorCalibration.delayMs} ms (Jitter ${ac.speakerSummary.delaySpreadMs} ms) · Hall ${ac.anchorCalibration.tailMs} ms (echt -20dB: ${ac.speakerSummary.maxTail20Ms} ms)`,
+          `Raum-Sweep (AEC): ${ac.roomCalibration.mode} · Delay ${ac.roomCalibration.delayMs} ms · Fehler ${Math.round(ac.roomCalibration.errorRatio * 100)} % · Kompression: ${ac.roomCalibration.compressionObserved ? 'Ja' : 'Nein'}`,
+          `Pilot-Signal: ${ac.anchorCalibration.pilot ? `${(ac.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz (SNR ${ac.anchorCalibration.pilot.snr}×)` : 'Nicht empfangen'}`,
+          `Klavier: Legato ${ac.pianoSummary.legatoFound}, Staccato ${ac.pianoSummary.staccatoFound} · Stimmung ${ac.pianoSummary.tuningCents > 0 ? '+' : ''}${ac.pianoSummary.tuningCents} Ct · Verhältnis Klavier/LS ${ac.pianoSummary.pianoToSpeakerDb > 0 ? '+' : ''}${ac.pianoSummary.pianoToSpeakerDb} dB`,
+          `DSP-Änderungen im Sweetspot: ${Object.keys(rep.winner?.dspDiff || {}).length ? JSON.stringify(rep.winner.dspDiff) : 'Keine (reine App-Einstellungen)'}`,
+        ];
+        sui.resDetails.replaceChildren(...detLines.map((t) => {
+          const p = document.createElement('div');
+          p.textContent = t;
+          return p;
+        }));
+      }
+
+      function encodeSuiteWav(rec) {
+        const len = rec.mic.length;
+        const wavRate = Math.round(rec.analysisRate);
+        const audio = new DataView(new ArrayBuffer(len * 8));
+        for (let i = 0; i < len; i++) {
+          audio.setFloat32(i * 8, rec.mic[i], true);
+          audio.setFloat32(i * 8 + 4, rec.ref[i], true);
+        }
+        const meta = {
+          format: 'intervalltrainer-testsuite-wav', version: 1,
+          meta: rec.meta, plan: rec.plan,
+          phase1StartSample: rec.phase1StartSample,
+          legatoStartSample: rec.legatoStartSample, legatoEndSample: rec.legatoEndSample,
+          staccatoStartSample: rec.staccatoStartSample, staccatoEndSample: rec.staccatoEndSample,
+        };
+        const json = new TextEncoder().encode(JSON.stringify(meta));
+        const jsonPad = new Uint8Array(json.length % 2);
+        const header = new DataView(new ArrayBuffer(58));
+        const fourCC = (v, off, s) => { for (let i = 0; i < 4; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+        const chunk = (id, sz) => { const v = new DataView(new ArrayBuffer(8)); fourCC(v, 0, id); v.setUint32(4, sz, true); return v; };
+        fourCC(header, 0, 'RIFF');
+        header.setUint32(4, 50 + audio.byteLength + 8 + json.length + jsonPad.length, true);
+        fourCC(header, 8, 'WAVE');
+        fourCC(header, 12, 'fmt ');
+        header.setUint32(16, 18, true);
+        header.setUint16(20, 3, true);
+        header.setUint16(22, 2, true);
+        header.setUint32(24, wavRate, true);
+        header.setUint32(28, wavRate * 8, true);
+        header.setUint16(32, 8, true);
+        header.setUint16(34, 32, true);
+        fourCC(header, 38, 'fact');
+        header.setUint32(42, 4, true);
+        header.setUint32(46, len, true);
+        fourCC(header, 50, 'data');
+        header.setUint32(54, audio.byteLength, true);
+        return new Blob([header, audio, chunk('JMET', json.length), json, jsonPad], { type: 'audio/wav' });
+      }
+
+      // Event bindings
+      sui.openBtn.addEventListener('click', () => {
+        if (audio) stopSession('paused', 'Pausiert');
+        sui.vol.value = clamp(Math.round(profile.preferences.volume), 30, 100);
+        sui.volVal.textContent = `${sui.vol.value} %`;
+        sui.modal.hidden = false;
+        showStep(lastReport ? 'results' : 'intro');
+      });
+      sui.closeBtn.addEventListener('click', () => {
+        abortAll();
+        sui.modal.hidden = true;
+      });
+      sui.startBtn.addEventListener('click', startGuidedRecording);
+      sui.rerunCachedBtn.addEventListener('click', () => { if (cachedRecording) launchAnalysis(cachedRecording); });
+      sui.recCancelBtn.addEventListener('click', () => {
+        stopRecordingOnly();
+        releaseWakeLock();
+        showStep('intro');
+      });
+      sui.recNextBtn.addEventListener('click', () => {
+        if (recState === 'legato') enterStaccatoPhase();
+        else if (recState === 'staccato') finishRecordingAndAnalyze();
+      });
+      sui.recRetryBtn.addEventListener('click', () => {
+        if (!activeSession || activeSession.closed) return;
+        liveScaleStep = 0;
+        liveHoldFrames = 0;
+        renderScalePills(0);
+        recPhaseStartedMs = Date.now();
+        if (recState === 'legato') legatoStartSample = activeSession.currentSamplePos();
+        else if (recState === 'staccato') staccatoStartSample = activeSession.currentSamplePos();
+      });
+      sui.anaStopBtn.addEventListener('click', () => {
+        sui.anaStopBtn.disabled = true;
+        sui.anaStopBtn.textContent = 'Stoppe Suche & starte Abschluss-Prüfung…';
+        fallbackStop = true;
+        activeWorker?.postMessage({ type: 'stop' });
+      });
+      sui.anaRerecordBtn.addEventListener('click', () => {
+        stopWorkerOnly();
+        releaseWakeLock();
+        startGuidedRecording();
+      });
+      sui.exportJsonBtn.addEventListener('click', () => {
+        if (!lastReport) return;
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        const dev = (lastReport.device?.deviceLabel || 'geraet').replace(/[^a-z0-9_-]/gi, '');
+        const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `intervalltrainer-testsuite-${dev}-${stamp}.json`;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        sui.resNotice.textContent = 'Analyse-Report (.json) heruntergeladen – diese Datei kannst du jetzt weitergeben!';
+      });
+      sui.copyJsonBtn.addEventListener('click', async () => {
+        if (!lastReport) return;
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(lastReport));
+          sui.resNotice.textContent = 'Kompakter Analyse-Report in Zwischenablage kopiert!';
+        } catch (_) {
+          sui.resNotice.textContent = 'Zwischenablage blockiert – bitte „Analyse-Report (.json) herunterladen“ nutzen.';
+        }
+      });
+      sui.applyPrefsBtn.addEventListener('click', () => {
+        if (!lastReport?.winner?.config?.prefs) return;
+        const p = lastReport.winner.config.prefs;
+        for (const k of Object.keys(DEFAULT_PREFERENCES)) {
+          if (k in p) profile.preferences[k] = p[k];
+        }
+        saveProfile();
+        render();
+        const hasDsp = Object.keys(lastReport.winner.dspDiff || {}).length > 0;
+        sui.resNotice.textContent = hasDsp
+          ? 'App-Einstellungen übernommen! Hinweis: Für den vollen Sweetspot enthalten die Ergebnisse noch interne DSP-Werte – bitte exportiere den JSON-Report.'
+          : 'Beste App-Einstellungen direkt übernommen und gespeichert!';
+      });
+      sui.rerunBtn.addEventListener('click', () => { showStep('intro'); });
+      sui.newRecBtn.addEventListener('click', startGuidedRecording);
+      sui.exportWavBtn.addEventListener('click', () => {
+        if (!cachedRecording) return;
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        const dev = (cachedRecording.meta?.deviceLabel || 'geraet').replace(/[^a-z0-9_-]/gi, '');
+        const blob = encodeSuiteWav(cachedRecording);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `intervalltrainer-rohaufnahme-${dev}-${stamp}.wav`;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        sui.resNotice.textContent = 'Rohaufnahme (.wav) heruntergeladen.';
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (sui.modal.hidden) return;
+        if (e.key === 'Escape' && (recState === 'idle' && !activeWorker)) {
+          sui.modal.hidden = true;
+          return;
+        }
+        if ((e.key === ' ' || e.key === 'Enter') && (recState === 'legato' || recState === 'staccato')) {
+          if (Date.now() < recStepReadyAt) return;
+          e.preventDefault();
+          if (recState === 'legato') enterStaccatoPhase();
+          else if (recState === 'staccato') finishRecordingAndAnalyze();
+        }
+      });
+      window.addEventListener('pagehide', abortAll);
+    })();
   </script>
 </body>
 </html>
