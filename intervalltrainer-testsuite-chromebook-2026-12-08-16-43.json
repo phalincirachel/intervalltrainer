@@ -1,0 +1,5684 @@
+{
+  "format": "intervalltrainer-testsuite-report",
+  "version": 1,
+  "generatedAt": "2026-12-08T16:41:56.861Z",
+  "elapsedSec": 481.8,
+  "evaluationsTotal": 131,
+  "device": {
+    "deviceLabel": "chromebook",
+    "userAgent": "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "contextSampleRate": 48000,
+    "analysisRate": 12000,
+    "stride": 4,
+    "capturePath": "AudioWorklet",
+    "reportedLatency": 0.059,
+    "baseLatency": 0.010666666666666666,
+    "outputLatency": 0.027,
+    "trackSettings": {
+      "autoGainControl": false,
+      "channelCount": 2,
+      "deviceId": "default",
+      "echoCancellation": false,
+      "groupId": "e72c25ef201979ba0161207e26468b1eae2b1bb089d413d3305cc9bc2fd1b1ca",
+      "latency": 0.021333,
+      "noiseSuppression": false,
+      "sampleRate": 48000,
+      "sampleSize": 16,
+      "voiceIsolation": false
+    },
+    "peakMicAbs": 0.5958,
+    "clippingDetected": false,
+    "recordedSec": 89.3
+  },
+  "diagnosis": [
+    "Pilot-Signal empfangen (15.2 kHz, SNR 2109.24×).",
+    "ROOT CAUSE (Eigen-Auslösung): Die Lautsprecher-Verzerrung hat die Klavier-Signatur direkt auf eigenen Vorgabetönen ausgelöst (cue_60_felt(18f), cue_67_felt(6f)).",
+    "Lautsprecher verzerrt bei 100 % deutlich stärker (Obertöne 2 %) als bei 40 % (1 %).",
+    "Bester gefundener Sweetspot: Score 65.76/100 (Eigen-Auslösungen: 0, Halbton-Fehler: 1, Legato: 93.3 %, Staccato: 92.3 %, Früh/Überlappung: 83.3 %, Latenz: 141 ms)."
+  ],
+  "acoustics": {
+    "device": {
+      "deviceLabel": "chromebook",
+      "userAgent": "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+      "contextSampleRate": 48000,
+      "analysisRate": 12000,
+      "stride": 4,
+      "capturePath": "AudioWorklet",
+      "reportedLatency": 0.059,
+      "baseLatency": 0.010666666666666666,
+      "outputLatency": 0.027,
+      "trackSettings": {
+        "autoGainControl": false,
+        "channelCount": 2,
+        "deviceId": "default",
+        "echoCancellation": false,
+        "groupId": "e72c25ef201979ba0161207e26468b1eae2b1bb089d413d3305cc9bc2fd1b1ca",
+        "latency": 0.021333,
+        "noiseSuppression": false,
+        "sampleRate": 48000,
+        "sampleSize": 16,
+        "voiceIsolation": false
+      },
+      "peakMicAbs": 0.5958,
+      "clippingDetected": false,
+      "recordedSec": 89.3
+    },
+    "ambient": {
+      "rms": 0.0006658936062881014,
+      "rmsDb": -63.5,
+      "peakDb": -51.3,
+      "hum50Db": -83.1,
+      "hum60Db": -94.8,
+      "pilot15kAmb": 0.0000417,
+      "pilot13kAmb": 0.0000351,
+      "pilotFramesCaptured": true
+    },
+    "roomCalibration": {
+      "mode": "speaker",
+      "delay": 773,
+      "delayMs": 64.4,
+      "errorRatio": 0.0547,
+      "compressionObserved": false,
+      "nlWidth": null,
+      "nlSkew": 0,
+      "acCoupled": true
+    },
+    "anchorCalibration": {
+      "mode": "speaker",
+      "delayMs": 67,
+      "tailMs": 95,
+      "anchors": [
+        {
+          "midi": 52,
+          "label": "E3",
+          "delayMs": 67,
+          "tailMs": 95,
+          "h2Ratio": 1.692,
+          "h3Ratio": 0.024,
+          "upperRatio": 0.042
+        },
+        {
+          "midi": 60,
+          "label": "C4",
+          "delayMs": 67,
+          "tailMs": 95,
+          "h2Ratio": 0.022,
+          "h3Ratio": 0,
+          "upperRatio": 0.005
+        },
+        {
+          "midi": 69,
+          "label": "A4",
+          "delayMs": 67,
+          "tailMs": 95,
+          "h2Ratio": 0.018,
+          "h3Ratio": 0.013,
+          "upperRatio": 0.016
+        }
+      ],
+      "pilot": {
+        "freq": 15200,
+        "snr": 2109.24,
+        "delayMs": 86
+      }
+    },
+    "speakerSummary": {
+      "medianRmsDb": -32,
+      "maxUpperRatio": 0.033,
+      "maxH2Ratio": 1.581,
+      "maxTail20Ms": 0,
+      "maxTail28Ms": 84,
+      "delaySpreadMs": 8,
+      "cuesWithFalsePianoSig": [
+        "cue_60_felt(18f)",
+        "cue_67_felt(6f)"
+      ]
+    },
+    "volumeCurve": {
+      "low": {
+        "volume": 40,
+        "meanRmsDb": -42.8,
+        "maxH2Ratio": 0.009,
+        "maxUpperRatio": 0.009,
+        "falsePianoFrames": 0
+      },
+      "mid": {
+        "volume": 92,
+        "meanRmsDb": -32,
+        "maxH2Ratio": 1.581,
+        "maxUpperRatio": 0.033,
+        "falsePianoFrames": 0
+      },
+      "high": {
+        "volume": 100,
+        "meanRmsDb": -31.9,
+        "maxH2Ratio": 0.03,
+        "maxUpperRatio": 0.015,
+        "falsePianoFrames": 0
+      }
+    },
+    "pianoSummary": {
+      "legatoFound": "15/15",
+      "staccatoFound": "15/15",
+      "tuningCents": -3.6,
+      "pianoToSpeakerDb": 12.8,
+      "legatoAttackDb": -20.9,
+      "legatoSustainDb": -23.9,
+      "staccatoAttackDb": -17.5,
+      "staccatoMedianDurMs": 506,
+      "pianoUpperAttack": 0.311,
+      "pianoUpperSustain": 0.305,
+      "harmonicOverlapRisk": false
+    },
+    "cueAnalyses": [
+      {
+        "id": "cue_52_std",
+        "role": "scale",
+        "midi": 52,
+        "label": "E3",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -47.2,
+        "h1Db": -50,
+        "h2Ratio": 1.581,
+        "h3Ratio": 0.019,
+        "h4Ratio": 0.009,
+        "upperRatio": 0.033,
+        "upperPeakRatio": 0.019,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2154.69,
+        "falsePianoFrames": 0,
+        "startSample": 66592,
+        "endSample": 70432,
+        "tailEndSample": 80752
+      },
+      {
+        "id": "cue_57_std",
+        "role": "scale",
+        "midi": 57,
+        "label": "A3",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 72,
+        "rmsDb": -41.7,
+        "h1Db": -39.1,
+        "h2Ratio": 0.328,
+        "h3Ratio": 0.007,
+        "h4Ratio": 0.003,
+        "upperRatio": 0.012,
+        "upperPeakRatio": 0.007,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2089.04,
+        "falsePianoFrames": 0,
+        "startSample": 81232,
+        "endSample": 85072,
+        "tailEndSample": 95392
+      },
+      {
+        "id": "cue_60_std",
+        "role": "scale",
+        "midi": 60,
+        "label": "C4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -36.1,
+        "h1Db": -33,
+        "h2Ratio": 0.026,
+        "h3Ratio": 0.001,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.004,
+        "upperPeakRatio": 0.001,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2076.88,
+        "falsePianoFrames": 0,
+        "startSample": 95872,
+        "endSample": 99712,
+        "tailEndSample": 110032
+      },
+      {
+        "id": "cue_62_std",
+        "role": "scale",
+        "midi": 62,
+        "label": "D4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 64,
+        "rmsDb": -34.4,
+        "h1Db": -31.5,
+        "h2Ratio": 0.014,
+        "h3Ratio": 0.005,
+        "h4Ratio": 0.002,
+        "upperRatio": 0.01,
+        "upperPeakRatio": 0.005,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2051.97,
+        "falsePianoFrames": 0,
+        "startSample": 110512,
+        "endSample": 114352,
+        "tailEndSample": 124672
+      },
+      {
+        "id": "cue_64_std",
+        "role": "scale",
+        "midi": 64,
+        "label": "E4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -32.8,
+        "h1Db": -30,
+        "h2Ratio": 0.035,
+        "h3Ratio": 0.006,
+        "h4Ratio": 0.006,
+        "upperRatio": 0.016,
+        "upperPeakRatio": 0.006,
+        "tail20Ms": 0,
+        "tail28Ms": 84,
+        "pilotSnr": 914.23,
+        "falsePianoFrames": 0,
+        "startSample": 125152,
+        "endSample": 128992,
+        "tailEndSample": 139312
+      },
+      {
+        "id": "cue_65_std",
+        "role": "scale",
+        "midi": 65,
+        "label": "F4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -31.2,
+        "h1Db": -28.2,
+        "h2Ratio": 0.043,
+        "h3Ratio": 0.007,
+        "h4Ratio": 0.004,
+        "upperRatio": 0.013,
+        "upperPeakRatio": 0.007,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2027.17,
+        "falsePianoFrames": 0,
+        "startSample": 139792,
+        "endSample": 143632,
+        "tailEndSample": 153952
+      },
+      {
+        "id": "cue_67_std",
+        "role": "scale",
+        "midi": 67,
+        "label": "G4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -28.6,
+        "h1Db": -25.6,
+        "h2Ratio": 0.014,
+        "h3Ratio": 0.009,
+        "h4Ratio": 0.006,
+        "upperRatio": 0.016,
+        "upperPeakRatio": 0.009,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2066.06,
+        "falsePianoFrames": 0,
+        "startSample": 154432,
+        "endSample": 158272,
+        "tailEndSample": 168592
+      },
+      {
+        "id": "cue_69_std",
+        "role": "scale",
+        "midi": 69,
+        "label": "A4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -23.4,
+        "h1Db": -20.5,
+        "h2Ratio": 0.022,
+        "h3Ratio": 0.015,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.018,
+        "upperPeakRatio": 0.015,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2043.18,
+        "falsePianoFrames": 0,
+        "startSample": 169072,
+        "endSample": 172912,
+        "tailEndSample": 183232
+      },
+      {
+        "id": "cue_71_std",
+        "role": "scale",
+        "midi": 71,
+        "label": "H4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 64,
+        "rmsDb": -24.6,
+        "h1Db": -21.6,
+        "h2Ratio": 0.02,
+        "h3Ratio": 0.027,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.03,
+        "upperPeakRatio": 0.027,
+        "tail20Ms": 0,
+        "tail28Ms": 72,
+        "pilotSnr": 2070.11,
+        "falsePianoFrames": 0,
+        "startSample": 183712,
+        "endSample": 187552,
+        "tailEndSample": 197872
+      },
+      {
+        "id": "cue_72_std",
+        "role": "scale",
+        "midi": 72,
+        "label": "C5",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -20.4,
+        "h1Db": -17.4,
+        "h2Ratio": 0.017,
+        "h3Ratio": 0.025,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.03,
+        "upperPeakRatio": 0.025,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2051.77,
+        "falsePianoFrames": 0,
+        "startSample": 198352,
+        "endSample": 202192,
+        "tailEndSample": 212512
+      },
+      {
+        "id": "cue_60_short",
+        "role": "dur_short",
+        "midi": 60,
+        "label": "C4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 180,
+        "delayMs": 68,
+        "rmsDb": -36.4,
+        "h1Db": -33,
+        "h2Ratio": 0.03,
+        "h3Ratio": 0.001,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.005,
+        "upperPeakRatio": 0.002,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2069.82,
+        "falsePianoFrames": 0,
+        "startSample": 212992,
+        "endSample": 215152,
+        "tailEndSample": 225472
+      },
+      {
+        "id": "cue_67_short",
+        "role": "dur_short",
+        "midi": 67,
+        "label": "G4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 180,
+        "delayMs": 68,
+        "rmsDb": -28.9,
+        "h1Db": -25.5,
+        "h2Ratio": 0.014,
+        "h3Ratio": 0.009,
+        "h4Ratio": 0.006,
+        "upperRatio": 0.016,
+        "upperPeakRatio": 0.009,
+        "tail20Ms": 0,
+        "tail28Ms": 60,
+        "pilotSnr": 2081.32,
+        "falsePianoFrames": 0,
+        "startSample": 225952,
+        "endSample": 228112,
+        "tailEndSample": 238432
+      },
+      {
+        "id": "cue_60_long",
+        "role": "dur_long",
+        "midi": 60,
+        "label": "C4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 550,
+        "delayMs": null,
+        "rmsDb": -36.3,
+        "h1Db": -33.1,
+        "h2Ratio": 0.028,
+        "h3Ratio": 0,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.003,
+        "upperPeakRatio": 0.001,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2063.68,
+        "falsePianoFrames": 0,
+        "startSample": 238912,
+        "endSample": 245512,
+        "tailEndSample": 255832
+      },
+      {
+        "id": "cue_67_long",
+        "role": "dur_long",
+        "midi": 67,
+        "label": "G4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 550,
+        "delayMs": null,
+        "rmsDb": -28.5,
+        "h1Db": -25.5,
+        "h2Ratio": 0.014,
+        "h3Ratio": 0.009,
+        "h4Ratio": 0.006,
+        "upperRatio": 0.016,
+        "upperPeakRatio": 0.009,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2072.15,
+        "falsePianoFrames": 0,
+        "startSample": 256312,
+        "endSample": 262912,
+        "tailEndSample": 273232
+      },
+      {
+        "id": "cue_60_vol_low",
+        "role": "vol_low",
+        "midi": 60,
+        "label": "C4",
+        "timbre": "pure",
+        "volume": 40,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -46.9,
+        "h1Db": -43.9,
+        "h2Ratio": 0.009,
+        "h3Ratio": 0.002,
+        "h4Ratio": 0.002,
+        "upperRatio": 0.009,
+        "upperPeakRatio": 0.003,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 557.56,
+        "falsePianoFrames": 0,
+        "startSample": 273712,
+        "endSample": 277552,
+        "tailEndSample": 287152
+      },
+      {
+        "id": "cue_67_vol_low",
+        "role": "vol_low",
+        "midi": 67,
+        "label": "G4",
+        "timbre": "pure",
+        "volume": 40,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -38.6,
+        "h1Db": -35.6,
+        "h2Ratio": 0.003,
+        "h3Ratio": 0.001,
+        "h4Ratio": 0.002,
+        "upperRatio": 0.005,
+        "upperPeakRatio": 0.002,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 562.07,
+        "falsePianoFrames": 0,
+        "startSample": 287632,
+        "endSample": 291472,
+        "tailEndSample": 301072
+      },
+      {
+        "id": "cue_60_vol_high",
+        "role": "vol_high",
+        "midi": 60,
+        "label": "C4",
+        "timbre": "pure",
+        "volume": 100,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -35.7,
+        "h1Db": -32.6,
+        "h2Ratio": 0.03,
+        "h3Ratio": 0.001,
+        "h4Ratio": 0.001,
+        "upperRatio": 0.004,
+        "upperPeakRatio": 0.001,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2144.36,
+        "falsePianoFrames": 0,
+        "startSample": 301552,
+        "endSample": 305392,
+        "tailEndSample": 314992
+      },
+      {
+        "id": "cue_67_vol_high",
+        "role": "vol_high",
+        "midi": 67,
+        "label": "G4",
+        "timbre": "pure",
+        "volume": 100,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -28,
+        "h1Db": -24.9,
+        "h2Ratio": 0.013,
+        "h3Ratio": 0.009,
+        "h4Ratio": 0.005,
+        "upperRatio": 0.015,
+        "upperPeakRatio": 0.009,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2178.63,
+        "falsePianoFrames": 0,
+        "startSample": 315472,
+        "endSample": 319312,
+        "tailEndSample": 328912
+      },
+      {
+        "id": "cue_60_felt",
+        "role": "timbre_felt",
+        "midi": 60,
+        "label": "C4",
+        "timbre": "felt",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -34.6,
+        "h1Db": -33.5,
+        "h2Ratio": 0.734,
+        "h3Ratio": 0.005,
+        "h4Ratio": 0.007,
+        "upperRatio": 0.018,
+        "upperPeakRatio": 0.007,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2077.56,
+        "falsePianoFrames": 18,
+        "startSample": 329392,
+        "endSample": 333232,
+        "tailEndSample": 343072
+      },
+      {
+        "id": "cue_67_felt",
+        "role": "timbre_felt",
+        "midi": 67,
+        "label": "G4",
+        "timbre": "felt",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -29,
+        "h1Db": -26.2,
+        "h2Ratio": 0.226,
+        "h3Ratio": 0.006,
+        "h4Ratio": 0.015,
+        "upperRatio": 0.024,
+        "upperPeakRatio": 0.015,
+        "tail20Ms": 0,
+        "tail28Ms": 48,
+        "pilotSnr": 2095.36,
+        "falsePianoFrames": 6,
+        "startSample": 343552,
+        "endSample": 347392,
+        "tailEndSample": 357232
+      },
+      {
+        "id": "cue_rapid_64",
+        "role": "rapid_a",
+        "midi": 64,
+        "label": "E4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": null,
+        "rmsDb": -32.9,
+        "h1Db": -30,
+        "h2Ratio": 0.037,
+        "h3Ratio": 0.009,
+        "h4Ratio": 0.008,
+        "upperRatio": 0.02,
+        "upperPeakRatio": 0.009,
+        "tail20Ms": 0,
+        "tail28Ms": 0,
+        "pilotSnr": 2052.67,
+        "falsePianoFrames": 0,
+        "startSample": 357712,
+        "endSample": 361552,
+        "tailEndSample": 361792
+      },
+      {
+        "id": "cue_rapid_65",
+        "role": "rapid_b",
+        "midi": 65,
+        "label": "F4",
+        "timbre": "pure",
+        "volume": 92,
+        "durationMs": 320,
+        "delayMs": 68,
+        "rmsDb": -30.9,
+        "h1Db": -28,
+        "h2Ratio": 0.042,
+        "h3Ratio": 0.01,
+        "h4Ratio": 0.006,
+        "upperRatio": 0.017,
+        "upperPeakRatio": 0.01,
+        "tail20Ms": 0,
+        "tail28Ms": 12,
+        "pilotSnr": 2060.39,
+        "falsePianoFrames": 0,
+        "startSample": 361792,
+        "endSample": 365632,
+        "tailEndSample": 376432
+      }
+    ]
+  },
+  "segmentation": {
+    "legato": {
+      "mode": "legato",
+      "startSample": 614136,
+      "endSample": 821064,
+      "validCount": 15,
+      "totalNotes": 15,
+      "tuningCents": -3.6,
+      "noiseFloorDb": -56.8,
+      "medianAttackDb": -20.9,
+      "medianSustainDb": -23.9,
+      "medianDurationMs": 898,
+      "medianUpperAttack": 0.311,
+      "medianH2Attack": 0.309,
+      "medianUpperSustain": 0.305,
+      "notes": [
+        {
+          "index": 0,
+          "midi": 60,
+          "label": "C4",
+          "valid": true,
+          "onsetSample": 625056,
+          "endSample": 635640,
+          "onsetSec": 0.91,
+          "durationMs": 882,
+          "snrDb": 37,
+          "attackDb": -20.9,
+          "sustainDb": -23.9,
+          "attackRms": 0.09064653430742756,
+          "sustainRms": 0.06394759799523658,
+          "measuredMidi": 59.954,
+          "centsError": -4.6,
+          "attackUpperRatio": 0.306,
+          "attackH2Ratio": 0.172,
+          "sustainUpperRatio": 0.305,
+          "sustainH2Ratio": 0.306,
+          "preRollSamples": 720,
+          "clipStartSample": 624336
+        },
+        {
+          "index": 1,
+          "midi": 62,
+          "label": "D4",
+          "valid": true,
+          "onsetSample": 635808,
+          "endSample": 646584,
+          "onsetSec": 1.806,
+          "durationMs": 898,
+          "snrDb": 36.8,
+          "attackDb": -20.8,
+          "sustainDb": -23.2,
+          "attackRms": 0.09153211669049285,
+          "sustainRms": 0.06923164301799899,
+          "measuredMidi": 62.017,
+          "centsError": 1.7,
+          "attackUpperRatio": 0.741,
+          "attackH2Ratio": 3.278,
+          "sustainUpperRatio": 0.814,
+          "sustainH2Ratio": 3.101,
+          "preRollSamples": 720,
+          "clipStartSample": 635088
+        },
+        {
+          "index": 2,
+          "midi": 64,
+          "label": "E4",
+          "valid": true,
+          "onsetSample": 646800,
+          "endSample": 657528,
+          "onsetSec": 2.722,
+          "durationMs": 894,
+          "snrDb": 36.4,
+          "attackDb": -20.7,
+          "sustainDb": -23.5,
+          "attackRms": 0.09267401683225748,
+          "sustainRms": 0.06695296359423593,
+          "measuredMidi": 63.998,
+          "centsError": -0.2,
+          "attackUpperRatio": 1.367,
+          "attackH2Ratio": 0.921,
+          "sustainUpperRatio": 0.83,
+          "sustainH2Ratio": 0.625,
+          "preRollSamples": 720,
+          "clipStartSample": 646080
+        },
+        {
+          "index": 3,
+          "midi": 65,
+          "label": "F4",
+          "valid": true,
+          "onsetSample": 657408,
+          "endSample": 668616,
+          "onsetSec": 3.606,
+          "durationMs": 934,
+          "snrDb": 31.4,
+          "attackDb": -26.7,
+          "sustainDb": -25.7,
+          "attackRms": 0.04612437055316764,
+          "sustainRms": 0.052130467005208056,
+          "measuredMidi": 65,
+          "centsError": 0,
+          "attackUpperRatio": 1.031,
+          "attackH2Ratio": 0.401,
+          "sustainUpperRatio": 0.49,
+          "sustainH2Ratio": 0.269,
+          "preRollSamples": 720,
+          "clipStartSample": 656688
+        },
+        {
+          "index": 4,
+          "midi": 67,
+          "label": "G4",
+          "valid": true,
+          "onsetSample": 668832,
+          "endSample": 679128,
+          "onsetSec": 4.558,
+          "durationMs": 858,
+          "snrDb": 39.5,
+          "attackDb": -17.7,
+          "sustainDb": -21.5,
+          "attackRms": 0.13071554354889695,
+          "sustainRms": 0.08433216901649387,
+          "measuredMidi": 66.963,
+          "centsError": -3.7,
+          "attackUpperRatio": 0.311,
+          "attackH2Ratio": 0.163,
+          "sustainUpperRatio": 0.281,
+          "sustainH2Ratio": 0.187,
+          "preRollSamples": 720,
+          "clipStartSample": 668112
+        },
+        {
+          "index": 5,
+          "midi": 69,
+          "label": "A4",
+          "valid": true,
+          "onsetSample": 679296,
+          "endSample": 689928,
+          "onsetSec": 5.43,
+          "durationMs": 886,
+          "snrDb": 35.7,
+          "attackDb": -21.1,
+          "sustainDb": -27,
+          "attackRms": 0.08790494000566378,
+          "sustainRms": 0.0448150524146094,
+          "measuredMidi": 68.965,
+          "centsError": -3.5,
+          "attackUpperRatio": 0.334,
+          "attackH2Ratio": 1.418,
+          "sustainUpperRatio": 1.147,
+          "sustainH2Ratio": 3.256,
+          "preRollSamples": 720,
+          "clipStartSample": 678576
+        },
+        {
+          "index": 6,
+          "midi": 71,
+          "label": "H4",
+          "valid": true,
+          "onsetSample": 690288,
+          "endSample": 700440,
+          "onsetSec": 6.346,
+          "durationMs": 846,
+          "snrDb": 42.2,
+          "attackDb": -14.8,
+          "sustainDb": -19.2,
+          "attackRms": 0.18175701417849416,
+          "sustainRms": 0.10991555079975504,
+          "measuredMidi": 70.925,
+          "centsError": -7.5,
+          "attackUpperRatio": 0.052,
+          "attackH2Ratio": 0.295,
+          "sustainUpperRatio": 0.034,
+          "sustainH2Ratio": 0.332,
+          "preRollSamples": 720,
+          "clipStartSample": 689568
+        },
+        {
+          "index": 7,
+          "midi": 72,
+          "label": "C5",
+          "valid": true,
+          "onsetSample": 700752,
+          "endSample": 710808,
+          "onsetSec": 7.218,
+          "durationMs": 838,
+          "snrDb": 37.5,
+          "attackDb": -19.4,
+          "sustainDb": -28.1,
+          "attackRms": 0.1074760258206968,
+          "sustainRms": 0.03936287575061653,
+          "measuredMidi": 71.917,
+          "centsError": -8.3,
+          "attackUpperRatio": 0.122,
+          "attackH2Ratio": 0.185,
+          "sustainUpperRatio": 0.068,
+          "sustainH2Ratio": 0.198,
+          "preRollSamples": 720,
+          "clipStartSample": 700032
+        },
+        {
+          "index": 8,
+          "midi": 71,
+          "label": "H4",
+          "valid": true,
+          "onsetSample": 711168,
+          "endSample": 722184,
+          "onsetSec": 8.086,
+          "durationMs": 918,
+          "snrDb": 43.1,
+          "attackDb": -13.8,
+          "sustainDb": -18.3,
+          "attackRms": 0.20387498280274308,
+          "sustainRms": 0.121784267109493,
+          "measuredMidi": 70.925,
+          "centsError": -7.5,
+          "attackUpperRatio": 0.055,
+          "attackH2Ratio": 0.309,
+          "sustainUpperRatio": 0.036,
+          "sustainH2Ratio": 0.339,
+          "preRollSamples": 720,
+          "clipStartSample": 710448
+        },
+        {
+          "index": 9,
+          "midi": 69,
+          "label": "A4",
+          "valid": true,
+          "onsetSample": 722352,
+          "endSample": 732840,
+          "onsetSec": 9.018,
+          "durationMs": 874,
+          "snrDb": 34.2,
+          "attackDb": -22.7,
+          "sustainDb": -28.8,
+          "attackRms": 0.07353776164868855,
+          "sustainRms": 0.03641545765052103,
+          "measuredMidi": 68.965,
+          "centsError": -3.5,
+          "attackUpperRatio": 0.262,
+          "attackH2Ratio": 1.301,
+          "sustainUpperRatio": 0.902,
+          "sustainH2Ratio": 2.781,
+          "preRollSamples": 720,
+          "clipStartSample": 721632
+        },
+        {
+          "index": 10,
+          "midi": 67,
+          "label": "G4",
+          "valid": true,
+          "onsetSample": 733248,
+          "endSample": 744504,
+          "onsetSec": 9.926,
+          "durationMs": 938,
+          "snrDb": 39.3,
+          "attackDb": -18.1,
+          "sustainDb": -21.4,
+          "attackRms": 0.12512823853358748,
+          "sustainRms": 0.08517696967016918,
+          "measuredMidi": 66.964,
+          "centsError": -3.6,
+          "attackUpperRatio": 0.311,
+          "attackH2Ratio": 0.163,
+          "sustainUpperRatio": 0.271,
+          "sustainH2Ratio": 0.182,
+          "preRollSamples": 720,
+          "clipStartSample": 732528
+        },
+        {
+          "index": 11,
+          "midi": 65,
+          "label": "F4",
+          "valid": true,
+          "onsetSample": 744624,
+          "endSample": 756744,
+          "onsetSec": 10.874,
+          "durationMs": 1010,
+          "snrDb": 33.6,
+          "attackDb": -25,
+          "sustainDb": -23.7,
+          "attackRms": 0.05611272658957183,
+          "sustainRms": 0.06514450158864109,
+          "measuredMidi": 64.633,
+          "centsError": -36.7,
+          "attackUpperRatio": 0.165,
+          "attackH2Ratio": 0.248,
+          "sustainUpperRatio": 0.08,
+          "sustainH2Ratio": 0.114,
+          "preRollSamples": 720,
+          "clipStartSample": 743904
+        },
+        {
+          "index": 12,
+          "midi": 64,
+          "label": "E4",
+          "valid": true,
+          "onsetSample": 756912,
+          "endSample": 768696,
+          "onsetSec": 11.898,
+          "durationMs": 982,
+          "snrDb": 35.4,
+          "attackDb": -21.7,
+          "sustainDb": -24.3,
+          "attackRms": 0.08201738499611182,
+          "sustainRms": 0.06124545955290194,
+          "measuredMidi": 63.997,
+          "centsError": -0.3,
+          "attackUpperRatio": 1.316,
+          "attackH2Ratio": 0.931,
+          "sustainUpperRatio": 0.763,
+          "sustainH2Ratio": 0.631,
+          "preRollSamples": 720,
+          "clipStartSample": 756192
+        },
+        {
+          "index": 13,
+          "midi": 62,
+          "label": "D4",
+          "valid": true,
+          "onsetSample": 768768,
+          "endSample": 781512,
+          "onsetSec": 12.886,
+          "durationMs": 1062,
+          "snrDb": 35.4,
+          "attackDb": -22.1,
+          "sustainDb": -24.6,
+          "attackRms": 0.07831642426311144,
+          "sustainRms": 0.0589297675705886,
+          "measuredMidi": 62.016,
+          "centsError": 1.6,
+          "attackUpperRatio": 0.671,
+          "attackH2Ratio": 3.217,
+          "sustainUpperRatio": 0.759,
+          "sustainH2Ratio": 3.069,
+          "preRollSamples": 720,
+          "clipStartSample": 768048
+        },
+        {
+          "index": 14,
+          "midi": 60,
+          "label": "C4",
+          "valid": true,
+          "onsetSample": 781728,
+          "endSample": 798792,
+          "onsetSec": 13.966,
+          "durationMs": 1422,
+          "snrDb": 36.2,
+          "attackDb": -21.6,
+          "sustainDb": -24.7,
+          "attackRms": 0.08350381917730705,
+          "sustainRms": 0.05801825602357678,
+          "measuredMidi": 59.953,
+          "centsError": -4.7,
+          "attackUpperRatio": 0.288,
+          "attackH2Ratio": 0.183,
+          "sustainUpperRatio": 0.289,
+          "sustainH2Ratio": 0.319,
+          "preRollSamples": 720,
+          "clipStartSample": 781008
+        }
+      ]
+    },
+    "staccato": {
+      "mode": "staccato",
+      "startSample": 910056,
+      "endSample": 1071624,
+      "validCount": 15,
+      "totalNotes": 15,
+      "tuningCents": -1.9,
+      "noiseFloorDb": -57.5,
+      "medianAttackDb": -17.5,
+      "medianSustainDb": -21.3,
+      "medianDurationMs": 506,
+      "medianUpperAttack": 0.372,
+      "medianH2Attack": 0.374,
+      "medianUpperSustain": 0.608,
+      "notes": [
+        {
+          "index": 0,
+          "midi": 60,
+          "label": "C4",
+          "valid": true,
+          "onsetSample": 923760,
+          "endSample": 928536,
+          "onsetSec": 1.142,
+          "durationMs": 398,
+          "snrDb": 39.9,
+          "attackDb": -18.5,
+          "sustainDb": -22.1,
+          "attackRms": 0.1192554689676286,
+          "sustainRms": 0.07863194878919305,
+          "measuredMidi": 59.981,
+          "centsError": -1.9,
+          "attackUpperRatio": 0.35,
+          "attackH2Ratio": 0.197,
+          "sustainUpperRatio": 0.341,
+          "sustainH2Ratio": 0.319,
+          "preRollSamples": 720,
+          "clipStartSample": 923040
+        },
+        {
+          "index": 1,
+          "midi": 62,
+          "label": "D4",
+          "valid": true,
+          "onsetSample": 932784,
+          "endSample": 938616,
+          "onsetSec": 1.894,
+          "durationMs": 486,
+          "snrDb": 41.3,
+          "attackDb": -17,
+          "sustainDb": -20.6,
+          "attackRms": 0.1414144254884171,
+          "sustainRms": 0.09320504118001248,
+          "measuredMidi": 62.007,
+          "centsError": 0.7,
+          "attackUpperRatio": 0.839,
+          "attackH2Ratio": 3.251,
+          "sustainUpperRatio": 0.78,
+          "sustainH2Ratio": 2.955,
+          "preRollSamples": 720,
+          "clipStartSample": 932064
+        },
+        {
+          "index": 2,
+          "midi": 64,
+          "label": "E4",
+          "valid": true,
+          "onsetSample": 941856,
+          "endSample": 947688,
+          "onsetSec": 2.65,
+          "durationMs": 486,
+          "snrDb": 39.5,
+          "attackDb": -18.2,
+          "sustainDb": -22.1,
+          "attackRms": 0.12259777414921535,
+          "sustainRms": 0.07857544020335548,
+          "measuredMidi": 63.995,
+          "centsError": -0.5,
+          "attackUpperRatio": 1.494,
+          "attackH2Ratio": 1.07,
+          "sustainUpperRatio": 0.872,
+          "sustainH2Ratio": 0.751,
+          "preRollSamples": 720,
+          "clipStartSample": 941136
+        },
+        {
+          "index": 3,
+          "midi": 65,
+          "label": "F4",
+          "valid": true,
+          "onsetSample": 950544,
+          "endSample": 956616,
+          "onsetSec": 3.374,
+          "durationMs": 506,
+          "snrDb": 36.9,
+          "attackDb": -22.3,
+          "sustainDb": -21.3,
+          "attackRms": 0.07641770668778554,
+          "sustainRms": 0.08580822933344938,
+          "measuredMidi": 65.006,
+          "centsError": 0.6,
+          "attackUpperRatio": 1.444,
+          "attackH2Ratio": 0.386,
+          "sustainUpperRatio": 0.651,
+          "sustainH2Ratio": 0.234,
+          "preRollSamples": 720,
+          "clipStartSample": 949824
+        },
+        {
+          "index": 4,
+          "midi": 67,
+          "label": "G4",
+          "valid": true,
+          "onsetSample": 959712,
+          "endSample": 965832,
+          "onsetSec": 4.138,
+          "durationMs": 510,
+          "snrDb": 44.1,
+          "attackDb": -13.7,
+          "sustainDb": -18.2,
+          "attackRms": 0.20662745059169826,
+          "sustainRms": 0.12369374663030794,
+          "measuredMidi": 66.964,
+          "centsError": -3.6,
+          "attackUpperRatio": 0.324,
+          "attackH2Ratio": 0.172,
+          "sustainUpperRatio": 0.283,
+          "sustainH2Ratio": 0.188,
+          "preRollSamples": 720,
+          "clipStartSample": 958992
+        },
+        {
+          "index": 5,
+          "midi": 69,
+          "label": "A4",
+          "valid": true,
+          "onsetSample": 968640,
+          "endSample": 975192,
+          "onsetSec": 4.882,
+          "durationMs": 546,
+          "snrDb": 37.7,
+          "attackDb": -19.8,
+          "sustainDb": -26.1,
+          "attackRms": 0.10230043902997649,
+          "sustainRms": 0.04935650898826231,
+          "measuredMidi": 68.937,
+          "centsError": -6.3,
+          "attackUpperRatio": 0.374,
+          "attackH2Ratio": 1.464,
+          "sustainUpperRatio": 1.2,
+          "sustainH2Ratio": 3.346,
+          "preRollSamples": 720,
+          "clipStartSample": 967920
+        },
+        {
+          "index": 6,
+          "midi": 71,
+          "label": "H4",
+          "valid": true,
+          "onsetSample": 977328,
+          "endSample": 982824,
+          "onsetSec": 5.606,
+          "durationMs": 458,
+          "snrDb": 46.5,
+          "attackDb": -11.1,
+          "sustainDb": -16.4,
+          "attackRms": 0.2793219125840679,
+          "sustainRms": 0.15162005459077574,
+          "measuredMidi": 70.922,
+          "centsError": -7.8,
+          "attackUpperRatio": 0.058,
+          "attackH2Ratio": 0.329,
+          "sustainUpperRatio": 0.044,
+          "sustainH2Ratio": 0.34,
+          "preRollSamples": 720,
+          "clipStartSample": 976608
+        },
+        {
+          "index": 7,
+          "midi": 72,
+          "label": "C5",
+          "valid": true,
+          "onsetSample": 986496,
+          "endSample": 991464,
+          "onsetSec": 6.37,
+          "durationMs": 414,
+          "snrDb": 40.4,
+          "attackDb": -17.1,
+          "sustainDb": -26,
+          "attackRms": 0.1390711939770433,
+          "sustainRms": 0.05002599930305667,
+          "measuredMidi": 71.922,
+          "centsError": -7.8,
+          "attackUpperRatio": 0.162,
+          "attackH2Ratio": 0.12,
+          "sustainUpperRatio": 0.123,
+          "sustainH2Ratio": 0.206,
+          "preRollSamples": 720,
+          "clipStartSample": 985776
+        },
+        {
+          "index": 8,
+          "midi": 71,
+          "label": "H4",
+          "valid": true,
+          "onsetSample": 995136,
+          "endSample": 1000536,
+          "onsetSec": 7.09,
+          "durationMs": 450,
+          "snrDb": 44.6,
+          "attackDb": -12.9,
+          "sustainDb": -17.8,
+          "attackRms": 0.22621158181999093,
+          "sustainRms": 0.12862439396260164,
+          "measuredMidi": 70.922,
+          "centsError": -7.8,
+          "attackUpperRatio": 0.054,
+          "attackH2Ratio": 0.319,
+          "sustainUpperRatio": 0.039,
+          "sustainH2Ratio": 0.319,
+          "preRollSamples": 720,
+          "clipStartSample": 994416
+        },
+        {
+          "index": 9,
+          "midi": 69,
+          "label": "A4",
+          "valid": true,
+          "onsetSample": 1003968,
+          "endSample": 1010616,
+          "onsetSec": 7.826,
+          "durationMs": 554,
+          "snrDb": 37,
+          "attackDb": -20.5,
+          "sustainDb": -26.5,
+          "attackRms": 0.09396603411128784,
+          "sustainRms": 0.04742939205748017,
+          "measuredMidi": 68.939,
+          "centsError": -6.1,
+          "attackUpperRatio": 0.365,
+          "attackH2Ratio": 1.471,
+          "sustainUpperRatio": 0.951,
+          "sustainH2Ratio": 2.615,
+          "preRollSamples": 720,
+          "clipStartSample": 1003248
+        },
+        {
+          "index": 10,
+          "midi": 67,
+          "label": "G4",
+          "valid": true,
+          "onsetSample": 1012608,
+          "endSample": 1018824,
+          "onsetSec": 8.546,
+          "durationMs": 518,
+          "snrDb": 41.4,
+          "attackDb": -16.6,
+          "sustainDb": -20.3,
+          "attackRms": 0.1485955696379788,
+          "sustainRms": 0.09675476382572053,
+          "measuredMidi": 66.963,
+          "centsError": -3.7,
+          "attackUpperRatio": 0.315,
+          "attackH2Ratio": 0.165,
+          "sustainUpperRatio": 0.288,
+          "sustainH2Ratio": 0.178,
+          "preRollSamples": 720,
+          "clipStartSample": 1011888
+        },
+        {
+          "index": 11,
+          "midi": 65,
+          "label": "F4",
+          "valid": true,
+          "onsetSample": 1021152,
+          "endSample": 1027608,
+          "onsetSec": 9.258,
+          "durationMs": 538,
+          "snrDb": 36.5,
+          "attackDb": -22.8,
+          "sustainDb": -21.4,
+          "attackRms": 0.07228450599821258,
+          "sustainRms": 0.08518809807978722,
+          "measuredMidi": 65.005,
+          "centsError": 0.5,
+          "attackUpperRatio": 1.362,
+          "attackH2Ratio": 0.374,
+          "sustainUpperRatio": 0.608,
+          "sustainH2Ratio": 0.242,
+          "preRollSamples": 720,
+          "clipStartSample": 1020432
+        },
+        {
+          "index": 12,
+          "midi": 64,
+          "label": "E4",
+          "valid": true,
+          "onsetSample": 1029552,
+          "endSample": 1035672,
+          "onsetSec": 9.958,
+          "durationMs": 510,
+          "snrDb": 39.3,
+          "attackDb": -18.6,
+          "sustainDb": -21.4,
+          "attackRms": 0.1171315832650848,
+          "sustainRms": 0.0851918176049709,
+          "measuredMidi": 63.997,
+          "centsError": -0.3,
+          "attackUpperRatio": 1.444,
+          "attackH2Ratio": 1.023,
+          "sustainUpperRatio": 0.855,
+          "sustainH2Ratio": 0.771,
+          "preRollSamples": 720,
+          "clipStartSample": 1028832
+        },
+        {
+          "index": 13,
+          "midi": 62,
+          "label": "D4",
+          "valid": true,
+          "onsetSample": 1038480,
+          "endSample": 1044744,
+          "onsetSec": 10.702,
+          "durationMs": 522,
+          "snrDb": 40.8,
+          "attackDb": -17.5,
+          "sustainDb": -19.8,
+          "attackRms": 0.13388891677483356,
+          "sustainRms": 0.10262080628344644,
+          "measuredMidi": 62.007,
+          "centsError": 0.7,
+          "attackUpperRatio": 0.835,
+          "attackH2Ratio": 3.367,
+          "sustainUpperRatio": 0.91,
+          "sustainH2Ratio": 3.303,
+          "preRollSamples": 720,
+          "clipStartSample": 1037760
+        },
+        {
+          "index": 14,
+          "midi": 60,
+          "label": "C4",
+          "valid": true,
+          "onsetSample": 1047216,
+          "endSample": 1052664,
+          "onsetSec": 11.43,
+          "durationMs": 454,
+          "snrDb": 41.2,
+          "attackDb": -17.3,
+          "sustainDb": -20.6,
+          "attackRms": 0.13640980875033187,
+          "sustainRms": 0.09311647092164343,
+          "measuredMidi": 59.982,
+          "centsError": -1.8,
+          "attackUpperRatio": 0.372,
+          "attackH2Ratio": 0.208,
+          "sustainUpperRatio": 0.369,
+          "sustainH2Ratio": 0.335,
+          "preRollSamples": 720,
+          "clipStartSample": 1046496
+        }
+      ]
+    }
+  },
+  "baseline": {
+    "config": {
+      "name": "baseline_default",
+      "prefs": {
+        "audioModel": 2,
+        "timbre": "auto",
+        "volume": 92,
+        "cueDurationMs": 320,
+        "listenGapMs": 220,
+        "cueReleaseMs": 45,
+        "nextDelayMs": 0,
+        "speakerGuard": true,
+        "pilotSignal": true,
+        "strictEcho": false,
+        "echoCanceller": false,
+        "browserProcessing": false,
+        "micThresholdDb": -80,
+        "minStableCorrectMs": 60,
+        "minStableWrongMs": 110,
+        "commitCooldownMs": 200,
+        "tuningToleranceCents": 42,
+        "ringingProtection": true
+      },
+      "dsp": {
+        "minPitchClarity": 0.765,
+        "stableMaxSpread": 0.5,
+        "upperThreshMul": 2.2,
+        "upperThreshAdd": 0.12,
+        "h2ThreshMul": 2.6,
+        "h2ThreshAdd": 0.08,
+        "strongH2ThreshMul": 3.6,
+        "strongH2ThreshAdd": 0.14,
+        "tailExtraSec": 0.08,
+        "tailMaxSec": 0.65,
+        "echoPostMarginSec": 0.045,
+        "sustainedMinClarity": 0.86,
+        "sustainedSafeAfterSec": 0.32,
+        "sustainedPreRatio": 1.75,
+        "sustainedAllowWithEc": true,
+        "sustainedAlwaysAfterGate": true,
+        "sustainedRequireNoPilot": true,
+        "ringingBgProtectAlpha": 0.008,
+        "onsetLevelRise": 1.24,
+        "onsetSpectralFlux": 0.07,
+        "pilotMinSnr": 2.5,
+        "nonHarmonicCueRatio": 0.1,
+        "semitoneGuardRatio": 0.55,
+        "semitoneGuardCueMargin": 0.35,
+        "strictGapExtraSec": 0,
+        "blockSamePitchDuringDirect": true
+      }
+    },
+    "fast": {
+      "score": 90.65,
+      "perfectSafety": true,
+      "medianLatencyMs": 170,
+      "p95LatencyMs": 570,
+      "rates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 0,
+        "staccatoHitPct": 100,
+        "earlyOverlapHitPct": 75,
+        "legatoHitPct": 100,
+        "wrongCaughtPct": 87.5
+      },
+      "counts": {
+        "selfTriggers": 0,
+        "selfTotal": 8,
+        "ringingFalse": 0,
+        "ringingTotal": 2,
+        "semitoneFalseCorrect": 0,
+        "semitoneWrongCaught": 6,
+        "semitoneTotal": 6,
+        "otherWrongFalseCorrect": 0,
+        "otherWrongCaught": 1,
+        "otherWrongTotal": 2,
+        "staccatoHits": 4,
+        "staccatoTotal": 4,
+        "earlyHits": 3,
+        "earlyTotal": 4,
+        "legatoHits": 8,
+        "legatoTotal": 8,
+        "legatoFalseWrong": 0,
+        "legatoSelf": 0,
+        "staccatoChainHits": 0,
+        "staccatoChainTotal": 0,
+        "staccatoChainFalseWrong": 0
+      },
+      "failures": [
+        {
+          "id": "early_72_340",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "no-attack": 22,
+            "speaker-cue": 3,
+            "unstable": 7,
+            "no-candidate": 16
+          }
+        },
+        {
+          "id": "wrong_60_p72",
+          "category": "otherWrong",
+          "expect": "wrong",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "no-attack": 17,
+            "no-candidate": 18,
+            "unstable": 7,
+            "speaker-cue": 4,
+            "semitone-clash": 1
+          }
+        }
+      ]
+    },
+    "full": {
+      "score": 97.5,
+      "perfectSafety": true,
+      "medianLatencyMs": 173,
+      "p95LatencyMs": 582,
+      "rates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 0,
+        "staccatoHitPct": 100,
+        "earlyOverlapHitPct": 95.8,
+        "legatoHitPct": 100,
+        "wrongCaughtPct": 96.7
+      },
+      "counts": {
+        "selfTriggers": 0,
+        "selfTotal": 18,
+        "ringingFalse": 0,
+        "ringingTotal": 6,
+        "semitoneFalseCorrect": 0,
+        "semitoneWrongCaught": 20,
+        "semitoneTotal": 20,
+        "otherWrongFalseCorrect": 0,
+        "otherWrongCaught": 9,
+        "otherWrongTotal": 10,
+        "staccatoHits": 24,
+        "staccatoTotal": 24,
+        "earlyHits": 23,
+        "earlyTotal": 24,
+        "legatoHits": 15,
+        "legatoTotal": 15,
+        "legatoFalseWrong": 0,
+        "legatoSelf": 0,
+        "staccatoChainHits": 15,
+        "staccatoChainTotal": 15,
+        "staccatoChainFalseWrong": 0
+      },
+      "failures": [
+        {
+          "id": "early_72_350_stac",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "no-attack": 20,
+            "speaker-cue": 5,
+            "unstable": 5,
+            "no-candidate": 16,
+            "semitone-clash": 1
+          }
+        },
+        {
+          "id": "wrong_60_p72_200",
+          "category": "otherWrong",
+          "expect": "wrong",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "speaker-cue": 5,
+            "no-candidate": 19,
+            "semitone-clash": 1,
+            "unstable": 6,
+            "no-attack": 16
+          }
+        }
+      ]
+    }
+  },
+  "winner": {
+    "tags": [
+      "top_1",
+      "best_halfDuplex",
+      "best_withAEC",
+      "arch_G_halfDuplex_hybrid"
+    ],
+    "arch": "G_halfDuplex_hybrid",
+    "config": {
+      "name": "opt_r0_minStableWrongMs",
+      "prefs": {
+        "audioModel": 2,
+        "timbre": "auto",
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "cueReleaseMs": 45,
+        "nextDelayMs": 0,
+        "speakerGuard": true,
+        "pilotSignal": true,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "browserProcessing": false,
+        "micThresholdDb": -80,
+        "minStableCorrectMs": 60,
+        "minStableWrongMs": 55,
+        "commitCooldownMs": 200,
+        "tuningToleranceCents": 30,
+        "ringingProtection": true
+      },
+      "dsp": {
+        "minPitchClarity": 0.85,
+        "stableMaxSpread": 0.5,
+        "upperThreshMul": 2.2,
+        "upperThreshAdd": 0.12,
+        "h2ThreshMul": 2.6,
+        "h2ThreshAdd": 0.08,
+        "strongH2ThreshMul": 3.6,
+        "strongH2ThreshAdd": 0.14,
+        "tailExtraSec": 0.08,
+        "tailMaxSec": 0.65,
+        "echoPostMarginSec": 0.045,
+        "sustainedMinClarity": 0.86,
+        "sustainedSafeAfterSec": 0.28,
+        "sustainedPreRatio": 1.75,
+        "sustainedAllowWithEc": true,
+        "sustainedAlwaysAfterGate": true,
+        "sustainedRequireNoPilot": true,
+        "ringingBgProtectAlpha": 0.008,
+        "onsetLevelRise": 1.24,
+        "onsetSpectralFlux": 0.07,
+        "pilotMinSnr": 2.5,
+        "nonHarmonicCueRatio": 0.1,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36,
+        "strictGapExtraSec": 0,
+        "blockSamePitchDuringDirect": true
+      }
+    },
+    "fast": {
+      "score": 99.56,
+      "perfectSafety": true,
+      "medianLatencyMs": 131,
+      "p95LatencyMs": 362,
+      "rates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 0,
+        "staccatoHitPct": 100,
+        "earlyOverlapHitPct": 100,
+        "legatoHitPct": 100,
+        "wrongCaughtPct": 100
+      },
+      "counts": {
+        "selfTriggers": 0,
+        "selfTotal": 8,
+        "ringingFalse": 0,
+        "ringingTotal": 2,
+        "semitoneFalseCorrect": 0,
+        "semitoneWrongCaught": 6,
+        "semitoneTotal": 6,
+        "otherWrongFalseCorrect": 0,
+        "otherWrongCaught": 2,
+        "otherWrongTotal": 2,
+        "staccatoHits": 4,
+        "staccatoTotal": 4,
+        "earlyHits": 4,
+        "earlyTotal": 4,
+        "legatoHits": 8,
+        "legatoTotal": 8,
+        "legatoFalseWrong": 0,
+        "legatoSelf": 0,
+        "staccatoChainHits": 0,
+        "staccatoChainTotal": 0,
+        "staccatoChainFalseWrong": 0
+      },
+      "failures": []
+    },
+    "full": {
+      "score": 65.76,
+      "perfectSafety": false,
+      "medianLatencyMs": 141,
+      "p95LatencyMs": 534,
+      "rates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 5,
+        "staccatoHitPct": 92.3,
+        "earlyOverlapHitPct": 83.3,
+        "legatoHitPct": 93.3,
+        "wrongCaughtPct": 93.3
+      },
+      "counts": {
+        "selfTriggers": 0,
+        "selfTotal": 18,
+        "ringingFalse": 0,
+        "ringingTotal": 6,
+        "semitoneFalseCorrect": 1,
+        "semitoneWrongCaught": 19,
+        "semitoneTotal": 20,
+        "otherWrongFalseCorrect": 0,
+        "otherWrongCaught": 9,
+        "otherWrongTotal": 10,
+        "staccatoHits": 21,
+        "staccatoTotal": 24,
+        "earlyHits": 20,
+        "earlyTotal": 24,
+        "legatoHits": 14,
+        "legatoTotal": 15,
+        "legatoFalseWrong": 1,
+        "legatoSelf": 0,
+        "staccatoChainHits": 15,
+        "staccatoChainTotal": 15,
+        "staccatoChainFalseWrong": 3
+      },
+      "failures": [
+        {
+          "id": "stac_69_g0.55",
+          "category": "staccatoClean",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": 366,
+          "submissions": [
+            {
+              "time": 1.484,
+              "relCueMs": 684,
+              "relPianoMs": 204,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            },
+            {
+              "time": 1.646,
+              "relCueMs": 846,
+              "relPianoMs": 366,
+              "midi": 69.03,
+              "centsOff": 3,
+              "answer": "correct",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "semitone-clash": 3,
+            "no-candidate": 25,
+            "low-clarity": 1,
+            "unstable": 11,
+            "no-attack": 5
+          }
+        },
+        {
+          "id": "stac_69_g1",
+          "category": "staccatoClean",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": 354,
+          "submissions": [
+            {
+              "time": 1.43,
+              "relCueMs": 630,
+              "relPianoMs": 210,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            },
+            {
+              "time": 1.574,
+              "relCueMs": 774,
+              "relPianoMs": 354,
+              "midi": 69.17,
+              "centsOff": 17,
+              "answer": "correct",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "echo-band": 1,
+            "no-candidate": 22,
+            "low-clarity": 1,
+            "semitone-clash": 3,
+            "unstable": 12,
+            "no-attack": 4,
+            "held-note": 1,
+            "uncertain": 1
+          }
+        },
+        {
+          "id": "stac_69_g1.55",
+          "category": "staccatoClean",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [
+            {
+              "time": 1.52,
+              "relCueMs": 720,
+              "relPianoMs": 200,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "low-clarity": 2,
+            "no-candidate": 9,
+            "unstable": 16,
+            "semitone-clash": 10,
+            "echo-band": 1,
+            "uncertain": 1,
+            "no-attack": 8
+          }
+        },
+        {
+          "id": "early_62_120_leg",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "before-listen": 11,
+            "no-attack": 20,
+            "echo-band": 16
+          }
+        },
+        {
+          "id": "early_64_120_leg",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "before-listen": 11,
+            "no-attack": 21,
+            "echo-band": 15
+          }
+        },
+        {
+          "id": "early_69_240_leg",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": 534,
+          "submissions": [
+            {
+              "time": 1.286,
+              "relCueMs": 486,
+              "relPianoMs": 246,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            },
+            {
+              "time": 1.574,
+              "relCueMs": 774,
+              "relPianoMs": 534,
+              "midi": 68.97,
+              "centsOff": -3,
+              "answer": "correct",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "before-listen": 4,
+            "no-attack": 25,
+            "unstable": 8,
+            "held-note": 1,
+            "no-candidate": 7
+          }
+        },
+        {
+          "id": "early_69_350_stac",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [
+            {
+              "time": 1.358,
+              "relCueMs": 558,
+              "relPianoMs": 208,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "no-attack": 6,
+            "low-clarity": 2,
+            "unstable": 13,
+            "semitone-clash": 3,
+            "uncertain": 1,
+            "no-candidate": 21
+          }
+        },
+        {
+          "id": "semi_72_p71_480_g1",
+          "category": "semitoneWrong",
+          "expect": "wrong",
+          "passed": false,
+          "criticalFail": true,
+          "latencyMs": 114,
+          "submissions": [
+            {
+              "time": 1.304,
+              "relCueMs": 504,
+              "relPianoMs": 24,
+              "midi": 72.01,
+              "centsOff": 1,
+              "answer": "correct",
+              "stableMs": 72
+            },
+            {
+              "time": 1.394,
+              "relCueMs": 594,
+              "relPianoMs": 114,
+              "midi": 70.99,
+              "centsOff": -101,
+              "answer": "wrong",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "unstable": 5,
+            "no-attack": 40
+          }
+        },
+        {
+          "id": "wrong_72_p60_220",
+          "category": "otherWrong",
+          "expect": "wrong",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "before-listen": 5,
+            "no-attack": 17,
+            "unstable": 4,
+            "no-candidate": 13,
+            "low-clarity": 8
+          }
+        },
+        {
+          "id": "legatoChain",
+          "category": "legatoChain",
+          "missed": [
+            {
+              "index": 13,
+              "label": "D4",
+              "midi": 62
+            }
+          ],
+          "falseWrong": 1,
+          "selfTriggers": 0
+        },
+        {
+          "id": "staccatoChain",
+          "category": "staccatoChain",
+          "missed": [],
+          "falseWrong": 3,
+          "selfTriggers": 0
+        }
+      ]
+    },
+    "prefsDiff": {
+      "volume": 92,
+      "cueDurationMs": 180,
+      "listenGapMs": 0,
+      "strictEcho": true,
+      "echoCanceller": true,
+      "minStableWrongMs": 55,
+      "tuningToleranceCents": 30
+    },
+    "dspDiff": {
+      "minPitchClarity": 0.85,
+      "sustainedSafeAfterSec": 0.28,
+      "semitoneGuardRatio": 0.52,
+      "semitoneGuardCueMargin": 0.36
+    },
+    "robustness": {
+      "jitter_plus12ms": {
+        "score": 98.3,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "jitter_minus12ms": {
+        "score": 96.25,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "extra_noise_6dB": {
+        "score": 98.19,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "quiet_piano_0.5x": {
+        "score": 98.84,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "loud_piano_1.7x": {
+        "score": 97.14,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      }
+    },
+    "robustnessSummary": {
+      "minScore": 96.25,
+      "allSafe": true
+    }
+  },
+  "bestFullDuplex": null,
+  "bestHalfDuplex": {
+    "tags": [
+      "top_1",
+      "best_halfDuplex",
+      "best_withAEC",
+      "arch_G_halfDuplex_hybrid"
+    ],
+    "arch": "G_halfDuplex_hybrid",
+    "config": {
+      "name": "opt_r0_minStableWrongMs",
+      "prefs": {
+        "audioModel": 2,
+        "timbre": "auto",
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "cueReleaseMs": 45,
+        "nextDelayMs": 0,
+        "speakerGuard": true,
+        "pilotSignal": true,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "browserProcessing": false,
+        "micThresholdDb": -80,
+        "minStableCorrectMs": 60,
+        "minStableWrongMs": 55,
+        "commitCooldownMs": 200,
+        "tuningToleranceCents": 30,
+        "ringingProtection": true
+      },
+      "dsp": {
+        "minPitchClarity": 0.85,
+        "stableMaxSpread": 0.5,
+        "upperThreshMul": 2.2,
+        "upperThreshAdd": 0.12,
+        "h2ThreshMul": 2.6,
+        "h2ThreshAdd": 0.08,
+        "strongH2ThreshMul": 3.6,
+        "strongH2ThreshAdd": 0.14,
+        "tailExtraSec": 0.08,
+        "tailMaxSec": 0.65,
+        "echoPostMarginSec": 0.045,
+        "sustainedMinClarity": 0.86,
+        "sustainedSafeAfterSec": 0.28,
+        "sustainedPreRatio": 1.75,
+        "sustainedAllowWithEc": true,
+        "sustainedAlwaysAfterGate": true,
+        "sustainedRequireNoPilot": true,
+        "ringingBgProtectAlpha": 0.008,
+        "onsetLevelRise": 1.24,
+        "onsetSpectralFlux": 0.07,
+        "pilotMinSnr": 2.5,
+        "nonHarmonicCueRatio": 0.1,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36,
+        "strictGapExtraSec": 0,
+        "blockSamePitchDuringDirect": true
+      }
+    },
+    "fast": {
+      "score": 99.56,
+      "perfectSafety": true,
+      "medianLatencyMs": 131,
+      "p95LatencyMs": 362,
+      "rates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 0,
+        "staccatoHitPct": 100,
+        "earlyOverlapHitPct": 100,
+        "legatoHitPct": 100,
+        "wrongCaughtPct": 100
+      },
+      "counts": {
+        "selfTriggers": 0,
+        "selfTotal": 8,
+        "ringingFalse": 0,
+        "ringingTotal": 2,
+        "semitoneFalseCorrect": 0,
+        "semitoneWrongCaught": 6,
+        "semitoneTotal": 6,
+        "otherWrongFalseCorrect": 0,
+        "otherWrongCaught": 2,
+        "otherWrongTotal": 2,
+        "staccatoHits": 4,
+        "staccatoTotal": 4,
+        "earlyHits": 4,
+        "earlyTotal": 4,
+        "legatoHits": 8,
+        "legatoTotal": 8,
+        "legatoFalseWrong": 0,
+        "legatoSelf": 0,
+        "staccatoChainHits": 0,
+        "staccatoChainTotal": 0,
+        "staccatoChainFalseWrong": 0
+      },
+      "failures": []
+    },
+    "full": {
+      "score": 65.76,
+      "perfectSafety": false,
+      "medianLatencyMs": 141,
+      "p95LatencyMs": 534,
+      "rates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 5,
+        "staccatoHitPct": 92.3,
+        "earlyOverlapHitPct": 83.3,
+        "legatoHitPct": 93.3,
+        "wrongCaughtPct": 93.3
+      },
+      "counts": {
+        "selfTriggers": 0,
+        "selfTotal": 18,
+        "ringingFalse": 0,
+        "ringingTotal": 6,
+        "semitoneFalseCorrect": 1,
+        "semitoneWrongCaught": 19,
+        "semitoneTotal": 20,
+        "otherWrongFalseCorrect": 0,
+        "otherWrongCaught": 9,
+        "otherWrongTotal": 10,
+        "staccatoHits": 21,
+        "staccatoTotal": 24,
+        "earlyHits": 20,
+        "earlyTotal": 24,
+        "legatoHits": 14,
+        "legatoTotal": 15,
+        "legatoFalseWrong": 1,
+        "legatoSelf": 0,
+        "staccatoChainHits": 15,
+        "staccatoChainTotal": 15,
+        "staccatoChainFalseWrong": 3
+      },
+      "failures": [
+        {
+          "id": "stac_69_g0.55",
+          "category": "staccatoClean",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": 366,
+          "submissions": [
+            {
+              "time": 1.484,
+              "relCueMs": 684,
+              "relPianoMs": 204,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            },
+            {
+              "time": 1.646,
+              "relCueMs": 846,
+              "relPianoMs": 366,
+              "midi": 69.03,
+              "centsOff": 3,
+              "answer": "correct",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "semitone-clash": 3,
+            "no-candidate": 25,
+            "low-clarity": 1,
+            "unstable": 11,
+            "no-attack": 5
+          }
+        },
+        {
+          "id": "stac_69_g1",
+          "category": "staccatoClean",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": 354,
+          "submissions": [
+            {
+              "time": 1.43,
+              "relCueMs": 630,
+              "relPianoMs": 210,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            },
+            {
+              "time": 1.574,
+              "relCueMs": 774,
+              "relPianoMs": 354,
+              "midi": 69.17,
+              "centsOff": 17,
+              "answer": "correct",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "echo-band": 1,
+            "no-candidate": 22,
+            "low-clarity": 1,
+            "semitone-clash": 3,
+            "unstable": 12,
+            "no-attack": 4,
+            "held-note": 1,
+            "uncertain": 1
+          }
+        },
+        {
+          "id": "stac_69_g1.55",
+          "category": "staccatoClean",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [
+            {
+              "time": 1.52,
+              "relCueMs": 720,
+              "relPianoMs": 200,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "low-clarity": 2,
+            "no-candidate": 9,
+            "unstable": 16,
+            "semitone-clash": 10,
+            "echo-band": 1,
+            "uncertain": 1,
+            "no-attack": 8
+          }
+        },
+        {
+          "id": "early_62_120_leg",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "before-listen": 11,
+            "no-attack": 20,
+            "echo-band": 16
+          }
+        },
+        {
+          "id": "early_64_120_leg",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "before-listen": 11,
+            "no-attack": 21,
+            "echo-band": 15
+          }
+        },
+        {
+          "id": "early_69_240_leg",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": 534,
+          "submissions": [
+            {
+              "time": 1.286,
+              "relCueMs": 486,
+              "relPianoMs": 246,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            },
+            {
+              "time": 1.574,
+              "relCueMs": 774,
+              "relPianoMs": 534,
+              "midi": 68.97,
+              "centsOff": -3,
+              "answer": "correct",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "before-listen": 4,
+            "no-attack": 25,
+            "unstable": 8,
+            "held-note": 1,
+            "no-candidate": 7
+          }
+        },
+        {
+          "id": "early_69_350_stac",
+          "category": "earlyOverlap",
+          "expect": "correct",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [
+            {
+              "time": 1.358,
+              "relCueMs": 558,
+              "relPianoMs": 208,
+              "midi": 80.97,
+              "centsOff": 1197,
+              "answer": "wrong",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "no-attack": 6,
+            "low-clarity": 2,
+            "unstable": 13,
+            "semitone-clash": 3,
+            "uncertain": 1,
+            "no-candidate": 21
+          }
+        },
+        {
+          "id": "semi_72_p71_480_g1",
+          "category": "semitoneWrong",
+          "expect": "wrong",
+          "passed": false,
+          "criticalFail": true,
+          "latencyMs": 114,
+          "submissions": [
+            {
+              "time": 1.304,
+              "relCueMs": 504,
+              "relPianoMs": 24,
+              "midi": 72.01,
+              "centsOff": 1,
+              "answer": "correct",
+              "stableMs": 72
+            },
+            {
+              "time": 1.394,
+              "relCueMs": 594,
+              "relPianoMs": 114,
+              "midi": 70.99,
+              "centsOff": -101,
+              "answer": "wrong",
+              "stableMs": 72
+            }
+          ],
+          "reasons": {
+            "unstable": 5,
+            "no-attack": 40
+          }
+        },
+        {
+          "id": "wrong_72_p60_220",
+          "category": "otherWrong",
+          "expect": "wrong",
+          "passed": false,
+          "criticalFail": false,
+          "latencyMs": null,
+          "submissions": [],
+          "reasons": {
+            "before-listen": 5,
+            "no-attack": 17,
+            "unstable": 4,
+            "no-candidate": 13,
+            "low-clarity": 8
+          }
+        },
+        {
+          "id": "legatoChain",
+          "category": "legatoChain",
+          "missed": [
+            {
+              "index": 13,
+              "label": "D4",
+              "midi": 62
+            }
+          ],
+          "falseWrong": 1,
+          "selfTriggers": 0
+        },
+        {
+          "id": "staccatoChain",
+          "category": "staccatoChain",
+          "missed": [],
+          "falseWrong": 3,
+          "selfTriggers": 0
+        }
+      ]
+    },
+    "prefsDiff": {
+      "volume": 92,
+      "cueDurationMs": 180,
+      "listenGapMs": 0,
+      "strictEcho": true,
+      "echoCanceller": true,
+      "minStableWrongMs": 55,
+      "tuningToleranceCents": 30
+    },
+    "dspDiff": {
+      "minPitchClarity": 0.85,
+      "sustainedSafeAfterSec": 0.28,
+      "semitoneGuardRatio": 0.52,
+      "semitoneGuardCueMargin": 0.36
+    },
+    "robustness": {
+      "jitter_plus12ms": {
+        "score": 98.3,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "jitter_minus12ms": {
+        "score": 96.25,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "extra_noise_6dB": {
+        "score": 98.19,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "quiet_piano_0.5x": {
+        "score": 98.84,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      },
+      "loud_piano_1.7x": {
+        "score": 97.14,
+        "safe": true,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        }
+      }
+    },
+    "robustnessSummary": {
+      "minScore": 96.25,
+      "allSafe": true
+    }
+  },
+  "bestPrefsOnly": null,
+  "architectureSummary": [
+    {
+      "id": "A_fullDuplex_guard_pilot",
+      "label": "Full-Duplex + Guard + Pilot (Standard)",
+      "fastScore": 97.15,
+      "fastSafe": true,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    },
+    {
+      "id": "B_fullDuplex_guard_noPilot",
+      "label": "Full-Duplex + Guard (ohne Pilot)",
+      "fastScore": 97.15,
+      "fastSafe": true,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    },
+    {
+      "id": "C_halfDuplex_guard_pilot",
+      "label": "Half-Duplex + Guard + Pilot",
+      "fastScore": 97.15,
+      "fastSafe": true,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    },
+    {
+      "id": "D_halfDuplex_guard_noPilot",
+      "label": "Half-Duplex + Guard (ohne Pilot)",
+      "fastScore": 97.15,
+      "fastSafe": true,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    },
+    {
+      "id": "E_fullDuplex_aecOnly",
+      "label": "Full-Duplex + Raum-AEC",
+      "fastScore": 0,
+      "fastSafe": false,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    },
+    {
+      "id": "F_fullDuplex_hybrid",
+      "label": "Full-Duplex Hybrid (Guard + Pilot + AEC)",
+      "fastScore": 0,
+      "fastSafe": false,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    },
+    {
+      "id": "G_halfDuplex_hybrid",
+      "label": "Half-Duplex Hybrid (Guard + Pilot + AEC)",
+      "fastScore": 99.56,
+      "fastSafe": true,
+      "fullScore": 65.76,
+      "fullSafe": false,
+      "fullRates": {
+        "selfTriggerPct": 0,
+        "semitoneFalseCorrectPct": 5,
+        "staccatoHitPct": 92.3,
+        "earlyOverlapHitPct": 83.3,
+        "legatoHitPct": 93.3,
+        "wrongCaughtPct": 93.3
+      },
+      "latencyMs": 141
+    },
+    {
+      "id": "H_halfDuplex_pure",
+      "label": "Reines Half-Duplex (nur Pause)",
+      "fastScore": 99.15,
+      "fastSafe": true,
+      "fullScore": null,
+      "fullSafe": null,
+      "fullRates": null,
+      "latencyMs": null
+    }
+  ],
+  "topVerified": [
+    {
+      "tags": [
+        "top_1",
+        "best_halfDuplex",
+        "best_withAEC",
+        "arch_G_halfDuplex_hybrid"
+      ],
+      "arch": "G_halfDuplex_hybrid",
+      "config": {
+        "name": "opt_r0_minStableWrongMs",
+        "prefs": {
+          "audioModel": 2,
+          "timbre": "auto",
+          "volume": 92,
+          "cueDurationMs": 180,
+          "listenGapMs": 0,
+          "cueReleaseMs": 45,
+          "nextDelayMs": 0,
+          "speakerGuard": true,
+          "pilotSignal": true,
+          "strictEcho": true,
+          "echoCanceller": true,
+          "browserProcessing": false,
+          "micThresholdDb": -80,
+          "minStableCorrectMs": 60,
+          "minStableWrongMs": 55,
+          "commitCooldownMs": 200,
+          "tuningToleranceCents": 30,
+          "ringingProtection": true
+        },
+        "dsp": {
+          "minPitchClarity": 0.85,
+          "stableMaxSpread": 0.5,
+          "upperThreshMul": 2.2,
+          "upperThreshAdd": 0.12,
+          "h2ThreshMul": 2.6,
+          "h2ThreshAdd": 0.08,
+          "strongH2ThreshMul": 3.6,
+          "strongH2ThreshAdd": 0.14,
+          "tailExtraSec": 0.08,
+          "tailMaxSec": 0.65,
+          "echoPostMarginSec": 0.045,
+          "sustainedMinClarity": 0.86,
+          "sustainedSafeAfterSec": 0.28,
+          "sustainedPreRatio": 1.75,
+          "sustainedAllowWithEc": true,
+          "sustainedAlwaysAfterGate": true,
+          "sustainedRequireNoPilot": true,
+          "ringingBgProtectAlpha": 0.008,
+          "onsetLevelRise": 1.24,
+          "onsetSpectralFlux": 0.07,
+          "pilotMinSnr": 2.5,
+          "nonHarmonicCueRatio": 0.1,
+          "semitoneGuardRatio": 0.52,
+          "semitoneGuardCueMargin": 0.36,
+          "strictGapExtraSec": 0,
+          "blockSamePitchDuringDirect": true
+        }
+      },
+      "fast": {
+        "score": 99.56,
+        "perfectSafety": true,
+        "medianLatencyMs": 131,
+        "p95LatencyMs": 362,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 8,
+          "ringingFalse": 0,
+          "ringingTotal": 2,
+          "semitoneFalseCorrect": 0,
+          "semitoneWrongCaught": 6,
+          "semitoneTotal": 6,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 2,
+          "otherWrongTotal": 2,
+          "staccatoHits": 4,
+          "staccatoTotal": 4,
+          "earlyHits": 4,
+          "earlyTotal": 4,
+          "legatoHits": 8,
+          "legatoTotal": 8,
+          "legatoFalseWrong": 0,
+          "legatoSelf": 0,
+          "staccatoChainHits": 0,
+          "staccatoChainTotal": 0,
+          "staccatoChainFalseWrong": 0
+        },
+        "failures": []
+      },
+      "full": {
+        "score": 65.76,
+        "perfectSafety": false,
+        "medianLatencyMs": 141,
+        "p95LatencyMs": 534,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 5,
+          "staccatoHitPct": 92.3,
+          "earlyOverlapHitPct": 83.3,
+          "legatoHitPct": 93.3,
+          "wrongCaughtPct": 93.3
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 18,
+          "ringingFalse": 0,
+          "ringingTotal": 6,
+          "semitoneFalseCorrect": 1,
+          "semitoneWrongCaught": 19,
+          "semitoneTotal": 20,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 9,
+          "otherWrongTotal": 10,
+          "staccatoHits": 21,
+          "staccatoTotal": 24,
+          "earlyHits": 20,
+          "earlyTotal": 24,
+          "legatoHits": 14,
+          "legatoTotal": 15,
+          "legatoFalseWrong": 1,
+          "legatoSelf": 0,
+          "staccatoChainHits": 15,
+          "staccatoChainTotal": 15,
+          "staccatoChainFalseWrong": 3
+        },
+        "failures": [
+          {
+            "id": "stac_69_g0.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 366,
+            "submissions": [
+              {
+                "time": 1.484,
+                "relCueMs": 684,
+                "relPianoMs": 204,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.646,
+                "relCueMs": 846,
+                "relPianoMs": 366,
+                "midi": 69.03,
+                "centsOff": 3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "semitone-clash": 3,
+              "no-candidate": 25,
+              "low-clarity": 1,
+              "unstable": 11,
+              "no-attack": 5
+            }
+          },
+          {
+            "id": "stac_69_g1",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 354,
+            "submissions": [
+              {
+                "time": 1.43,
+                "relCueMs": 630,
+                "relPianoMs": 210,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 354,
+                "midi": 69.17,
+                "centsOff": 17,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "echo-band": 1,
+              "no-candidate": 22,
+              "low-clarity": 1,
+              "semitone-clash": 3,
+              "unstable": 12,
+              "no-attack": 4,
+              "held-note": 1,
+              "uncertain": 1
+            }
+          },
+          {
+            "id": "stac_69_g1.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.52,
+                "relCueMs": 720,
+                "relPianoMs": 200,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "low-clarity": 2,
+              "no-candidate": 9,
+              "unstable": 16,
+              "semitone-clash": 10,
+              "echo-band": 1,
+              "uncertain": 1,
+              "no-attack": 8
+            }
+          },
+          {
+            "id": "early_62_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 20,
+              "echo-band": 16
+            }
+          },
+          {
+            "id": "early_64_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 21,
+              "echo-band": 15
+            }
+          },
+          {
+            "id": "early_69_240_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 534,
+            "submissions": [
+              {
+                "time": 1.286,
+                "relCueMs": 486,
+                "relPianoMs": 246,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 534,
+                "midi": 68.97,
+                "centsOff": -3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "before-listen": 4,
+              "no-attack": 25,
+              "unstable": 8,
+              "held-note": 1,
+              "no-candidate": 7
+            }
+          },
+          {
+            "id": "early_69_350_stac",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.358,
+                "relCueMs": 558,
+                "relPianoMs": 208,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "no-attack": 6,
+              "low-clarity": 2,
+              "unstable": 13,
+              "semitone-clash": 3,
+              "uncertain": 1,
+              "no-candidate": 21
+            }
+          },
+          {
+            "id": "semi_72_p71_480_g1",
+            "category": "semitoneWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": true,
+            "latencyMs": 114,
+            "submissions": [
+              {
+                "time": 1.304,
+                "relCueMs": 504,
+                "relPianoMs": 24,
+                "midi": 72.01,
+                "centsOff": 1,
+                "answer": "correct",
+                "stableMs": 72
+              },
+              {
+                "time": 1.394,
+                "relCueMs": 594,
+                "relPianoMs": 114,
+                "midi": 70.99,
+                "centsOff": -101,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "unstable": 5,
+              "no-attack": 40
+            }
+          },
+          {
+            "id": "wrong_72_p60_220",
+            "category": "otherWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 5,
+              "no-attack": 17,
+              "unstable": 4,
+              "no-candidate": 13,
+              "low-clarity": 8
+            }
+          },
+          {
+            "id": "legatoChain",
+            "category": "legatoChain",
+            "missed": [
+              {
+                "index": 13,
+                "label": "D4",
+                "midi": 62
+              }
+            ],
+            "falseWrong": 1,
+            "selfTriggers": 0
+          },
+          {
+            "id": "staccatoChain",
+            "category": "staccatoChain",
+            "missed": [],
+            "falseWrong": 3,
+            "selfTriggers": 0
+          }
+        ]
+      },
+      "prefsDiff": {
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "minStableWrongMs": 55,
+        "tuningToleranceCents": 30
+      },
+      "dspDiff": {
+        "minPitchClarity": 0.85,
+        "sustainedSafeAfterSec": 0.28,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36
+      },
+      "robustness": {
+        "jitter_plus12ms": {
+          "score": 98.3,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "jitter_minus12ms": {
+          "score": 96.25,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "extra_noise_6dB": {
+          "score": 98.19,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "quiet_piano_0.5x": {
+          "score": 98.84,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "loud_piano_1.7x": {
+          "score": 97.14,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        }
+      },
+      "robustnessSummary": {
+        "minScore": 96.25,
+        "allSafe": true
+      }
+    },
+    {
+      "tags": [
+        "top_2"
+      ],
+      "arch": "G_halfDuplex_hybrid",
+      "config": {
+        "name": "opt_r0_sustainedAlwaysAfterGate",
+        "prefs": {
+          "audioModel": 2,
+          "timbre": "auto",
+          "volume": 92,
+          "cueDurationMs": 180,
+          "listenGapMs": 0,
+          "cueReleaseMs": 45,
+          "nextDelayMs": 0,
+          "speakerGuard": true,
+          "pilotSignal": true,
+          "strictEcho": true,
+          "echoCanceller": true,
+          "browserProcessing": false,
+          "micThresholdDb": -80,
+          "minStableCorrectMs": 60,
+          "minStableWrongMs": 55,
+          "commitCooldownMs": 200,
+          "tuningToleranceCents": 30,
+          "ringingProtection": true
+        },
+        "dsp": {
+          "minPitchClarity": 0.85,
+          "stableMaxSpread": 0.5,
+          "upperThreshMul": 2.2,
+          "upperThreshAdd": 0.12,
+          "h2ThreshMul": 2.6,
+          "h2ThreshAdd": 0.08,
+          "strongH2ThreshMul": 3.6,
+          "strongH2ThreshAdd": 0.14,
+          "tailExtraSec": 0.08,
+          "tailMaxSec": 0.65,
+          "echoPostMarginSec": 0.045,
+          "sustainedMinClarity": 0.86,
+          "sustainedSafeAfterSec": 0.28,
+          "sustainedPreRatio": 1.75,
+          "sustainedAllowWithEc": true,
+          "sustainedAlwaysAfterGate": false,
+          "sustainedRequireNoPilot": true,
+          "ringingBgProtectAlpha": 0.008,
+          "onsetLevelRise": 1.24,
+          "onsetSpectralFlux": 0.07,
+          "pilotMinSnr": 2.5,
+          "nonHarmonicCueRatio": 0.1,
+          "semitoneGuardRatio": 0.52,
+          "semitoneGuardCueMargin": 0.36,
+          "strictGapExtraSec": 0,
+          "blockSamePitchDuringDirect": true
+        }
+      },
+      "fast": {
+        "score": 99.56,
+        "perfectSafety": true,
+        "medianLatencyMs": 131,
+        "p95LatencyMs": 362,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 8,
+          "ringingFalse": 0,
+          "ringingTotal": 2,
+          "semitoneFalseCorrect": 0,
+          "semitoneWrongCaught": 6,
+          "semitoneTotal": 6,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 2,
+          "otherWrongTotal": 2,
+          "staccatoHits": 4,
+          "staccatoTotal": 4,
+          "earlyHits": 4,
+          "earlyTotal": 4,
+          "legatoHits": 8,
+          "legatoTotal": 8,
+          "legatoFalseWrong": 0,
+          "legatoSelf": 0,
+          "staccatoChainHits": 0,
+          "staccatoChainTotal": 0,
+          "staccatoChainFalseWrong": 0
+        },
+        "failures": []
+      },
+      "full": {
+        "score": 65.76,
+        "perfectSafety": false,
+        "medianLatencyMs": 141,
+        "p95LatencyMs": 534,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 5,
+          "staccatoHitPct": 92.3,
+          "earlyOverlapHitPct": 83.3,
+          "legatoHitPct": 93.3,
+          "wrongCaughtPct": 93.3
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 18,
+          "ringingFalse": 0,
+          "ringingTotal": 6,
+          "semitoneFalseCorrect": 1,
+          "semitoneWrongCaught": 19,
+          "semitoneTotal": 20,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 9,
+          "otherWrongTotal": 10,
+          "staccatoHits": 21,
+          "staccatoTotal": 24,
+          "earlyHits": 20,
+          "earlyTotal": 24,
+          "legatoHits": 14,
+          "legatoTotal": 15,
+          "legatoFalseWrong": 1,
+          "legatoSelf": 0,
+          "staccatoChainHits": 15,
+          "staccatoChainTotal": 15,
+          "staccatoChainFalseWrong": 3
+        },
+        "failures": [
+          {
+            "id": "stac_69_g0.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 366,
+            "submissions": [
+              {
+                "time": 1.484,
+                "relCueMs": 684,
+                "relPianoMs": 204,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.646,
+                "relCueMs": 846,
+                "relPianoMs": 366,
+                "midi": 69.03,
+                "centsOff": 3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "semitone-clash": 3,
+              "no-candidate": 25,
+              "low-clarity": 1,
+              "unstable": 11,
+              "no-attack": 5
+            }
+          },
+          {
+            "id": "stac_69_g1",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 354,
+            "submissions": [
+              {
+                "time": 1.43,
+                "relCueMs": 630,
+                "relPianoMs": 210,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 354,
+                "midi": 69.17,
+                "centsOff": 17,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "echo-band": 1,
+              "no-candidate": 22,
+              "low-clarity": 1,
+              "semitone-clash": 3,
+              "unstable": 12,
+              "no-attack": 4,
+              "held-note": 1,
+              "uncertain": 1
+            }
+          },
+          {
+            "id": "stac_69_g1.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.52,
+                "relCueMs": 720,
+                "relPianoMs": 200,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "low-clarity": 2,
+              "no-candidate": 9,
+              "unstable": 16,
+              "semitone-clash": 10,
+              "echo-band": 1,
+              "uncertain": 1,
+              "no-attack": 8
+            }
+          },
+          {
+            "id": "early_62_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 20,
+              "echo-band": 16
+            }
+          },
+          {
+            "id": "early_64_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 21,
+              "echo-band": 15
+            }
+          },
+          {
+            "id": "early_69_240_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 534,
+            "submissions": [
+              {
+                "time": 1.286,
+                "relCueMs": 486,
+                "relPianoMs": 246,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 534,
+                "midi": 68.97,
+                "centsOff": -3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "before-listen": 4,
+              "no-attack": 25,
+              "unstable": 8,
+              "held-note": 1,
+              "no-candidate": 7
+            }
+          },
+          {
+            "id": "early_69_350_stac",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.358,
+                "relCueMs": 558,
+                "relPianoMs": 208,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "no-attack": 6,
+              "low-clarity": 2,
+              "unstable": 13,
+              "semitone-clash": 3,
+              "uncertain": 1,
+              "no-candidate": 21
+            }
+          },
+          {
+            "id": "semi_72_p71_480_g1",
+            "category": "semitoneWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": true,
+            "latencyMs": 114,
+            "submissions": [
+              {
+                "time": 1.304,
+                "relCueMs": 504,
+                "relPianoMs": 24,
+                "midi": 72.01,
+                "centsOff": 1,
+                "answer": "correct",
+                "stableMs": 72
+              },
+              {
+                "time": 1.394,
+                "relCueMs": 594,
+                "relPianoMs": 114,
+                "midi": 70.99,
+                "centsOff": -101,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "unstable": 5,
+              "no-attack": 40
+            }
+          },
+          {
+            "id": "wrong_72_p60_220",
+            "category": "otherWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 5,
+              "no-attack": 17,
+              "unstable": 4,
+              "no-candidate": 13,
+              "low-clarity": 8
+            }
+          },
+          {
+            "id": "legatoChain",
+            "category": "legatoChain",
+            "missed": [
+              {
+                "index": 13,
+                "label": "D4",
+                "midi": 62
+              }
+            ],
+            "falseWrong": 1,
+            "selfTriggers": 0
+          },
+          {
+            "id": "staccatoChain",
+            "category": "staccatoChain",
+            "missed": [],
+            "falseWrong": 3,
+            "selfTriggers": 0
+          }
+        ]
+      },
+      "prefsDiff": {
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "minStableWrongMs": 55,
+        "tuningToleranceCents": 30
+      },
+      "dspDiff": {
+        "minPitchClarity": 0.85,
+        "sustainedSafeAfterSec": 0.28,
+        "sustainedAlwaysAfterGate": false,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36
+      },
+      "robustness": {
+        "jitter_plus12ms": {
+          "score": 98.3,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "jitter_minus12ms": {
+          "score": 96.25,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "extra_noise_6dB": {
+          "score": 98.19,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "quiet_piano_0.5x": {
+          "score": 98.84,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        },
+        "loud_piano_1.7x": {
+          "score": 97.14,
+          "safe": true,
+          "rates": {
+            "selfTriggerPct": 0,
+            "semitoneFalseCorrectPct": 0,
+            "staccatoHitPct": 100,
+            "earlyOverlapHitPct": 100,
+            "legatoHitPct": 100,
+            "wrongCaughtPct": 100
+          }
+        }
+      },
+      "robustnessSummary": {
+        "minScore": 96.25,
+        "allSafe": true
+      }
+    },
+    {
+      "tags": [
+        "top_3"
+      ],
+      "arch": "G_halfDuplex_hybrid",
+      "config": {
+        "name": "opt_r0_tuningToleranceCents",
+        "prefs": {
+          "audioModel": 2,
+          "timbre": "auto",
+          "volume": 92,
+          "cueDurationMs": 180,
+          "listenGapMs": 0,
+          "cueReleaseMs": 45,
+          "nextDelayMs": 0,
+          "speakerGuard": true,
+          "pilotSignal": true,
+          "strictEcho": true,
+          "echoCanceller": true,
+          "browserProcessing": false,
+          "micThresholdDb": -80,
+          "minStableCorrectMs": 60,
+          "minStableWrongMs": 55,
+          "commitCooldownMs": 200,
+          "tuningToleranceCents": 22,
+          "ringingProtection": true
+        },
+        "dsp": {
+          "minPitchClarity": 0.85,
+          "stableMaxSpread": 0.5,
+          "upperThreshMul": 2.2,
+          "upperThreshAdd": 0.12,
+          "h2ThreshMul": 2.6,
+          "h2ThreshAdd": 0.08,
+          "strongH2ThreshMul": 3.6,
+          "strongH2ThreshAdd": 0.14,
+          "tailExtraSec": 0.08,
+          "tailMaxSec": 0.65,
+          "echoPostMarginSec": 0.045,
+          "sustainedMinClarity": 0.86,
+          "sustainedSafeAfterSec": 0.28,
+          "sustainedPreRatio": 1.75,
+          "sustainedAllowWithEc": true,
+          "sustainedAlwaysAfterGate": true,
+          "sustainedRequireNoPilot": true,
+          "ringingBgProtectAlpha": 0.008,
+          "onsetLevelRise": 1.24,
+          "onsetSpectralFlux": 0.07,
+          "pilotMinSnr": 2.5,
+          "nonHarmonicCueRatio": 0.1,
+          "semitoneGuardRatio": 0.52,
+          "semitoneGuardCueMargin": 0.36,
+          "strictGapExtraSec": 0,
+          "blockSamePitchDuringDirect": true
+        }
+      },
+      "fast": {
+        "score": 99.56,
+        "perfectSafety": true,
+        "medianLatencyMs": 131,
+        "p95LatencyMs": 362,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 8,
+          "ringingFalse": 0,
+          "ringingTotal": 2,
+          "semitoneFalseCorrect": 0,
+          "semitoneWrongCaught": 6,
+          "semitoneTotal": 6,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 2,
+          "otherWrongTotal": 2,
+          "staccatoHits": 4,
+          "staccatoTotal": 4,
+          "earlyHits": 4,
+          "earlyTotal": 4,
+          "legatoHits": 8,
+          "legatoTotal": 8,
+          "legatoFalseWrong": 0,
+          "legatoSelf": 0,
+          "staccatoChainHits": 0,
+          "staccatoChainTotal": 0,
+          "staccatoChainFalseWrong": 0
+        },
+        "failures": []
+      },
+      "full": {
+        "score": 65.76,
+        "perfectSafety": false,
+        "medianLatencyMs": 141,
+        "p95LatencyMs": 552,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 5,
+          "staccatoHitPct": 92.3,
+          "earlyOverlapHitPct": 83.3,
+          "legatoHitPct": 93.3,
+          "wrongCaughtPct": 93.3
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 18,
+          "ringingFalse": 0,
+          "ringingTotal": 6,
+          "semitoneFalseCorrect": 1,
+          "semitoneWrongCaught": 19,
+          "semitoneTotal": 20,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 9,
+          "otherWrongTotal": 10,
+          "staccatoHits": 21,
+          "staccatoTotal": 24,
+          "earlyHits": 20,
+          "earlyTotal": 24,
+          "legatoHits": 14,
+          "legatoTotal": 15,
+          "legatoFalseWrong": 1,
+          "legatoSelf": 0,
+          "staccatoChainHits": 15,
+          "staccatoChainTotal": 15,
+          "staccatoChainFalseWrong": 3
+        },
+        "failures": [
+          {
+            "id": "stac_69_g0.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 366,
+            "submissions": [
+              {
+                "time": 1.484,
+                "relCueMs": 684,
+                "relPianoMs": 204,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.646,
+                "relCueMs": 846,
+                "relPianoMs": 366,
+                "midi": 69.03,
+                "centsOff": 3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "semitone-clash": 3,
+              "no-candidate": 25,
+              "low-clarity": 1,
+              "unstable": 11,
+              "no-attack": 5
+            }
+          },
+          {
+            "id": "stac_69_g1",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 354,
+            "submissions": [
+              {
+                "time": 1.43,
+                "relCueMs": 630,
+                "relPianoMs": 210,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 354,
+                "midi": 69.17,
+                "centsOff": 17,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "echo-band": 1,
+              "no-candidate": 22,
+              "low-clarity": 1,
+              "semitone-clash": 3,
+              "unstable": 11,
+              "no-attack": 4,
+              "held-note": 1,
+              "uncertain": 2
+            }
+          },
+          {
+            "id": "stac_69_g1.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.52,
+                "relCueMs": 720,
+                "relPianoMs": 200,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "low-clarity": 2,
+              "no-candidate": 9,
+              "unstable": 16,
+              "semitone-clash": 10,
+              "echo-band": 1,
+              "uncertain": 1,
+              "no-attack": 8
+            }
+          },
+          {
+            "id": "early_62_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 20,
+              "echo-band": 16
+            }
+          },
+          {
+            "id": "early_64_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 21,
+              "echo-band": 15
+            }
+          },
+          {
+            "id": "early_69_240_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 534,
+            "submissions": [
+              {
+                "time": 1.286,
+                "relCueMs": 486,
+                "relPianoMs": 246,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 534,
+                "midi": 68.97,
+                "centsOff": -3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "before-listen": 4,
+              "no-attack": 25,
+              "unstable": 8,
+              "held-note": 1,
+              "no-candidate": 7
+            }
+          },
+          {
+            "id": "early_69_350_stac",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.358,
+                "relCueMs": 558,
+                "relPianoMs": 208,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "no-attack": 6,
+              "low-clarity": 2,
+              "unstable": 12,
+              "semitone-clash": 3,
+              "uncertain": 2,
+              "no-candidate": 21
+            }
+          },
+          {
+            "id": "semi_72_p71_480_g1",
+            "category": "semitoneWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": true,
+            "latencyMs": 114,
+            "submissions": [
+              {
+                "time": 1.304,
+                "relCueMs": 504,
+                "relPianoMs": 24,
+                "midi": 72.01,
+                "centsOff": 1,
+                "answer": "correct",
+                "stableMs": 72
+              },
+              {
+                "time": 1.394,
+                "relCueMs": 594,
+                "relPianoMs": 114,
+                "midi": 70.99,
+                "centsOff": -101,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "unstable": 5,
+              "no-attack": 40
+            }
+          },
+          {
+            "id": "wrong_72_p60_220",
+            "category": "otherWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 5,
+              "no-attack": 17,
+              "unstable": 4,
+              "no-candidate": 13,
+              "low-clarity": 8
+            }
+          },
+          {
+            "id": "legatoChain",
+            "category": "legatoChain",
+            "missed": [
+              {
+                "index": 13,
+                "label": "D4",
+                "midi": 62
+              }
+            ],
+            "falseWrong": 1,
+            "selfTriggers": 0
+          },
+          {
+            "id": "staccatoChain",
+            "category": "staccatoChain",
+            "missed": [],
+            "falseWrong": 3,
+            "selfTriggers": 0
+          }
+        ]
+      },
+      "prefsDiff": {
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "minStableWrongMs": 55,
+        "tuningToleranceCents": 22
+      },
+      "dspDiff": {
+        "minPitchClarity": 0.85,
+        "sustainedSafeAfterSec": 0.28,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36
+      }
+    },
+    {
+      "tags": [
+        "top_4"
+      ],
+      "arch": "G_halfDuplex_hybrid",
+      "config": {
+        "name": "opt_r0_tuningToleranceCents",
+        "prefs": {
+          "audioModel": 2,
+          "timbre": "auto",
+          "volume": 92,
+          "cueDurationMs": 180,
+          "listenGapMs": 0,
+          "cueReleaseMs": 45,
+          "nextDelayMs": 0,
+          "speakerGuard": true,
+          "pilotSignal": true,
+          "strictEcho": true,
+          "echoCanceller": true,
+          "browserProcessing": false,
+          "micThresholdDb": -80,
+          "minStableCorrectMs": 60,
+          "minStableWrongMs": 55,
+          "commitCooldownMs": 200,
+          "tuningToleranceCents": 27,
+          "ringingProtection": true
+        },
+        "dsp": {
+          "minPitchClarity": 0.85,
+          "stableMaxSpread": 0.5,
+          "upperThreshMul": 2.2,
+          "upperThreshAdd": 0.12,
+          "h2ThreshMul": 2.6,
+          "h2ThreshAdd": 0.08,
+          "strongH2ThreshMul": 3.6,
+          "strongH2ThreshAdd": 0.14,
+          "tailExtraSec": 0.08,
+          "tailMaxSec": 0.65,
+          "echoPostMarginSec": 0.045,
+          "sustainedMinClarity": 0.86,
+          "sustainedSafeAfterSec": 0.28,
+          "sustainedPreRatio": 1.75,
+          "sustainedAllowWithEc": true,
+          "sustainedAlwaysAfterGate": true,
+          "sustainedRequireNoPilot": true,
+          "ringingBgProtectAlpha": 0.008,
+          "onsetLevelRise": 1.24,
+          "onsetSpectralFlux": 0.07,
+          "pilotMinSnr": 2.5,
+          "nonHarmonicCueRatio": 0.1,
+          "semitoneGuardRatio": 0.52,
+          "semitoneGuardCueMargin": 0.36,
+          "strictGapExtraSec": 0,
+          "blockSamePitchDuringDirect": true
+        }
+      },
+      "fast": {
+        "score": 99.56,
+        "perfectSafety": true,
+        "medianLatencyMs": 131,
+        "p95LatencyMs": 362,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 8,
+          "ringingFalse": 0,
+          "ringingTotal": 2,
+          "semitoneFalseCorrect": 0,
+          "semitoneWrongCaught": 6,
+          "semitoneTotal": 6,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 2,
+          "otherWrongTotal": 2,
+          "staccatoHits": 4,
+          "staccatoTotal": 4,
+          "earlyHits": 4,
+          "earlyTotal": 4,
+          "legatoHits": 8,
+          "legatoTotal": 8,
+          "legatoFalseWrong": 0,
+          "legatoSelf": 0,
+          "staccatoChainHits": 0,
+          "staccatoChainTotal": 0,
+          "staccatoChainFalseWrong": 0
+        },
+        "failures": []
+      },
+      "full": {
+        "score": 65.76,
+        "perfectSafety": false,
+        "medianLatencyMs": 141,
+        "p95LatencyMs": 552,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 5,
+          "staccatoHitPct": 92.3,
+          "earlyOverlapHitPct": 83.3,
+          "legatoHitPct": 93.3,
+          "wrongCaughtPct": 93.3
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 18,
+          "ringingFalse": 0,
+          "ringingTotal": 6,
+          "semitoneFalseCorrect": 1,
+          "semitoneWrongCaught": 19,
+          "semitoneTotal": 20,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 9,
+          "otherWrongTotal": 10,
+          "staccatoHits": 21,
+          "staccatoTotal": 24,
+          "earlyHits": 20,
+          "earlyTotal": 24,
+          "legatoHits": 14,
+          "legatoTotal": 15,
+          "legatoFalseWrong": 1,
+          "legatoSelf": 0,
+          "staccatoChainHits": 15,
+          "staccatoChainTotal": 15,
+          "staccatoChainFalseWrong": 3
+        },
+        "failures": [
+          {
+            "id": "stac_69_g0.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 366,
+            "submissions": [
+              {
+                "time": 1.484,
+                "relCueMs": 684,
+                "relPianoMs": 204,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.646,
+                "relCueMs": 846,
+                "relPianoMs": 366,
+                "midi": 69.03,
+                "centsOff": 3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "semitone-clash": 3,
+              "no-candidate": 25,
+              "low-clarity": 1,
+              "unstable": 11,
+              "no-attack": 5
+            }
+          },
+          {
+            "id": "stac_69_g1",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 354,
+            "submissions": [
+              {
+                "time": 1.43,
+                "relCueMs": 630,
+                "relPianoMs": 210,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 354,
+                "midi": 69.17,
+                "centsOff": 17,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "echo-band": 1,
+              "no-candidate": 22,
+              "low-clarity": 1,
+              "semitone-clash": 3,
+              "unstable": 11,
+              "no-attack": 4,
+              "held-note": 1,
+              "uncertain": 2
+            }
+          },
+          {
+            "id": "stac_69_g1.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.52,
+                "relCueMs": 720,
+                "relPianoMs": 200,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "low-clarity": 2,
+              "no-candidate": 9,
+              "unstable": 16,
+              "semitone-clash": 10,
+              "echo-band": 1,
+              "uncertain": 1,
+              "no-attack": 8
+            }
+          },
+          {
+            "id": "early_62_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 20,
+              "echo-band": 16
+            }
+          },
+          {
+            "id": "early_64_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 21,
+              "echo-band": 15
+            }
+          },
+          {
+            "id": "early_69_240_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 534,
+            "submissions": [
+              {
+                "time": 1.286,
+                "relCueMs": 486,
+                "relPianoMs": 246,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 534,
+                "midi": 68.97,
+                "centsOff": -3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "before-listen": 4,
+              "no-attack": 25,
+              "unstable": 8,
+              "held-note": 1,
+              "no-candidate": 7
+            }
+          },
+          {
+            "id": "early_69_350_stac",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.358,
+                "relCueMs": 558,
+                "relPianoMs": 208,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "no-attack": 6,
+              "low-clarity": 2,
+              "unstable": 13,
+              "semitone-clash": 3,
+              "uncertain": 1,
+              "no-candidate": 21
+            }
+          },
+          {
+            "id": "semi_72_p71_480_g1",
+            "category": "semitoneWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": true,
+            "latencyMs": 114,
+            "submissions": [
+              {
+                "time": 1.304,
+                "relCueMs": 504,
+                "relPianoMs": 24,
+                "midi": 72.01,
+                "centsOff": 1,
+                "answer": "correct",
+                "stableMs": 72
+              },
+              {
+                "time": 1.394,
+                "relCueMs": 594,
+                "relPianoMs": 114,
+                "midi": 70.99,
+                "centsOff": -101,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "unstable": 5,
+              "no-attack": 40
+            }
+          },
+          {
+            "id": "wrong_72_p60_220",
+            "category": "otherWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 5,
+              "no-attack": 17,
+              "unstable": 4,
+              "no-candidate": 13,
+              "low-clarity": 8
+            }
+          },
+          {
+            "id": "legatoChain",
+            "category": "legatoChain",
+            "missed": [
+              {
+                "index": 13,
+                "label": "D4",
+                "midi": 62
+              }
+            ],
+            "falseWrong": 1,
+            "selfTriggers": 0
+          },
+          {
+            "id": "staccatoChain",
+            "category": "staccatoChain",
+            "missed": [],
+            "falseWrong": 3,
+            "selfTriggers": 0
+          }
+        ]
+      },
+      "prefsDiff": {
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "minStableWrongMs": 55,
+        "tuningToleranceCents": 27
+      },
+      "dspDiff": {
+        "minPitchClarity": 0.85,
+        "sustainedSafeAfterSec": 0.28,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36
+      }
+    },
+    {
+      "tags": [
+        "top_5"
+      ],
+      "arch": "G_halfDuplex_hybrid",
+      "config": {
+        "name": "opt_r0_tuningToleranceCents",
+        "prefs": {
+          "audioModel": 2,
+          "timbre": "auto",
+          "volume": 92,
+          "cueDurationMs": 180,
+          "listenGapMs": 0,
+          "cueReleaseMs": 45,
+          "nextDelayMs": 0,
+          "speakerGuard": true,
+          "pilotSignal": true,
+          "strictEcho": true,
+          "echoCanceller": true,
+          "browserProcessing": false,
+          "micThresholdDb": -80,
+          "minStableCorrectMs": 60,
+          "minStableWrongMs": 55,
+          "commitCooldownMs": 200,
+          "tuningToleranceCents": 32,
+          "ringingProtection": true
+        },
+        "dsp": {
+          "minPitchClarity": 0.85,
+          "stableMaxSpread": 0.5,
+          "upperThreshMul": 2.2,
+          "upperThreshAdd": 0.12,
+          "h2ThreshMul": 2.6,
+          "h2ThreshAdd": 0.08,
+          "strongH2ThreshMul": 3.6,
+          "strongH2ThreshAdd": 0.14,
+          "tailExtraSec": 0.08,
+          "tailMaxSec": 0.65,
+          "echoPostMarginSec": 0.045,
+          "sustainedMinClarity": 0.86,
+          "sustainedSafeAfterSec": 0.28,
+          "sustainedPreRatio": 1.75,
+          "sustainedAllowWithEc": true,
+          "sustainedAlwaysAfterGate": true,
+          "sustainedRequireNoPilot": true,
+          "ringingBgProtectAlpha": 0.008,
+          "onsetLevelRise": 1.24,
+          "onsetSpectralFlux": 0.07,
+          "pilotMinSnr": 2.5,
+          "nonHarmonicCueRatio": 0.1,
+          "semitoneGuardRatio": 0.52,
+          "semitoneGuardCueMargin": 0.36,
+          "strictGapExtraSec": 0,
+          "blockSamePitchDuringDirect": true
+        }
+      },
+      "fast": {
+        "score": 99.56,
+        "perfectSafety": true,
+        "medianLatencyMs": 131,
+        "p95LatencyMs": 362,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 8,
+          "ringingFalse": 0,
+          "ringingTotal": 2,
+          "semitoneFalseCorrect": 0,
+          "semitoneWrongCaught": 6,
+          "semitoneTotal": 6,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 2,
+          "otherWrongTotal": 2,
+          "staccatoHits": 4,
+          "staccatoTotal": 4,
+          "earlyHits": 4,
+          "earlyTotal": 4,
+          "legatoHits": 8,
+          "legatoTotal": 8,
+          "legatoFalseWrong": 0,
+          "legatoSelf": 0,
+          "staccatoChainHits": 0,
+          "staccatoChainTotal": 0,
+          "staccatoChainFalseWrong": 0
+        },
+        "failures": []
+      },
+      "full": {
+        "score": 65.76,
+        "perfectSafety": false,
+        "medianLatencyMs": 141,
+        "p95LatencyMs": 534,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 5,
+          "staccatoHitPct": 92.3,
+          "earlyOverlapHitPct": 83.3,
+          "legatoHitPct": 93.3,
+          "wrongCaughtPct": 93.3
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 18,
+          "ringingFalse": 0,
+          "ringingTotal": 6,
+          "semitoneFalseCorrect": 1,
+          "semitoneWrongCaught": 19,
+          "semitoneTotal": 20,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 9,
+          "otherWrongTotal": 10,
+          "staccatoHits": 21,
+          "staccatoTotal": 24,
+          "earlyHits": 20,
+          "earlyTotal": 24,
+          "legatoHits": 14,
+          "legatoTotal": 15,
+          "legatoFalseWrong": 1,
+          "legatoSelf": 0,
+          "staccatoChainHits": 15,
+          "staccatoChainTotal": 15,
+          "staccatoChainFalseWrong": 3
+        },
+        "failures": [
+          {
+            "id": "stac_69_g0.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 366,
+            "submissions": [
+              {
+                "time": 1.484,
+                "relCueMs": 684,
+                "relPianoMs": 204,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.646,
+                "relCueMs": 846,
+                "relPianoMs": 366,
+                "midi": 69.03,
+                "centsOff": 3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "semitone-clash": 3,
+              "no-candidate": 25,
+              "low-clarity": 1,
+              "unstable": 11,
+              "no-attack": 5
+            }
+          },
+          {
+            "id": "stac_69_g1",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 354,
+            "submissions": [
+              {
+                "time": 1.43,
+                "relCueMs": 630,
+                "relPianoMs": 210,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 354,
+                "midi": 69.17,
+                "centsOff": 17,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "echo-band": 1,
+              "no-candidate": 22,
+              "low-clarity": 1,
+              "semitone-clash": 3,
+              "unstable": 12,
+              "no-attack": 4,
+              "held-note": 1,
+              "uncertain": 1
+            }
+          },
+          {
+            "id": "stac_69_g1.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.52,
+                "relCueMs": 720,
+                "relPianoMs": 200,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "low-clarity": 2,
+              "no-candidate": 9,
+              "unstable": 17,
+              "semitone-clash": 10,
+              "echo-band": 1,
+              "no-attack": 8
+            }
+          },
+          {
+            "id": "early_62_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 20,
+              "echo-band": 16
+            }
+          },
+          {
+            "id": "early_64_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 21,
+              "echo-band": 15
+            }
+          },
+          {
+            "id": "early_69_240_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 534,
+            "submissions": [
+              {
+                "time": 1.286,
+                "relCueMs": 486,
+                "relPianoMs": 246,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 534,
+                "midi": 68.97,
+                "centsOff": -3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "before-listen": 4,
+              "no-attack": 25,
+              "unstable": 8,
+              "held-note": 1,
+              "no-candidate": 7
+            }
+          },
+          {
+            "id": "early_69_350_stac",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.358,
+                "relCueMs": 558,
+                "relPianoMs": 208,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "no-attack": 6,
+              "low-clarity": 2,
+              "unstable": 14,
+              "semitone-clash": 3,
+              "no-candidate": 21
+            }
+          },
+          {
+            "id": "semi_72_p71_480_g1",
+            "category": "semitoneWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": true,
+            "latencyMs": 114,
+            "submissions": [
+              {
+                "time": 1.304,
+                "relCueMs": 504,
+                "relPianoMs": 24,
+                "midi": 72.01,
+                "centsOff": 1,
+                "answer": "correct",
+                "stableMs": 72
+              },
+              {
+                "time": 1.394,
+                "relCueMs": 594,
+                "relPianoMs": 114,
+                "midi": 70.99,
+                "centsOff": -101,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "unstable": 5,
+              "no-attack": 40
+            }
+          },
+          {
+            "id": "wrong_72_p60_220",
+            "category": "otherWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 5,
+              "no-attack": 17,
+              "unstable": 4,
+              "no-candidate": 13,
+              "low-clarity": 8
+            }
+          },
+          {
+            "id": "legatoChain",
+            "category": "legatoChain",
+            "missed": [
+              {
+                "index": 13,
+                "label": "D4",
+                "midi": 62
+              }
+            ],
+            "falseWrong": 1,
+            "selfTriggers": 0
+          },
+          {
+            "id": "staccatoChain",
+            "category": "staccatoChain",
+            "missed": [],
+            "falseWrong": 3,
+            "selfTriggers": 0
+          }
+        ]
+      },
+      "prefsDiff": {
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "minStableWrongMs": 55,
+        "tuningToleranceCents": 32
+      },
+      "dspDiff": {
+        "minPitchClarity": 0.85,
+        "sustainedSafeAfterSec": 0.28,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36
+      }
+    },
+    {
+      "tags": [
+        "top_6"
+      ],
+      "arch": "G_halfDuplex_hybrid",
+      "config": {
+        "name": "opt_r0_tuningToleranceCents",
+        "prefs": {
+          "audioModel": 2,
+          "timbre": "auto",
+          "volume": 92,
+          "cueDurationMs": 180,
+          "listenGapMs": 0,
+          "cueReleaseMs": 45,
+          "nextDelayMs": 0,
+          "speakerGuard": true,
+          "pilotSignal": true,
+          "strictEcho": true,
+          "echoCanceller": true,
+          "browserProcessing": false,
+          "micThresholdDb": -80,
+          "minStableCorrectMs": 60,
+          "minStableWrongMs": 55,
+          "commitCooldownMs": 200,
+          "tuningToleranceCents": 37,
+          "ringingProtection": true
+        },
+        "dsp": {
+          "minPitchClarity": 0.85,
+          "stableMaxSpread": 0.5,
+          "upperThreshMul": 2.2,
+          "upperThreshAdd": 0.12,
+          "h2ThreshMul": 2.6,
+          "h2ThreshAdd": 0.08,
+          "strongH2ThreshMul": 3.6,
+          "strongH2ThreshAdd": 0.14,
+          "tailExtraSec": 0.08,
+          "tailMaxSec": 0.65,
+          "echoPostMarginSec": 0.045,
+          "sustainedMinClarity": 0.86,
+          "sustainedSafeAfterSec": 0.28,
+          "sustainedPreRatio": 1.75,
+          "sustainedAllowWithEc": true,
+          "sustainedAlwaysAfterGate": true,
+          "sustainedRequireNoPilot": true,
+          "ringingBgProtectAlpha": 0.008,
+          "onsetLevelRise": 1.24,
+          "onsetSpectralFlux": 0.07,
+          "pilotMinSnr": 2.5,
+          "nonHarmonicCueRatio": 0.1,
+          "semitoneGuardRatio": 0.52,
+          "semitoneGuardCueMargin": 0.36,
+          "strictGapExtraSec": 0,
+          "blockSamePitchDuringDirect": true
+        }
+      },
+      "fast": {
+        "score": 99.56,
+        "perfectSafety": true,
+        "medianLatencyMs": 131,
+        "p95LatencyMs": 362,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 0,
+          "staccatoHitPct": 100,
+          "earlyOverlapHitPct": 100,
+          "legatoHitPct": 100,
+          "wrongCaughtPct": 100
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 8,
+          "ringingFalse": 0,
+          "ringingTotal": 2,
+          "semitoneFalseCorrect": 0,
+          "semitoneWrongCaught": 6,
+          "semitoneTotal": 6,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 2,
+          "otherWrongTotal": 2,
+          "staccatoHits": 4,
+          "staccatoTotal": 4,
+          "earlyHits": 4,
+          "earlyTotal": 4,
+          "legatoHits": 8,
+          "legatoTotal": 8,
+          "legatoFalseWrong": 0,
+          "legatoSelf": 0,
+          "staccatoChainHits": 0,
+          "staccatoChainTotal": 0,
+          "staccatoChainFalseWrong": 0
+        },
+        "failures": []
+      },
+      "full": {
+        "score": 65.76,
+        "perfectSafety": false,
+        "medianLatencyMs": 141,
+        "p95LatencyMs": 534,
+        "rates": {
+          "selfTriggerPct": 0,
+          "semitoneFalseCorrectPct": 5,
+          "staccatoHitPct": 92.3,
+          "earlyOverlapHitPct": 83.3,
+          "legatoHitPct": 93.3,
+          "wrongCaughtPct": 93.3
+        },
+        "counts": {
+          "selfTriggers": 0,
+          "selfTotal": 18,
+          "ringingFalse": 0,
+          "ringingTotal": 6,
+          "semitoneFalseCorrect": 1,
+          "semitoneWrongCaught": 19,
+          "semitoneTotal": 20,
+          "otherWrongFalseCorrect": 0,
+          "otherWrongCaught": 9,
+          "otherWrongTotal": 10,
+          "staccatoHits": 21,
+          "staccatoTotal": 24,
+          "earlyHits": 20,
+          "earlyTotal": 24,
+          "legatoHits": 14,
+          "legatoTotal": 15,
+          "legatoFalseWrong": 1,
+          "legatoSelf": 0,
+          "staccatoChainHits": 15,
+          "staccatoChainTotal": 15,
+          "staccatoChainFalseWrong": 3
+        },
+        "failures": [
+          {
+            "id": "stac_69_g0.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 366,
+            "submissions": [
+              {
+                "time": 1.484,
+                "relCueMs": 684,
+                "relPianoMs": 204,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.646,
+                "relCueMs": 846,
+                "relPianoMs": 366,
+                "midi": 69.03,
+                "centsOff": 3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "semitone-clash": 3,
+              "no-candidate": 25,
+              "low-clarity": 1,
+              "unstable": 11,
+              "no-attack": 5
+            }
+          },
+          {
+            "id": "stac_69_g1",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 354,
+            "submissions": [
+              {
+                "time": 1.43,
+                "relCueMs": 630,
+                "relPianoMs": 210,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 354,
+                "midi": 69.17,
+                "centsOff": 17,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "echo-band": 1,
+              "no-candidate": 22,
+              "low-clarity": 1,
+              "semitone-clash": 3,
+              "unstable": 12,
+              "no-attack": 4,
+              "held-note": 1,
+              "uncertain": 1
+            }
+          },
+          {
+            "id": "stac_69_g1.55",
+            "category": "staccatoClean",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.52,
+                "relCueMs": 720,
+                "relPianoMs": 200,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "low-clarity": 2,
+              "no-candidate": 9,
+              "unstable": 17,
+              "semitone-clash": 10,
+              "echo-band": 1,
+              "no-attack": 8
+            }
+          },
+          {
+            "id": "early_62_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 20,
+              "echo-band": 16
+            }
+          },
+          {
+            "id": "early_64_120_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 11,
+              "no-attack": 21,
+              "echo-band": 15
+            }
+          },
+          {
+            "id": "early_69_240_leg",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": 534,
+            "submissions": [
+              {
+                "time": 1.286,
+                "relCueMs": 486,
+                "relPianoMs": 246,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              },
+              {
+                "time": 1.574,
+                "relCueMs": 774,
+                "relPianoMs": 534,
+                "midi": 68.97,
+                "centsOff": -3,
+                "answer": "correct",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "before-listen": 4,
+              "no-attack": 25,
+              "unstable": 8,
+              "held-note": 1,
+              "no-candidate": 7
+            }
+          },
+          {
+            "id": "early_69_350_stac",
+            "category": "earlyOverlap",
+            "expect": "correct",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [
+              {
+                "time": 1.358,
+                "relCueMs": 558,
+                "relPianoMs": 208,
+                "midi": 80.97,
+                "centsOff": 1197,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "no-attack": 6,
+              "low-clarity": 2,
+              "unstable": 14,
+              "semitone-clash": 3,
+              "no-candidate": 21
+            }
+          },
+          {
+            "id": "semi_72_p71_480_g1",
+            "category": "semitoneWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": true,
+            "latencyMs": 114,
+            "submissions": [
+              {
+                "time": 1.304,
+                "relCueMs": 504,
+                "relPianoMs": 24,
+                "midi": 72.01,
+                "centsOff": 1,
+                "answer": "correct",
+                "stableMs": 72
+              },
+              {
+                "time": 1.394,
+                "relCueMs": 594,
+                "relPianoMs": 114,
+                "midi": 70.99,
+                "centsOff": -101,
+                "answer": "wrong",
+                "stableMs": 72
+              }
+            ],
+            "reasons": {
+              "unstable": 5,
+              "no-attack": 40
+            }
+          },
+          {
+            "id": "wrong_72_p60_220",
+            "category": "otherWrong",
+            "expect": "wrong",
+            "passed": false,
+            "criticalFail": false,
+            "latencyMs": null,
+            "submissions": [],
+            "reasons": {
+              "before-listen": 5,
+              "no-attack": 17,
+              "unstable": 4,
+              "no-candidate": 13,
+              "low-clarity": 8
+            }
+          },
+          {
+            "id": "legatoChain",
+            "category": "legatoChain",
+            "missed": [
+              {
+                "index": 13,
+                "label": "D4",
+                "midi": 62
+              }
+            ],
+            "falseWrong": 1,
+            "selfTriggers": 0
+          },
+          {
+            "id": "staccatoChain",
+            "category": "staccatoChain",
+            "missed": [],
+            "falseWrong": 3,
+            "selfTriggers": 0
+          }
+        ]
+      },
+      "prefsDiff": {
+        "volume": 92,
+        "cueDurationMs": 180,
+        "listenGapMs": 0,
+        "strictEcho": true,
+        "echoCanceller": true,
+        "minStableWrongMs": 55,
+        "tuningToleranceCents": 37
+      },
+      "dspDiff": {
+        "minPitchClarity": 0.85,
+        "sustainedSafeAfterSec": 0.28,
+        "semitoneGuardRatio": 0.52,
+        "semitoneGuardCueMargin": 0.36
+      }
+    }
+  ],
+  "sensitivity": {
+    "tuningToleranceCents": [
+      {
+        "value": 22,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 27,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 32,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 37,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 42,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ],
+    "semitoneGuardRatio": [
+      {
+        "value": 0,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.35,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.5,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.65,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.82,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ],
+    "blockSamePitchDuringDirect": [
+      {
+        "value": true,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": false,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ],
+    "minPitchClarity": [
+      {
+        "value": 0.765,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.82,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.86,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.89,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 0.92,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ],
+    "listenGapMs": [
+      {
+        "value": 0,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 80,
+        "score": 95.56,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 140,
+        "score": 95.56,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 220,
+        "score": 95.39,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 300,
+        "score": 83.39,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 420,
+        "score": 82.05,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ],
+    "minStableCorrectMs": [
+      {
+        "value": 25,
+        "score": 98.57,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 36,
+        "score": 98.57,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 50,
+        "score": 98.47,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 65,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 85,
+        "score": 98.09,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 110,
+        "score": 97.9,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ],
+    "upperThreshMul": [
+      {
+        "value": 1.2,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 1.6,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 2.2,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 3,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      },
+      {
+        "value": 4.2,
+        "score": 98.19,
+        "safe": true,
+        "self": 0,
+        "semiFalse": 0,
+        "earlyHit": 100
+      }
+    ]
+  },
+  "volumeMatrix": [
+    {
+      "speakerVolume": 40,
+      "cells": [
+        {
+          "pianoGain": 0.5,
+          "winnerScore": 86.98,
+          "winnerSafe": true,
+          "baselineScore": 98.65,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 0.8,
+          "winnerScore": 95.52,
+          "winnerSafe": true,
+          "baselineScore": 89.98,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 1,
+          "winnerScore": 95.52,
+          "winnerSafe": true,
+          "baselineScore": 98.65,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 1.6,
+          "winnerScore": 95.52,
+          "winnerSafe": true,
+          "baselineScore": 98.65,
+          "baselineSafe": true
+        }
+      ]
+    },
+    {
+      "speakerVolume": 92,
+      "cells": [
+        {
+          "pianoGain": 0.5,
+          "winnerScore": 88.65,
+          "winnerSafe": true,
+          "baselineScore": 97.49,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 0.8,
+          "winnerScore": 89.22,
+          "winnerSafe": true,
+          "baselineScore": 89.4,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 1,
+          "winnerScore": 88.43,
+          "winnerSafe": true,
+          "baselineScore": 97.69,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 1.6,
+          "winnerScore": 88.43,
+          "winnerSafe": true,
+          "baselineScore": 98.55,
+          "baselineSafe": true
+        }
+      ]
+    },
+    {
+      "speakerVolume": 100,
+      "cells": [
+        {
+          "pianoGain": 0.5,
+          "winnerScore": 88.65,
+          "winnerSafe": true,
+          "baselineScore": 97.4,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 0.8,
+          "winnerScore": 89.22,
+          "winnerSafe": true,
+          "baselineScore": 89.4,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 1,
+          "winnerScore": 88.43,
+          "winnerSafe": true,
+          "baselineScore": 98.17,
+          "baselineSafe": true
+        },
+        {
+          "pianoGain": 1.6,
+          "winnerScore": 88.43,
+          "winnerSafe": true,
+          "baselineScore": 98.45,
+          "baselineSafe": true
+        }
+      ]
+    }
+  ],
+  "convergence": [
+    {
+      "eval": 7,
+      "sec": 21.8,
+      "score": 94.95,
+      "safe": true,
+      "arch": "H_halfDuplex_pure"
+    },
+    {
+      "eval": 8,
+      "sec": 23,
+      "score": 97.15,
+      "safe": true,
+      "arch": "A_fullDuplex_guard_pilot"
+    },
+    {
+      "eval": 22,
+      "sec": 45,
+      "score": 97.34,
+      "safe": true,
+      "arch": "G_halfDuplex_hybrid"
+    },
+    {
+      "eval": 39,
+      "sec": 71.2,
+      "score": 99.24,
+      "safe": true,
+      "arch": "G_halfDuplex_hybrid"
+    },
+    {
+      "eval": 95,
+      "sec": 208.7,
+      "score": 99.49,
+      "safe": true,
+      "arch": "G_halfDuplex_hybrid"
+    },
+    {
+      "eval": 108,
+      "sec": 245.3,
+      "score": 99.56,
+      "safe": true,
+      "arch": "G_halfDuplex_hybrid"
+    }
+  ]
+}
