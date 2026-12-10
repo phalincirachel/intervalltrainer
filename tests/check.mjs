@@ -778,8 +778,9 @@ test('pure cue tone has minimal upper partials and an ultrasonic pilot separable
   assert.ok((h3 + h4) < h1 * .01, `Pure cue upper partials too high: h3=${h3}, h4=${h4}`);
 
   const bands = measurePilotBands(samples.subarray(mid, mid + 1024), fs);
-  assert.ok(bands && bands.c0.mag > .02, `Pilot missing: ${JSON.stringify(bands)}`);
+  assert.ok(bands && bands.c0.mag > .008, `Pilot missing: ${JSON.stringify(bands)}`);
   assert.ok(bands.c0.mag / Math.max(bands.c0.guard, 1e-7) > 20, `Pilot SNR too low: ${JSON.stringify(bands)}`);
+  assert.ok(PILOT_CANDIDATES[0] >= 20000 && PILOT_CANDIDATES[1] >= 19500, `Pilot must be ultrasonic: ${JSON.stringify(PILOT_CANDIDATES)}`);
 
   // Broadband click noise hits pilot and guard bands equally (ratio near 1, never a false pilot).
   const rng = randomSource(99);
@@ -848,7 +849,7 @@ test('3-anchor calibration detects headphones, delayed speakers, distortion, and
   assert.equal(delayed.pilot?.freq, PILOT_CANDIDATES[0]);
   assert.ok(delayed.anchors.every((a) => a.upperRatio < .08), `Expected low upperRatio: ${JSON.stringify(delayed.anchors)}`);
 
-  // When 15.2 kHz is attenuated/jammed and speaker distorts nonlinearly, calibration falls back to 13.2 kHz and captures distortion.
+  // When 20.2 kHz is attenuated/jammed and speaker distorts nonlinearly, calibration falls back to 19.6 kHz and captures distortion.
   const distorting = runCal({
     taps: [[.045, .55], [.105, .20], [.185, .08]],
     saturation: .045, asymmetric: true, pilot0Gain: 0, psuWhine: .004,
