@@ -108,6 +108,8 @@ test('accuracy milestones need reliable recent first attempts in both directions
   const restored = parseProfile(JSON.stringify(profile));
   assert.equal(recordAccuracyMilestone(restored, minor), null);
   restored.skills['2:4:up'] = Array(8).fill(1);
+  assert.equal(recordAccuracyMilestone(restored, major), null);
+  restored.skills['2:4:down'] = [1];
   assert.equal(recordAccuracyMilestone(restored, major).title, 'Große Terz');
   const older = { ...profile };
   delete older.accuracyMilestones;
@@ -118,11 +120,14 @@ test('the curriculum stays with seconds and thirds for six stages and starts in 
   for (const stage of STAGES.slice(0, 6)) assert.ok(stage.pool.every((key) => steps(key) <= 2), stage.title);
   assert.ok(STAGES[0].pool.every((key) => steps(key) === 1));
   assert.deepEqual([STAGES[0].low, STAGES[0].high], [60, 67]);
-  assert.ok(STAGES[6].skills.every((key) => key.startsWith('3:5:')));
+  for (const dir of ['up','down']) {
+    for (const key of ['3:5','3:6']) assert.ok(STAGES[6].skills.includes(key+':'+dir));
+    for (const key of ['4:6','4:7']) assert.ok(STAGES[7].skills.includes(key+':'+dir));
+  }
   for (const stage of STAGES.slice(0, -1)) assert.ok(stage.skills.length > 0, stage.title);
 });
 
-test('starter seconds are never announced and each new third is announced once', () => {
+test('starter seconds are never announced and thirds are introduced as a family', () => {
   const game = new Training(createProfile());
   for (const [from, to] of [[64, 65], [60, 62], [65, 64], [62, 60]]) {
     game.addTask(note(to), makeInterval(note(from), note(to)));
@@ -134,8 +139,7 @@ test('starter seconds are never announced and each new third is announced once',
     game.addTask(note(to), makeInterval(note(from), note(to)));
   }
   assert.deepEqual(Array.from(game.takeEvents(), ({ type, title }) => [type, title]), [
-    ['intro', 'Kleine Terz'],
-    ['intro', 'Große Terz'],
+    ['intro', 'Alle Terzen'],
   ]);
 });
 
@@ -148,7 +152,7 @@ test('a flawless learner advances quickly but still spends many rounds on second
     for (let round = 0; round < 200 && full === null; round++) {
       const stage = profile.stage;
       playRound(game, () => false, (task) => {
-        assert.ok(task.note.midi >= 45 && task.note.midi <= 76);
+        assert.ok(task.note.midi >= 53 && task.note.midi <= 84);
         if (!task.interval) return;
         assert.ok(STAGES[stage - 1].allowed(task.interval));
         if (stage <= 6) assert.ok(task.interval.steps <= 2);
@@ -233,6 +237,8 @@ test('full progress requires the final stage, broad practice and approximately 9
   }
   assert.ok(overallProgress(profile) < 1);
   profile.skills[pool[allowedMisses]][0] = 1;
+  assert.ok(overallProgress(profile) < 1, 'quality alone does not provide positional evidence');
+  profile.evidence.all = Object.fromEntries(STAGES.at(-1).edges.map(e=>[e.position,STAGES.at(-1).moves.get(e.from).map(a=>a.to.midi)]));
   assert.equal(overallProgress(profile), 1);
   profile.skills[pool.at(-1)] = [1, 1];
   assert.ok(overallProgress(profile) < 1);
@@ -247,7 +253,7 @@ test('older profiles keep points, settings and observations but restart the curr
     firstTries: { '1:2': [1, 1, 0] }, accuracyMilestones: ['1:2'],
   };
   const profile = parseProfile(JSON.stringify(previous));
-  assert.equal(profile.version, 3);
+  assert.equal(profile.version, 4);
   assert.equal(profile.stage, 1);
   assert.equal(profile.points, 760);
   assert.equal(profile.rounds, 40);
@@ -258,6 +264,125 @@ test('older profiles keep points, settings and observations but restart the curr
   for (const broken of [{ stage: 17 }, { stageLog: [2] }, { skills: { '1:7:up': [1] } }]) {
     assert.throws(() => parseProfile(JSON.stringify({ ...createProfile(), ...broken })));
   }
+});
+
+const { germanNote, curriculum, activeStage, stageStatus, timeMode, validTimes, recordTime, tempoWeight, coverage } =
+  runInContext('({germanNote,curriculum,activeStage,stageStatus,timeMode,validTimes,recordTime,tempoWeight,coverage})',context);
+
+function finish(game, elapsed=.6) {
+  const task=game.current;
+  assert.equal(game.submit(task.note.midi,.1,elapsed),'correct');
+  if (game.review) game.nextRound();
+  return task;
+}
+
+test('German ranges, restricted practice and v3 migration preserve the usable course',()=>{
+  for (const [m,label] of [[45,'A'],[53,'f'],[59,'h'],[60,'c′'],[69,'a′'],[71,'h′'],[72,'c″'],[76,'e″'],[84,'c‴']])
+    assert.equal(germanNote(m),label);
+  const old={...createProfile(),version:3,stage:10,points:100,stageNew:9,skills:{'3:5:up':[1]}};
+  const moved=parseProfile(JSON.stringify(old));
+  assert.deepEqual([moved.range.low,moved.range.high,moved.stage,moved.stageNew,moved.points],[45,76,10,0,100]);
+  assert.deepEqual([...moved.skills['3:5:up']],[1]);
+  assert.equal(Object.keys(moved.evidence).length,0);
+  assert.throws(()=>curriculum({low:60,high:60}));
+  for (let i=0;i<SCALE.length-1;i++) {
+    const p=createProfile();
+    p.range={low:SCALE[i].midi,high:SCALE[i+1].midi};
+    const game=new Training(p,randomSource(i));
+    for (let n=0;n<40;n++) assert.ok([p.range.low,p.range.high].includes(finish(game).note.midi));
+    assert.equal(stageStatus(p).restricted,true);
+    assert.ok(overallProgress(p)<1);
+  }
+  for(const range of [{low:45,high:76},{low:53,high:84}]) {
+    const stages=curriculum(range);
+    for(const s of stages) {
+      for(const edges of s.moves.values()) assert.ok(edges.length);
+      for(const key of s.skills) assert.ok(s.bySkill.get(key).length);
+    }
+    const p=createProfile();p.range=range;
+    const game=new Training(p,randomSource(12));
+    let completions=0;
+    for(let i=0;i<1200;i++){
+      const task=finish(game,12);
+      if(task.stage===10 && task.fresh) assert.equal(task.interval.steps+Math.abs(task.interval.from.index-task.interval.previous.index),7);
+      completions+=game.takeEvents().filter(e=>e.type==='complete').length;
+    }
+    assert.equal(completions,1);
+    assert.equal(overallProgress(p),1);
+    assert.equal(parseProfile(JSON.stringify(p)).completed,true);
+  }
+});
+
+test('100 sequences return to the exact missed fourth and introduce both sixths within four',()=>{
+  for (let seed=1;seed<=100;seed++) {
+    const p=createProfile();p.stage=7;
+    const g=new Training(p,randomSource(seed));
+    for(let i=0;i<20 && g.current.interval?.steps!==3;i++) finish(g);
+    const bad=g.current;
+    assert.equal(bad.interval.steps,3);
+    for (let i=0;i<5;i++) assert.equal(g.submit(bad.note.midi+1,.14,60),'wrong');
+    assert.equal(p.focus[0].misses,1);
+    finish(g);
+    const next=Array.from({length:5},()=>finish(g));
+    assert.ok(next.some(t=>t.interval.position===bad.interval.position && t.role==='correction'),'Seed '+seed);
+    assert.equal(bad.elapsed,undefined);
+    assert.equal(p.attempts.filter(a=>a.value===0).length,1);
+    const q=createProfile();q.stage=11;
+    const h=new Training(q,randomSource(seed));
+    const spans=[];
+    for (let i=0;i<35 && spans.length<4;i++) {
+      const t=finish(h);
+      if (t.interval?.steps===5) spans.push(t.interval.span);
+    }
+    assert.equal(new Set(spans).size,2,'Seed '+seed);
+  }
+});
+
+test('a single position, drills and assisted retries do not prove mastery',()=>{
+  const p=createProfile();p.stage=7;
+  const g=new Training(p),e=makeInterval(note(69),note(64),note(67));
+  assert.equal(e.keys.directions,'3:5:down');
+  const task={stage:7,fresh:true,interval:e,replays:0};
+  for(let i=0;i<40;i++) g.record({...task,role:'correction'},1,.6);
+  assert.equal(p.stageLog.length,0);
+  assert.equal(Object.keys(p.timing).length,0);
+  for(let i=0;i<40;i++) g.record({...task,role:'new'},1,.6);
+  assert.equal(stageStatus(p).ready,false);
+  assert.ok(coverage(p,activeStage(p)).missingPairs.length);
+  const q=createProfile(),h=new Training(q);
+  finish(h);
+  const t=h.current;
+  assert.equal(h.submit(t.note.midi+.49,.18,2),null);
+  t.replays++;
+  finish(h);
+  assert.deepEqual([...q.stageLog],[.5]);
+  assert.equal(q.attempts[0].help,true);
+  assert.equal(Object.keys(q.timing).length,0);
+  q.skills['5:8:up']=q.skills['5:8:down']=Array(4).fill(1);
+  q.skills['5:9:up']=q.skills['5:9:down']=Array(4).fill(0);
+  assert.equal(recordAccuracyMilestone(q,makeInterval(note(64),note(72))).title,'Kleine Sexte');
+  assert.equal(recordAccuracyMilestone(q,makeInterval(note(60),note(69))),null);
+});
+
+test('timing excludes pauses, isolates modes, limits influence and validates imports',()=>{
+  const p=createProfile(),m=timeMode(p),a=makeInterval(note(69),note(64)),b=makeInterval(note(64),note(69));
+  for (let i=0;i<10;i++) {
+    recordTime(p,{interval:a},1,m);
+    recordTime(p,{interval:b},.5,m);
+  }
+  for(const t of [60,5,null,Infinity,-1]) recordTime(p,{interval:a},t,m);
+  recordTime(p,{interval:a,timeInvalid:true},.4,m);
+  const key=a.keys.directions;
+  assert.equal(validTimes(p,m,key).length,10);
+  assert.equal(tempoWeight(p,m,key),1);
+  p.skills[key]=Array(8).fill(1);
+  assert.equal(tempoWeight(p,m,key),1.05);
+  p.completed=true;
+  assert.equal(tempoWeight(p,m,key),1.2);
+  p.preferences.strictEcho=true;
+  assert.equal(validTimes(p,timeMode(p),key).length,0);
+  for (const patch of [{range:{low:60,high:61}},{focus:[{pos:'bad'}]},{attempts:[null]},{timing:{[m]:{[key]:[{pos:a.position,sec:61}]}}}])
+    assert.throws(()=>parseProfile(JSON.stringify({...p,...patch})));
 });
 
 const rate = 12000;
@@ -964,6 +1089,11 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
   assert.ok(earlyRight.length === 1 && Math.abs(earlyRight[0].midi - 64) < .30 && earlyRight[0].time >= .34 && earlyRight[0].time < 1.50,
     `Early unison piano missed: ${JSON.stringify(earlyRight)}`);
 
+  for (const start of [.34,.94]) {
+    const short = simulateCue({cueMidi:64,playerFn:t=>piano(64,start,.075,t)*Math.exp(-Math.max(0,t-start-.18)*40)});
+    assert.ok(short.length===1 && short[0].time>start && short[0].time<start+.35 && Math.abs(short[0].midi-64)<.3,
+      'short e at '+start+' '+JSON.stringify(short));
+  }
   // 3. Player strikes a WRONG piano note DURING loud cue -> recognized cleanly!
   const earlyWrong = simulateCue({ cueMidi: 64, strictEcho: false, playerFn: (t) => piano(65, .30, .07, t) });
   assert.ok(earlyWrong.length === 1 && Math.abs(earlyWrong[0].midi - 65) < .35 && earlyWrong[0].time >= .30,

@@ -42,7 +42,7 @@ function readSample(samples, position) {
 function makeCue(trainer, midi, timbre, start, deviceRate, analysisRate, room, includeReference) {
   const base = trainer.midiToHz(midi);
   const sound = trainer.SOUND[timbre];
-  const samples = trainer.renderReference(base, sound, deviceRate, analysisRate);
+  const samples = trainer.renderReference(base, sound, deviceRate);
   const end = start + samples.length / deviceRate;
   const frequencies = sound.partials.map(([multiple]) => base * multiple);
   const metadata = { start, end, base, frequencies };
@@ -105,7 +105,7 @@ function legacyRegression(trainer, { target, response, timbre, rate, room, onset
   primeRoom(trainer, tracker, rate, room, { legacy: true, externalReference: false });
   const cue = makeCue(trainer, target, timbre, .11, rate, rate, room, Boolean(trainer.renderCalibration));
   tracker.cue(cue.metadata);
-  const player = response === null ? null : syntheticPlayer(trainer, { midi: response, start: onset, layout });
+  const player = response === null ? null : syntheticPlayer(trainer, { midi: response, start: onset, layout, level:target===84 && response===84 ? .022 : .063 });
   const duration = Math.max(cue.end + .53, (player?.endsAt ?? 0) + .16);
   const microphone = new Float32Array(Math.ceil(duration * rate));
   const cues = [cue];
@@ -352,6 +352,7 @@ function runRegressionMatrix(trainer) {
     { target: 65, timbre: 'wood', rate: 11025 },
     { target: 71, timbre: 'felt', rate: 16000 },
     { target: 76, timbre: 'bell', rate: 12000 },
+    { target: 84, timbre: 'pure', rate: 12000 },
   ];
   for (const { target, timbre, rate } of configurations) {
     for (const [roomName, room] of Object.entries(rooms)) {
@@ -364,6 +365,12 @@ function runRegressionMatrix(trainer) {
         const label = `regression ${rate} Hz ${roomName} ${timbre} prompt MIDI ${target}, ${playerLabel}`;
         const players = response === null ? [] : [{ heardAt: onset }];
         results.run(label, { events, players }, () => {
+          // MIDI 96 lies outside the 1850 Hz input band. It must never
+          // score as the requested c‴, even when its fundamental is rejected.
+          if (response && trainer.midiToHz(response)>1850) {
+            assert.ok(events.every(e=>trainer.checkAnswer(target,e.midi)!=='correct'));
+            return;
+          }
           assert.equal(events.length, response === null ? 0 : 1, 'Number of accepted responses');
           if (response === null) return;
           const event = events[0];

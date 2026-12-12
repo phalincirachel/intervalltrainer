@@ -87,6 +87,34 @@ try {
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
   await delay(800);
 
+  assert.equal(await evalJs('get("welcome").open'),true);
+  assert.equal(await evalJs('audio===null'),true);
+  await evalJs('get("calibrate").click()');
+  await delay(1100);
+  assert.equal(await evalJs('get("suite-step-record").hidden'),false);
+  await evalJs('get("suite-close").click()');
+  await send('Page.reload');
+  await delay(700);
+  assert.equal(await evalJs('get("welcome").open'),false);
+  for (const width of [360,1280]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:760,deviceScaleFactor:1,mobile:width<500});
+    const zones=await evalJs(`(()=>{
+      const r=get('stats-open').getBoundingClientRect();
+      const id=(x,y)=>document.elementFromPoint(x,y)?.closest("button")?.id;
+      const x=r.left+r.width/2;
+      return [id(x,r.top+5),id(x,r.top+r.height/2),id(x,r.top+r.height*.82)];
+    })()`);
+    assert.deepEqual(zones,['stats-open','session','replay']);
+  }
+  await evalJs('get("stats-open").click()');
+  assert.equal(await evalJs('get("statistics").querySelectorAll("details").length'),10);
+  await evalJs('get("stats-close").click(); get("settings-toggle").click()');
+  assert.equal(await evalJs('get("range-end").textContent'),'c‴');
+  await evalJs('get("low").value=12;get("range-apply").click();get("settings-toggle").click()');
+  assert.equal(await evalJs('profile.range.low'),65);
+  await evalJs('get("range-reset").click(); get("range-apply").click()');
+  await delay(100);
+  await evalJs('get("settings-toggle").click()');
   // 1. Check Testsuite button exists and opens modal cleanly
   const openState = await evalJs(`(() => {
     const btn = document.getElementById('testsuite-open');

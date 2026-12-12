@@ -162,9 +162,9 @@ function installMicrophone({
   }
   const originalCalibration = PracticeAudio.prototype.calibrate;
   if (originalCalibration) {
-    PracticeAudio.prototype.calibrate = function () {
+    PracticeAudio.prototype.calibrate = function (options) {
       attachEcho(this);
-      return originalCalibration.call(this);
+      return originalCalibration.call(this, options);
     };
   }
   const originalCue = PracticeAudio.prototype.cue;
@@ -262,7 +262,7 @@ try {
     }
   }
 
-  async function boot({ diagnostic = false, strictEcho = false, ...options } = {}) {
+  async function boot({ diagnostic = false, strictEcho = false, aec = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -271,8 +271,10 @@ try {
     const visible = await page.evaluate('document.querySelector("#flight-panel")?.hidden === false');
     assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
-    if (strictEcho) await click('#strict-echo');
-    await click(diagnostic ? '#flight-quiet' : '#session');
+    assert.equal(await page.evaluate('get("welcome").open'), !diagnostic);
+    if (aec) await page.evaluate('get("echo-canceller").click()');
+    if (strictEcho) await page.evaluate('get("strict-echo").click()');
+    await click(diagnostic ? '#flight-quiet' : '#direct');
     const status = await eventually(async () => {
       const state = await snapshot();
       return (state.cues.length > 0 || state.phase === 'error' || options.pendingPermission && state.phase === 'opening') && state;
@@ -298,7 +300,7 @@ try {
 
   async function assertEarlyResponse(echoDelay) {
     const first = await boot({
-      echoDelay,
+      echoDelay, aec:echoDelay!==null,
       pulses: [{ cue: 0, midi: firstTarget, offset: earlyAttack, duration: 1.65 }],
     });
     const [firstCue] = first.cues;
@@ -327,9 +329,9 @@ try {
     { cue: 1, midi: firstTarget, offset: .42, duration: .4 },
   ];
   const cases = [
-    ['silence never scores and the reference lasts about a second', async () => {
+    ['silence never scores during the 320 ms default cue', async () => {
       const { cues: [cue] } = await boot();
-      assert.ok(cue.end - cue.start >= .99 && cue.end - cue.start <= 1.21, JSON.stringify(cue));
+      assert.ok(Math.abs(cue.end-cue.start-.32)<.001, JSON.stringify(cue));
       assertClean(await untilTime(cue.end + .45), 0, [firstTarget]);
     }],
     ['delayed loudspeaker echo never scores', async () => {
@@ -338,7 +340,7 @@ try {
     }],
     ['the replay button repeats the current cue without scoring', async () => {
       const { cues: [cue] } = await boot({ echoDelay: .024 });
-      const listening = await untilTime(cue.start + .35);
+      const listening = await untilTime(cue.start + .10);
       assert.equal(listening.disabled['#replay'], false, JSON.stringify(listening));
       await click('#replay');
       const repeated = await snapshot();
@@ -358,7 +360,7 @@ try {
     ['held C4 mixed with 24 ms loudspeaker echo scores exactly once', () => assertEarlyResponse(.024)],
     ['a short answer during the preceding held note needs no repeat', async () => {
       const { cues: [cue] } = await boot({
-        echoDelay: .024,
+        echoDelay: .024, aec:true,
         pulses: [
           { cue: 0, midi: firstTarget, offset: .058, duration: .44, volume: .11 },
           { cue: 1, midi: nextTarget, offset: .07, duration: .15, volume: .065 },
@@ -384,7 +386,7 @@ try {
         ],
       });
       assertClean(await untilTime(cue.end + .48), 0, [firstTarget]);
-      assertClean(await untilTime(cue.end + 1.24), 20, [firstTarget, nextTarget]);
+      assertClean(await untilTime(cue.start + 2.4), 20, [firstTarget, nextTarget]);
     }]);
   }
   for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {

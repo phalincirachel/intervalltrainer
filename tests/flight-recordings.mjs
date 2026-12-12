@@ -28,7 +28,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
   assert.equal(refWindowSize, tracker.canceller.refRingSize);
   let eventIndex = 0;
   let lastTime = -Infinity;
-  let target = null;
+  let target = null, prefs;
   const submissions = [];
 
   for (const [index, frame] of frames.entries()) {
@@ -40,6 +40,9 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       label + ': event index');
     for (; eventIndex < frame.eventIndex; eventIndex++) {
       const event = events[eventIndex];
+      if (event.type === 'preferences') {prefs=event.prefs;tracker.configure(prefs);}
+      if (event.type === 'anchor-calibration') tracker.beginAnchorCalibration(event);
+      if (event.type === 'anchor-calibration-timeout' && tracker.anchorCalibration) tracker.finalizeAnchorCalibration();
       if (event.type === 'volume' && tracker.canceller.setVolume) {
         tracker.canceller.setVolume(event.time, event.level, event.smooth);
       }
@@ -49,7 +52,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
       if (event.type !== 'cue') continue;
       const { base, timbre, referenceRate } = event;
-      const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate);
+      const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,event.cueDurationMs/1000,event.releaseSec,event.pilot);
       tracker.cue({ ...event, reference });
       target = event.midi;
     }
@@ -90,7 +93,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       input = micWindows.subarray(start, start + micWindowSize);
     }
     const trace = { sources: [] };
-    const observation = tracker.process(input, time, reference, trace);
+    const observation = tracker.process(input, time, reference, trace,frame.pilot);
     assertClose(observation.level, frame.observation.level, label + ': level');
     assertClose(observation.midi, frame.observation.midi, label + ': MIDI');
     assertClose(observation.stableFor, frame.observation.stableFor, label + ': stable duration');
@@ -112,11 +115,11 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
 
     let decision;
     if (frame.trainingPhase === 'opening' || !tracker.prompt) decision = 'no-cue';
-    else if (time < tracker.prompt.responseAt) decision = 'before-listen';
+    else if (!tracker.prompt.gateOpen) decision = 'before-listen';
     else if (observation.midi === undefined) decision = 'no-pitch';
     else {
       assert.equal(target, frame.target, label + ': target');
-      decision = engine.responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack);
+      decision = engine.responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack,prefs);
     }
     assert.equal(decision, frame.decision, label + ': submit decision');
     if (decision === 'correct' || decision === 'wrong') {
