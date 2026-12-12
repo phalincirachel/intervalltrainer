@@ -1,6 +1,6 @@
 # Intervalltrainer · Ausführungsplan
 
-Stand 12. Dezember 2026, ausgehend von `acc38d6`. Dieser Plan beschreibt die nächste Entwicklung der diatonischen Fassung. Die App bleibt in diesem Schritt unverändert. Messwerte und Versuchsaufbau stehen im [Prüfprotokoll](PRUEFPROTOKOLL.md). Das [Gestaltungskonzept zur Sphärenharmonie](SPHAERENHARMONIE.md) ist ein eigener Entwurf für später.
+Stand 12. Dezember 2026, ausgehend von `acc38d6`. Die diatonische Fassung ist inzwischen umgesetzt. Die [Anleitung](README.md) beschreibt die Bedienung. Das [Prüfprotokoll](PRUEFPROTOKOLL.md) unterscheidet den Ausgangsstand von den späteren Prüfungen und nennt die noch offenen Gerätemessungen. Das [Gestaltungskonzept zur Sphärenharmonie](SPHAERENHARMONIE.md) ist ein eigener Entwurf für später.
 
 Verfehlt ein Schüler a′ → e′, soll er genau diese absteigende Quarte bald wieder hören. Während der Trainer mit ihm die Stelle übt, zählt er weiter mit, welche anderen Quarten schon gelingen. Über den Aufstieg entscheiden selbstständig gelöste Aufgaben aus verschiedenen Lagen. Die Geschwindigkeit beeinflusst später nur die Aufgabenauswahl.
 

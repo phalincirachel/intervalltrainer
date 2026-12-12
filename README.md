@@ -4,17 +4,40 @@
 
 Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. Die App besteht aus einer eigenständigen `index.html` und läuft ohne Build, Anmeldung oder Server für Trainingsdaten.
 
-## Spiel
+## Training
 
-Jedes Training beginnt mit C4, dem mittleren C. Die Tonfolge läuft in Fünferrunden weiter und erschließt den Tonraum zwischen A2 und E5 schrittweise. In 16 aufeinander aufbauenden Stufen kommt immer nur eine kleine neue Idee hinzu, während das Bisherige weiter geübt wird. Die ersten sechs Stufen bleiben ausschließlich bei Sekunden und Terzen – beginnend im engen Fünftonraum (C4–G4) über die Oktave und Dreiklangsterzen bis zu allen Terzen im vollen Tonraum. Erst ab Stufe 7 kommen reine Quarten hinzu, danach Quinten, Tritonus und schrittweise größere Intervalle bis zur Dezime. Nach einem falschen Ton wiederholt die App die Aufgabe. Der Kreis hält die erste nötige Wiederholung fest. Die Runde zählt den Ton als abgeschlossen, sobald er richtig nachgespielt wurde.
+Beim ersten Besuch kannst du direkt loslegen oder die Kalibrierung starten. Das Mikrofon wird erst nach deiner Auswahl angefordert. Das Zahnrad öffnet Tonraum, Klang, Kalibrierung und Lernprofil. Ein Klick in die Mitte pausiert das Spiel. Der Kreispfeil spielt den Zielton erneut vor. Über den äußeren Ring gelangst du zur Statistik. Beim Öffnen der Einstellungen oder der Statistik pausiert das Training.
 
-Du kannst den Zielton nachspielen, sobald du ihn hörst, auch während die Vorgabe noch klingt. Die App spielt standardmäßig einen sehr obertonarmen, weich einschwingenden Vorgabeton samt unhörbarem Ultraschall-Pilotsignal (~20 kHz, außerhalb des menschlichen Hörbereichs) und misst beim Start drei kurze Stütztöne ein, um Kopfhörer, Lautsprecher-Verzerrung, Latenz und Raumhall zu bestimmen und echte Klavieranschläge sicher vom eigenen Ton zu trennen. Sobald die App einen Treffer erkennt, spielt sie den nächsten Zielton und blendet die vorige Vorgabe aus. Mit **Wiederholen** hörst du den aktuellen Zielton erneut. Die Einstellung **Erst nach Vorgabe zuhören** ist optional und schaltet die Wertung erst nach Tonende und Nachhall frei; bereits früh angeschlagene, weiterklingende Klaviertöne werden danach trotzdem erkannt.
+Spiele den gehörten Ton in derselben Oktave nach. Die App akzeptiert standardmäßig eine Abweichung von bis zu 36 Cent. Du kannst schon während der Vorgabe einsetzen. Wenn das Mikrofon viel Lautsprecherton aufnimmt, probiere „Erst nach Vorgabe zuhören“ oder Kopfhörer. Die kurze Einmessung beim Start des Trainings gehört zum Lautsprecherschutz und läuft auch ohne ausführliche Kalibrierung.
 
-Bei jeder Aufgabe zählt die vorgespielte Tonhöhe in ihrer genauen Oktavlage. Die Standard-Intonationstoleranz beträgt ±36 Cent (einstellbar). Uneindeutige Signale und instabile Tonhöhen lösen keine Wertung aus.
+### Tonraum und Aufgaben
 
-Das Lernprofil bewertet jede Intervallqualität getrennt nach Richtung (aufwärts und abwärts) sowie nach Tonstufen und melodischem Kontext. Eine Stufe gilt erst als sicher, wenn die neuen Inhalte ausreichend oft gespielt wurden, die untere Konfidenzgrenze der jüngsten Ersttreffer mindestens 85 % erreicht und jede neue Intervallrichtung zuverlässig sitzt – Wiederholungen per Taste zählen nur halb. Nach einem Fehler schaltet der Trainer zunächst auf eine vertraute, einfachere Aufgabe zurück und greift das verfehlte Intervall kurz danach erneut auf. Bei anhaltenden Schwierigkeiten sinkt der Anteil neuer Aufgaben, und bei Bedarf geht es zur Festigung eine Stufe zurück. Das Menü **Profil** ermöglicht den Export und Import als JSON. Audio wird vor Ort ausgewertet. Das gespeicherte Profil enthält Ergebnisse und Einstellungen.
+Die beiden Regler begrenzen den Tonraum auf weißen Tasten. Voreingestellt ist **f bis c‴**. Das mittlere C heißt c′. Wähle die beiden Grenzen und übernimm sie gemeinsam. Die App zeigt vorher an, wenn im gewählten Bereich Lernziele fehlen. Du kannst dort weiterüben. Für den vollständigen Lehrgang musst du den Bereich dann wieder erweitern.
 
-Der Fortschrittsbalken zeigt den Fortschritt durch alle 16 Stufen. In der letzten Stufe kommen selten oder unsicher geübte Intervallrichtungen häufiger vor. Die Leiste ist bei 100 %, sobald Stufe 16 erreicht ist, jede Intervallrichtung mindestens fünfmal geübt wurde und im Mittel mindestens 95 % Ersttreffer vorliegen.
+Das Training beginnt mit einem Orientierungston, gewöhnlich c′. In 16 Stufen wächst die Auswahl von Sekunden im Fünftonraum bis zu Dezimen. Zu jeder neu eingeführten Intervallfamilie gehören alle im jeweiligen Ausschnitt möglichen diatonischen Varianten. Dazu zählen auch die übermäßige Quarte f′ → h′ und die verminderte Quinte h′ → f″. Die Statistik trennt beide ebenso wie große und kleine Intervalle und die beiden Richtungen.
+
+Nach einem Fehler bleibt die Aufgabe offen, bis du den Ton triffst. Später kehrt die genaue Stelle mit vertrauten Zwischenschritten zurück. Auf eine schwierige Quarte wie a′ → e′ folgen beispielsweise Quarten in anderen Lagen und eine spätere freie Kontrolle. Gezielte Wiederholungen und Hinwege beeinflussen die Übungsauswahl. Für den Aufstieg zählen die regulären Aufgaben und der Transfer auf andere Tonpaare.
+
+### Fortschritt und Tempo
+
+- Eine Runde umfasst fünf Töne. Beim Stufenwechsel zählen die Mindestzahl neuer Aufgaben, die jüngste Treffergenauigkeit und die Vielfalt der Lagen. Eine selbst gewählte Wiederholung gibt für die Stufenwertung einen halben Punkt. Die Statistik weist selbstständige Ersttreffer gesondert aus.
+- Lob gilt der einzelnen Intervallqualität. Dazu braucht es mindestens acht reguläre Versuche, beide Richtungen und mindestens 90 % selbstständige Treffer.
+- Der Ring schließt sich in der letzten Stufe bei ausreichender Vielfalt, mindestens fünf Wertungen je Qualität und Richtung und einer durchschnittlichen Trefferquote von mindestens 95 %. Der erste Abschluss bleibt im Profil erhalten.
+- Antwortzeiten helfen bei der Auswahl bereits sicherer Intervalle. Die App verwendet nur eindeutig erkennbare Anschläge bei selbstständigen Ersttreffern. Pausen, Hilfen und Ausreißer werden ausgefiltert. Nach wiederholten Fehlern ruht die Zeitmessung für die betreffende Stelle bis zum dritten selbstständigen Treffer. Ab acht verwertbaren Messungen erscheint der Median. Das Tempo hat keinen Einfluss auf Aufstieg und Punkte.
+
+Unter „Profil“ kannst du den Lernstand als JSON sichern und wieder einlesen. Version 4 speichert die Ergebnisse lokal einschließlich Tonraum, geübter Lagen und Zeiten. Das Profil enthält keine Tonaufnahmen. Profile der Version 3 behalten den bisherigen Tonraum A bis e″. Über „Standard“ kannst du zu f bis c‴ wechseln. Beim Wechsel des Tonraums beginnt die laufende Stufenwertung neu. Erreichte Stufen und bereits geübte Lagen bleiben gespeichert.
+
+## Kalibrierung
+
+Wähle beim ersten Besuch „Messung auswählen“ oder später die Kalibrierung im Zahnradmenü. Die Aufnahme bleibt im Browser. Eine WAV-Datei wird nur auf Wunsch exportiert.
+
+| Messung | Ablauf | Ergebnis |
+| --- | --- | --- |
+| Freie Töne | Kurz still sein, dann fünf bis acht einzelne Töne mit Pausen spielen. Mindestens vier verschiedene Töne wählen und jeweils zwei kurz und zwei länger spielen. | Zeigt, was das Mikrofon erfasst hat. |
+| Kurzprüfung | Vier Töne gebunden spielen, anschließend die umgekehrte Folge kurz absetzen. Im Standardbereich sind das c′, e′, f′, g′ und zurück. | Prüft die erkannten Töne und mögliche Verwechslungen. Unklare Abschnitte lassen sich einzeln wiederholen. |
+| Vollständige Kalibrierung | Testtöne abwarten, dann c′ bis c″ und zurück spielen, einmal gebunden und einmal abgesetzt. | Kann nach Gegenproben eine Änderung der Audioeinstellungen vorschlagen. |
+
+Nur die vollständige Messung bietet eine Übernahme an. Lass dafür Lautstärke und Mikrofonverarbeitung so eingestellt wie beim Üben. Die Analyse lässt sich abbrechen. Eine Empfehlung wird erst auf deinen Klick übernommen. Solange die Seite geöffnet ist, kannst du die vorherigen Einstellungen wiederherstellen. Der ausführliche Parametervergleich ist optional.
 
 ## Lokal starten und prüfen
 
@@ -29,14 +52,16 @@ Die Tests für Intervallbewertung und adaptive Aufgabenauswahl sowie die Simulat
 ```sh
 node tests/check.mjs
 node tests/audio-matrix.mjs
+node tests/testsuite.mjs
 ```
 
-Die Unit-Tests in `check.mjs` und alle 212 Simulationsfälle in `audio-matrix.mjs` prüfen Tonerkennung, Raumkalibrierung, nichtlineare Echoauslöschung und adaptiven Trainingsablauf.
+Die Tests prüfen Lerndaten, Aufgabenwahl und Kalibrierung. Die Audiomatrix simuliert 240 Fälle mit unterschiedlichen Tonhöhen, Eingangspegeln und Lautsprecherverzerrungen. Für einen Vergleich am eigenen Instrument sind zusätzliche reale Aufnahmen nötig.
 
 Der Browsertest verwendet Chrome, Chromium oder Edge und Node.js ab Version 22. Er speist synthetische Töne und Lautsprecherecho in den Aufnahmeweg ein und prüft sowohl AudioWorklet als auch AnalyserNode. Falls der Browser an einem anderen Ort installiert ist, setze die Umgebungsvariable `CHROME_PATH` auf den Pfad zur ausführbaren Datei.
 
 ```sh
 node tests/browser.mjs
+node tests/testsuite-browser.mjs
 ```
 
 ## Live-Diagnose

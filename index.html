@@ -406,9 +406,9 @@
     #stats-open { position:absolute; inset:0; background:transparent; border:none; font-variant-numeric:tabular-nums; color:var(--accent); }
     #stats-open span { position:absolute; top:5%;left:0;right:0;font:600 1rem system-ui; }
     #stats-open:hover span { text-decoration:underline; }
-    .inner-track { position:absolute; inset:18%; border:1px solid #c8d7c6; background:var(--surface); }
+    .inner-track { position:absolute; inset:17%; border:1px solid #c8d7c6; background:var(--surface); }
     .dial #session { position:relative;width:45%;box-shadow:0 4px 20px #1c302819; }
-    #replay { position:absolute; display:grid; place-items:center; bottom:18%; transform:translateY(50%); width:46px; height:46px;
+    #replay { position:absolute; display:grid; place-items:center; bottom:17%; transform:translateY(50%); width:46px; height:46px;
       background:var(--accent-light); color:var(--accent);border:1px solid #c8d7c6; }
     #replay:enabled:hover { background:#c5dfca; }
     #settings-toggle { min-width:44px;min-height:44px; padding:9px;justify-content:center; }
@@ -675,6 +675,12 @@
     <h2 id="welcome-title">Wie möchtest du starten?</h2>
     <p>Höre den Ton und spiele ihn in derselben Oktave nach. Für das Training brauchst du dein Mikrofon.</p>
     <p>Die Kalibrierung prüft, wie gut sich dein Klavier von den Lautsprechern unterscheiden lässt. Du kannst sie später in den Einstellungen aufrufen.</p>
+    <details><summary>Messung auswählen</summary>
+      <label class="suite-field">Kalibrierung oder kurzer Mikrofontest
+        <select id="first-method"></select>
+      </label>
+      <small>Nur die vollständige Messung kann Einstellungen empfehlen.</small>
+    </details>
     <div class="actions"><button class="suite-btn primary" id="direct">Direkt loslegen</button>
       <button class="control" id="calibrate">Kalibrierung starten</button></div>
   </dialog>
@@ -715,12 +721,13 @@
             <small>Für Empfehlungen die Lautstärke des Trainings beibehalten.</small>
           </label>
           <label class="suite-field">
-            <span>Such-Gründlichkeit (Rechenzeit)</span>
+            <span>Zeitlimit für die Analyse</span>
             <select id="suite-budget">
-              <option value="60">Kurz (~1 Min)</option>
-              <option value="120">Schnell (~2 Min)</option>
-              <option value="240" selected>Standard (~4 Min · empfohlen)</option>
-              <option value="480">Gründlich (~8 Min)</option>
+              <option value="30">Bis zu 30 Sekunden</option>
+              <option value="60" selected>Bis zu 1 Minute</option>
+              <option value="120">Bis zu 2 Minuten</option>
+              <option value="240">Bis zu 4 Minuten</option>
+              <option value="480">Bis zu 8 Minuten</option>
             </select>
             <small>Bei einem Abbruch bleiben deine Einstellungen erhalten.</small>
           </label>
@@ -783,18 +790,18 @@
             <div id="suite-seg-detail" style="color:var(--muted);">—</div>
           </div>
           <div class="suite-card" id="suite-card-base">
-            <h3>Aktueller Standard (Ist)</h3>
+            <h3>Standardwerte</h3>
             <div class="big" id="suite-base-val">—</div>
             <div id="suite-base-detail" style="color:var(--muted);">Wird gemessen…</div>
           </div>
           <div class="suite-card" id="suite-card-best">
-            <h3>Bisher bester Sweetspot</h3>
+            <h3>Bisher bestes Ergebnis</h3>
             <div class="big" id="suite-best-val">—</div>
             <div id="suite-best-detail" style="color:var(--muted);">Suche läuft…</div>
           </div>
         </div>
         <div class="suite-actions">
-          <button type="button" class="suite-btn" id="suite-ana-stop">⏹ Vorzeitig stoppen &amp; Beststand auswerten</button>
+          <button type="button" class="suite-btn" id="suite-ana-stop">Analyse abbrechen</button>
           <button type="button" class="suite-btn danger" id="suite-ana-rerecord" hidden>🎙 Aufnahme wiederholen</button>
         </div>
       </section>
@@ -809,7 +816,7 @@
           <table class="suite-table" id="suite-res-compare"></table>
         </div>
         <div class="suite-card">
-          <h3>Lautstärke-Kalibrierungsmatrix (Sweetspot-Score nach App-Lautstärke × Klavier-Pegel)</h3>
+          <h3>Erkennung bei verschiedenen Lautstärken</h3>
           <div class="suite-table-wrap"><table class="suite-table" id="suite-res-volmatrix"></table></div>
         </div>
         <details class="suite-details">
@@ -820,7 +827,7 @@
           <button type="button" class="suite-btn primary" id="suite-export-json">⬇ Analyse-Report (.json) herunterladen</button>
           <button type="button" class="suite-btn" id="suite-copy-json">📋 Report kopieren</button>
           <button type="button" class="suite-btn" id="suite-apply-prefs">Geprüfte Einstellungen übernehmen</button>
-          <button type="button" class="suite-btn" id="suite-rerun">🔄 Erneut analysieren</button>
+          <button type="button" class="suite-btn" id="suite-rerun">Messung auswählen</button>
           <button type="button" class="suite-btn" id="suite-export-wav">Rohaufnahme (.wav)</button>
           <button type="button" class="suite-btn" id="suite-new-rec">🎙 Neu aufnehmen</button>
         </div>
@@ -1023,7 +1030,7 @@
         stage: 1, points: 0, rounds: 0,
         stageNew: 0, stageLog: [], newLog: [],
         preferences: { ...DEFAULT_PREFERENCES },
-        skills: Object.create(null),
+        skills: Object.create(null), skillPositions: Object.create(null),
         memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
         accuracyMilestones: [],
       };
@@ -1125,6 +1132,14 @@
         p.attempts.push({pos:a.pos,lead:a.lead,role:a.role,value:a.value,stage:a.stage,help:a.help});
       }
       check(object(d.evidence) && object(d.timing) && object(d.pausedTimes));
+      if (d.skillPositions!==undefined) {
+        check(object(d.skillPositions));
+        for (const [k,locs] of Object.entries(d.skillPositions)) {
+          check(SKILL_KEYS.includes(k) && list(locs,SKILL_HISTORY) && locs.length===p.skills[k]?.length &&
+            locs.every(pos=>pos===null || positions.get(pos)?.keys.directions===k));
+          p.skillPositions[k]=[...locs];
+        }
+      }
       for (const [k,v] of Object.entries(d.evidence)) {
         check(/^(?:[1-9]|1[0-6]|all)$/.test(k) && object(v));
         const entries = p.evidence[k] = {};
@@ -1162,7 +1177,13 @@
     }
 
     function recordAttempt(profile, interval, value, regular = true) {
-      if (regular) pushLimited(profile.skills[interval.keys.directions] ||= [], value, SKILL_HISTORY);
+      if (regular) {
+        const k=interval.keys.directions;
+        const values=profile.skills[k] ||= [];
+        const locs=profile.skillPositions[k] ||= Array(values.length).fill(null);
+        pushLimited(locs,interval.position,SKILL_HISTORY);
+        pushLimited(values,value,SKILL_HISTORY);
+      }
       const score = value === 0 ? .22 : value === 1 ? 1 : .84;
       const weight = value === 0 ? .72 : 1;
       for (const type of MEMORY_TYPES) {
@@ -1175,8 +1196,17 @@
       }
     }
 
+    function inRange(p,pos) {
+      // Older profiles only know quality and direction. Keep their results
+      // without crediting any specific position towards coverage.
+      if (pos==null) return true;
+      const e=positions.get(pos);
+      return e && Math.min(e.from.midi,e.to.midi)>=p.range.low && Math.max(e.from.midi,e.to.midi)<=p.range.high;
+    }
     function skillResults(profile, key) {
-      return profile.skills[key] || [];
+      const locs=profile.skillPositions[key];
+      const values=profile.skills[key] || [];
+      return locs ? values.filter((_,i)=>inRange(profile,locs[i])) : values;
     }
 
     function skillReadiness(profile, key) {
@@ -1295,7 +1325,7 @@
       return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;
     }
     function validTimes(p,mode,key) {
-      return (p.timing[mode]?.[key] || []).filter(t => !p.pausedTimes[t.pos]).map(t=>t.sec);
+      return (p.timing[mode]?.[key] || []).filter(t => !p.pausedTimes[t.pos] && inRange(p,t.pos)).map(t=>t.sec);
     }
     function recordTime(p,task,sec,mode) {
       const e = task.interval, key = e.keys.directions;
@@ -1590,6 +1620,7 @@
         if (answer !== 'correct' && answer !== 'wrong') return null;
         if (answer==='wrong') {
           if (task.status!=='miss') this.record(task,0);
+          else if (task.interval) this.profile.pausedTimes[task.interval.position]=3;
           task.status='miss';
           task.timeInvalid=true;
           return 'wrong';
@@ -3163,6 +3194,12 @@
         return higher && higher.clarity >= .86 && Math.abs(higher.midi - pitch.midi - 12) < .43 ? higher : null;
       }
 
+      voiceResidual(signal,hz,t0,level) {
+        const second=this.demod(signal,0,hz*2,t0);
+        const amplitude=Math.hypot(second.re,second.im);
+        return amplitude>Math.max(.0017,level*.22) && amplitude<level*.85;
+      }
+
       yinEvidence(signal,hz,t0,level) {
         const part = h => {
           const {re,im} = this.demod(signal,0,hz*h,t0);
@@ -3218,7 +3255,12 @@
             // A weak fundamental can be buried under the cue despite a clear independent harmonic series.
             const pianoResidual = linear && harmonic === 1 && residualLevel > .006 &&
               this.yinEvidence(signal,hz,t0,residualLevel);
-            const outsidePrediction = residualLevel > residualFloor || pianoResidual;
+            // A soft voice may have only a second harmonic. Require energy
+            // in both residual bands and a measured linear speaker path.
+            const voiced = previousMidi===null && harmonic===1 && (linear && residualLevel>.004 ||
+              this.nlTrained && residualLevel>.010 && this.echoCoherence<.996) &&
+              this.voiceResidual(signal,source.base,t0,residualLevel);
+            const outsidePrediction = residualLevel > residualFloor || pianoResidual || voiced;
             const perpendicular = prediction > .0002
               ? Math.abs(micComponent.re * predicted.im - micComponent.im * predicted.re) / prediction : mic;
             const phaseEvidence = perpendicular > Math.max(.0055, prediction * .15, mic * .072);
@@ -3241,17 +3283,26 @@
               residualLevel > Math.max(.010, prediction * .14);
             // After a fast change, a remnant of the first loudspeaker response
             // can be strongly correlated with the new reference at a different gain.
-            if (linear && previousMidi !== null && Math.abs(previousMidi-pitch.midi)>2.5 && harmonic===1 && !pianoResidual &&
-                prediction>.05 && residualLevel<prediction*.23 && this.echoCoherence>.92) {
+            if (linear && previousMidi !== null && Math.abs(previousMidi-pitch.midi)>2.5 && harmonic===1 && !pianoResidual && !voiced &&
+                (prediction>.05 && this.echoCoherence>.92 && residualLevel<prediction*.23 ||
+                 time>source.end-.12 && prediction>.01 && this.echoCoherence>.55 && residualLevel<prediction*.50)) {
               const third=this.demod(signal,0,hz*3,t0);
               if (Math.hypot(third.re,third.im)<.0015) return false;
             }
-            const speechOrInstrument = linear && (this.echoCoherence > .75 || audibleThroughHeld) ||
+            const separateFundamental = harmonic===1 && !linear && this.nlTrained &&
+              this.echoCoherence<.985 && residualLevel>Math.max(.013,prediction*.16) &&
+              Math.hypot(thirdPartial.re,thirdPartial.im)<residualLevel*.55;
+            const speechOrInstrument = voiced || separateFundamental || linear && (this.echoCoherence > .75 || audibleThroughHeld) ||
               phaseEvidence && (independent >= 2 || separablePhase) || addedPartial || amplitudeEvidence || partialEvidence;
             if (!linear && harmonic===1 && this.echoCoherence>.92 && thirdPartial &&
                 Math.hypot(thirdPartial.re,thirdPartial.im)>residualLevel*1.7 && residualLevel<prediction*.13) return false;
-            if (!linear && harmonic===1 && time>source.end && this.echoCoherence>.95 && residualLevel<.014 &&
-                !this.yinEvidence(signal,hz,t0,residualLevel)) return false;
+            // A distorted loudspeaker can leave a pitched tail when the
+            // direct signal drops out. A third partial as loud as the
+            // residual fundamental still belongs to that distorted tail.
+            if (!linear && harmonic===1 && time>source.end && prediction>.002 &&
+                (residualLevel<.014 && this.echoCoherence>.95 && !this.yinEvidence(signal,hz,t0,residualLevel) ||
+                 residualLevel<.023 && thirdPartial && Math.hypot(thirdPartial.re,thirdPartial.im)>.66*residualLevel))
+              return false;
             const oppositePhase = harmonic === 1 && source.dipEvidenceUntil >= time && separatesHeld;
             if (oppositePhase && residualLevel > Math.max(.0014, prediction * .027)) continue;
             if (preEcho || outsidePrediction && speechOrInstrument && separatesHeld) {
@@ -4047,11 +4098,15 @@
             tail - previousTail > Math.max(floor * .55, level * .15) && spectralRise;
           const reference = time - this.previousReference.time <= .075 ? this.previousReference : this.reference;
           const pianoTrigger = Boolean(allowHarmonicCueBypass && cuePianoSig?.isPiano && this.attackAt === null);
-          const firstAttack = this.attackAt === null && (levelRise || spectralRise || distinct || pianoTrigger);
+          const voicedOnset = this.attackAt===null && ec.active && this.canceller.linearRoomFrame &&
+            this.lastPlayed===null && prompt?.base && level>.0035 && level<.018 && !this.ringing.active &&
+            this.canceller.voiceResidual(signal,prompt.base,time-FRAME_SIZE/this.canceller.sampleRate,
+              this.yin.partialAmplitude(signal,prompt.base));
+          const firstAttack = this.attackAt === null && (levelRise || spectralRise || distinct || pianoTrigger || voicedOnset);
           // A mechanical click can precede the pitched part of a piano attack.
           const renewedAttack = this.attackAt !== null && time - this.attackAt > (reattack ? .045 : .13) && this.stable.length < 3 &&
             (reattack || distinct || tail > previousTail * 1.6 && spectralRise || Boolean(allowHarmonicCueBypass && cuePianoSig?.isPiano && this.stable.length === 0));
-          const audibleChange = distinct || reattack || pianoTrigger || fresh > Math.max(floor * .33, level * .095);
+          const audibleChange = voicedOnset || distinct || reattack || pianoTrigger || fresh > Math.max(floor * .33, level * .095);
           if (audibleChange && (firstAttack || renewedAttack)) {
             this.attackAt = time;
             this.attackUntil = time + .65;
@@ -5907,7 +5962,7 @@
       const sStart = clamp(Math.floor(startSample), 0, mic.length);
       const sEnd = clamp(Math.floor(endSample), sStart, mic.length);
       const spanLen = sEnd - sStart;
-      if (spanLen < Math.round(1.5 * fs)) {
+      if (spanLen < Math.round(Math.min(1.5,sequence.length*.22) * fs)) {
         return { mode, validCount: 0, totalNotes: sequence.length, tuningCents: 0, notes: [], error: 'Aufnahme zu kurz' };
       }
 
@@ -6554,7 +6609,7 @@
       // Staccato clean after cue
       for (const [midi, gain] of [[60, 1.0], [65, .65], [67, 1.0], [72, .75]]) {
         const cue = cueByMidi(midi);
-        const note = getPianoClip(staccatoSeg, midi) || getPianoClip(legatoSeg, midi);
+        const note = getPianoClip(staccatoSeg, midi);
         if (cue && note) {
           fast.push(makeSingle({ id: `stac_${midi}_${gain}`, category: 'staccatoClean', cue, piano: note, pianoOnsetRel: .46, pianoScale: gain, targetMidi: midi, expect: 'correct' }));
         }
@@ -6565,7 +6620,7 @@
         [60, .14, 1.0, true], [64, .24, 1.0, true], [67, .16, .65, true], [72, .34, 1.0, false],
       ]) {
         const cue = cueByMidi(midi);
-        const note = getPianoClip(useLeg ? legatoSeg : staccatoSeg, midi) || getPianoClip(staccatoSeg, midi);
+        const note = getPianoClip(useLeg ? legatoSeg : staccatoSeg, midi);
         if (cue && note) {
           fast.push(makeSingle({ id: `early_${midi}_${Math.round(onsetRel * 1000)}`, category: 'earlyOverlap', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: midi, expect: 'correct' }));
         }
@@ -6574,7 +6629,7 @@
       // Ringing previous note + new cue + silence
       for (const [prevM, cueM] of [[60, 62], [67, 64]]) {
         const cue = cueByMidi(cueM);
-        const prev = getPianoClip(legatoSeg, prevM) || getPianoClip(staccatoSeg, prevM);
+        const prev = getPianoClip(legatoSeg, prevM);
         if (cue && prev) {
           fast.push(makeSingle({ id: `ringSil_${prevM}_${cueM}`, category: 'ringingSilence', cue, prevPiano: prev, prevMidi: prevM, targetMidi: cueM, expect: 'none' }));
         }
@@ -6588,7 +6643,7 @@
       ];
       for (const [cueM, baseM, shift, onsetRel, gain] of semiFastSpecs) {
         const cue = cueByMidi(cueM);
-        const note = getPianoClip(legatoSeg, baseM, shift) || getPianoClip(staccatoSeg, baseM, shift);
+        const note = getPianoClip(legatoSeg, baseM, shift);
         if (cue && note) {
           fast.push(makeSingle({ id: `semi_${cueM}_p${baseM + shift}_${Math.round(onsetRel * 1000)}`, category: 'semitoneWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: cueM, expect: 'wrong' }));
         }
@@ -6597,7 +6652,7 @@
       // Other wrong notes (whole step, octave)
       for (const [cueM, playM, onsetRel] of [[60, 62, .22], [60, 72, .24]]) {
         const cue = cueByMidi(cueM);
-        const note = getPianoClip(staccatoSeg, playM) || getPianoClip(legatoSeg, playM);
+        const note = getPianoClip(staccatoSeg, playM);
         if (cue && note) {
           fast.push(makeSingle({ id: `wrong_${cueM}_p${playM}`, category: 'otherWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: 1.0, targetMidi: cueM, expect: 'wrong' }));
         }
@@ -6633,7 +6688,7 @@
       // 2. Staccato clean across ALL 8 scale pitches & 3 gain ratios
       for (const midi of SUITE_SCALE_NOTES) {
         const cue = cueByMidi(midi);
-        const note = getPianoClip(staccatoSeg, midi) || getPianoClip(legatoSeg, midi);
+        const note = getPianoClip(staccatoSeg, midi);
         if (!cue || !note) continue;
         for (const [gain, onsetRel] of [[.55, .48], [1.0, .42], [1.55, .52]]) {
           full.push(makeSingle({ id: `stac_${midi}_g${gain}`, category: 'staccatoClean', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: midi, expect: 'correct' }));
@@ -6643,8 +6698,8 @@
       // 3. Early / overlapping piano across ALL 8 scale pitches & 3 overlap timings
       for (const midi of SUITE_SCALE_NOTES) {
         const cue = cueByMidi(midi);
-        const legNote = getPianoClip(legatoSeg, midi) || getPianoClip(staccatoSeg, midi);
-        const stacNote = getPianoClip(staccatoSeg, midi) || legNote;
+        const legNote = getPianoClip(legatoSeg, midi);
+        const stacNote = getPianoClip(staccatoSeg, midi);
         if (!cue || !legNote) continue;
         full.push(makeSingle({ id: `early_${midi}_120_leg`, category: 'earlyOverlap', cue, piano: legNote, pianoOnsetRel: .12, pianoScale: 1.0, targetMidi: midi, expect: 'correct' }));
         full.push(makeSingle({ id: `early_${midi}_240_leg`, category: 'earlyOverlap', cue, piano: legNote, pianoOnsetRel: .24, pianoScale: .65, targetMidi: midi, expect: 'correct' }));
@@ -6654,7 +6709,7 @@
       // 4. Ringing silence (previous note ringing while next cue plays)
       for (const [prevM, cueM] of [[60, 62], [62, 64], [64, 65], [67, 64], [60, 67], [60, 72]]) {
         const cue = cueByMidi(cueM);
-        const prev = getPianoClip(legatoSeg, prevM) || getPianoClip(staccatoSeg, prevM);
+        const prev = getPianoClip(legatoSeg, prevM);
         if (cue && prev) {
           full.push(makeSingle({ id: `ringSil_${prevM}_${cueM}`, category: 'ringingSilence', cue, prevPiano: prev, prevMidi: prevM, targetMidi: cueM, expect: 'none' }));
         }
@@ -6673,7 +6728,7 @@
       ];
       for (const [cueM, baseM, shift, onsetRel, gain] of semiFullSpecs) {
         const cue = cueByMidi(cueM);
-        const note = getPianoClip(legatoSeg, baseM, shift) || getPianoClip(staccatoSeg, baseM, shift);
+        const note = getPianoClip(legatoSeg, baseM, shift);
         if (cue && note) {
           full.push(makeSingle({ id: `semi_${cueM}_p${baseM + shift}_${Math.round(onsetRel * 1000)}_g${gain}`, category: 'semitoneWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: gain, targetMidi: cueM, expect: 'wrong' }));
         }
@@ -6686,7 +6741,7 @@
         [65, 69, .20], [69, 65, .44],
       ]) {
         const cue = cueByMidi(cueM);
-        const note = getPianoClip(staccatoSeg, playM) || getPianoClip(legatoSeg, playM);
+        const note = getPianoClip(staccatoSeg, playM);
         if (cue && note) {
           full.push(makeSingle({ id: `wrong_${cueM}_p${playM}_${Math.round(onsetRel * 1000)}`, category: 'otherWrong', cue, piano: note, pianoOnsetRel: onsetRel, pianoScale: 1.0, targetMidi: cueM, expect: 'wrong' }));
         }
@@ -6955,14 +7010,14 @@
         const hit = submissions.find((s) => s.answer === 'correct' && s.relPianoMs !== null && s.relPianoMs >= -40);
         const premature = submissions.some((s) => s.relPianoMs !== null && s.relPianoMs < -40);
         const wrong = submissions.some((s) => s.answer === 'wrong');
-        passed = Boolean(hit) && !premature && !wrong;
+        passed = Boolean(hit) && !premature && !wrong && submissions.length===1;
         criticalFail = premature;
         if (hit) latencyMs = Math.max(0, hit.relPianoMs);
       } else if (scenario.expect === 'wrong') {
         const falseCorrect = submissions.some((s) => s.answer === 'correct');
         const caughtWrong = submissions.some((s) => s.answer === 'wrong' && s.relPianoMs !== null && s.relPianoMs >= -40);
         criticalFail = falseCorrect;
-        passed = !falseCorrect && caughtWrong;
+        passed = !falseCorrect && caughtWrong && submissions.length===1;
         if (caughtWrong) {
           const w = submissions.find((s) => s.answer === 'wrong' && s.relPianoMs >= -40);
           latencyMs = Math.max(0, w.relPianoMs);
@@ -7057,6 +7112,8 @@
             // Current note already started in the pre-recorded audio; re-sync cue onto the following note so 1 miss never cascades across the entire rest of the scale.
             if (targetIdx + 1 < noteSchedule.length) {
               skippedResync++;
+              misses++;
+              missedNotes.push({index:targetIdx,midi:noteSchedule[targetIdx].midi,skippedResync:true});
               targetIdx++;
               cueArmed = false;
               nextCueAtIdx = Math.max(cur + hop, noteSchedule[targetIdx].onsetIdx - Math.round(.44 * fs));
@@ -7111,7 +7168,7 @@
         missedNotes.push({ index: targetIdx, label: noteSchedule[targetIdx].label, midi: noteSchedule[targetIdx].midi });
         targetIdx++;
       }
-      return { total: Math.max(1, noteSchedule.length - skippedResync), hits, misses, falseWrong, selfTriggers, latencies, missedNotes };
+      return { total: Math.max(1, noteSchedule.length), skippedResync, hits, misses, falseWrong, selfTriggers, latencies, missedNotes };
     }
 
     function evaluateConfig(...args) {
@@ -7125,7 +7182,7 @@
       const list = mode === 'full' ? suite.full : mode === 'micro' ? suite.volMicro : suite.fast;
       const allowEarly = mode !== 'full';
       const stats = {
-        selfTriggers: 0, selfTotal: 0,
+        duplicates: 0, selfTriggers: 0, selfTotal: 0,
         ringingFalse: 0, ringingTotal: 0,
         semitoneFalseCorrect: 0, semitoneWrongCaught: 0, semitoneTotal: 0,
         otherWrongFalseCorrect: 0, otherWrongCaught: 0, otherWrongTotal: 0,
@@ -7140,6 +7197,7 @@
       for (const sc of list) {
         yield;
         const res = runSingleScenario(suite, sc, config, perturb, allowEarly);
+        if (res.submissions.length>1) stats.duplicates++;
         if (sc.expect==='correct' && res.criticalFail) stats.selfTriggers++;
         if (res.latencyMs !== null) latencies.push(res.latencyMs);
         if (sc.category === 'selfTrigger') {
@@ -7208,11 +7266,11 @@
       const earlyHitRate = safeRate(stats.earlyHits, stats.earlyTotal);
       const legHitRate = safeRate(stats.legatoHits, stats.legatoTotal);
       const wrongCatchRate = safeRate(stats.semitoneWrongCaught + stats.otherWrongCaught, stats.semitoneTotal + stats.otherWrongTotal);
-      const medLat = latencies.length ? Math.round(suiteMedian(latencies)) : 999;
-      const p95Lat = latencies.length ? Math.round(suitePercentile(latencies, .95)) : 999;
+      const medLat = latencies.length ? Math.round(suiteMedian(latencies)) : null;
+      const p95Lat = latencies.length ? Math.round(suitePercentile(latencies, .95)) : null;
 
       // Strongly safety-prioritized composite score (0..100).
-      const latScore = clamp(1 - (medLat - 90) / 750, 0, 1);
+      const latScore = medLat===null?0:clamp(1 - (medLat - 90) / 750, 0, 1);
       const recallPart = 24 * stacHitRate + 26 * earlyHitRate + 26 * legHitRate + 16 * wrongCatchRate + 8 * latScore;
       const safetyPenalty =
         (totalSelf > 0 ? 18 + 65 * selfRate : 0) +
@@ -7224,7 +7282,7 @@
       const complete=mode==='micro' ? stats.selfTotal && stats.semitoneTotal :
         suite.coverage.complete && [stats.selfTotal,stats.ringingTotal,stats.semitoneTotal,stats.otherWrongTotal,
           stats.staccatoTotal,stats.legatoTotal,stats.earlyTotal,mode==='full'?stats.staccatoChainTotal:1].every(Boolean);
-      const perfectSafety = Boolean(complete) && totalSelf === 0 && stats.semitoneFalseCorrect === 0 && stats.otherWrongFalseCorrect === 0 && stats.ringingFalse === 0;
+      const perfectSafety = Boolean(complete) && stats.duplicates===0 && totalSelf === 0 && stats.semitoneFalseCorrect === 0 && stats.otherWrongFalseCorrect === 0 && stats.ringingFalse === 0;
 
       return {
         score, perfectSafety, complete:Boolean(complete),
@@ -7321,12 +7379,12 @@
         notes.push('WARNUNG: Bei der Einmessung wurde KEIN Lautsprecher-Echo erkannt (Kopfhörer-Modus oder Lautstärke zu niedrig).');
       }
       if (!acoustics.anchorCalibration.pilot) {
-        notes.push('Pilot-Signal (~15,2 / 13,2 kHz) wurde vom Chromebook-Mikrofon nicht sauber empfangen – Echo-Erkennung muss ohne Pilot zuverlässig funktionieren.');
+        notes.push('Kein stabiles Pilotsignal gemessen. Die Echoerkennung arbeitet ohne diese zusätzliche Orientierung.');
       } else {
         notes.push(`Pilot-Signal empfangen (${(acoustics.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz, SNR ${acoustics.anchorCalibration.pilot.snr}×).`);
       }
       if (acoustics.speakerSummary.cuesWithFalsePianoSig.length) {
-        notes.push(`ROOT CAUSE (Eigen-Auslösung): Die Lautsprecher-Verzerrung hat die Klavier-Signatur direkt auf eigenen Vorgabetönen ausgelöst (${acoustics.speakerSummary.cuesWithFalsePianoSig.slice(0, 6).join(', ')}).`);
+        notes.push(`Einige Vorgabetöne hatten klavierähnliche Obertöne. Das kann zu Eigen-Auslösungen führen (${acoustics.speakerSummary.cuesWithFalsePianoSig.slice(0, 6).join(', ')}).`);
       }
       if (acoustics.pianoSummary.harmonicOverlapRisk) {
         notes.push(`Lautsprecher-Obertöne (max ${Math.round(acoustics.speakerSummary.maxUpperRatio * 100)} %) überlappen mit Klavier-Obertönen (${Math.round(acoustics.pianoSummary.pianoUpperAttack * 100)} %) – reine Oberton-Trennung allein ist unsicher.`);
@@ -7351,19 +7409,21 @@
         notes.push(`Ist-Zustand (Standard): Verpasste Klavier-Antworten – Früh/Überlappung ${baselineFull.rates.earlyOverlapHitPct} %, Legato ${baselineFull.rates.legatoHitPct} %, Staccato ${baselineFull.rates.staccatoHitPct} %.`);
       }
       if (bestFull) {
-        notes.push(`Bester gefundener Sweetspot: Score ${bestFull.full.score}/100 (Eigen-Auslösungen: ${bestFull.full.counts.selfTriggers + bestFull.full.counts.legatoSelf}, Halbton-Fehler: ${bestFull.full.counts.semitoneFalseCorrect}, Legato: ${bestFull.full.rates.legatoHitPct} %, Staccato: ${bestFull.full.rates.staccatoHitPct} %, Früh/Überlappung: ${bestFull.full.rates.earlyOverlapHitPct} %, Latenz: ${bestFull.full.medianLatencyMs} ms).`);
+        notes.push(`Ergebnis der angezeigten Einstellungen ${bestFull.full.score}/100 (Eigen-Auslösungen: ${bestFull.full.counts.selfTriggers + bestFull.full.counts.legatoSelf}, Halbton-Fehler: ${bestFull.full.counts.semitoneFalseCorrect}, Legato: ${bestFull.full.rates.legatoHitPct} %, Staccato: ${bestFull.full.rates.staccatoHitPct} %, Früh/Überlappung: ${bestFull.full.rates.earlyOverlapHitPct} %, Latenz: ${bestFull.full.medianLatencyMs} ms).`);
       }
       if (bestFullDuplex && bestHalfDuplex) {
         notes.push(`Architektur-Vergleich: Bestes Full-Duplex = ${bestFullDuplex.full.score}/100 vs. Bestes Half-Duplex = ${bestHalfDuplex.full.score}/100.`);
       }
-      return notes;
+      return notes.map(line=>line.replace(/null (?:%|ms)/g,'noch unbekannt'));
     }
 
     function safeUpgrade(old,next) {
-      return next?.complete && next.perfectSafety && next.score>old.score &&
-        ['staccatoHitPct','earlyOverlapHitPct','legatoHitPct','wrongCaughtPct'].every(k=>next.rates[k]!==null && next.rates[k]>=old.rates[k]) &&
+      return old?.complete && next?.complete && next.perfectSafety && next.score>old.score &&
+        ['staccatoHitPct','earlyOverlapHitPct','legatoHitPct','wrongCaughtPct'].every(k=>Number.isFinite(old.rates[k]) && Number.isFinite(next.rates[k]) && next.rates[k]>=old.rates[k]) &&
         next.counts.legatoFalseWrong<=old.counts.legatoFalseWrong &&
         next.counts.staccatoChainFalseWrong<=old.counts.staccatoChainFalseWrong &&
+        next.counts.staccatoChainHits>=old.counts.staccatoChainHits &&
+        [next.medianLatencyMs,old.medianLatencyMs,next.p95LatencyMs,old.p95LatencyMs].every(Number.isFinite) &&
         next.medianLatencyMs<=old.medianLatencyMs && next.p95LatencyMs<=old.p95LatencyMs;
     }
 
@@ -7503,7 +7563,7 @@
         if (v.robustness.length===variants.length) {winner=v;break;}
       }
       timed('robustness');
-      const canApply=winner!==initial && !short && current.volume===plan.baseVolume &&
+      const canApply=winner!==initial && !short && !recording.meta?.clippingDetected && current.volume===plan.baseVolume &&
         (!recording.preferences || recording.preferences.volume===plan.baseVolume &&
          recording.preferences.browserProcessing===Boolean(recording.browserProcessing)) &&
         ['auto','pure'].includes(winner.config.prefs.timbre) && winner.config.prefs.cueDurationMs===320 &&
@@ -7515,7 +7575,7 @@
       const bestPrefsVerified = verified.find((v) => isDefaultDsp(v.config.dsp)) || null;
 
       // 1D Parameter Sensitivity Curves around #1 Winner (uses micro battery, reuses winner point!)
-      emit('stage3', .88, { message: 'Phase 3/3 · Berechne Sweetspot-Stabilität (Sensitivitätskurven)…', evalCount });
+      emit('stage3', .88, { message: diagnostics?'Prüfe, wie sich einzelne Einstellungen auswirken…':'Fasse die Ergebnisse zusammen…', evalCount });
       const sensitivity = {};
       if (diagnostics && suiteNowMs()+fullMs*.3<deadline) {
         const winMicro=await evaluate(winner.config,'micro');
@@ -7589,7 +7649,8 @@
       const diagnosis = generateGermanDiagnosis(acoustics, baselineFull, winner, bestFullDuplex, bestHalfDuplex);
 
       timed('diagnostics');
-      diagnosis.unshift(!suite.coverage.complete?'Es fehlen gültige Töne. Bitte die Aufnahme wiederholen.':
+      diagnosis.unshift(recording.meta?.clippingDetected?'Die Aufnahme ist übersteuert. Spiele etwas leiser und wiederhole die Messung.':
+        !suite.coverage.complete?'Es fehlen gültige Töne. Bitte die Aufnahme wiederholen.':
         short?'Kurzprüfung zur Orientierung. Für eine Empfehlung bitte die vollständige Messung verwenden.':
         canApply?'Geprüfte Verbesserung gefunden.':'Keine sicher bessere Einstellung nachgewiesen. Deine Einstellungen bleiben erhalten.');
       if (diagnostics && volumeMatrix.length<speakerVols.length) diagnosis.push('Zeitlimit erreicht. Zusatzdiagnose unvollständig.');
@@ -7667,6 +7728,7 @@
     const midiToNoteName = germanNote;
     const WELCOME = 'intervalltrainer.start';
     let playbackSequence=0, previousAudio=null, existingProfile=false;
+    let cachedRecording=null, lastReport=null;
     const ACHIEVEMENT_DURATION = 3400;
     const pendingAchievements = [];
     let profile = readProfile();
@@ -8255,7 +8317,7 @@
         st.ready?'Am Rundenende geht es weiter.':profile.completed?'Übe weiter und vergleiche deine Antwortzeiten.':
         stage.final?'Ziel sind mindestens fünf Versuche je Richtung und im Mittel 95 %.' :
         'Neue Aufgaben in dieser Stufe · '+profile.stageNew+' von mindestens '+stage.minNew+'. Festige die Trefferquote.');
-      append(root,'small','Die Trefferquote zeigt die letzten zehn regulären Versuche je Richtung. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.');
+      append(root,'small','Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.');
       const mode=timeMode(profile,training.mode.split('-')[1]);
       for (let steps=1; steps<=9; steps++) {
         const d=append(root,'details','');
@@ -8264,7 +8326,7 @@
           const e=ALL_INTERVALS.find(e=>e.keys.directions===k);
           const results=skillResults(profile,k);
           const count=results.filter(v=>v===1).length;
-          const locations=Object.keys(profile.evidence.all||{}).filter(pos=>positions.get(pos).keys.directions===k);
+          const locations=Object.keys(profile.evidence.all||{}).filter(pos=>inRange(profile,pos) && positions.get(pos).keys.directions===k);
           const times=validTimes(profile,mode,k);
           const fmt=t=>t.toFixed(2).replace('.',',')+' s';
           const timing=times.length<8?'Noch zu wenige Zeitmessungen':'Median '+fmt(median(times.slice(-8)))+
@@ -8272,6 +8334,8 @@
           append(d,'p',intervalName(e)+' '+direction(e)+' · '+(results.length?
             count+' von '+results.length+' selbstständig'+(results.length<5?' · noch wenig Daten':' · '+Math.round(count/results.length*100)+' %')+
             ' · mit Hilfe gelöst '+results.filter(v=>v===ASSISTED).length+' · Lagen '+locations.length:'Noch keine Wertung'));
+          const paused=Object.keys(profile.pausedTimes).filter(pos=>profile.pausedTimes[pos] && inRange(profile,pos) && positions.get(pos).keys.directions===k);
+          if (paused.length) append(d,'p','Zeitmessung für '+paused.length+' Lagen ausgesetzt. Sie startet nach drei selbstständigen Treffern wieder.');
           append(d,'small',timing+(locations.length?' · '+locations.map(pos=>{
             const x=positions.get(pos);return germanNote(x.from.midi)+' → '+germanNote(x.to.midi);
           }).join(', '):''));
@@ -8435,7 +8499,8 @@
         if (input.files[0] !== file) return;
         const imported = parseProfile(content);
         replaceProfile(imported);
-        ui.notice.textContent = 'Profil importiert';
+        ui.notice.textContent = JSON.parse(content).version===3?
+          'Profil importiert. Die Stufe bleibt erhalten. Bei geänderten Lernzielen beginnt die Stufenwertung neu.':'Profil importiert';
         saveProfile();
       } catch (error) {
         if (input.files[0] === file) ui.notice.textContent = 'Profil konnte nicht importiert werden';
@@ -8457,6 +8522,8 @@
       if (get('stats').open) get('stats').close();
       if (!get('suite-modal').hidden) get('suite-close').click();
       previousAudio=null;
+      lastReport=null;
+      cachedRecording=null;
       get('restore-audio').hidden=true;
       profile = replacement;
       training = new Training(profile);
@@ -8473,6 +8540,9 @@
       if (previewContext && previewContext.state !== 'closed') previewContext.close().catch(() => {});
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && audio) stopSession(); });
+    navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
+      if (audio && training.current) training.current.timeInvalid=true;
+    });
     render();
 
     function chooseStart(calibration) {
@@ -8480,6 +8550,8 @@
       get('welcome').close();
       if (!calibration) toggleSession();
       else {
+        get('suite-type').value=get('first-method').value;
+        get('suite-type').dispatchEvent(new Event('change'));
         get('testsuite-open').click();
         get('suite-start').click();
       }
@@ -8538,8 +8610,6 @@
       let activeWorker = null;
       let fallbackStop = false, analysisId=0, freeNotes=null, startedAt=0;
       let wakeLock = null;
-      let cachedRecording = null;
-      let lastReport = null;
       let recState = 'idle'; // idle | phase1 | prep_legato | legato | prep_staccato | staccato
       let recTimers = [];
       let recClockTimer = null;
@@ -8579,6 +8649,7 @@
         get('suite-extra').disabled=type.value!=='full';
         sui.budget.disabled=type.value!=='full';
       };
+      get('first-method').replaceChildren(...Array.from(type.options,o=>o.cloneNode(true)));
       type.onchange=describe;
       describe();
       const showStep = (name) => {
@@ -8641,6 +8712,12 @@
           if (this.closed) return;
 
           const track = this.stream.getAudioTracks()[0];
+          track?.addEventListener('ended',()=>{
+            if (activeSession!==this || this.closed) return;
+            abortAll();
+            showStep('intro');
+            sui.introMsg.textContent='Das Mikrofon wurde getrennt. Bitte verbinde es wieder und starte die Messung erneut.';
+          },{once:true});
           this.trackSettings = track?.getSettings?.() ?? {};
           this.inputLatency = this.trackSettings.latency || 0;
           this.reportedLatency = clamp((ctx.baseLatency || 0) + (ctx.outputLatency || 0) + this.inputLatency, 0, .5);
@@ -9042,6 +9119,24 @@
         recTimers.push(setTimeout(tickPrep, 900));
       };
 
+      // Keep the room measurement and the other part on a failed short take.
+      function repeatMissingPart(mode,start,end) {
+        if (!recPlan.sequence) return false;
+        const fs=activeSession.analysisRate, mic=activeSession.micBuf;
+        const seq=mode==='legato'?recPlan.sequence:[...recPlan.sequence].reverse();
+        const noise=suiteRms(mic,phase1StartSample+Math.round(.15*fs),phase1StartSample+Math.round(1.9*fs));
+        const part=segmentRecordedScale(mic,fs,start,end,mode,noise,seq);
+        if (part.validCount===seq.length) return false;
+        recState='retry_'+mode;
+        sui.recBanner.dataset.tone='prep';
+        const missing=part.notes.filter(n=>!n.valid).map(n=>germanNote(n.midi));
+        sui.recTitle.textContent=missing.length?'Noch unklar · '+missing.join(', '):'Aufnahme zu kurz';
+        sui.recSub.textContent='Wiederhole nur diese vier Töne. Die bisherige Messung bleibt erhalten.';
+        sui.recRetryBtn.hidden=false;
+        sui.recRetryBtn.focus();
+        return true;
+      }
+
       const enterStaccatoPhase = () => {
         if (!activeSession || activeSession.closed) return;
         sui.recNextBtn.hidden = true;
@@ -9054,6 +9149,7 @@
         recTimers.push(setTimeout(() => {
           if (!activeSession || activeSession.closed) return;
           legatoEndSample = activeSession.currentSamplePos();
+          if (repeatMissingPart('legato',legatoStartSample,legatoEndSample)) return;
           let count = recPlan.sequence ? 1 : 3;
           const tickPrep = () => {
             if (!activeSession || activeSession.closed) return;
@@ -9096,8 +9192,10 @@
         recTimers.push(setTimeout(() => {
           if (!activeSession || activeSession.closed) return;
           staccatoEndSample = activeSession.currentSamplePos();
+          if (repeatMissingPart('staccato',staccatoStartSample,staccatoEndSample)) return;
           const data = activeSession.exportBuffers();
           stopRecordingOnly();
+          lastReport=null;
           cachedRecording = {
             ...data,
             plan: recPlan,
@@ -9216,7 +9314,8 @@
         }, 200);
 
         recTimers.push(setTimeout(() => {
-          if (recState === 'phase1') enterLegatoPhase();
+          if (recState !== 'phase1' || activeSession!==sess) return;
+          enterLegatoPhase();
         }, Math.round((totalP1 + .25) * 1000)));
       }
 
@@ -9263,13 +9362,13 @@
         sui.anaTime.textContent = `${fmtClock(p.elapsedSec || 0)} / ~${fmtClock(budgetSec)}`;
         if (p.evalCount !== undefined) sui.anaMeta.textContent = `${p.evalCount} Konfigurationen auf realen Misch-Szenarien geprüft`;
         if (p.legatoFound !== undefined) {
-          const okSeg = p.legatoFound >= 12 && p.staccatoFound >= 12;
+          const n=cachedRecording?.plan.sequence?.length||SUITE_SCALE_SEQ.length;
+          const okSeg = p.legatoFound===n && p.staccatoFound===n;
           sui.cardSeg.className = `suite-card ${okSeg ? 'good' : 'bad'}`;
-          const n=cachedRecording?.plan.sequence?.length||15;
           sui.segVal.textContent = `Leg ${p.legatoFound}/${n} · Stac ${p.staccatoFound}/${n}`;
           const tune = p.tuningCents !== undefined ? `Stimmung ${p.tuningCents > 0 ? '+' : ''}${p.tuningCents} Ct` : '';
           const ratio = p.pianoToSpeakerDb !== undefined ? ` · Klavier/LS ${p.pianoToSpeakerDb > 0 ? '+' : ''}${p.pianoToSpeakerDb} dB` : '';
-          sui.segDetail.textContent = `${tune}${ratio}${!okSeg ? ' · Tipp: Bei <12 Tönen ggf. neu aufnehmen!' : ''}`;
+          sui.segDetail.textContent = `${tune}${ratio}${!okSeg ? ' · Töne fehlen. Bitte wiederhole die Aufnahme.' : ''}`;
           sui.anaRerecordBtn.hidden = okSeg;
         }
         if (p.baselineScore !== undefined) {
@@ -9391,12 +9490,23 @@
           return d;
         };
         sui.resCards.replaceChildren(
-          makeCard('Deine Einstellungen', `${base.score.toFixed(1)} / 100`, `Eigen: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-Ton-Fehler: ${base.counts.semitoneFalseCorrect}`, base.perfectSafety && base.score >= 85 ? 'good' : 'bad'),
-          makeCard(rep.canApply?'Geprüfte Empfehlung':'Unverändert', `${win.score.toFixed(1)} / 100`, `${win.perfectSafety ? '✓ 0 Eigen-Auslösungen & 0 ½-Ton-Fehler' : '⚠ Restfehler vorhanden'} · ${win.medianLatencyMs} ms`, win.perfectSafety ? 'good' : ''),
-          makeCard('Geprüfter Modus', winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex', `${winArch} · Getestet bei ${winCfg.prefs.volume} % (unverändert) · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`, ''),
+          makeCard('Ausgangsmessung', `${base.score.toFixed(1)} / 100`, `Eigen: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-Ton-Fehler: ${base.counts.semitoneFalseCorrect}`, base.perfectSafety && base.score >= 85 ? 'good' : 'bad'),
+          makeCard(rep.canApply?'Geprüfte Empfehlung':'Unverändert', `${win.score.toFixed(1)} / 100`, `${win.perfectSafety ? '✓ 0 Eigen-Auslösungen & 0 ½-Ton-Fehler' : '⚠ Restfehler vorhanden'} · ${win.medianLatencyMs===null?'Latenz unbekannt':win.medianLatencyMs+' ms'}`, win.perfectSafety ? 'good' : ''),
+          makeCard('Geprüfter Modus', winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex', `${winArch} · Getestet bei ${winCfg.prefs.volume} % · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`, ''),
         );
 
-        sui.resDiag.replaceChildren(...rep.diagnosis.map((line) => {
+        const diagnosis=[...rep.diagnosis];
+        if (rep.canApply) {
+          const labels={speakerGuard:'Lautsprecherschutz',pilotSignal:'Pilotsignal',strictEcho:'Erst nach Vorgabe zuhören',
+            echoCanceller:'Raum-Echofilter',listenGapMs:'Wartezeit (ms)',minStableCorrectMs:'Bestätigung richtiger Töne (ms)',
+            minStableWrongMs:'Bestätigung falscher Töne (ms)',micThresholdDb:'Mikrofonschwelle (dB)'};
+          const fmt=v=>typeof v==='boolean'?(v?'ein':'aus'):String(v);
+          const before=rep.current.config.prefs;
+          const changes=Object.keys(winCfg.prefs).filter(k=>before[k]!==winCfg.prefs[k])
+            .map(k=>(labels[k]||k)+' von '+fmt(before[k])+' auf '+fmt(winCfg.prefs[k]));
+          diagnosis.splice(1,0,...changes);
+        }
+        sui.resDiag.replaceChildren(...diagnosis.map((line) => {
           const li = document.createElement('li');
           li.textContent = line;
           return li;
@@ -9411,8 +9521,11 @@
           ['Legato-Kette (1. Anschlag)', `${base.rates.legatoHitPct} %`, `${win.rates.legatoHitPct} %`],
           ['Früh / während Vorgabe (1. Anschlag)', `${base.rates.earlyOverlapHitPct} %`, `${win.rates.earlyOverlapHitPct} %`],
           ['Falsche Töne korrekt erkannt', `${base.rates.wrongCaughtPct} %`, `${win.rates.wrongCaughtPct} %`],
-          ['Reaktionszeit (Median / P95)', `${base.medianLatencyMs} / ${base.p95LatencyMs} ms`, `${win.medianLatencyMs} / ${win.p95LatencyMs} ms`],
-          ['App-Lautstärke / Toleranz', `${rep.baseline.config.prefs.volume} % / ±${rep.baseline.config.prefs.tuningToleranceCents} Ct`, `${winCfg.prefs.volume} % / ±${winCfg.prefs.tuningToleranceCents} Ct`],
+          ['Doppelwertungen',base.counts.duplicates,win.counts.duplicates],
+          ['Nachhall als Antwort gewertet',base.counts.ringingFalse,win.counts.ringingFalse],
+          ['Weitere falsche Töne als richtig gewertet',base.counts.otherWrongFalseCorrect,win.counts.otherWrongFalseCorrect],
+          ['Erkennungslatenz (Median / P95)', `${base.medianLatencyMs} / ${base.p95LatencyMs} ms`, `${win.medianLatencyMs} / ${win.p95LatencyMs} ms`],
+          ['App-Lautstärke / Toleranz', `${rep.current.config.prefs.volume} % / ±${rep.current.config.prefs.tuningToleranceCents} Ct`, `${winCfg.prefs.volume} % / ±${winCfg.prefs.tuningToleranceCents} Ct`],
         ];
         sui.resCompare.replaceChildren();
         const thead = document.createElement('thead');
@@ -9470,7 +9583,7 @@
           `Raum-Sweep (AEC): ${ac.roomCalibration.mode} · Delay ${ac.roomCalibration.delayMs} ms · Fehler ${Math.round(ac.roomCalibration.errorRatio * 100)} % · Kompression: ${ac.roomCalibration.compressionObserved ? 'Ja' : 'Nein'}`,
           `Pilot-Signal: ${ac.anchorCalibration.pilot ? `${(ac.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz (SNR ${ac.anchorCalibration.pilot.snr}×)` : 'Nicht empfangen'}`,
           `Klavier: Legato ${ac.pianoSummary.legatoFound}, Staccato ${ac.pianoSummary.staccatoFound} · Stimmung ${ac.pianoSummary.tuningCents > 0 ? '+' : ''}${ac.pianoSummary.tuningCents} Ct · Verhältnis Klavier/LS ${ac.pianoSummary.pianoToSpeakerDb > 0 ? '+' : ''}${ac.pianoSummary.pianoToSpeakerDb} dB`,
-          `DSP-Änderungen im Sweetspot: ${Object.keys(rep.winner?.dspDiff || {}).length ? JSON.stringify(rep.winner.dspDiff) : 'Keine (reine App-Einstellungen)'}`,
+          `Gegenproben mit aufgenommenen Klängen · ${rep.coverage.recorded} unverändert, ${rep.coverage.shifted} in der Tonhöhe verschoben`,
         ];
         sui.resDetails.replaceChildren(...detLines.map((t) => {
           const p = document.createElement('div');
@@ -9538,7 +9651,11 @@
       });
       get('suite-training').onclick=()=>{sui.closeBtn.click();toggleSession();};
       sui.startBtn.addEventListener('click', startGuidedRecording);
-      sui.rerunCachedBtn.addEventListener('click', () => { if (cachedRecording) launchAnalysis(cachedRecording); });
+      sui.rerunCachedBtn.addEventListener('click', () => {
+        if (!cachedRecording) return;
+        cachedRecording.diagnostics=get('suite-extra').checked;
+        launchAnalysis(cachedRecording);
+      });
       sui.recCancelBtn.addEventListener('click', () => {
         stopRecordingOnly();
         releaseWakeLock();
@@ -9550,6 +9667,13 @@
       });
       sui.recRetryBtn.addEventListener('click', () => {
         if (!activeSession || activeSession.closed) return;
+        recState=recState.replace(/^retry_/,'');
+        const legato=recState==='legato';
+        sui.recTitle.textContent=legato?'Phase 2/3 · Gebunden spielen':'Phase 3/3 · Kurz spielen';
+        sui.recSub.textContent=describeSequence();
+        sui.recBanner.dataset.tone=legato?'play':'staccato';
+        sui.recNextBtn.hidden=false;
+        recStepReadyAt=Date.now()+1300;
         liveScaleStep = 0;
         liveHoldFrames = 0;
         livePrevMidi = null;
@@ -9636,6 +9760,7 @@
           sui.closeBtn.click();
           return;
         }
+        if (e.target.closest?.('button, input, select, textarea, a')) return;
         if ((e.key === ' ' || e.key === 'Enter') && (recState === 'legato' || recState === 'staccato')) {
           if (Date.now() < recStepReadyAt) return;
           e.preventDefault();

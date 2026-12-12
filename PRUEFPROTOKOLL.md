@@ -1,5 +1,20 @@
 # Prüfprotokoll zum Intervalltrainer
 
+## Nach der Umsetzung
+
+Die Prüfungen liefen während der Entwicklung. Nach einzelnen Korrekturen wurden gezielt die betroffenen Fälle erneut geprüft.
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Lernmodell | Fehlerfreie Durchläufe bis zum Abschluss, Aufgabenfolgen mit festen Zufallswerten, getrennte Intervallqualitäten, eingeschränkter Tonraum, Zeitfilter und Profilübernahme überprüft. Beim Verkleinern und anschließenden Erweitern des Tonraums bleiben die einzelnen Lagen erhalten. |
+| Tonerkennung | Im letzten vollständigen Durchlauf bestanden 196 von 196 Einzelkonstellationen, 12 von 12 frühen leisen Stimmen und 27 von 32 Trainingsfolgen. Die fünf übrigen Fälle betrafen verzerrten Nachhall. Nach der Korrektur blieben die zusätzlichen Wertungen in der gezielten Simulation aus. Auch die separat geprüfte leise Antwort e′ über einem nachklingenden g′ gelang. |
+| Kalibrierung | Die drei automatisierten Prüfungen zu Segmentierung, vollständiger Analyse und kurzen Messungen bestanden. Das Zeitlimit der Analyse schließt die Aufnahmezeit aus. Die Kurzprüfung darf keine Einstellungen ersetzen. |
+| Browser | Chrome mit simuliertem Mikrofon, AudioWorklet, AnalyserNode, Kalibrierungs-Worker, Erststart und Ringbedienung bei 360 und 1280 Pixeln Breite geprüft. Für frühe überlappende Sinustöne im Spieltest war der optionale Raum-Echofilter aktiv. |
+
+**Offen bleibt der Vergleich am Instrument.** Es lagen keine lokalen Diagnoseaufnahmen von Android und Chromebook vor. Für die Gleichwertigkeit einer kurzen Kalibrierung fehlen die unabhängigen Vergleichsaufnahmen aus Abschnitt 6.3 des [Plans](UMSETZUNGSPLAN.md). Auch das Ziel von 30 Sekunden für die gesamte Kurzprüfung ist auf dem Zielgerät noch offen.
+
+## Ausgangsmessung
+
 Ausgangsstand `acc38d6`, 12. Dezember 2026, Windows, Node.js v24.12.0. Die Messungen betreffen die unveränderte App. Ergänzende Simulationen liefen im Arbeitsspeicher. Dieses Protokoll enthält auch die Angaben, mit denen sich die Fälle als Tests in den [Ausführungsplan](UMSETZUNGSPLAN.md) übernehmen lassen.
 
 ## Vorhandene Tests

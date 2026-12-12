@@ -11,7 +11,7 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 
 const E = runInContext(`({
   SUITE_SCALE_SEQ, buildPhase1Plan, segmentRecordedScale, analyzeDeviceAcoustics,
-  buildScenarioSuite, evaluateConfig, runOptimizationPipeline,
+  FreeNotes, shortSequence, configKey, safeUpgrade, buildScenarioSuite, evaluateConfig, runOptimizationPipeline,
   DEFAULT_PREFERENCES, DEFAULT_DSP, SOUND, volumeGain, midiToHz,
   renderReference, renderCalibration, renderAnchorCalibration,
   measurePilotBands, PILOT_CANDIDATES, PILOT_AMPS, ANALYSIS_INTERVAL, FRAME_SIZE, CAPTURE_SIZE,
@@ -41,17 +41,18 @@ function makePianoNote(midi, fs, { hold = .85, level = .09, tuningCents = 11, st
 }
 
 // Synthesize a harsh Chromebook speaker + room + real Legato & Staccato scale recording.
-function buildSyntheticChromebookRecording({ pilotAlive = true, harshSpeaker = true } = {}) {
+function buildSyntheticChromebookRecording({ sequence=null, pilotAlive = true, harshSpeaker = true } = {}) {
   const fs = 12000;
   const hopSamples = Math.round(fs * E.ANALYSIS_INTERVAL);
-  const plan = E.buildPhase1Plan(70);
+  const plan = E.buildPhase1Plan(70, sequence);
+  const seq=sequence || E.SUITE_SCALE_SEQ;
 
   const legatoStartSec = plan.totalSec + 2.0;
   const legatoStepSec = .72;
-  const legatoLenSec = E.SUITE_SCALE_SEQ.length * legatoStepSec + 1.1;
+  const legatoLenSec = seq.length * legatoStepSec + 1.1;
   const staccatoStartSec = legatoStartSec + legatoLenSec + 1.5;
   const staccatoStepSec = .52;
-  const staccatoLenSec = E.SUITE_SCALE_SEQ.length * staccatoStepSec + .9;
+  const staccatoLenSec = seq.length * staccatoStepSec + .9;
   const totalSec = staccatoStartSec + staccatoLenSec + .6;
   const totalSamples = Math.ceil(totalSec * fs);
 
@@ -110,10 +111,10 @@ function buildSyntheticChromebookRecording({ pilotAlive = true, harshSpeaker = t
   // Mix Legato C4..C5..C4 scale (overlapping notes, +11 cents detuned piano!)
   const legatoStartSample = Math.round(legatoStartSec * fs);
   const trueLegatoOnsets = [];
-  for (let n = 0; n < E.SUITE_SCALE_SEQ.length; n++) {
+  for (let n = 0; n < seq.length; n++) {
     const onset = legatoStartSample + Math.round((.45 + n * legatoStepSec) * fs);
     trueLegatoOnsets.push(onset);
-    const clip = makePianoNote(E.SUITE_SCALE_SEQ[n], fs, { hold: legatoStepSec + .28, level: .088, tuningCents: 11, staccato: false });
+    const clip = makePianoNote(seq[n], fs, { hold: legatoStepSec + .28, level: .088, tuningCents: 11, staccato: false });
     for (let k = 0; k < clip.length && onset + k < totalSamples; k++) mic[onset + k] += clip[k];
   }
   const legatoEndSample = Math.round((legatoStartSec + legatoLenSec) * fs);
@@ -121,10 +122,10 @@ function buildSyntheticChromebookRecording({ pilotAlive = true, harshSpeaker = t
   // Mix Staccato C4..C5..C4 scale (crisp 160ms notes with pauses!)
   const staccatoStartSample = Math.round(staccatoStartSec * fs);
   const trueStaccatoOnsets = [];
-  for (let n = 0; n < E.SUITE_SCALE_SEQ.length; n++) {
+  for (let n = 0; n < seq.length; n++) {
     const onset = staccatoStartSample + Math.round((.40 + n * staccatoStepSec) * fs);
     trueStaccatoOnsets.push(onset);
-    const clip = makePianoNote(E.SUITE_SCALE_SEQ[n], fs, { hold: .16, level: .092, tuningCents: 11, staccato: true });
+    const clip = makePianoNote(sequence ? seq[seq.length-1-n] : seq[n], fs, { hold: .16, level: .092, tuningCents: 11, staccato: true });
     for (let k = 0; k < clip.length && onset + k < totalSamples; k++) mic[onset + k] += clip[k];
   }
   const staccatoEndSample = Math.round((staccatoStartSec + staccatoLenSec) * fs);
@@ -213,4 +214,31 @@ test('Full optimization pipeline diagnoses harsh Chromebook speaker and finds a 
   const json = JSON.stringify(report);
   assert.ok(json.length < 180_000, `Export JSON should be compact, got ${json.length} bytes`);
   console.log(`Testsuite E2E PASS: baseline=${report.baseline.full.score} (safe=${report.baseline.full.perfectSafety}) -> winner=${report.winner.full.score} (safe=${report.winner.full.perfectSafety}, arch=${report.winner.arch}, evals=${report.evaluationsTotal}, json=${Math.round(json.length / 1024)}KB)`);
+});
+
+test('Free playing needs separated short and held notes, guided check covers both directions', async () => {
+  const free=new E.FreeNotes(.001);
+  for (const [i,midi] of [60,65,67,64,60].entries()) {
+    assert.ok(free.hint);
+    for(let n=0;n<=(i<2?5:21);n++) free.add(i+.02*n,{midi,clarity:.96},.05);
+    free.add(i+.8,null,0);
+  }
+  assert.equal(free.hint,'');
+  const sequence=E.shortSequence({low:53,high:84});
+  assert.deepEqual([...sequence],[60,64,65,67]);
+  assert.equal(E.shortSequence({low:60,high:64}),null);
+  const {recording}=buildSyntheticChromebookRecording({sequence});
+  await assert.rejects(E.runOptimizationPipeline(recording,{shouldStop:()=>true}),/abgebrochen/);
+  await assert.rejects(E.runOptimizationPipeline(recording,{budgetSeconds:.001}),/Zeitlimit/);
+  const report=await E.runOptimizationPipeline(recording,{budgetSeconds:15});
+  assert.equal(report.short,true);
+  assert.equal(report.canApply,false);
+  assert.equal(report.coverage.complete,true);
+  assert.equal(report.coverage.recorded+report.coverage.shifted,24);
+  assert.equal(report.segmentation.staccato.validCount,4);
+  const old=report.current.full;
+  assert.equal(E.safeUpgrade(old,{...old,perfectSafety:true,score:old.score+1,complete:false}),false);
+  assert.equal(E.safeUpgrade(old,{...old,perfectSafety:true,score:old.score+1,p95LatencyMs:old.p95LatencyMs+1}),false);
+  const conf={prefs:E.DEFAULT_PREFERENCES,dsp:E.DEFAULT_DSP};
+  for (const k of Object.keys(conf.dsp)) assert.notEqual(E.configKey(conf),E.configKey({...conf,dsp:{...conf.dsp,[k]:'changed'}}));
 });

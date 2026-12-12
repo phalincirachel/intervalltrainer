@@ -312,7 +312,7 @@ export function summary(group = 'Audio cases') {
       try {
         verify(result);
         for (const [index, player] of (result.players ?? []).entries()) {
-          latencies.push(Math.round(1000 * (result.events[index].time - player.heardAt)));
+          if (result.events[index]) latencies.push(Math.round(1000 * (result.events[index].time - player.heardAt)));
         }
         passed++;
         if (process.env.AUDIO_VERBOSE === '1') console.log(`PASS ${label}`);

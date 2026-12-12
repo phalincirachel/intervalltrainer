@@ -276,6 +276,22 @@ function finish(game, elapsed=.6) {
   return task;
 }
 
+test('Changing the range filters known positions without losing their history',()=>{
+  const {recordAttempt,skillResults}=runInContext('({recordAttempt,skillResults})',context);
+  const p=createProfile(), note=m=>SCALE.find(n=>n.midi===m);
+  const a=makeInterval(note(60),note(62)), b=makeInterval(note(72),note(74));
+  const k=a.keys.directions;
+  recordAttempt(p,a,0);
+  recordAttempt(p,b,1);
+  p.range={low:60,high:67};
+  const copy=parseProfile(JSON.stringify(p));
+  assert.deepEqual([...skillResults(copy,k)],[0]);
+  copy.range.high=84;
+  assert.deepEqual([...skillResults(copy,k)],[0,1]);
+  copy.skillPositions[k][0]='unknown';
+  assert.throws(()=>parseProfile(JSON.stringify(copy)));
+});
+
 test('German ranges, restricted practice and v3 migration preserve the usable course',()=>{
   for (const [m,label] of [[45,'A'],[53,'f'],[59,'h'],[60,'c′'],[69,'a′'],[71,'h′'],[72,'c″'],[76,'e″'],[84,'c‴']])
     assert.equal(germanNote(m),label);
