@@ -2412,6 +2412,63 @@
       };
     }
 
+    // Interpolate a local maximum of the Hann spectrum in log amplitude.
+    function peakBin(spectrum, bin) {
+      const left = Math.log(Math.max(spectrum[bin - 1], 1e-10));
+      const middle = Math.log(spectrum[bin]);
+      const right = Math.log(Math.max(spectrum[bin + 1], 1e-10));
+      const curve = left - 2 * middle + right;
+      return bin + (curve ? clamp((left - right) / (2 * curve), -.5, .5) : 0);
+    }
+
+    // On a short, damped strike the loudest mode can drift by a semitone.
+    // Look for independent upper partials that still agree on a common root.
+    function pianoOnsetPitch(spectrum, binHz, input, floor) {
+      if (input.length < 3 * FRAME_SIZE) return null;
+      let bin = Math.ceil(120 / binHz);
+      for (let i = bin + 1; i < spectrum.length; i++) {
+        if (spectrum[i] > spectrum[bin]) bin = i;
+      }
+      const peak = spectrum[bin];
+      if (bin * binHz > INPUT_RANGE.high || peak < floor * FRAME_SIZE * .29 ||
+          peak < spectrum[bin - 1]) return null;
+      // Require a large rise over the microphone level before this attack.
+      let power = 0;
+      const start = input.length - 3 * FRAME_SIZE;
+      for (let i = start; i < start + FRAME_SIZE; i++) power += input[i] * input[i];
+      if (peak * 4 / FRAME_SIZE < 2.2 * Math.sqrt(power / FRAME_SIZE)) return null;
+      const root = peakBin(spectrum, bin) * binHz;
+      const midi = hzToMidi(root);
+      const votes = [];
+      for (let n = 2; n <= 8 && root * n < 4200; n++) {
+        const center = root * n / binHz;
+        const end = Math.min(spectrum.length - 2, Math.ceil(center * 1.075));
+        let best = 0;
+        for (let j = Math.floor(center * .93); j <= end; j++) {
+          if (spectrum[j] > spectrum[j - 1] && spectrum[j] >= spectrum[j + 1] &&
+              (!best || spectrum[j] > spectrum[best])) best = j;
+        }
+        if (!best || spectrum[best] < Math.max(peak * .008, floor * FRAME_SIZE * .045)) continue;
+        votes.push(hzToMidi(peakBin(spectrum, best) * binHz / n));
+      }
+      // Give each partial one vote. A loud but detuned mode must not dominate.
+      votes.sort((a, b) => a - b);
+      let consensus = null;
+      for (let i = 0; i + 2 < votes.length; i++) {
+        let j = i + 1;
+        while (j < votes.length && votes[j] - votes[i] < .38) j++;
+        if (j - i >= 3 && (!consensus || j - i > consensus.length)) consensus = votes.slice(i, j);
+      }
+      if (consensus) return { midi: consensus.reduce((a, b) => a + b, 0) / consensus.length, partials: consensus.length };
+      // The top register can be almost sinusoidal. Test concentration above
+      // the rumble band, which otherwise dominates the periodicity estimate.
+      if (root < 600) return null;
+      let energy = 0;
+      for (let i = Math.ceil(300 / binHz); i < spectrum.length; i++) energy += spectrum[i] ** 2;
+      if (peak ** 2 < energy * .14) return null;
+      return { midi, partials: 0 };
+    }
+
     class RingingSpectrum {
       constructor(sampleRate) {
         this.binHz = sampleRate / FRAME_SIZE;
@@ -2577,12 +2634,7 @@
         for (let bin = 2; bin < spectrum.length - 1; bin++) {
           const center = spectrum[bin];
           if (center < minimum || center <= spectrum[bin - 1] || center < spectrum[bin + 1]) continue;
-          const left = Math.log(Math.max(spectrum[bin - 1], 1e-10));
-          const middle = Math.log(center);
-          const right = Math.log(Math.max(spectrum[bin + 1], 1e-10));
-          const curve = left - 2 * middle + right;
-          const offset = curve ? clamp((left - right) / (2 * curve), -.5, .5) : 0;
-          peaks.push({ frequency: (bin + offset) * this.binHz, amplitude: center });
+          peaks.push({ frequency: peakBin(spectrum, bin) * this.binHz, amplitude: center });
         }
         peaks.sort((a, b) => b.amplitude - a.amplitude);
         const strongest = peaks.slice(0, 20);
@@ -4326,6 +4378,48 @@
           }
         }
 
+        // Even a nearly sinusoidal strike can arrive during the nominal reverb
+        // tail. Only consider that case after a gap with no audible cue line.
+        const lateTail = echoState.active && !echoState.direct && time > echoState.acousticEnd + .15 &&
+          input.length >= CAPTURE_SIZE &&
+          goertzelAmplitude(input, input.length - CAPTURE_SIZE, FRAME_SIZE, prompt.base, this.yin.sampleRate) < floor;
+        if (started && !ec.active && (!echoState.active || lateTail) && !this.pilotState.active &&
+            time - this.lastCommitTime >= this.settings.commitCooldown) {
+          const strike = pianoOnsetPitch(magnitudes, this.ringing.binHz, input, lateTail ? floor * 5 : floor);
+          const reliableYin = pitch && directEstimate?.clarity > .92 && Math.abs(pitch.midi - directEstimate.midi) < .15;
+          if (strike && (!pitch || Math.abs(strike.midi - pitch.midi) < 1.4) &&
+              !(reliableYin && Math.abs(pitch.midi - strike.midi) < .18) &&
+              !this.heldNotes.some(note => Math.abs(note.midi - strike.midi) < .58) &&
+              this.supportsNeighbour(input, strike.midi, floor, time) &&
+              this.canceller.allowsPitch(strike, signal, rawFrame, time, this.lastPlayed)) {
+            pitch = strike;
+            if (trace) trace.pianoOnset = strike;
+          }
+        }
+        // Near the mains frequency a quiet background hum can be perfectly periodic.
+        if (pitch && midiToHz(pitch.midi) < 70 && level < floor * 2) {
+          if (trace) trace.pitchReason = 'low-rumble';
+          pitch = null;
+        }
+        if (pitch && this.lastPlayed !== null && !this.reattacked && !ec.active && !echoState.active) {
+          // A residual can shift towards the next key as the damper closes.
+          const distance = Math.abs(pitch.midi - this.lastPlayed);
+          const ageAtOnset = this.attackAt - this.lastCommitTime;
+          const sameAttack = ageAtOnset < this.settings.commitCooldown &&
+            (Math.abs(directEstimate?.midi - this.lastPlayed) < .5 || distance < 1.5 ||
+              !directEstimate && ageAtOnset < FRAME_SIZE / this.yin.sampleRate);
+          // A cue can open an attack on a previously held note. Check its
+          // envelope at the transition out of echo protection.
+          const stillDecaying = this.attackAt <= echoState.reverbEnd && distance < .55 &&
+            this.heldNotes.some(n => Math.abs(n.midi - pitch.midi) < .55) &&
+            !this.partialIncreased(pitch.midi) && input.length >= FRAME_SIZE * 2 &&
+            this.heldAmplitude(signal, midiToHz(pitch.midi)) <
+              this.heldAmplitude(input.subarray(-2 * FRAME_SIZE, -FRAME_SIZE), midiToHz(pitch.midi));
+          if (sameAttack || stillDecaying) {
+            if (trace) trace.pitchReason = 'decaying-note';
+            pitch = null;
+          }
+        }
         if (!pitch) {
           if (rejectedAsSpeakerCue && cuePianoSig?.isPiano && time-echoState.acousticStart>.09) prompt.suspect=time;
           if (rejectedAsSpeakerCue && !this.stable.length && !prompt.overlap) {
@@ -4357,9 +4451,8 @@
           }
         }
         const oldest = this.stable[0];
-        if (oldest && (Math.abs(pitch.midi - oldest.midi) > this.dsp.stableMaxSpread || time - this.stable.at(-1).time > .07)) {
-          this.stable.length = 0;
-        }
+        if (oldest && time - this.stable.at(-1).time > .07) this.stable.length = 0;
+        while (this.stable.length && Math.abs(pitch.midi - this.stable[0].midi) > this.dsp.stableMaxSpread) this.stable.shift();
         const candidateHz = midiToHz(pitch.midi);
         const confirmsAttack = this.canceller.usedRoomFilter && this.canceller.linearRoomFrame &&
           this.canceller.room.errorRatio < .055 && directEstimate?.clarity >= .90 &&

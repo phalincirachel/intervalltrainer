@@ -476,6 +476,21 @@ test('weak and missing fundamentals keep their register without confusing a pure
   }
 });
 
+test('a short strike with a displaced loud mode keeps the pitch of its upper partials', () => {
+  for (const midi of [54, 62, 68]) {
+    const hz = midiToHz(midi);
+    const events = collect(time => {
+      const t = time - .48;
+      if (t <= 0) return 0;
+      const envelope = Math.min(1, t / .012) * Math.exp(-Math.max(0, t - .075) * 55);
+      return .008 * envelope * (wave(hz * 1.046, t) + .11 * wave(2 * hz, t) +
+        .06 * wave(3 * hz, t) + .04 * wave(4 * hz, t) + .025 * wave(5 * hz, t));
+    }, { nextCue: true, end: 1 });
+    assert.equal(events.length, 1, JSON.stringify(events));
+    assert.ok(Math.abs(events[0].midi - midi) < .25, JSON.stringify(events));
+  }
+});
+
 test('the gate handles quiet and loud piano attacks and rejects broadband noise', () => {
   for (const volume of [.00029, .012, .83]) {
     const events = collect((time) => clampWave(piano(60, .51, volume, time)));

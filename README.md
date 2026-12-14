@@ -57,6 +57,21 @@ node tests/testsuite.mjs
 
 Die Tests prüfen Lerndaten, Aufgabenwahl und Kalibrierung. Die Audiomatrix simuliert 240 Fälle mit unterschiedlichen Tonhöhen, Eingangspegeln und Lautsprecherverzerrungen. Für einen Vergleich am eigenen Instrument sind zusätzliche reale Aufnahmen nötig.
 
+### Terzen auf dem Klavier
+
+Für die lokale ThinkPhone-Aufnahme `20261214_144457.m4a` gibt es eine eigene Prüfung. Sie benötigt Node.js ab Version 22 und FFmpeg im Suchpfad oder den Pfad zur ausführbaren Datei in der Umgebungsvariable `FFMPEG`.
+
+```sh
+node tests/thirds.mjs
+node tests/thirds.mjs --matrix
+```
+
+Der erste Durchlauf wertet die Aufnahme ohne Kenntnis der Solltöne aus. Im zweiten Durchlauf setzt der Test nach jeder Wertung eine neue Vorgabe wie beim Training. Er mischt dabei kein Lautsprechersignal hinzu. Beide Durchläufe verwenden den Originalpegel und die Standardeinstellungen der App. Die Option `--matrix` prüft zusätzlich acht zeitliche Versätze bei jeweils 48 und 44,1 kHz.
+
+Die Aufnahme enthält 20 gebundene und 19 abgesetzte Töne von f bis c‴ und zurück. Nur im gebundenen Durchgang erklingt c‴ zweimal. Jeder Anschlag muss innerhalb einer halben Sekunde genau einmal in der richtigen Oktave erkannt werden. Jede weitere Wertung zählt als Fehler. Die Zeitmarken und die Tonfolge gelten nur für diese Aufnahme und stehen ausschließlich im Test.
+
+### Browsertests
+
 Der Browsertest verwendet Chrome, Chromium oder Edge und Node.js ab Version 22. Er speist synthetische Töne und Lautsprecherecho in den Aufnahmeweg ein und prüft sowohl AudioWorklet als auch AnalyserNode. Falls der Browser an einem anderen Ort installiert ist, setze die Umgebungsvariable `CHROME_PATH` auf den Pfad zur ausführbaren Datei.
 
 ```sh
