@@ -491,6 +491,61 @@ test('a short strike with a displaced loud mode keeps the pitch of its upper par
   }
 });
 
+test('upgrade the old default cue without resetting custom timing or audio settings', () => {
+  const profile = createProfile();
+  assert.equal(profile.preferences.cueDurationMs, 200);
+  for (const ms of [320, 420]) {
+    Object.assign(profile.preferences, { audioModel: 3, cueDurationMs: ms, strictEcho: true, listenGapMs: 180 });
+    const prefs = parseProfile(JSON.stringify(profile)).preferences;
+    assert.equal(prefs.cueDurationMs, ms === 320 ? 200 : ms);
+    assert.equal(prefs.listenGapMs, 180);
+    assert.equal(prefs.strictEcho, true);
+  }
+});
+
+test('quiet missing fundamentals survive low rumble even when the third partial dominates', () => {
+  for (const midi of [55, 59, 62, 65]) {
+    const hz = midiToHz(midi);
+    const events = collect(t => {
+      const age = t - .62;
+      const note = age < 0 ? 0 : .000052 * Math.exp(-age * 6) *
+        (.61 * wave(2 * hz, age) + wave(3 * hz, age) + .36 * wave(4 * hz, age) + .29 * wave(5 * hz, age));
+      return note + .00008 * wave(39, t);
+    }, { nextCue: true });
+    assert.equal(events.length, 1, JSON.stringify(events));
+    assert.ok(Math.abs(events[0].midi - midi) < .25, JSON.stringify(events));
+  }
+});
+
+test('default speaker guard rejects cue-only playback and preserves a real semitone error', () => {
+  for (const [midi, level, delay] of [[52, .002, .045], [63, .03, .10], [70, .16, .15]]) {
+    const tracker = new PitchTracker(rate);
+    const prefs = createProfile().preferences;
+    tracker.configure(prefs);
+    const base = midiToHz(midi);
+    const duration = prefs.cueDurationMs / 1000;
+    const samples = renderReference(base, SOUND.pure, rate, duration, prefs.cueReleaseMs / 1000);
+    const start = .36;
+    tracker.cue({start, end: start + duration, base, frequencies: [base], pureCue: true});
+    const mic = Float32Array.from({length: rate * 1.65}, (_, i) => {
+      const j = i - Math.round((start + delay) * rate);
+      const echo = (samples[j] || 0) + .27 * (samples[j - Math.round(.071 * rate)] || 0) -
+        .12 * (samples[j - Math.round(.163 * rate)] || 0);
+      return level * Math.tanh(1.7 * echo) + piano(midi + 1, 1.12, .00045, i / rate);
+    });
+    const events = [];
+    for (let i = CAPTURE_SIZE; i <= mic.length; i += Math.round(ANALYSIS_INTERVAL * rate)) {
+      const obs = tracker.process(mic.subarray(i - CAPTURE_SIZE, i), i / rate);
+      if (obs.stableFor >= (Math.round(obs.midi) === midi ? .05 : .085)) {
+        events.push([i / rate, obs.midi]);
+        tracker.commit(obs.midi);
+      }
+    }
+    assert.equal(events.length, 1, JSON.stringify({midi,events}));
+    assert.ok(events[0][0] > 1.12 && Math.abs(events[0][1] - midi - 1) < .25, JSON.stringify(events));
+  }
+});
+
 test('the gate handles quiet and loud piano attacks and rejects broadband noise', () => {
   for (const volume of [.00029, .012, .83]) {
     const events = collect((time) => clampWave(piano(60, .51, volume, time)));

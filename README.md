@@ -10,6 +10,8 @@ Beim ersten Besuch kannst du direkt loslegen oder die Kalibrierung starten. Das 
 
 Spiele den gehörten Ton in derselben Oktave nach. Die App akzeptiert standardmäßig eine Abweichung von bis zu 36 Cent. Du kannst schon während der Vorgabe einsetzen. Wenn das Mikrofon viel Lautsprecherton aufnimmt, probiere „Erst nach Vorgabe zuhören“ oder Kopfhörer. Die kurze Einmessung beim Start des Trainings gehört zum Lautsprecherschutz und läuft auch ohne ausführliche Kalibrierung.
 
+Die Vorgabe dauert standardmäßig 200 ms. Beim Laden älterer Profile mit der bisherigen Standarddauer von 320 ms wechselt die App einmalig auf 200 ms. Eine andere eingestellte Dauer bleibt erhalten. Bei einer Mikrofon-Schwelle von −80 dB oder niedriger prüft die App auch noch leisere Töne. Dafür vergleicht sie die Frequenzspitzen eines Anschlags mit dem Klang kurz davor. Mehrere zusammenpassende Obertöne können einen schwachen Grundton belegen.
+
 ### Tonraum und Aufgaben
 
 Die beiden Regler begrenzen den Tonraum auf weißen Tasten. Voreingestellt ist **f bis c‴**. Das mittlere C heißt c′. Wähle die beiden Grenzen und übernimm sie gemeinsam. Die App zeigt vorher an, wenn im gewählten Bereich Lernziele fehlen. Du kannst dort weiterüben. Für den vollständigen Lehrgang musst du den Bereich dann wieder erweitern.
@@ -57,9 +59,22 @@ node tests/testsuite.mjs
 
 Die Tests prüfen Lerndaten, Aufgabenwahl und Kalibrierung. Die Audiomatrix simuliert 240 Fälle mit unterschiedlichen Tonhöhen, Eingangspegeln und Lautsprecherverzerrungen. Für einen Vergleich am eigenen Instrument sind zusätzliche reale Aufnahmen nötig.
 
+### Mehrere Instrumente und Raumpositionen
+
+Für die lokalen Aufnahmetests brauchst du Node.js ab Version 22 und FFmpeg im Suchpfad oder den Pfad zur ausführbaren Datei in der Umgebungsvariable `FFMPEG`. Die Tests lesen die Aufnahme lokal und lassen sie unverändert.
+
+```sh
+node tests/thirds.mjs --series
+node tests/thirds.mjs --series --matrix
+```
+
+Die Aufnahme `neue20261214_185255.m4a` enthält neun Durchgänge mit f, c′, g′, h′, c″, d″, e″ und f″. Der Test verlangt für jeden der 72 Anschläge genau eine richtige Wertung innerhalb einer halben Sekunde und vor dem nächsten Anschlag. Eine zusätzliche Wertung, auch in den Pausen, lässt den Test scheitern.
+
+Der Blindtest gibt der Erkennung keine Tonfolge vor. Der geführte Test spielt nach jeder Wertung die nächste Vorgabe oder wiederholt sie bei einem Fehler. Für die Echosimulation mischt er das Signal der App mit fünf verzögerten Reflexionen zur Aufnahme. Die Matrix kombiniert neun Varianten mit drei zeitlichen Versätzen und zwei Abtastraten (48 und 44,1 kHz). Sie prüft auch den zehnfachen und den auf ein Zehntel reduzierten Aufnahmepegel. Die Skalierung erfasst auch das aufgenommene Rauschen. Die Simulation bildet die tatsächliche Mikrofonverarbeitung und Lautsprecherverzerrung des Handys nur näherungsweise ab.
+
 ### Terzen auf dem Klavier
 
-Für die lokale ThinkPhone-Aufnahme `20261214_144457.m4a` gibt es eine eigene Prüfung. Sie benötigt Node.js ab Version 22 und FFmpeg im Suchpfad oder den Pfad zur ausführbaren Datei in der Umgebungsvariable `FFMPEG`.
+Falls die ältere ThinkPhone-Aufnahme `20261214_144457.m4a` vorliegt, lässt sie sich separat prüfen.
 
 ```sh
 node tests/thirds.mjs

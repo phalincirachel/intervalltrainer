@@ -544,7 +544,7 @@
             <div class="settings-header">
               <div>
                 <h2>Wiedergabe und Erkennung</h2>
-                <p class="settings-summary" id="timing-summary">Vorgabe: 320 ms · Sofortiges Zuhören (Sinus + Pilotsignal)</p>
+                <p class="settings-summary" id="timing-summary">Vorgabe: 200 ms · Sofortiges Zuhören (Sinus + Pilotsignal)</p>
               </div>
               <div class="settings-actions">
                 <button type="button" class="control control-sm" id="test-tone">Testton</button>
@@ -555,8 +555,8 @@
               <fieldset class="settings-group">
                 <legend>Vorgabeton &amp; Freischaltung</legend>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Tonlänge (Vorgabe)</span><output id="cue-duration-value">320 ms</output></span>
-                  <input id="cue-duration" type="range" min="80" max="1500" step="10" value="320">
+                  <span class="setting-head"><span>Tonlänge (Vorgabe)</span><output id="cue-duration-value">200 ms</output></span>
+                  <input id="cue-duration" type="range" min="80" max="1500" step="10" value="200">
                   <small>Exakte Dauer in Millisekunden, wie lange der gespielte Ton erklingt.</small>
                 </label>
                 <label class="setting-slider" id="listen-gap-row">
@@ -584,7 +584,7 @@
                 <label class="setting-slider">
                   <span class="setting-head"><span>Mikrofon-Schwelle</span><output id="mic-threshold-value">-80 dB</output></span>
                   <input id="mic-threshold" type="range" min="-85" max="-30" step="1" value="-80">
-                  <small>Signale leiser als dieser Pegel (Rauschen / Nachhall) werden ignoriert.</small>
+                  <small>Grundschwelle für das Mikrofon. Bis −80 dB werden auch leisere Anschläge mit klaren Frequenzspitzen geprüft.</small>
                 </label>
                 <label class="setting-slider">
                   <span class="setting-head"><span>Stabilität (richtiger Ton)</span><output id="stable-correct-value">50 ms</output></span>
@@ -990,10 +990,10 @@
     }
 
     const DEFAULT_PREFERENCES = {
-      audioModel: 3,
+      audioModel: 4,
       timbre: AUTO_TIMBRE,
       volume: 70,
-      cueDurationMs: 320,
+      cueDurationMs: 200,
       listenGapMs: 220,
       cueReleaseMs: 45,
       nextDelayMs: 0,
@@ -1054,12 +1054,13 @@
       if ([AUTO_TIMBRE, ...TIMBRES].includes(data.preferences.timbre)) {
         profile.preferences.timbre = data.preferences.timbre;
       }
-      const currentAudioModel = data.preferences.audioModel === 3;
+      const currentAudioModel = [3, 4].includes(data.preferences.audioModel);
       const legacySkipRange = currentAudioModel
         ? []
         : ['cueDurationMs', 'listenGapMs', 'cueReleaseMs', 'minStableCorrectMs', 'minStableWrongMs', 'tuningToleranceCents'];
       for (const [key, [low, high]] of Object.entries(PREFERENCE_RANGES)) {
         if (legacySkipRange.includes(key)) continue;
+        if (key === 'cueDurationMs' && data.preferences.audioModel === 3 && data.preferences[key] === 320) continue;
         if (Number.isFinite(data.preferences[key])) profile.preferences[key] = clamp(data.preferences[key], low, high);
       }
       const boolKeys = currentAudioModel
@@ -2072,12 +2073,14 @@
           this.imaginary[i] = 0;
         }
         this.transform();
+        const { sqrt } = Math;
         for (let i = 0; i < this.magnitudes.length; i++) {
-          this.magnitudes[i] = Math.sqrt(this.real[i] ** 2 + this.imaginary[i] ** 2);
+          this.magnitudes[i] = sqrt(this.real[i] ** 2 + this.imaginary[i] ** 2);
         }
       }
 
       removeBackground(background, reference, frequencies, time) {
+        const { max, hypot } = Math;
         const age = reference ? time - reference.time : Infinity;
         const followPhase = age > 0 && age < .24;
         for (let i = 0; i < this.magnitudes.length; i++) {
@@ -2098,11 +2101,11 @@
             this.real[i] -= gain * (re * cosine - im * sine);
             this.imaginary[i] -= gain * (re * sine + im * cosine);
           } else {
-            const gain = magnitude ? Math.max(0, 1 - background[i] * 1.16 / magnitude) : 0;
+            const gain = magnitude ? max(0, 1 - background[i] * 1.16 / magnitude) : 0;
             this.real[i] *= gain;
             this.imaginary[i] *= gain;
           }
-          this.filteredMagnitudes[i] = Math.hypot(this.real[i], this.imaginary[i]);
+          this.filteredMagnitudes[i] = hypot(this.real[i], this.imaginary[i]);
           if (i > 0 && i < this.size / 2) {
             this.real[this.size - i] = this.real[i];
             this.imaginary[this.size - i] = -this.imaginary[i];
@@ -2467,6 +2470,99 @@
       for (let i = Math.ceil(300 / binHz); i < spectrum.length; i++) energy += spectrum[i] ** 2;
       if (peak ** 2 < energy * .14) return null;
       return { midi, partials: 0 };
+    }
+
+    // Compare each spectral line with the same band before the strike. A loud
+    // bass rumble or a sustained note should not set the threshold for all keys.
+    class SpectralOnsets {
+      constructor(binHz) {
+        this.binHz = binHz;
+        this.frames = Array.from({length: 10}, () => new Float32Array(FRAME_SIZE / 2 + 1));
+        this.index = 0;
+      }
+
+      read(spectrum, minimum, tailAge) {
+        // At an 18 ms hop these frames precede the current spectrum by
+        // 180, 90 and 162 ms. Use the shorter interval as the cue dies away.
+        const prior = this.frames[this.index];
+        const recent = this.frames[(this.index + 5) % this.frames.length];
+        this.index = (this.index + 1) % this.frames.length;
+        const previous = this.frames[this.index];
+        const binHz = this.binHz;
+        const start = Math.ceil(115 / binHz);
+        const end = Math.min(spectrum.length - 4, Math.floor(4200 / binHz));
+        let energy = 0, peak = 0;
+        const threshold = minimum * FRAME_SIZE / 4;
+        const lines = [];
+        for (let b = start; b <= end; b++) {
+          const a = spectrum[b];
+          energy += a * a;
+          if (a < threshold || a <= spectrum[b-1] || a < spectrum[b+1]) continue;
+          let before = Math.max(prior[b-1], prior[b], prior[b+1], previous[b]);
+          if (tailAge > .16 && tailAge < .42) {
+            before = Math.min(before, Math.max(recent[b-1], recent[b], recent[b+1]));
+          }
+          const hz = peakBin(spectrum, b) * binHz;
+          const sides = Math.max(spectrum[b-3], spectrum[b+3]);
+          const line = {hz, a, before, sides};
+          lines.push(line);
+          peak = Math.max(peak, a);
+        }
+        prior.set(spectrum);
+        if (!peak || peak * peak < energy * .075) return null;
+        // The strongest peak can be H2 or H3. A lower root requires evidence
+        // from independent harmonics (even multiples alone imply the octave).
+        let best = null;
+        for (const main of lines) {
+          if (main.a < peak * .55) continue;
+          for (let divisor = 1; divisor <= 3; divisor++) {
+            const root = main.hz / divisor;
+            if (root < 112 || root > INPUT_RANGE.high) continue;
+            const votes = [];
+            let sum = 0, power = 0, upper = 0, fresh = 0;
+            let fundamental = false, independent = false;
+            const partials = [];
+            for (const line of lines) {
+              const {hz, a} = line;
+              const n = Math.round(hz / root);
+              if (n < 1 || n > 9 || a < peak * .012 || Math.abs(hz / (n * root) - 1) > .014) continue;
+              if (!partials[n] || a > partials[n].a) partials[n] = line;
+            }
+            for (let n = 1; n < partials.length; n++) {
+              if (!partials[n]) continue;
+              const {hz, a, before, sides} = partials[n];
+              if (n === 1) fundamental = true;
+              if (n % divisor && a > peak * .065) independent = true;
+              if (a > before * 3 && a > threshold * 1.4) {
+                if (n > 1) upper++;
+                if (n > 1 && n <= 5 && a > sides * 2.5) fresh += a;
+              }
+              votes.push(hzToMidi(hz / n));
+              sum += a;
+              power += a * a;
+            }
+            if (divisor > 1 && (!independent || !fundamental && (!partials[2] || !partials[3] || votes.length < 3))) continue;
+            if (divisor === 3 && (!partials[2] || partials[2].a < peak * .16 || votes.length < 4)) continue;
+            if (root < 250 && (upper < 2 || sum < peak * 1.25 || !partials[2] || !partials[3] && !partials[4])) continue;
+            if (power < energy * .14 || sum < peak * (divisor > 1 ? 1.13 : 1)) continue;
+            const score = Math.sqrt(power) + sum * .25 + (partials[1]?.a || 0) * .10;
+            if (best && score <= best.score) continue;
+            votes.sort((a,b) => a-b);
+            const midi = votes[votes.length >> 1];
+            best = {midi, score, upper, fresh, count:votes.length, main};
+          }
+        }
+        if (!best) return null;
+        const main = best.main;
+        const growing = main.a > Math.max(main.before * 3, threshold * 2);
+        if (tailAge > 0 && tailAge < .42) {
+          // A reflected copy of a sine cue can rise again in isolation.
+          // Require a new overtone as well, or a previously quiet cue band.
+          if (!growing && best.fresh < peak * .024) return null;
+        } else if (!growing) return null;
+        if (best.count < 2 && (main.hz < 235 || peak * peak < energy * .38 || peak < main.before * 6)) return null;
+        return best;
+      }
     }
 
     class RingingSpectrum {
@@ -3849,6 +3945,7 @@
 
         this.backgroundFrequencies = new Float64Array(this.background.length);
         this.ringing = new RingingSpectrum(sampleRate);
+        this.onsets = new SpectralOnsets(this.ringing.binHz);
         this.noteWindow = Float64Array.from({ length: 2048 }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / 2047));
         const emptyReference = () => ({
           time: -Infinity,
@@ -3927,6 +4024,13 @@
 
       cue({ start, end = start, frequencies = [], latency = 0, base = frequencies[0], reference = null, referenceRate = null,
         referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller, pureCue = false }) {
+        // A fast follow-up replaces the prompt before the microphone has
+        // finished hearing the preceding cue. Keep its acoustic end time.
+        const previous = this.prompt;
+        const previousEcho = this.echoWindowState(start);
+        this.previousCue = previous?.base && previousEcho.acousticEnd > start
+          ? { midi: hzToMidi(previous.base), until: previousEcho.acousticEnd + this.dsp.echoPostMarginSec }
+          : null;
         const delay = (this.canceller.room.delay ?? 0) / this.yin.sampleRate;
         const gap = (listenGapMs !== null && Number.isFinite(listenGapMs)
           ? Math.max(0, listenGapMs) / 1000
@@ -4036,7 +4140,33 @@
         }
         const floor = Math.max(minSignal, this.noise * 1.8, ec.active ? Math.min(.0035, ec.echoLevel * .045) : 0);
 
-        if (level < Math.max(minSignal * .7, ec.active ? Math.min(.0022, ec.echoLevel * .030) : 0)) {
+        // Only the most sensitive settings admit sub-threshold notes via
+        // spectral evidence. The ordinary broadband gate remains unchanged.
+        const sensitive = minSignal <= .0001 && !ec.active;
+        const lineFloor = sensitive ? minSignal * .065 : minSignal;
+        this.spectrum.read(signal);
+        const magnitudes = this.spectrum.magnitudes;
+        const onsetPitch = this.onsets.read(magnitudes, lineFloor, time - echoState.acousticEnd);
+        // A measured long decay can contain several distinct reflections.
+        // In that room rely on the calibrated speaker checks through the tail.
+        const longEcho = echoState.active && this.speakerProfile.mode === 'speaker' && this.speakerProfile.tailSec > .34;
+        // After a clear release, a repeated high note may have just one
+        // overtone. Require a large jump at the same fundamental as well.
+        const repeat = onsetPitch && this.lastPlayed !== null && Math.abs(this.lastPlayed - onsetPitch.midi) <= .65;
+        const freshRepeat = started && repeat && time - this.prompt.start > .18 && (onsetPitch.upper >= 2 ||
+          onsetPitch.upper && input.length >= CAPTURE_SIZE &&
+          this.heldAmplitude(signal, midiToHz(this.lastPlayed)) >
+            6 * this.heldAmplitude(input.subarray(0, FRAME_SIZE), midiToHz(this.lastPlayed)));
+        const newNote = onsetPitch && started && !ec.active && !echoState.direct && !longEcho && !this.pilotState.active &&
+          (!echoState.active || time > echoState.acousticEnd + .075) &&
+          time - this.lastCommitTime >= this.settings.commitCooldown &&
+          (!repeat || freshRepeat) &&
+          !this.heldNotes.some(note => Math.abs(note.midi - onsetPitch.midi) < .64) &&
+          (!this.ringing.matches(midiToHz(onsetPitch.midi)) || onsetPitch.upper >= 2 || freshRepeat ||
+            time - this.lastCommitTime > .45 && Math.abs(onsetPitch.midi - this.lastPlayed) > .7) &&
+          this.canceller.allowsPitch(onsetPitch, signal, rawFrame, time, this.lastPlayed);
+        if (trace && onsetPitch) trace.spectralOnset = {midi:onsetPitch.midi, upper:onsetPitch.upper, accepted:newNote};
+        if (!newNote && level < Math.max(minSignal * .7, ec.active ? Math.min(.0022, ec.echoLevel * .030) : 0)) {
           for (let i = 0; i < this.background.length; i++) this.background[i] *= started ? .68 : .52;
           this.previousSpectrum.fill(0);
           if (this.ringing.notes.length) this.ringing.clear();
@@ -4046,8 +4176,6 @@
           return { level: ec.rawLevel, floor };
         }
 
-        this.spectrum.read(signal);
-        const magnitudes = this.spectrum.magnitudes;
         const scale = Math.SQRT2 / signal.length;
         this.ringing.advance(time, floor);
         this.backgroundFrequencies.set(this.ringing.frequencies);
@@ -4055,10 +4183,11 @@
         let excessPower = 0;
         let outsideChange = 0;
         let outsideExcess = 0;
+        const { max } = Math;
         for (let i = 1; i < magnitudes.length; i++) {
           const amplitude = magnitudes[i];
-          const change = Math.max(0, amplitude - this.previousSpectrum[i]);
-          const excess = Math.max(0, amplitude - this.background[i] * 1.16);
+          const change = max(0, amplitude - this.previousSpectrum[i]);
+          const excess = max(0, amplitude - this.background[i] * 1.16);
           changedPower += change * change;
           excessPower += excess * excess;
           if (!this.backgroundFrequencies[i]) {
@@ -4140,7 +4269,15 @@
           }
         }
 
-        if (this.attackAt !== null && (time > this.attackUntil || tail < floor * .52)) this.clearAttack();
+        if (this.attackAt !== null && (time > this.attackUntil || !newNote && tail < floor * .52)) this.clearAttack();
+        if (newNote && this.attackAt === null) {
+          this.attackAt = time;
+          this.attackUntil = time + .22;
+          this.attackBackground.set(this.background);
+          this.attackPeaks.set(magnitudes);
+          this.attackRinging.set(this.ringing.envelope);
+          this.attackVariation.set(this.ringing.variation);
+        }
         if (started && level >= floor) {
           const levelRise = tail > previousTail * this.dsp.onsetLevelRise && tail - previousTail > floor * .34;
           const spectralRise = flux > Math.max(floor * .31, level * this.dsp.onsetSpectralFlux);
@@ -4223,7 +4360,7 @@
           trace.attackAt = this.attackAt;
         }
         if (time - this.attackAt < .14) {
-          for (let i = 0; i < magnitudes.length; i++) this.attackPeaks[i] = Math.max(this.attackPeaks[i], magnitudes[i]);
+          for (let i = 0; i < magnitudes.length; i++) this.attackPeaks[i] = max(this.attackPeaks[i], magnitudes[i]);
         }
         const wasRinging = pitch && this.lastPlayed !== null && Math.abs(pitch.midi - this.lastPlayed) < .55;
         const onset = {
@@ -4380,7 +4517,7 @@
 
         // Even a nearly sinusoidal strike can arrive during the nominal reverb
         // tail. Only consider that case after a gap with no audible cue line.
-        const lateTail = echoState.active && !echoState.direct && time > echoState.acousticEnd + .15 &&
+        const lateTail = echoState.active && !longEcho && !echoState.direct && time > echoState.acousticEnd + .15 &&
           input.length >= CAPTURE_SIZE &&
           goertzelAmplitude(input, input.length - CAPTURE_SIZE, FRAME_SIZE, prompt.base, this.yin.sampleRate) < floor;
         if (started && !ec.active && (!echoState.active || lateTail) && !this.pilotState.active &&
@@ -4394,6 +4531,60 @@
               this.canceller.allowsPitch(strike, signal, rawFrame, time, this.lastPlayed)) {
             pitch = strike;
             if (trace) trace.pianoOnset = strike;
+          }
+        }
+        // A calibrated nonlinear speaker path can leave a pitched residual.
+        // Count a second onset only when the cleaned signal rises sharply,
+        // its period agrees and the room model independently allows it.
+        if (!pitch && ec.active && this.canceller.usedRoomFilter && this.canceller.nlTrained &&
+            !echoState.active && !this.pilotState.active && started && onsetPitch && directEstimate?.clarity > .96 &&
+            Math.abs(directEstimate.midi - onsetPitch.midi) < .2 &&
+            time - this.lastCommitTime >= this.settings.commitCooldown &&
+            !this.heldNotes.some(note => Math.abs(note.midi - onsetPitch.midi) < .64) &&
+            onsetPitch.main.a > FRAME_SIZE * .005 && onsetPitch.main.a > onsetPitch.main.before * 4 &&
+            this.supportsNeighbour(input, onsetPitch.midi, floor, time) &&
+            this.passesSemitoneGuard(directEstimate, input, echoState, floor) &&
+            this.canceller.allowsPitch(directEstimate, signal, rawFrame, time, this.lastPlayed)) pitch = directEstimate;
+        const reliablePeriod = pitch && directEstimate?.clarity > .82 && Math.abs(pitch.midi - directEstimate.midi) < .35;
+        if (newNote && (!reliablePeriod || freshRepeat) && (!pitch || Math.abs(pitch.midi - onsetPitch.midi) > 1.5 ||
+            pitch.partials === undefined && Math.abs(pitch.midi - onsetPitch.midi) > .45)) pitch = onsetPitch;
+        // A damped key can briefly switch the loudest mode. Keep the
+        // register only if the previous pitch still has independent support.
+        if (pitch && !ec.active && !echoState.direct && (this.stable.length >= 2 || recentPitch?.spectral) &&
+            Math.abs(pitch.midi - recentPitch.midi) > 10 && time - recentPitch.time < .04) {
+          const root = midiToHz(recentPitch.midi);
+          if (directEstimate?.clarity > .84 && Math.abs(directEstimate.midi - recentPitch.midi) < .35) {
+            pitch = directEstimate;
+          } else if (newNote && Math.abs(onsetPitch.midi - recentPitch.midi) < .32) {
+            pitch = onsetPitch;
+          } else if ((recentPitch.spectral || this.stable.length >= 2 && Math.abs(pitch.midi - recentPitch.midi - 12) < .4) &&
+              !directEstimate && root * 4 < this.yin.sampleRate * .47 &&
+              (this.stable.length >= 2 || Math.abs(pitch.midi - recentPitch.midi - 12) < .4)) {
+            const bin = Math.round(root * 2 / this.ringing.binHz);
+            const h2 = this.ringing.peak(magnitudes, root * 2);
+            if (h2 > lineFloor * FRAME_SIZE && this.ringing.peak(magnitudes, root) > h2 * .35 &&
+                this.ringing.peak(magnitudes, root * 4) > h2 * .08) {
+              const center = magnitudes[bin] === h2 ? bin : magnitudes[bin-1] === h2 ? bin-1 : bin+1;
+              const estimate = hzToMidi(peakBin(magnitudes, center) * this.ringing.binHz / 2);
+              if (Math.abs(estimate - recentPitch.midi) < .28) pitch = {midi: estimate};
+            }
+          }
+        }
+        if (pitch && !newNote && !ec.active && !echoState.active &&
+            this.lastPlayed !== null && !reliablePeriod && !pitch.partials && !pitch.clarity &&
+            (midiToHz(pitch.midi) < 225 || this.spectrumPeakAmp(magnitudes, midiToHz(pitch.midi)) < level * .38) &&
+            !this.hasNewHarmonicSeries(pitch, level, floor)) pitch = null;
+        // A held note plus the cue can produce a stable difference tone on
+        // the isolated signal. Check for an actual new bass line at the mic.
+        if (pitch && echoState.active && !ec.active && this.lastPlayed !== null &&
+            midiToHz(pitch.midi) < 225 && !newNote && !this.reattacked) {
+          const hz = midiToHz(pitch.midi);
+          const amplitude = this.spectrumPeakAmp(magnitudes, hz);
+          const pre = this.spectrumPeakAmp(this.preCueSpectrum, hz);
+          if (amplitude < Math.max(level * .25, pre * 1.4) ||
+              time - this.lastCommitTime < this.settings.commitCooldown && !this.partialIncreased(pitch.midi, 1.6)) {
+            if (trace) trace.pitchReason = 'unconfirmed-bass';
+            pitch = null;
           }
         }
         // Near the mains frequency a quiet background hum can be perfectly periodic.
@@ -4415,7 +4606,15 @@
             !this.partialIncreased(pitch.midi) && input.length >= FRAME_SIZE * 2 &&
             this.heldAmplitude(signal, midiToHz(pitch.midi)) <
               this.heldAmplitude(input.subarray(-2 * FRAME_SIZE, -FRAME_SIZE), midiToHz(pitch.midi));
-          if (sameAttack || stillDecaying) {
+          // A slowly beating H2 can swamp H1. Preserve genuine soft repeats
+          // when H1 dominates or a new set of upper partials appears.
+          const heldHz = midiToHz(this.lastPlayed);
+          const stillHeld = distance < .55 && !newNote && !this.hasNewHarmonicSeries(pitch, level, floor) &&
+            (this.attackAt <= echoState.reverbEnd && !this.partialIncreased(pitch.midi, 1.65) ||
+             input.length >= CAPTURE_SIZE && this.heldAmplitude(signal, heldHz) <
+              (this.ringing.peak(magnitudes, heldHz * 2) > this.ringing.peak(magnitudes, heldHz) ? 1.4 : .7) *
+              this.heldAmplitude(input.subarray(0, FRAME_SIZE), heldHz));
+          if (sameAttack || stillDecaying || stillHeld) {
             if (trace) trace.pitchReason = 'decaying-note';
             pitch = null;
           }
@@ -4450,6 +4649,27 @@
             return {level:ec.rawLevel,floor};
           }
         }
+        if (this.previousCue && time < this.previousCue.until && !ec.active &&
+            Math.abs(pitch.midi - this.previousCue.midi) < .5) {
+          if (trace) trace.pitchReason = 'preceding-cue';
+          this.stable.length = 0;
+          return { level: ec.rawLevel, floor };
+        }
+        if (longEcho && !echoState.direct && !ec.active) {
+          const cueMatch = Math.abs(hzToMidi(prompt.base) - pitch.midi) < .45;
+          const distance = this.lastPlayed === null ? Infinity : Math.abs(pitch.midi - this.lastPlayed);
+          const nearHeld = distance < 1.1 || distance < 2.5 && time - this.lastCommitTime < .28;
+          // A reflected cue mixed with the octave above can sound like an
+          // attack at the cue frequency. Check the unfiltered period as well.
+          const ambiguousCue = cueMatch && (!cuePianoSig?.isPiano ||
+            Math.abs(directEstimate?.midi - pitch.midi) > .5 ||
+            this.sustainedAttack && cuePianoSig.freshH2 > cuePianoSig.a1 * 1.1);
+          if (ambiguousCue || nearHeld && !this.reattacked && !this.hasNewHarmonicSeries(pitch, level, floor)) {
+            if (trace) trace.pitchReason = 'long-reflection';
+            this.stable.length = 0;
+            return { level: ec.rawLevel, floor };
+          }
+        }
         const oldest = this.stable[0];
         if (oldest && time - this.stable.at(-1).time > .07) this.stable.length = 0;
         while (this.stable.length && Math.abs(pitch.midi - this.stable[0].midi) > this.dsp.stableMaxSpread) this.stable.shift();
@@ -4459,7 +4679,8 @@
           Math.abs(directEstimate.midi - pitch.midi) < .24 &&
           this.yin.partialAmplitude(pitchSignal, candidateHz) > Math.max(.010, floor * 3.2,
             .17 * this.yin.partialAmplitude(this.canceller.shapedEcho, candidateHz));
-        this.stable.push({ time, midi: pitch.midi, confirmsAttack });
+        this.stable.push({ time, midi: pitch.midi, confirmsAttack,
+          spectral: Boolean(newNote && onsetPitch.upper >= 2 && Math.abs(onsetPitch.midi - pitch.midi) < .35) });
         if (this.stable.length > 25) this.stable.shift();
         const recent = this.stable.slice(-5).map((frame) => frame.midi).sort((a, b) => a - b);
         const mid = Math.floor(recent.length / 2);
@@ -5904,16 +6125,17 @@
       t += ANCHOR_CALIBRATION_CAPTURE + .15;
 
       const scaleCues = [52, 57, 60, 62, 64, 65, 67, 69, 71, 72];
+      const duration = DEFAULT_PREFERENCES.cueDurationMs / 1000;
       for (const midi of sequence || scaleCues) {
         events.push({
           id: `cue_${midi}_std`, kind: 'cue', role: 'scale', midi, timbre: 'pure',
-          volume: vol, duration: .32, release: .045, pilot: true,
-          startRel: t, endRel: t + .32, tailEndRel: t + 1.18,
+          volume: vol, duration, release: .045, pilot: true,
+          startRel: t, endRel: t + duration, tailEndRel: t + 1.18,
         });
         t += 1.22;
       }
       if (sequence) return {baseVolume:vol,lowVolume:lowVol,highVolume:highVol,sequence,events,silenceEndRel:2,totalSec:t};
-      for (const [dur, tag] of [[.18, 'short'], [.55, 'long']]) {
+      for (const [dur, tag] of [[.32, 'medium'], [.55, 'long']]) {
         for (const midi of [60, 67]) {
           events.push({
             id: `cue_${midi}_${tag}`, kind: 'cue', role: `dur_${tag}`, midi, timbre: 'pure',
@@ -5927,8 +6149,8 @@
         for (const midi of [60, 67]) {
           events.push({
             id: `cue_${midi}_${tag}`, kind: 'cue', role: tag, midi, timbre: 'pure',
-            volume: v, duration: .32, release: .045, pilot: true,
-            startRel: t, endRel: t + .32, tailEndRel: t + 1.12,
+            volume: v, duration, release: .045, pilot: true,
+            startRel: t, endRel: t + duration, tailEndRel: t + 1.12,
           });
           t += 1.16;
         }
@@ -5936,20 +6158,20 @@
       for (const midi of [60, 67]) {
         events.push({
           id: `cue_${midi}_felt`, kind: 'cue', role: 'timbre_felt', midi, timbre: 'felt',
-          volume: vol, duration: .32, release: .045, pilot: true,
-          startRel: t, endRel: t + .32, tailEndRel: t + 1.14,
+          volume: vol, duration, release: .045, pilot: true,
+          startRel: t, endRel: t + duration, tailEndRel: t + 1.14,
         });
         t += 1.18;
       }
       events.push({
         id: 'cue_rapid_64', kind: 'cue', role: 'rapid_a', midi: 64, timbre: 'pure',
-        volume: vol, duration: .32, release: .045, pilot: true,
-        startRel: t, endRel: t + .32, tailEndRel: t + .34,
+        volume: vol, duration, release: .045, pilot: true,
+        startRel: t, endRel: t + duration, tailEndRel: t + duration + .02,
       });
       events.push({
         id: 'cue_rapid_65', kind: 'cue', role: 'rapid_b', midi: 65, timbre: 'pure',
-        volume: vol, duration: .32, release: .045, pilot: true,
-        startRel: t + .34, endRel: t + .66, tailEndRel: t + 1.56,
+        volume: vol, duration, release: .045, pilot: true,
+        startRel: t + duration + .02, endRel: t + 2 * duration + .02, tailEndRel: t + 1.56,
       });
       t += 1.65;
       return { baseVolume: vol, lowVolume: lowVol, highVolume: highVol, silenceEndRel: 2.00, totalSec: Number(t.toFixed(2)), events };
@@ -6917,14 +7139,12 @@
         const alt = suite.allCues.find((c) => c.role === 'timbre_felt' && c.midi === baseCue.midi);
         if (alt) return { cue: alt, volScale: 1.0 };
       }
-      if (desiredDur <= 220) {
-        const alt = suite.allCues.find((c) => c.role === 'dur_short' && c.midi === baseCue.midi);
-        if (alt) return { cue: alt, volScale: 1.0 };
-      } else if (desiredDur >= 480) {
-        const alt = suite.allCues.find((c) => c.role === 'dur_long' && c.midi === baseCue.midi);
-        if (alt) return { cue: alt, volScale: 1.0 };
+      let closest = baseCue;
+      for (const cue of suite.allCues) {
+        if (cue.midi === baseCue.midi && cue.role.startsWith('dur_') &&
+            Math.abs(cue.durationMs - desiredDur) < Math.abs(closest.durationMs - desiredDur)) closest = cue;
       }
-      return { cue: baseCue, volScale: 1.0 };
+      return { cue: closest, volScale: 1.0 };
     }
 
     function runSingleScenario(suite, scenario, config, perturb = null, allowEarlyExit = false) {
@@ -6941,10 +7161,12 @@
       const leadSec = scenario.prevPiano ? .85 : .36;
       const leadSamples = Math.max(CAPTURE_SIZE, tracker.canceller.refRingSize, Math.round(leadSec * fs));
       const cueStartIdx = leadSamples;
+      const secondCueStartIdx = scenario.secondCue
+        ? cueStartIdx + Math.round((scenario.secondCue.ev.startRel - cue.ev.startRel) * fs) : 0;
       const pianoOnsetIdx = scenario.piano ? cueStartIdx + Math.round((scenario.pianoOnsetRel ?? .45) * fs) : 0;
       const endSec = Math.max(
         (cueStartIdx + cue.mic.length - cue.preSamples) / fs + .20,
-        scenario.secondCue ? (cueStartIdx + Math.round(.34 * fs) + scenario.secondCue.mic.length) / fs + .15 : 0,
+        scenario.secondCue ? (secondCueStartIdx + scenario.secondCue.mic.length) / fs + .15 : 0,
         scenario.piano ? (pianoOnsetIdx + Math.min(scenario.piano.clip.length, Math.round(.90 * fs))) / fs + .12 : 0,
       );
       const totalSamples = Math.ceil(endSec * fs) + hop;
@@ -6983,7 +7205,6 @@
         }
       };
       addCueClip(cue, cueStartIdx);
-      const secondCueStartIdx = scenario.secondCue ? cueStartIdx + Math.round(.34 * fs) : 0;
       if (scenario.secondCue) addCueClip(scenario.secondCue, secondCueStartIdx);
 
       // Mix player's piano response (if any).
@@ -7436,7 +7657,7 @@
         { target: 'prefs', key: 'pilotSignal', values: [true, false] },
         { target: 'prefs', key: 'echoCanceller', values: [false, true] },
         { target: 'prefs', key: 'ringingProtection', values: [true, false] },
-        { target: 'prefs', key: 'cueDurationMs', values: [180, 320, 550] },
+        { target: 'prefs', key: 'cueDurationMs', values: [DEFAULT_PREFERENCES.cueDurationMs, 320, 550] },
         { target: 'prefs', key: 'timbre', values: ['pure', 'felt'] },
         { target: 'prefs', key: 'listenGapMs', values: [0, 80, 140, 220, 300, 420] },
         { target: 'prefs', key: 'micThresholdDb', values: [-82, -74, -66, -58, -50, -42] },
@@ -7659,7 +7880,8 @@
       const canApply=winner!==initial && !short && !recording.meta?.clippingDetected && current.volume===plan.baseVolume &&
         (!recording.preferences || recording.preferences.volume===plan.baseVolume &&
          recording.preferences.browserProcessing===Boolean(recording.browserProcessing)) &&
-        ['auto','pure'].includes(winner.config.prefs.timbre) && winner.config.prefs.cueDurationMs===320 &&
+        ['auto','pure'].includes(winner.config.prefs.timbre) &&
+        winner.config.prefs.cueDurationMs===Math.round(plan.events.find(e=>e.role==='scale')?.duration*1000) &&
         winner.config.prefs.cueReleaseMs===45;
       if (!canApply) winner=initial;
       verified.sort((a,b)=>b.full.score-a.full.score);
@@ -8183,7 +8405,7 @@
       const task = training.current;
       if (time-(cue.lastFrame??cue.start)>.12) task.timeInvalid=true;
       cue.lastFrame=time;
-      if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.start+.32)) showPhase('listen','Nachspielen');
+      if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.end)) showPhase('listen','Nachspielen');
       if (cue.suspect && time>cue.suspect+.45 && phase==='listen') {
         ui.status.textContent='Bitte nach dem Ausklingen noch einmal spielen';
         task.timeInvalid=true;

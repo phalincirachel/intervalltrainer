@@ -34,7 +34,8 @@ const html = await readFile(htmlPath);
 
 const firstTarget = 60;
 const nextTarget = 62;
-const earlyAttack = .18;
+// Start early enough for the response to interrupt the 200 ms cue.
+const earlyAttack = .04;
 
 function withTimeout(promise, message, milliseconds = 5000) {
   let timer;
@@ -329,9 +330,9 @@ try {
     { cue: 1, midi: firstTarget, offset: .42, duration: .4 },
   ];
   const cases = [
-    ['silence never scores during the 320 ms default cue', async () => {
+    ['silence never scores during the 200 ms default cue', async () => {
       const { cues: [cue] } = await boot();
-      assert.ok(Math.abs(cue.end-cue.start-.32)<.001, JSON.stringify(cue));
+      assert.ok(Math.abs(cue.end-cue.start-.20)<.001, JSON.stringify(cue));
       assertClean(await untilTime(cue.end + .45), 0, [firstTarget]);
     }],
     ['delayed loudspeaker echo never scores', async () => {
@@ -381,7 +382,7 @@ try {
       const { cues: [cue] } = await boot({
         strictEcho: true, echoDelay: .024,
         pulses: [
-          { cue: 0, midi: firstTarget, offset: .18, duration: .34 },
+          { cue: 0, midi: firstTarget, offset: .06, duration: .34 },
           { cue: 0, midi: firstTarget, offset: 1.78, duration: .36 },
         ],
       });
