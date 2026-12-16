@@ -570,8 +570,8 @@
                   <small>Sanftes Ausblenden am Ende der Tonlänge (Teil der Tonlänge).</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Pause vor nächster Frage</span><output id="next-delay-value">0 ms</output></span>
-                  <input id="next-delay" type="range" min="0" max="1000" step="20" value="0">
+                  <span class="setting-head"><span>Pause vor nächster Frage</span><output id="next-delay-value">300 ms</output></span>
+                  <input id="next-delay" type="range" min="0" max="1000" step="20" value="300">
                   <small>Wartezeit nach einem erkannten Ton, bevor die nächste Vorgabe startet.</small>
                 </label>
                 <label class="setting-slider">
@@ -996,7 +996,7 @@
       cueDurationMs: 200,
       listenGapMs: 220,
       cueReleaseMs: 45,
-      nextDelayMs: 0,
+      nextDelayMs: 300,
       speakerGuard: true,
       pilotSignal: true,
       strictEcho: false,
@@ -1695,6 +1695,7 @@
     const PILOT_WINDOW = 1024;
     const PILOT_AMPS = [.018, .014];
     const PILOT_MIN_SAMPLE_RATE = 44000;
+    const ANCHOR_CALIBRATION_ENABLED = false;
     const ANCHOR_PROBES = [
       { midi: 52, hz: midiToHz(52), start: .12, end: .30, pilotIndex: 0 },
       { midi: 60, hz: midiToHz(60), start: .46, end: .64, pilotIndex: 0 },
@@ -5621,7 +5622,7 @@
       }
 
       async calibrate(options = {}) {
-        const anchors = options.anchors !== undefined ? Boolean(options.anchors) : Boolean(this.tracker?.settings.speakerGuard);
+        const anchors = ANCHOR_CALIBRATION_ENABLED && (options.anchors !== undefined ? Boolean(options.anchors) : Boolean(this.tracker?.settings.speakerGuard));
         const room = options.room !== undefined ? Boolean(options.room) : Boolean(this.tracker?.settings.echoCanceller);
         const timbre = options.timbre || 'pure';
         if (this.tracker) this.tracker.prompt = null;
@@ -8480,10 +8481,11 @@
     async function calibrateActiveSession() {
       const session = audio;
       if (!session || phase === 'opening') return;
-      if (!profile.preferences.speakerGuard && !profile.preferences.echoCanceller) return;
+      const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
+      if (!runAnchors && !profile.preferences.echoCanceller) return;
       showPhase('opening', 'Tonumfeld wird eingemessen');
       await session.calibrate({
-        anchors: profile.preferences.speakerGuard,
+        anchors: runAnchors,
         room: profile.preferences.echoCanceller,
         timbre: currentTimbre(),
       });
@@ -8510,10 +8512,11 @@
         syncTrackerSettings();
         if (session.recorder?.active) session.recorder.event('preferences',session.context.currentTime,{prefs:{...profile.preferences}});
         session.volume(profile.preferences.volume);
-        if (profile.preferences.speakerGuard || profile.preferences.echoCanceller) {
+        const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
+        if (runAnchors || profile.preferences.echoCanceller) {
           showPhase('opening', 'Tonumfeld wird eingemessen');
           await session.calibrate({
-            anchors: profile.preferences.speakerGuard,
+            anchors: runAnchors,
             room: profile.preferences.echoCanceller,
             timbre: currentTimbre(),
           });
