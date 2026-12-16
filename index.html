@@ -411,6 +411,21 @@
     #replay { position:absolute; display:grid; place-items:center; bottom:17%; transform:translateY(50%); width:46px; height:46px;
       background:var(--accent-light); color:var(--accent);border:1px solid #c8d7c6; }
     #replay:enabled:hover { background:#c5dfca; }
+    [data-calibrating="true"] .dial #session {
+      background: #d0711c; border-color: #b05c12;
+      box-shadow: 0 4px 20px #b05c1228;
+    }
+    [data-calibrating="true"] .dial #session:hover { background: #b86014; }
+    [data-calibrating="true"] .dial #progress {
+      background: conic-gradient(#c86614 var(--progress, 0%), #e8a45c 0);
+    }
+    [data-calibrating="true"] .inner-track { border-color: #e4b686; }
+    [data-calibrating="true"] #stats-open { color: #b85d12; }
+    [data-calibrating="true"] #replay {
+      background: #f6e2cc; color: #b85d12; border-color: #e4b686;
+    }
+    [data-calibrating="true"] .status { color: #b85d12; }
+    [data-calibrating="true"] .meter i { background: #d0711c; }
     #settings-toggle { min-width:44px;min-height:44px; padding:9px;justify-content:center; }
     #settings-toggle svg { display:block }
     dialog,dialog.settings-panel { width:min(94vw,730px);max-width:94vw;max-height:90dvh;padding:clamp(14px,4vw,30px);
@@ -1695,7 +1710,8 @@
     const PILOT_WINDOW = 1024;
     const PILOT_AMPS = [.018, .014];
     const PILOT_MIN_SAMPLE_RATE = 44000;
-    const ANCHOR_CALIBRATION_ENABLED = false;
+    const ANCHOR_CALIBRATION_ENABLED = true;
+    const FIRST_QUESTION_DELAY_MS = 900;
     const ANCHOR_PROBES = [
       { midi: 52, hz: midiToHz(52), start: .12, end: .30, pilotIndex: 0 },
       { midi: 60, hz: midiToHz(60), start: .46, end: .64, pilotIndex: 0 },
@@ -8289,7 +8305,9 @@
       if (!audio || !training.current) return;
       const p = profile.preferences;
       const retry = reason === 'retry';
-      const startDelayMs = reason === 'follow-up' || retry ? p.nextDelayMs : 0;
+      const startDelayMs = reason === 'start'
+        ? Math.max(p.nextDelayMs, FIRST_QUESTION_DELAY_MS)
+        : (reason === 'follow-up' || retry ? p.nextDelayMs : 0);
       cue = audio.cue(training.current.note.midi, currentTimbre(), reason, {
         strictEcho: p.strictEcho,
         cueDurationMs: p.cueDurationMs,
@@ -8466,6 +8484,7 @@
       cue = null;
       lastMeterTime = 0;
       meter(0);
+      delete ui.card.dataset.calibrating;
       showPhase(value, text);
       updateDiagnostics(null, 0);
     }
@@ -8483,12 +8502,17 @@
       if (!session || phase === 'opening') return;
       const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
       if (!runAnchors && !profile.preferences.echoCanceller) return;
-      showPhase('opening', 'Tonumfeld wird eingemessen');
-      await session.calibrate({
-        anchors: runAnchors,
-        room: profile.preferences.echoCanceller,
-        timbre: currentTimbre(),
-      });
+      ui.card.dataset.calibrating = 'true';
+      showPhase('opening', 'Einmessen');
+      try {
+        await session.calibrate({
+          anchors: runAnchors,
+          room: profile.preferences.echoCanceller,
+          timbre: currentTimbre(),
+        });
+      } finally {
+        delete ui.card.dataset.calibrating;
+      }
       if (audio !== session) return;
       render();
       promptNote('settings');
@@ -8514,12 +8538,17 @@
         session.volume(profile.preferences.volume);
         const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
         if (runAnchors || profile.preferences.echoCanceller) {
-          showPhase('opening', 'Tonumfeld wird eingemessen');
-          await session.calibrate({
-            anchors: runAnchors,
-            room: profile.preferences.echoCanceller,
-            timbre: currentTimbre(),
-          });
+          ui.card.dataset.calibrating = 'true';
+          showPhase('opening', 'Einmessen');
+          try {
+            await session.calibrate({
+              anchors: runAnchors,
+              room: profile.preferences.echoCanceller,
+              timbre: currentTimbre(),
+            });
+          } finally {
+            delete ui.card.dataset.calibrating;
+          }
           if (audio !== session) return;
         }
         training.mode=timeMode(profile,session.tracker.speakerProfile.mode);
