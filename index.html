@@ -1785,9 +1785,25 @@
       const idxAt = (tRel) => clamp(Math.round((tRel + originOffsetSec) * sampleRate), 0, mic.length);
       const ambStart = idxAt(.005);
       const ambEnd = Math.max(ambStart + 16, idxAt(.105));
-      let ambPow = 0;
-      for (let i = ambStart; i < ambEnd; i++) ambPow += mic[i] * mic[i];
-      const ambientRms = Math.max(MIN_SIGNAL / 2, Math.sqrt(ambPow / Math.max(1, ambEnd - ambStart)));
+      const rmsRange = (a, b) => {
+        if (b <= a) return 0;
+        let p = 0;
+        for (let i = a; i < b; i++) p += mic[i] * mic[i];
+        return Math.sqrt(p / (b - a));
+      };
+      const preRms = rmsRange(ambStart, ambEnd);
+      // Android/ChromeOS HALs often emit literal zeros for the first ~150-300 ms
+      // after opening the mic. Fall back to the quiet post-anchor window when preRms is zeroed.
+      let postRms = Infinity;
+      const postWin = Math.max(32, Math.round(.08 * sampleRate));
+      const postFrom = idxAt(1.30);
+      const postTo = idxAt(1.55);
+      for (let s = postFrom; s + postWin <= postTo; s += Math.max(16, postWin >> 1)) {
+        const r = rmsRange(s, s + postWin);
+        if (r < postRms) postRms = r;
+      }
+      const rawAmbientRms = preRms >= MIN_SIGNAL * .6 ? preRms : (Number.isFinite(postRms) ? postRms : preRms);
+      const ambientRms = Math.max(MIN_SIGNAL / 2, rawAmbientRms);
 
       const winLen = Math.max(64, Math.round(.032 * sampleRate));
       const step = Math.max(16, Math.round(.008 * sampleRate));
@@ -1800,6 +1816,11 @@
         if (ambWin >= 32) {
           for (let s = ambStart; s + ambWin <= ambEnd; s += Math.max(16, ambWin >> 1)) {
             ambientH1 = Math.max(ambientH1, goertzelAmplitude(mic, s, ambWin, probe.hz, sampleRate));
+          }
+        }
+        if (preRms < MIN_SIGNAL * .6 && postTo - postFrom >= winLen) {
+          for (let s = postFrom; s + winLen <= postTo; s += Math.max(16, winLen >> 1)) {
+            ambientH1 = Math.max(ambientH1, goertzelAmplitude(mic, s, winLen, probe.hz, sampleRate));
           }
         }
         const scanStart = Math.max(0, idxAt(probe.start) - (winLen >> 1));
@@ -1837,7 +1858,7 @@
         const upperPeakRatio = clamp(Math.max(a3, a4, a5, a6) / Math.max(h1, 1e-7), 0, 2.5);
 
         const endAcoustic = probe.end + delay;
-        const tailFloor = Math.max(peakFund * .085, ambientH1 * 2.8, MIN_SIGNAL * 4);
+        const tailFloor = Math.max(peakFund * .085, ambientH1 * 2.8, ambientRms * 1.4, MIN_SIGNAL * 4);
         let lastAbove = endAcoustic;
         let stillAboveAtEnd = false;
         for (const pt of trace) {
@@ -1861,7 +1882,9 @@
       if (pilotFrames?.length) {
         const evalCandidate = (idx) => {
           const key = idx === 0 ? 'c0' : 'c1';
-          const ambFrames = pilotFrames.filter((f) => f.tRel >= 0 && f.tRel <= .105 && f[key]);
+          const preAmbFrames = pilotFrames.filter((f) => f.tRel >= 0 && f.tRel <= .105 && f[key]);
+          const postAmbFrames = pilotFrames.filter((f) => f.tRel >= 1.30 && f.tRel <= 1.54 && f[key]);
+          const ambFrames = preAmbFrames.some((f) => f[key].mag > 1e-7) ? [...preAmbFrames, ...postAmbFrames] : postAmbFrames;
           let ambMag = 0;
           let ambRatioSum = 0;
           for (const f of ambFrames) {
@@ -1873,6 +1896,7 @@
           const activeProbes = probes.filter((p) => p.pilotIndex === idx);
           let peakMag = 0;
           let bestSnr = 0;
+          let strongFrames = 0;
           const delays = [];
           for (const p of activeProbes) {
             const frames = pilotFrames.filter((f) => f.tRel >= p.start && f.tRel <= p.end + .40 && f[key]);
@@ -1883,15 +1907,17 @@
               if (b.mag > probePeak) probePeak = b.mag;
               if (b.mag > peakMag) peakMag = b.mag;
               if (snr > bestSnr) bestSnr = snr;
+              if (b.mag > Math.max(ambMag * 2.8, 2.5e-5) && snr >= 2.8) strongFrames++;
             }
             const onset = frames.find((f) => {
               const b = f[key];
-              return b.mag > Math.max(ambMag * 2.6, probePeak * .25, 1.5e-5) &&
-                b.mag / Math.max(b.guard, 1e-7) >= Math.max(2.6, ambRatio * 1.9);
+              return b.mag > Math.max(ambMag * 2.6, probePeak * .25, 2.5e-5) &&
+                b.mag / Math.max(b.guard, 1e-7) >= Math.max(2.8, ambRatio * 1.9);
             });
             if (onset) delays.push(clamp(onset.tRel - p.start - .010, .004, .38));
           }
-          const valid = bestSnr >= 3.0 && peakMag > Math.max(ambMag * 2.6, 1.5e-5) &&
+          const minStrong = Math.max(4, activeProbes.length * 4);
+          const valid = strongFrames >= minStrong && bestSnr >= 5.5 && peakMag > Math.max(ambMag * 3.0, 3.0e-5) &&
             (ambRatio < 3.2 || peakMag > ambMag * 3.5);
           if (!valid) return null;
           delays.sort((a, b) => a - b);
@@ -2496,15 +2522,36 @@
         this.binHz = binHz;
         this.frames = Array.from({length: 10}, () => new Float32Array(FRAME_SIZE / 2 + 1));
         this.index = 0;
+        this.filled = 0;
+      }
+
+      seed(spectrum) {
+        for (const frame of this.frames) frame.set(spectrum);
+        this.index = 0;
+        this.filled = this.frames.length;
       }
 
       read(spectrum, minimum, tailAge) {
+        // Never compare against uninitialized zero slots during cold start.
+        if (this.filled === 0) {
+          this.frames[0].set(spectrum);
+          this.filled = 1;
+          this.index = 1;
+          return null;
+        }
         // At an 18 ms hop these frames precede the current spectrum by
         // 180, 90 and 162 ms. Use the shorter interval as the cue dies away.
-        const prior = this.frames[this.index];
-        const recent = this.frames[(this.index + 5) % this.frames.length];
+        const full = this.filled >= this.frames.length;
+        const prior = full ? this.frames[this.index] : this.frames[0];
+        const recent = full
+          ? this.frames[(this.index + 5) % this.frames.length]
+          : this.frames[Math.floor(this.filled / 2)];
+        const previous = full
+          ? this.frames[(this.index + 1) % this.frames.length]
+          : this.frames[this.filled - 1];
+        const target = this.frames[this.index];
         this.index = (this.index + 1) % this.frames.length;
-        const previous = this.frames[this.index];
+        if (!full) this.filled++;
         const binHz = this.binHz;
         const start = Math.ceil(115 / binHz);
         const end = Math.min(spectrum.length - 4, Math.floor(4200 / binHz));
@@ -2525,7 +2572,7 @@
           lines.push(line);
           peak = Math.max(peak, a);
         }
-        prior.set(spectrum);
+        target.set(spectrum);
         if (!peak || peak * peak < energy * .075) return null;
         // The strongest peak can be H2 or H3. A lower root requires evidence
         // from independent harmonics (even multiples alone imply the octave).
@@ -4160,7 +4207,9 @@
         // Only the most sensitive settings admit sub-threshold notes via
         // spectral evidence. The ordinary broadband gate remains unchanged.
         const sensitive = minSignal <= .0001 && !ec.active;
-        const lineFloor = sensitive ? minSignal * .065 : minSignal;
+        const lineFloor = sensitive
+          ? Math.max(minSignal * .065, Math.max(0, this.noise - minSignal) * .25)
+          : minSignal;
         this.spectrum.read(signal);
         const magnitudes = this.spectrum.magnitudes;
         const onsetPitch = this.onsets.read(magnitudes, lineFloor, time - echoState.acousticEnd);
@@ -4563,7 +4612,10 @@
             this.passesSemitoneGuard(directEstimate, input, echoState, floor) &&
             this.canceller.allowsPitch(directEstimate, signal, rawFrame, time, this.lastPlayed)) pitch = directEstimate;
         const reliablePeriod = pitch && directEstimate?.clarity > .82 && Math.abs(pitch.midi - directEstimate.midi) < .35;
-        if (newNote && (!reliablePeriod || freshRepeat) && (!pitch || Math.abs(pitch.midi - onsetPitch.midi) > 1.5 ||
+        const allowOnsetPitch = newNote &&
+          (!echoState.active || this.classifyAgainstSpeakerCue(onsetPitch, signal, rawFrame, time, echoState, floor, cuePianoSig)) &&
+          (!(this.dsp.semitoneGuardRatio > 0 || this.dsp.semitoneGuardCueMargin > 0) || this.passesSemitoneGuard(onsetPitch, input, echoState, floor));
+        if (allowOnsetPitch && (!reliablePeriod || freshRepeat) && (!pitch || Math.abs(pitch.midi - onsetPitch.midi) > 1.5 ||
             pitch.partials === undefined && Math.abs(pitch.midi - onsetPitch.midi) > .45)) pitch = onsetPitch;
         // A damped key can briefly switch the loudest mode. Keep the
         // register only if the previous pitch still has independent support.
@@ -4745,6 +4797,14 @@
         if (!c) return;
         this.speakerProfile = measureAnchorProfile(c.mic, this.yin.sampleRate, c.gain, c.pilotFrames, ANCHOR_PROBES, c.originOffset);
         this.noise = clamp(this.speakerProfile.ambientRms, this.settings.minSignal / 5, .025);
+        // Seed cold-start room spectrum from the quiet post-anchor tail so Tone #1 has a real baseline.
+        if (c.mic.length >= FRAME_SIZE) {
+          this.spectrum.read(c.mic.subarray(c.mic.length - FRAME_SIZE));
+          this.background.set(this.spectrum.magnitudes);
+          this.previousSpectrum.set(this.spectrum.magnitudes);
+          this.preCueSpectrum.set(this.spectrum.magnitudes);
+          this.onsets.seed(this.spectrum.magnitudes);
+        }
         this.anchorCalibration = null;
       }
 
@@ -4791,7 +4851,7 @@
           return;
         }
         const pInfo = this.speakerProfile?.pilot;
-        if (!pInfo && this.speakerProfile?.mode === 'headphones') {
+        if (!pInfo && this.speakerProfile?.mode && this.speakerProfile.mode !== 'unknown') {
           this.pilotState.active = false;
           this.pilotState.ratio = 0;
           this.pilotState.mag = 0;
@@ -4833,7 +4893,10 @@
         const fallbackDelay = this.speakerProfile.mode === 'speaker'
           ? this.speakerProfile.delay
           : clamp(this.prompt.latency || .055, .01, .35);
-        const acousticStart = this.prompt.pilotFirstSeen ?? (this.prompt.start + fallbackDelay);
+        const expectedStart = this.prompt.start + fallbackDelay;
+        const acousticStart = this.prompt.pilotFirstSeen !== null
+          ? Math.min(this.prompt.pilotFirstSeen, expectedStart + .035)
+          : expectedStart;
         const acousticEnd = this.prompt.pilotLastSeen !== null
           ? Math.max(this.prompt.pilotLastSeen + .020, acousticStart + cueDur * .85)
           : (this.prompt.end + fallbackDelay);
@@ -4920,18 +4983,20 @@
         }
         if (isSubharmonic) {
           const candAmp = this.yin.partialAmplitude(rawFrame, hz);
-          return candAmp > Math.max(floor * 1.6, cueAmp * .14);
+          const preAmp = this.spectrumPeakAmp(this.preCueSpectrum, hz, false);
+          return (pitch.clarity === undefined || pitch.clarity >= .85) &&
+            candAmp > Math.max(floor * 2.2, cueAmp * .28, preAmp * 1.6);
         }
         if (harmonic >= 2) {
           const candAmp = this.yin.partialAmplitude(rawFrame, hz);
           const expectedDist = cueAmp * (harmonic === 2 ? echoState.cal.h2Ratio : harmonic === 3 ? echoState.cal.h3Ratio : echoState.cal.upperPeakRatio);
           const candUpper = this.yin.partialAmplitude(rawFrame, hz * 2) + this.yin.partialAmplitude(rawFrame, hz * 3);
           if (this.dsp.blockSamePitchDuringDirect && (echoState.direct || this.pilotState.active)) {
-            return candAmp > Math.max(expectedDist * 3.2, cueAmp * .50, floor * 2.2) &&
-              (candUpper > Math.max(floor * 1.3, candAmp * .16) || candAmp > cueAmp * 1.35);
+            return candAmp > Math.max(expectedDist * 3.2, cueAmp * .65, floor * 2.4) &&
+              candUpper > Math.max(floor * 1.5, candAmp * .16);
           }
-          return candAmp > Math.max(expectedDist * 2.8, cueAmp * .35, floor * 2.0) &&
-            (candUpper > Math.max(floor * 1.2, candAmp * .15) || candAmp > cueAmp * 1.15);
+          return candAmp > Math.max(expectedDist * 2.8, cueAmp * .40, floor * 2.0) &&
+            (candUpper > Math.max(floor * 1.2, candAmp * .15) || candAmp > Math.max(expectedDist * 4.0, cueAmp * 1.35));
         }
         if (this.dsp.blockSamePitchDuringDirect && (echoState.direct || this.pilotState.active)) {
           return false;
@@ -5441,6 +5506,7 @@
         this.capturePath = '—';
         this.recorder = recorder;
         this.cueBuffers = new Map();
+        this.micLiveAt = null;
       }
 
       async open(options = {}) {
@@ -5605,6 +5671,11 @@
 
       analyse(samples, time, reference = null, capture = null, pilot = null) {
         if (this.closed) return;
+        if (this.micLiveAt === null) {
+          for (let i = 0; i < samples.length; i += 8) {
+            if (samples[i] !== 0) { this.micLiveAt = time; break; }
+          }
+        }
         const trace = this.recorder?.capture(samples, reference, time, capture, this.context.currentTime);
         if (time <= (this.lastAnalysisTime ?? -Infinity) || time < (this.tracker.prompt?.start ?? -Infinity)) {
           if (trace) trace.skipped = time <= (this.lastAnalysisTime ?? -Infinity) ? 'out-of-order' : 'before-cue';
@@ -5637,11 +5708,33 @@
         if (this.recorder?.active) this.recorder.event('volume', time, { percent, level, smooth });
       }
 
+      waitForMic(maxWaitMs = 450) {
+        if (this.closed || !this.context) return Promise.resolve();
+        if (this.micLiveAt !== null && this.context.currentTime >= this.micLiveAt + .12) return Promise.resolve();
+        const deadline = performance.now() + maxWaitMs;
+        return new Promise((resolve) => {
+          const check = () => {
+            if (this.closed || !this.context ||
+                (this.micLiveAt !== null && this.context.currentTime >= this.micLiveAt + .12) ||
+                performance.now() >= deadline) {
+              resolve();
+              return;
+            }
+            setTimeout(check, 25);
+          };
+          check();
+        });
+      }
+
       async calibrate(options = {}) {
         const anchors = ANCHOR_CALIBRATION_ENABLED && (options.anchors !== undefined ? Boolean(options.anchors) : Boolean(this.tracker?.settings.speakerGuard));
         const room = options.room !== undefined ? Boolean(options.room) : Boolean(this.tracker?.settings.echoCanceller);
         const timbre = options.timbre || 'pure';
         if (this.tracker) this.tracker.prompt = null;
+        if (room || anchors) {
+          await this.waitForMic();
+          if (this.closed) return;
+        }
         if (room) {
           await this.calibrateRoom();
           if (this.closed) return;
@@ -7487,7 +7580,11 @@
             tracker.commit(obs.midi);
             targetIdx++;
             cueArmed = false;
-            nextCueAtIdx = cur + Math.max(hop, nextDelaySamples);
+            const desiredNext = cur + Math.max(hop, nextDelaySamples);
+            const beforeNextNote = targetIdx < noteSchedule.length
+              ? noteSchedule[targetIdx].onsetIdx - Math.round(.32 * fs)
+              : desiredNext;
+            nextCueAtIdx = Math.max(cur + hop, Math.min(desiredNext, beforeNextNote));
           } else if (ans === 'wrong') {
             falseWrong++;
             tracker.commit(obs.midi);
@@ -8538,6 +8635,8 @@
         session.volume(profile.preferences.volume);
         const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
         if (runAnchors || profile.preferences.echoCanceller) {
+          await session.waitForMic();
+          if (audio !== session) return;
           ui.card.dataset.calibrating = 'true';
           showPhase('opening', 'Einmessen');
           try {
