@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Intervalltrainer · Audio-Korpus-Aufnahme</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101319;
+      --card: #181d27;
+      --card-2: #121620;
+      --border: #2a3242;
+      --text: #eef2f8;
+      --muted: #9aa6bb;
+      --accent: #4da3ff;
+      --ok: #38c96c;
+      --teal: #34c2b8;
+      --warn: #f2b740;
+      --bad: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 14px 44px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    main { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    h1 { margin: 0; font-size: 1.3rem; }
+    h2 { margin: 0; font-size: 1.02rem; }
+    p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    a.link { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+    }
+    .badge.ok { border-color: #256e40; background: #102418; color: #7ae59f; }
+    .badge.warn { border-color: #7c5c19; background: #261d0d; color: #f8d27d; }
+    .badge.bad { border-color: #7f2929; background: #291214; color: #ff9c9c; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 14px; }
+    .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .field { display: grid; gap: 5px; font-size: 0.86rem; color: var(--muted); }
+    .field > span { font-weight: 600; color: var(--text); }
+    input[type="text"], select {
+      width: 100%;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 0.95rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+    .chip.active { border-color: var(--accent); background: #142844; color: #b9dcff; }
+    .check-row {
+      display: flex; align-items: flex-start; gap: 10px; font-size: 0.88rem; color: var(--muted);
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+    .check-row input { margin-top: 3px; transform: scale(1.15); }
+    .check-row strong { color: var(--text); display: block; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #232b3a;
+      color: var(--text);
+      border-radius: 11px;
+      padding: 13px 18px;
+      font-size: 0.98rem;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.primary { background: #1f5fb8; border-color: #3a81e3; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #266dd0; }
+    button.go { background: #1e7445; border-color: #32a364; color: #fff; font-size: 1.05rem; }
+    button.go:hover:not(:disabled) { background: #248a52; }
+    button.danger { background: #6d2323; border-color: #9e3939; color: #fff; }
+    button.wide { flex: 1 1 220px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .banner {
+      background: var(--card-2);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 16px;
+      text-align: center;
+      min-height: 112px;
+      display: grid;
+      align-content: center;
+      gap: 8px;
+    }
+    .banner strong { font-size: clamp(1.25rem, 4vw, 1.75rem); line-height: 1.2; color: var(--text); }
+    .banner span { font-size: 0.98rem; color: var(--muted); }
+    .banner[data-tone="quiet"] { border-color: var(--accent); background: #0f1b2e; }
+    .banner[data-tone="quiet"] strong { color: #8ac4ff; }
+    .banner[data-tone="prep"] { border-color: var(--warn); background: #241c0c; }
+    .banner[data-tone="prep"] strong { color: #ffd479; }
+    .banner[data-tone="play"] { border-color: var(--ok); background: #0f2418; }
+    .banner[data-tone="play"] strong { color: #6ef09a; }
+    .banner[data-tone="staccato"] { border-color: var(--teal); background: #0e2426; }
+    .banner[data-tone="staccato"] strong { color: #6de8de; }
+    .banner[data-tone="error"] { border-color: var(--bad); background: #2b1215; }
+    .banner[data-tone="error"] strong { color: #ff9292; }
+    .note-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .note-groups { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .note-group {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      background: #171d2a; border: 1px solid #2b3447; border-radius: 10px; padding: 6px 9px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 34px; padding: 5px 9px; border-radius: 8px;
+      background: #232c3d; border: 1px solid #35425b;
+      font-size: 1.05rem; font-weight: 700; color: var(--text);
+    }
+    .pill.sub { font-size: 0.9rem; font-weight: 600; background: #1d2838; }
+    .meter-head {
+      display: flex; justify-content: space-between; gap: 8px;
+      font-size: 0.84rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .bar-track {
+      height: 10px; background: #0b0e14; border-radius: 99px; overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width 70ms linear; }
+    .bar-fill.level { background: linear-gradient(90deg, var(--ok) 0%, var(--warn) 78%, var(--bad) 95%); }
+    .qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
+    .qa-card {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; display: grid; gap: 3px;
+    }
+    .qa-card small { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .qa-card strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .qa-card.ok { border-color: #256e40; background: #102418; }
+    .qa-card.ok strong { color: #7ae59f; }
+    .qa-card.warn { border-color: #7c5c19; background: #261d0d; }
+    .qa-card.warn strong { color: #f8d27d; }
+    .qa-card.bad { border-color: #7f2929; background: #291214; }
+    .qa-card.bad strong { color: #ff9c9c; }
+    .history { display: grid; gap: 8px; }
+    .hist-item {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      font-size: 0.88rem;
+    }
+    .hist-item a {
+      color: #fff; background: #1f5fb8; text-decoration: none;
+      padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 0.84rem; white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+    .warn-text { color: #ff9c9c; font-weight: 600; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Intervalltrainer · Audio-Korpus</h1>
+        <p>Geführte 48-kHz-Stereo-Aufnahme (~75 s) · Roh-Mikrofon + digitale App-Referenz</p>
+      </div>
+      <div class="actions">
+        <span id="pc-badge" class="badge">Prüfe PC-Verbindung…</span>
+        <a class="link" href="./index.html">← App</a>
+      </div>
+    </header>
+
+    <!-- STEP 1: METADATA & START -->
+    <section id="view-setup" class="card">
+      <h2>Take-Angaben (bleiben für den nächsten Take gespeichert)</h2>
+      <div class="grid2">
+        <label class="field">
+          <span>Gerät</span>
+          <input id="meta-device" type="text" placeholder="z. B. thinkphone oder chromebook">
+          <div class="chips" data-target="meta-device">
+            <button type="button" class="chip" data-val="thinkphone">ThinkPhone</button>
+            <button type="button" class="chip" data-val="chromebook">Chromebook</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>Instrument</span>
+          <select id="meta-instrument">
+            <option value="klavier">Klavier (akustisch)</option>
+            <option value="epiano">E-Piano</option>
+            <option value="casio-sa47">Casio SA-47</option>
+            <option value="sonstiges">Sonstiges</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Klang / Timbre</span>
+          <input id="meta-timbre" type="text" placeholder="z. B. akustik, piano, synth, orgel">
+          <div class="chips" data-target="meta-timbre">
+            <button type="button" class="chip" data-val="akustik">Akustik</button>
+            <button type="button" class="chip" data-val="piano">Piano</button>
+            <button type="button" class="chip" data-val="epiano">E-Piano</button>
+            <button type="button" class="chip" data-val="synth">Synth</button>
+            <button type="button" class="chip" data-val="orgel">Orgel</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>Position im Raum</span>
+          <select id="meta-position">
+            <option value="notenpult">Notenpult / direkt am Instrument</option>
+            <option value="nah">Nah (~0,5–1 m)</option>
+            <option value="mittel">Mittel (~1,5–2 m)</option>
+            <option value="weit">Weit / seitlich im Raum (2 m+)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid3">
+        <label class="field">
+          <span>App-Lautstärke: <strong id="vol-label">70 %</strong></span>
+          <input id="meta-app-vol" type="range" min="30" max="100" value="70">
+        </label>
+        <label class="field">
+          <span>Geräte-Lautstärke</span>
+          <select id="meta-dev-vol">
+            <option value="leise">Leise</option>
+            <option value="mittel" selected>Mittel</option>
+            <option value="laut">Laut</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Instrument-Lautstärke</span>
+          <select id="meta-inst-vol">
+            <option value="leise">Leise</option>
+            <option value="mittel" selected>Mittel</option>
+            <option value="laut">Laut</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Ausgabe</span>
+          <select id="meta-output">
+            <option value="lautsprecher" selected>Gerätelautsprecher</option>
+            <option value="kopfhoerer">Kopfhörer</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Phase 5 (optional)</span>
+          <select id="meta-problem"></select>
+        </label>
+        <label class="field">
+          <span>Kurznotiz (optional)</span>
+          <input id="meta-note" type="text" placeholder="z. B. Klang 00, Problemton g′">
+        </label>
+      </div>
+
+      <label class="check-row">
+        <input id="meta-browser-proc" type="checkbox">
+        <span>
+          <strong>Browser-Mikrofonfilter (AEC / AGC / NR)</strong>
+          Standard: aus (wie im Training). Nur für gezielte Vergleichs-Takes aktivieren.
+        </span>
+      </label>
+
+      <div class="actions">
+        <button id="btn-start" type="button" class="go wide">🎙 Aufnahme starten (~75 s)</button>
+      </div>
+      <p id="setup-err" class="warn-text hidden"></p>
+    </section>
+
+    <!-- STEP 2: GUIDED RECORDING -->
+    <section id="view-record" class="card hidden">
+      <div id="rec-banner" class="banner" data-tone="quiet">
+        <strong id="rec-title">Mikrofon wird gestartet…</strong>
+        <span id="rec-sub">Bitte Mikrofonzugriff erlauben und zunächst still bleiben.</span>
+      </div>
+
+      <div id="rec-notes" class="note-box hidden">
+        <div id="rec-notes-groups" class="note-groups"></div>
+        <p id="rec-notes-hint" style="text-align:center;"></p>
+      </div>
+
+      <div>
+        <div class="meter-head">
+          <span id="rec-phase-label">Phase 1/4 · Raum &amp; Gerät</span>
+          <span id="rec-clock">0:00</span>
+        </div>
+        <div class="bar-track"><div id="rec-progress" class="bar-fill"></div></div>
+      </div>
+
+      <div>
+        <div class="meter-head">
+          <span>Mikrofonpegel · Info: <strong id="rec-pitch">—</strong></span>
+          <span id="rec-db">— dBFS</span>
+        </div>
+        <div class="bar-track"><div id="rec-level" class="bar-fill level"></div></div>
+      </div>
+
+      <p id="rec-warn" class="warn-text hidden"></p>
+
+      <div class="actions">
+        <button id="btn-next" type="button" class="go wide hidden">Weiter (Leertaste)</button>
+        <button id="btn-retry" type="button" class="hidden">Diesen Teil wiederholen</button>
+        <button id="btn-abort" type="button" class="danger">Abbrechen</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: QUALITY CHECK & SAVE -->
+    <section id="view-done" class="card hidden">
+      <div id="done-banner" class="banner" data-tone="play">
+        <strong id="done-title">Aufnahme fertig!</strong>
+        <span id="done-sub">Prüfe kurz die Qualitäts-Ampel und starte dann direkt den nächsten Take.</span>
+      </div>
+
+      <div id="qa-grid" class="qa-grid"></div>
+
+      <div class="actions">
+        <button id="btn-upload" type="button" class="primary wide hidden">⬆ An PC speichern (tests/corpus/)</button>
+        <button id="btn-download" type="button" class="wide">⬇ Als .wav herunterladen</button>
+        <button id="btn-new-take" type="button" class="go wide">🎙 Nächster Take</button>
+      </div>
+      <p id="upload-status"></p>
+    </section>
+
+    <!-- SESSION HISTORY -->
+    <section id="view-history" class="card hidden">
+      <h2>Aufnahmen dieser Sitzung (<span id="hist-count">0</span>)</h2>
+      <div id="hist-list" class="history"></div>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. Exact synthesis constants & helpers matching index.html
+    // =========================================================================
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const midiToHz = (m) => 440 * 2 ** ((m - 69) / 12);
+    const hzToMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
+    const toDb = (x) => 20 * Math.log10(Math.max(x || 0, 1e-7));
+
+    const GERMAN_PC = ['c', 'cis', 'd', 'es', 'e', 'f', 'fis', 'g', 'as', 'a', 'b', 'h'];
+    const PRIMES = ['', '′', '″', '‴'];
+    function germanNote(midi) {
+      const m = Math.round(midi);
+      const pc = ((m % 12) + 12) % 12;
+      const oct = Math.floor(m / 12) - 1; // C4 = MIDI 60 -> oct 4
+      const name = GERMAN_PC[pc];
+      if (oct <= 2) return name.toUpperCase() + (oct < 2 ? String(2 - oct) : '');
+      if (oct === 3) return name;
+      return name + (PRIMES[oct - 3] ?? '′'.repeat(oct - 3));
+    }
+
+    const CUE_RELEASE = 0.18;
+    const SOUND = {
+      pure: { attack: 0.026, lowH2: 0.22, partials: [[1, 0.88, 1.10]] },
+      felt: { attack: 0.028, lowH2: 0.18, partials: [[1, 0.80, 1.12], [2, 0.11, 0.98]] },
+    };
+    const PILOT_CANDIDATES = [20200, 19600];
+    const PILOT_GUARD_OFFSET = 450;
+    const PILOT_WINDOW = 1024;
+    const PILOT_AMPS = [0.018, 0.014];
+    const PILOT_MIN_SAMPLE_RATE = 44000;
+    const ANCHOR_PROBES = [
+      { midi: 52, hz: midiToHz(52), start: 0.12, end: 0.30, pilotIndex: 0 },
+      { midi: 60, hz: midiToHz(60), start: 0.46, end: 0.64, pilotIndex: 0 },
+      { midi: 69, hz: midiToHz(69), start: 0.80, end: 0.98, pilotIndex: 1 },
+    ];
+    const ANCHOR_CALIBRATION_END = 1.02;
+    const ANCHOR_CALIBRATION_CAPTURE = 1.56;
+    const DEFAULT_CUE_SEC = 0.20;
+    const DEFAULT_CUE_RELEASE_SEC = 0.045;
+
+    function volumeGain(percent) {
+      const p = clamp(percent, 0, 100) / 100;
+      return p <= 0 ? 0 : p ** 1.45;
+    }
+
+    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null, pilot = null) {
+      const activeSound = sound || SOUND.pure;
+      const validDuration = durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 && durationSec <= 10;
+      const duration = validDuration ? durationSec : activeSound.partials[0][2];
+      const attackTime = Math.min(activeSound.attack, duration * 0.28);
+      const releaseTime = Math.min(releaseSec ?? Math.min(CUE_RELEASE, duration * 0.35), Math.max(0.005, duration - attackTime));
+      const samples = new Float32Array(Math.ceil(sampleRate * duration));
+      const lowness = clamp((340 - base) / 190, 0, 1);
+      const pitchBoost = 1 + 0.10 * clamp((440 - base) / 260, 0, 1);
+      const hasH2 = activeSound.partials.some(([mult]) => mult === 2);
+      const extraH2 = !hasH2 && activeSound.lowH2 ? activeSound.lowH2 * lowness : 0;
+      const usePilot = Boolean(pilot && pilot.freq > 0 && pilot.amp > 0 && sampleRate >= PILOT_MIN_SAMPLE_RATE && pilot.freq < sampleRate * 0.475);
+      const pilotFade = Math.min(0.020, duration * 0.25);
+      let peak = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const age = i / sampleRate;
+        const attackLinear = attackTime > 0 ? clamp(age / attackTime, 0, 1) : 1;
+        const attack = 0.5 - 0.5 * Math.cos(Math.PI * attackLinear);
+        const releaseLinear = releaseTime > 0 ? clamp((duration - age) / releaseTime, 0, 1) : 1;
+        const release = 0.5 - 0.5 * Math.cos(Math.PI * releaseLinear);
+        let value = 0;
+        for (const [multiple, amplitude, decay] of activeSound.partials) {
+          const boost = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
+          value += boost * Math.sin(2 * Math.PI * base * multiple * age) *
+            (0.60 + 0.40 * Math.exp(-age * 1.2 / decay));
+        }
+        if (extraH2 > 0) {
+          value += extraH2 * Math.sin(2 * Math.PI * base * 2 * age) * (0.60 + 0.40 * Math.exp(-age * 1.4));
+        }
+        let sample = value * pitchBoost * attack * release;
+        if (usePilot) {
+          const pIn = pilotFade > 0 ? clamp(age / pilotFade, 0, 1) : 1;
+          const pOut = pilotFade > 0 ? clamp((duration - age) / pilotFade, 0, 1) : 1;
+          const pEnv = (0.5 - 0.5 * Math.cos(Math.PI * pIn)) * (0.5 - 0.5 * Math.cos(Math.PI * pOut));
+          sample += pilot.amp * pEnv * Math.sin(2 * Math.PI * pilot.freq * age);
+        }
+        samples[i] = sample;
+        const abs = Math.abs(sample);
+        if (abs > peak) peak = abs;
+      }
+      if (peak > 0.96) {
+        const norm = 0.96 / peak;
+        for (let i = 0; i < samples.length; i++) samples[i] *= norm;
+      }
+      return samples;
+    }
+
+    function renderAnchorCalibration(sampleRate, sound = SOUND.pure, usePilot = true) {
+      const totalSamples = Math.ceil(sampleRate * ANCHOR_CALIBRATION_END);
+      const samples = new Float32Array(totalSamples);
+      for (const probe of ANCHOR_PROBES) {
+        const duration = probe.end - probe.start;
+        const pilot = usePilot && sampleRate >= PILOT_MIN_SAMPLE_RATE
+          ? { freq: PILOT_CANDIDATES[probe.pilotIndex], amp: PILOT_AMPS[probe.pilotIndex] }
+          : null;
+        const tone = renderReference(probe.hz, sound, sampleRate, duration, 0.036, pilot);
+        const offset = Math.round(probe.start * sampleRate);
+        for (let i = 0; i < tone.length && offset + i < totalSamples; i++) {
+          samples[offset + i] += tone[i];
+        }
+      }
+      return samples;
+    }
+
+    // Exact room-calibration sweep from index.html (90 -> 3700 Hz)
+    function renderCalibration(sampleRate) {
+      const duration = 0.35;
+      const samples = new Float32Array(Math.round(sampleRate * duration));
+      const spread = Math.log(3700 / 90);
+      for (let i = 0; i < samples.length; i++) {
+        const time = i / sampleRate;
+        const position = time / duration;
+        const attack = Math.sin(Math.PI * 0.5 * Math.min(1, time / 0.026));
+        const release = Math.sin(Math.PI * 0.5 * Math.min(1, (duration - time) / 0.062));
+        const phase = 2 * Math.PI * 90 * duration / spread * Math.expm1(spread * position);
+        samples[i] = 0.115 * attack * release * (1 - 0.32 * position) * Math.sin(phase);
+      }
+      return samples;
+    }
+
+    // Wideband log sweep (120 Hz -> min(20 kHz, 0.45*fs)) for HF transfer & exact latency
+    function renderWideSweep(sampleRate) {
+      const dur = 0.35;
+      const n = Math.ceil(sampleRate * dur);
+      const out = new Float32Array(n);
+      const f0 = 120;
+      const f1 = Math.min(20000, sampleRate * 0.45);
+      const k = Math.log(f1 / f0);
+      for (let i = 0; i < n; i++) {
+        const t = i / sampleRate;
+        const phase = 2 * Math.PI * f0 * dur / k * (Math.exp(k * t / dur) - 1);
+        const env = Math.min(1, t / 0.01) * clamp((dur - t) / 0.015, 0, 1);
+        out[i] = 0.32 * Math.sin(phase) * env;
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 2. Corpus test sequences & Phase 1 acoustic schedule
+    // =========================================================================
+    const SEQ_REGISTER_STACCATO = [53, 57, 60, 62, 64, 65, 67, 69, 71, 72, 76, 79, 84];
+    const SEQ_DYNAMICS = [
+      { midi: 64, label: 'e′ leise', role: 'soft' },
+      { midi: 64, label: 'e′ kräftig', role: 'loud' },
+      { midi: 64, label: 'e′ (1)', role: 'repeat_1' },
+      { midi: 64, label: 'e′ (2)', role: 'repeat_2' },
+    ];
+    const SEQ_LEGATO = [60, 62, 64, 65, 69, 64, 71, 72, 60, 67, 67];
+
+    function buildPhase1Plan(baseVolume) {
+      const vol = clamp(Math.round(baseVolume), 30, 100);
+      const lowVol = clamp(Math.min(42, Math.round(vol * 0.56)), 25, 55);
+      const highVol = clamp(Math.max(92, Math.round(vol * 1.32)), 85, 100);
+      const events = [];
+      let t = 0;
+      events.push({ id: 'silence', kind: 'silence', startRel: 0.0, endRel: 2.00, tailEndRel: 2.00 });
+      t = 2.10;
+      events.push({ id: 'calib_sweep', kind: 'calib_sweep', volume: vol, startRel: t, endRel: t + 0.35, tailEndRel: t + 1.10 });
+      t += 1.20;
+      events.push({ id: 'wide_sweep', kind: 'wide_sweep', volume: vol, startRel: t, endRel: t + 0.35, tailEndRel: t + 0.95 });
+      t += 1.05;
+      events.push({ id: 'anchors', kind: 'anchors', volume: vol, timbre: 'pure', startRel: t, endRel: t + ANCHOR_CALIBRATION_END, tailEndRel: t + ANCHOR_CALIBRATION_CAPTURE });
+      t += ANCHOR_CALIBRATION_CAPTURE + 0.14;
+
+      const regCues = [53, 60, 64, 65, 69, 72, 79, 84];
+      for (const midi of regCues) {
+        events.push({
+          id: `cue_${midi}_std`, kind: 'cue', role: 'register', midi, timbre: 'pure',
+          volume: vol, duration: DEFAULT_CUE_SEC, release: DEFAULT_CUE_RELEASE_SEC, pilot: true,
+          startRel: t, endRel: t + DEFAULT_CUE_SEC, tailEndRel: t + 0.92,
+        });
+        t += 0.96;
+      }
+      for (const [v, tag] of [[lowVol, 'vol_low'], [highVol, 'vol_high']]) {
+        events.push({
+          id: `cue_60_${tag}`, kind: 'cue', role: tag, midi: 60, timbre: 'pure',
+          volume: v, duration: DEFAULT_CUE_SEC, release: DEFAULT_CUE_RELEASE_SEC, pilot: true,
+          startRel: t, endRel: t + DEFAULT_CUE_SEC, tailEndRel: t + 0.92,
+        });
+        t += 0.96;
+      }
+      events.push({
+        id: 'cue_60_felt', kind: 'cue', role: 'timbre_felt', midi: 60, timbre: 'felt',
+        volume: vol, duration: DEFAULT_CUE_SEC, release: DEFAULT_CUE_RELEASE_SEC, pilot: true,
+        startRel: t, endRel: t + DEFAULT_CUE_SEC, tailEndRel: t + 0.92,
+      });
+      t += 0.96;
+      events.push({
+        id: 'cue_rapid_64', kind: 'cue', role: 'rapid_a', midi: 64, timbre: 'pure',
+        volume: vol, duration: DEFAULT_CUE_SEC, release: DEFAULT_CUE_RELEASE_SEC, pilot: true,
+        startRel: t, endRel: t + DEFAULT_CUE_SEC, tailEndRel: t + DEFAULT_CUE_SEC + 0.02,
+      });
+      events.push({
+        id: 'cue_rapid_65', kind: 'cue', role: 'rapid_b', midi: 65, timbre: 'pure',
+        volume: vol, duration: DEFAULT_CUE_SEC, release: DEFAULT_CUE_RELEASE_SEC, pilot: true,
+        startRel: t + DEFAULT_CUE_SEC + 0.02, endRel: t + 2 * DEFAULT_CUE_SEC + 0.02, tailEndRel: t + 1.25,
+      });
+      t += 1.35;
+      return { baseVolume: vol, lowVolume: lowVol, highVolume: highVol, totalSec: Number(t.toFixed(2)), events };
+    }
+
+    // =========================================================================
+    // 3. Stereo WAV encoder (16-bit PCM Stereo: L=raw mic, R=digital ref + JMET)
+    // =========================================================================
+    function encodeCorpusWav(mic, ref, sampleRate, meta) {
+      const n = Math.min(mic.length, ref.length);
+      const dataBytes = n * 4;
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(meta));
+      const pad = jsonBytes.length % 2;
+      const totalSize = 44 + dataBytes + 8 + jsonBytes.length + pad;
+      const buf = new ArrayBuffer(totalSize);
+      const v = new DataView(buf);
+      const bytes = new Uint8Array(buf);
+      const fourCC = (off, s) => { for (let i = 0; i < 4; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+      fourCC(0, 'RIFF');
+      v.setUint32(4, totalSize - 8, true);
+      fourCC(8, 'WAVE');
+      fourCC(12, 'fmt ');
+      v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true); // PCM 16-bit
+      v.setUint16(22, 2, true); // Stereo: L=mic, R=ref
+      v.setUint32(24, sampleRate, true);
+      v.setUint32(28, sampleRate * 4, true);
+      v.setUint16(32, 4, true);
+      v.setUint16(34, 16, true);
+      fourCC(36, 'data');
+      v.setUint32(40, dataBytes, true);
+      let off = 44;
+      for (let i = 0; i < n; i++) {
+        const ml = clamp(mic[i], -1, 1);
+        const rr = clamp(ref[i], -1, 1);
+        v.setInt16(off, ml < 0 ? Math.round(ml * 32768) : Math.round(ml * 32767), true);
+        v.setInt16(off + 2, rr < 0 ? Math.round(rr * 32768) : Math.round(rr * 32767), true);
+        off += 4;
+      }
+      fourCC(off, 'JMET');
+      v.setUint32(off + 4, jsonBytes.length, true);
+      bytes.set(jsonBytes, off + 8);
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    // =========================================================================
+    // 4. Lightweight DSP checks (info pitch readout + post-take quality check)
+    // =========================================================================
+    function rmsRange(arr, s0, s1) {
+      const a = clamp(Math.floor(s0), 0, arr.length);
+      const b = clamp(Math.floor(s1), a, arr.length);
+      if (b <= a) return 0;
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += arr[i] * arr[i];
+      return Math.sqrt(sum / (b - a));
+    }
+
+    function goertzelWin(arr, s0, len, hz, fs) {
+      const a = clamp(Math.floor(s0), 0, Math.max(0, arr.length - 1));
+      const n = Math.min(len, arr.length - a);
+      if (n < 32 || hz <= 0 || hz >= fs * 0.48) return 0;
+      const coeff = 2 * Math.cos(2 * Math.PI * hz / fs);
+      const denom = Math.max(1, n - 1);
+      let q1 = 0, q2 = 0;
+      for (let i = 0; i < n; i++) {
+        const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / denom);
+        const q0 = arr[a + i] * w + coeff * q1 - q2;
+        q2 = q1; q1 = q0;
+      }
+      return 4 * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - coeff * q1 * q2)) / n;
+    }
+
+    // Coarse informational pitch estimator (never gates progression!)
+    function quickInfoPitch(samples, fs) {
+      const stride = Math.max(1, Math.round(fs / 12000));
+      const rate = fs / stride;
+      const n = Math.min(768, Math.floor(samples.length / stride));
+      if (n < 320) return null;
+      const buf = new Float32Array(n);
+      const start = samples.length - n * stride;
+      let energy = 0;
+      for (let i = 0; i < n; i++) {
+        let s = 0;
+        for (let j = 0; j < stride; j++) s += samples[start + i * stride + j];
+        const v = s / stride;
+        buf[i] = v;
+        energy += v * v;
+      }
+      if (Math.sqrt(energy / n) < 0.0025) return null;
+      const minLag = Math.max(4, Math.floor(rate / 1300));
+      const maxLag = Math.min(Math.floor(n / 2) - 2, Math.ceil(rate / 110));
+      let total = 0, bestLag = 0, bestErr = 1;
+      const cmnd = new Float32Array(maxLag + 2);
+      cmnd[0] = 1;
+      for (let lag = 1; lag <= maxLag; lag++) {
+        let diff = 0;
+        const lim = n - maxLag - 1;
+        for (let i = 0; i < lim; i++) {
+          const d = buf[i] - buf[i + lag];
+          diff += d * d;
+        }
+        total += diff;
+        cmnd[lag] = total > 1e-12 ? diff * lag / total : 1;
+      }
+      for (let lag = minLag; lag < maxLag; lag++) {
+        if (cmnd[lag] < 0.16 && cmnd[lag] <= cmnd[lag - 1] && cmnd[lag] <= cmnd[lag + 1]) {
+          bestLag = lag; bestErr = cmnd[lag]; break;
+        }
+        if (cmnd[lag] < bestErr) { bestErr = cmnd[lag]; bestLag = lag; }
+      }
+      if (!bestLag || bestErr > 0.22) return null;
+      return hzToMidi(rate / bestLag);
+    }
+
+    function estimateSweepLatencyMs(mic, ref, startSample, sweepLen, fs) {
+      const stride = Math.max(1, Math.round(fs / 8000));
+      const maxLag = Math.round(0.45 * fs / stride);
+      const len = Math.min(Math.floor(sweepLen / stride), Math.floor((ref.length - startSample) / stride));
+      if (len < 80) return null;
+      let bestLag = 0, bestVal = -Infinity, sumVal = 0, cnt = 0;
+      for (let lag = 0; lag < maxLag; lag++) {
+        let dot = 0;
+        const mOff = startSample + lag * stride;
+        if (mOff + len * stride >= mic.length) break;
+        for (let i = 0; i < len; i++) dot += Math.abs(mic[mOff + i * stride]) * Math.abs(ref[startSample + i * stride]);
+        sumVal += dot; cnt++;
+        if (dot > bestVal) { bestVal = dot; bestLag = lag; }
+      }
+      if (!cnt || bestVal < (sumVal / cnt) * 1.45) return null;
+      return Number((bestLag * stride / fs * 1000).toFixed(1));
+    }
+
+    function measureAnchorPilotSnr(mic, anchorStart, delayMs, fs) {
+      if (fs < PILOT_MIN_SAMPLE_RATE) return null;
+      const delaySamp = Math.round(((delayMs ?? 45) / 1000) * fs);
+      const baseStart = Math.max(0, anchorStart - Math.round(0.35 * fs));
+      const baseSig = goertzelWin(mic, baseStart, PILOT_WINDOW, PILOT_CANDIDATES[0], fs);
+      let bestSnr = 0;
+      for (const probe of ANCHOR_PROBES) {
+        const freq = PILOT_CANDIDATES[probe.pilotIndex];
+        const mid = anchorStart + delaySamp + Math.round(((probe.start + probe.end) * 0.5) * fs) - (PILOT_WINDOW >> 1);
+        if (mid < 0 || mid + PILOT_WINDOW > mic.length) continue;
+        const mag = goertzelWin(mic, mid, PILOT_WINDOW, freq, fs);
+        const gLo = goertzelWin(mic, mid, PILOT_WINDOW, freq - PILOT_GUARD_OFFSET, fs);
+        const gHi = goertzelWin(mic, mid, PILOT_WINDOW, freq + PILOT_GUARD_OFFSET, fs);
+        const guard = Math.max(gLo, gHi, baseSig, 1e-6);
+        bestSnr = Math.max(bestSnr, mag / guard);
+      }
+      return Number(bestSnr.toFixed(1));
+    }
+
+    // =========================================================================
+    // 5. Full-rate Stereo AudioWorklet Recorder with Dropout Detection
+    // =========================================================================
+    function workletCode() {
+      return `
+        class CorpusStereoRecorder extends AudioWorkletProcessor {
+          constructor() {
+            super();
+            this.chunkSize = 2048;
+            this.mic = new Float32Array(this.chunkSize);
+            this.ref = new Float32Array(this.chunkSize);
+            this.pos = 0;
+            this.totalSamples = 0;
+            this.firstFrame = -1;
+            this.expectedFrame = -1;
+            this.dropouts = 0;
+            this.dropoutLog = [];
+          }
+          process(inputs) {
+            const micIn = inputs[0] && inputs[0][0];
+            const refIn = inputs[1] && inputs[1][0];
+            const n = micIn ? micIn.length : 128;
+            if (this.firstFrame < 0) {
+              this.firstFrame = currentFrame;
+              this.expectedFrame = currentFrame;
+            } else if (currentFrame !== this.expectedFrame) {
+              this.dropouts++;
+              if (this.dropoutLog.length < 40) {
+                this.dropoutLog.push({ samplePos: this.totalSamples + this.pos, frameGap: currentFrame - this.expectedFrame });
+              }
+            }
+            this.expectedFrame = currentFrame + n;
+            for (let i = 0; i < n; i++) {
+              this.mic[this.pos] = micIn ? micIn[i] : 0;
+              this.ref[this.pos] = refIn ? refIn[i] : 0;
+              this.pos++;
+              if (this.pos >= this.chunkSize) {
+                const m = this.mic;
+                const r = this.ref;
+                this.totalSamples += this.chunkSize;
+                this.port.postMessage({
+                  mic: m, ref: r,
+                  firstFrame: this.firstFrame,
+                  endFrame: currentFrame + i + 1,
+                  totalSamples: this.totalSamples,
+                  dropouts: this.dropouts,
+                  dropoutLog: this.dropoutLog,
+                }, [m.buffer, r.buffer]);
+                this.mic = new Float32Array(this.chunkSize);
+                this.ref = new Float32Array(this.chunkSize);
+                this.pos = 0;
+              }
+            }
+            return true;
+          }
+        }
+        registerProcessor('corpus-stereo-recorder', CorpusStereoRecorder);
+      `;
+    }
+
+    class CorpusSession {
+      constructor(onChunk) {
+        this.onChunk = onChunk;
+        this.micChunks = [];
+        this.refChunks = [];
+        this.totalSamples = 0;
+        this.firstFrame = null;
+        this.lastEndFrame = 0;
+        this.dropouts = 0;
+        this.dropoutLog = [];
+        this.peakMicAbs = 0;
+        this.capturePath = 'ScriptProcessor';
+        this.activeSources = [];
+        this.closed = false;
+      }
+
+      async open({ browserProcessing }) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.context = new AudioCtx({ latencyHint: 'interactive' });
+        const resumeP = this.context.resume();
+        this.requestedConstraint = {
+          channelCount: { ideal: 1 },
+          echoCancellation: Boolean(browserProcessing),
+          noiseSuppression: Boolean(browserProcessing),
+          autoGainControl: Boolean(browserProcessing),
+        };
+        const streamP = navigator.mediaDevices.getUserMedia({ audio: this.requestedConstraint });
+        [, this.stream] = await Promise.all([resumeP, streamP]);
+        if (this.closed) { this.close(); return; }
+
+        const track = this.stream.getAudioTracks()[0];
+        this.trackSettings = track?.getSettings ? track.getSettings() : {};
+        this.trackLabel = track?.label || '';
+
+        const micSource = this.context.createMediaStreamSource(this.stream);
+        this.speakerBus = this.context.createGain();
+        this.speakerBus.gain.value = 1;
+        this.speakerBus.connect(this.context.destination);
+
+        this.refBus = this.context.createGain();
+        this.refBus.gain.value = 1;
+        this.speakerBus.connect(this.refBus);
+
+        const silent = this.context.createGain();
+        silent.gain.value = 0;
+        silent.connect(this.context.destination);
+
+        if (this.context.audioWorklet && window.AudioWorkletNode) {
+          try {
+            const url = URL.createObjectURL(new Blob([workletCode()], { type: 'text/javascript' }));
+            try { await this.context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+            if (this.closed) return;
+            this.worklet = new AudioWorkletNode(this.context, 'corpus-stereo-recorder', {
+              numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [1],
+              channelCount: 1, channelCountMode: 'explicit',
+            });
+            this.worklet.port.onmessage = ({ data }) => this.ingest(data);
+            micSource.connect(this.worklet, 0, 0);
+            this.refBus.connect(this.worklet, 0, 1);
+            this.worklet.connect(silent);
+            this.capturePath = 'AudioWorklet';
+            return;
+          } catch (_) {
+            if (this.closed) return;
+          }
+        }
+
+        const merger = this.context.createChannelMerger(2);
+        micSource.connect(merger, 0, 0);
+        this.refBus.connect(merger, 0, 1);
+        this.processor = this.context.createScriptProcessor(2048, 2, 1);
+        this.processor.onaudioprocess = (ev) => {
+          const m = new Float32Array(ev.inputBuffer.getChannelData(0));
+          const r = new Float32Array(ev.inputBuffer.getChannelData(1));
+          const endFrame = Math.round(ev.playbackTime * this.context.sampleRate) + m.length;
+          if (this.firstFrame === null) this.firstFrame = endFrame - m.length;
+          this.ingest({
+            mic: m, ref: r,
+            firstFrame: this.firstFrame,
+            endFrame,
+            totalSamples: this.totalSamples + m.length,
+            dropouts: 0, dropoutLog: [],
+          });
+        };
+        merger.connect(this.processor);
+        this.processor.connect(silent);
+      }
+
+      ingest(data) {
+        if (this.closed) return;
+        if (this.firstFrame === null) this.firstFrame = data.firstFrame;
+        this.lastEndFrame = data.endFrame;
+        this.dropouts = data.dropouts;
+        this.dropoutLog = data.dropoutLog;
+        this.micChunks.push(data.mic);
+        this.refChunks.push(data.ref);
+        this.totalSamples += data.mic.length;
+        let sum = 0;
+        const m = data.mic;
+        for (let i = 0; i < m.length; i++) {
+          const v = m[i];
+          const a = Math.abs(v);
+          if (a > this.peakMicAbs) this.peakMicAbs = a;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / m.length);
+        this.onChunk?.({ mic: m, rms, totalSamples: this.totalSamples });
+      }
+
+      waitForFlow(timeoutMs = 6000) {
+        return new Promise((resolve, reject) => {
+          const t0 = Date.now();
+          const iv = setInterval(() => {
+            if (this.closed) { clearInterval(iv); reject(new Error('Abgebrochen')); return; }
+            if (this.firstFrame !== null && this.totalSamples >= 4096) { clearInterval(iv); resolve(); return; }
+            if (Date.now() - t0 > timeoutMs) { clearInterval(iv); reject(new Error('Kein Mikrofonsignal erhalten')); }
+          }, 40);
+        });
+      }
+
+      sampleForContextTime(t) {
+        const fs = this.context.sampleRate;
+        if (this.firstFrame === null) return this.totalSamples;
+        if (this.dropouts === 0) return Math.max(0, Math.round(t * fs) - this.firstFrame);
+        return Math.max(0, this.totalSamples + Math.round(t * fs - this.lastEndFrame));
+      }
+
+      nowSample() {
+        return this.sampleForContextTime(this.context.currentTime);
+      }
+
+      playBufferAt(samples, gainLinear, absTime) {
+        if (this.closed) return null;
+        const buf = this.context.createBuffer(1, samples.length, this.context.sampleRate);
+        buf.copyToChannel(samples, 0);
+        const src = this.context.createBufferSource();
+        src.buffer = buf;
+        const g = this.context.createGain();
+        g.gain.value = gainLinear;
+        src.connect(g).connect(this.speakerBus);
+        src.onended = () => { try { src.disconnect(); g.disconnect(); } catch {} };
+        src.start(absTime);
+        this.activeSources.push(src);
+        return {
+          start: absTime,
+          end: absTime + buf.duration,
+          startSample: this.sampleForContextTime(absTime),
+          endSample: this.sampleForContextTime(absTime + buf.duration),
+        };
+      }
+
+      collect() {
+        const mic = new Float32Array(this.totalSamples);
+        const ref = new Float32Array(this.totalSamples);
+        let pos = 0;
+        for (let i = 0; i < this.micChunks.length; i++) {
+          mic.set(this.micChunks[i], pos);
+          ref.set(this.refChunks[i], pos);
+          pos += this.micChunks[i].length;
+        }
+        return { mic, ref };
+      }
+
+      close() {
+        if (this.closed) return;
+        this.closed = true;
+        for (const src of this.activeSources) { try { src.stop(); } catch {} }
+        this.activeSources.length = 0;
+        try { this.worklet?.port.close(); } catch {}
+        try { this.processor?.disconnect(); } catch {}
+        this.stream?.getTracks().forEach((t) => t.stop());
+        if (this.context && this.context.state !== 'closed') this.context.close().catch(() => {});
+      }
+    }
+
+    // =========================================================================
+    // 6. UI Wiring, Persistence & PC Upload Detection
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+    const ui = {
+      pcBadge: $('pc-badge'),
+      viewSetup: $('view-setup'),
+      viewRecord: $('view-record'),
+      viewDone: $('view-done'),
+      viewHistory: $('view-history'),
+      device: $('meta-device'),
+      instrument: $('meta-instrument'),
+      timbre: $('meta-timbre'),
+      position: $('meta-position'),
+      appVol: $('meta-app-vol'),
+      volLabel: $('vol-label'),
+      devVol: $('meta-dev-vol'),
+      instVol: $('meta-inst-vol'),
+      output: $('meta-output'),
+      problem: $('meta-problem'),
+      note: $('meta-note'),
+      browserProc: $('meta-browser-proc'),
+      btnStart: $('btn-start'),
+      setupErr: $('setup-err'),
+      recBanner: $('rec-banner'),
+      recTitle: $('rec-title'),
+      recSub: $('rec-sub'),
+      recNotes: $('rec-notes'),
+      recNotesGroups: $('rec-notes-groups'),
+      recNotesHint: $('rec-notes-hint'),
+      recPhaseLabel: $('rec-phase-label'),
+      recClock: $('rec-clock'),
+      recProgress: $('rec-progress'),
+      recPitch: $('rec-pitch'),
+      recDb: $('rec-db'),
+      recLevel: $('rec-level'),
+      recWarn: $('rec-warn'),
+      btnNext: $('btn-next'),
+      btnRetry: $('btn-retry'),
+      btnAbort: $('btn-abort'),
+      doneBanner: $('done-banner'),
+      doneTitle: $('done-title'),
+      doneSub: $('done-sub'),
+      qaGrid: $('qa-grid'),
+      btnUpload: $('btn-upload'),
+      btnDownload: $('btn-download'),
+      btnNewTake: $('btn-new-take'),
+      uploadStatus: $('upload-status'),
+      histCount: $('hist-count'),
+      histList: $('hist-list'),
+    };
+
+    // Populate optional Phase 5 selector
+    (function fillProblemSelect() {
+      const opts = [
+        ['none', 'Aus (Standard, schneller)'],
+        ['noise', 'Nebengeräusch / Tastenklappern'],
+      ];
+      for (let m = 53; m <= 84; m++) {
+        opts.push([`midi:${m}`, `Problemton ${germanNote(m)} (MIDI ${m}) 3×`]);
+      }
+      for (const [val, text] of opts) {
+        const o = document.createElement('option');
+        o.value = val; o.textContent = text;
+        ui.problem.append(o);
+      }
+    })();
+
+    const STORE_KEY = 'intervalltrainer_corpus_meta_v1';
+    function guessDevice() {
+      const ua = navigator.userAgent || '';
+      if (/ThinkPhone|Motorola/i.test(ua)) return 'thinkphone';
+      if (/CrOS/i.test(ua)) return 'chromebook';
+      if (/Android/i.test(ua)) return 'android';
+      if (/Windows/i.test(ua)) return 'windows';
+      if (/Mac/i.test(ua)) return 'mac';
+      return 'geraet';
+    }
+
+    function loadSavedMeta() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch {}
+      ui.device.value = saved?.device || guessDevice();
+      if (saved?.instrument) ui.instrument.value = saved.instrument;
+      ui.timbre.value = saved?.timbre || 'akustik';
+      if (saved?.position) ui.position.value = saved.position;
+      ui.appVol.value = String(saved?.appVolume ?? 70);
+      ui.volLabel.textContent = `${ui.appVol.value} %`;
+      if (saved?.deviceVolume) ui.devVol.value = saved.deviceVolume;
+      if (saved?.instrumentVolume) ui.instVol.value = saved.instrumentVolume;
+      if (saved?.outputMode) ui.output.value = saved.outputMode;
+      if (saved?.problem) ui.problem.value = saved.problem;
+      ui.note.value = saved?.note || '';
+      ui.browserProc.checked = Boolean(saved?.browserProcessing);
+      syncChips();
+    }
+
+    function saveMeta() {
+      const data = currentTags();
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch {}
+    }
+
+    function currentTags() {
+      return {
+        device: (ui.device.value || guessDevice()).trim(),
+        instrument: ui.instrument.value,
+        timbre: (ui.timbre.value || 'standard').trim(),
+        position: ui.position.value,
+        appVolume: Number(ui.appVol.value),
+        deviceVolume: ui.devVol.value,
+        instrumentVolume: ui.instVol.value,
+        outputMode: ui.output.value,
+        browserProcessing: Boolean(ui.browserProc.checked),
+        problem: ui.problem.value,
+        note: (ui.note.value || '').trim(),
+      };
+    }
+
+    function syncChips() {
+      document.querySelectorAll('.chips').forEach((wrap) => {
+        const input = $(wrap.dataset.target);
+        const cur = (input?.value || '').trim().toLowerCase();
+        wrap.querySelectorAll('.chip').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.val.toLowerCase() === cur);
+        });
+      });
+    }
+
+    document.querySelectorAll('.chips').forEach((wrap) => {
+      wrap.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('.chip');
+        if (!btn) return;
+        const input = $(wrap.dataset.target);
+        if (input) { input.value = btn.dataset.val; syncChips(); saveMeta(); }
+      });
+    });
+
+    ui.instrument.addEventListener('change', () => {
+      if (ui.instrument.value === 'klavier') ui.timbre.value = 'akustik';
+      else if (ui.instrument.value === 'epiano') ui.timbre.value = 'piano';
+      else if (ui.instrument.value === 'casio-sa47' && ui.timbre.value === 'akustik') ui.timbre.value = 'piano';
+      syncChips();
+      saveMeta();
+    });
+    ui.appVol.addEventListener('input', () => { ui.volLabel.textContent = `${ui.appVol.value} %`; saveMeta(); });
+    for (const el of [ui.device, ui.timbre, ui.position, ui.devVol, ui.instVol, ui.output, ui.problem, ui.note, ui.browserProc]) {
+      el.addEventListener('change', () => { syncChips(); saveMeta(); });
+      el.addEventListener('input', () => { syncChips(); });
+    }
+    loadSavedMeta();
+
+    let pcUploadAvailable = false;
+    async function probePcServer() {
+      try {
+        const res = await fetch('./corpus-status', { cache: 'no-store' });
+        if (res.ok) {
+          const info = await res.json();
+          if (info?.upload) {
+            pcUploadAvailable = true;
+            ui.pcBadge.className = 'badge ok';
+            ui.pcBadge.textContent = `● PC verbunden (${info.existingFiles ?? 0} Takes in tests/corpus/)`;
+            return;
+          }
+        }
+      } catch {}
+      pcUploadAvailable = false;
+      ui.pcBadge.className = 'badge';
+      ui.pcBadge.textContent = 'Offline-Modus (lokaler WAV-Download)';
+    }
+    probePcServer();
+
+    function showView(name) {
+      ui.viewSetup.classList.toggle('hidden', name !== 'setup');
+      ui.viewRecord.classList.toggle('hidden', name !== 'record');
+      ui.viewDone.classList.toggle('hidden', name !== 'done');
+    }
+
+    function setBanner(tone, title, sub = '') {
+      ui.recBanner.dataset.tone = tone;
+      ui.recTitle.textContent = title;
+      ui.recSub.textContent = sub;
+    }
+
+    function showNoteGroups(groups, hint = '') {
+      ui.recNotesGroups.replaceChildren();
+      for (const grp of groups) {
+        const g = document.createElement('div');
+        g.className = 'note-group';
+        for (const item of grp) {
+          const span = document.createElement('span');
+          span.className = `pill${item.sub ? ' sub' : ''}`;
+          span.textContent = item.text;
+          g.append(span);
+        }
+        ui.recNotesGroups.append(g);
+      }
+      ui.recNotesHint.textContent = hint;
+      ui.recNotes.classList.remove('hidden');
+    }
+
+    function hideNoteGroups() {
+      ui.recNotes.classList.add('hidden');
+    }
+
+    function fmtClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function slugify(s) {
+      return (s || 'x').toLowerCase()
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 22) || 'x';
+    }
+
+    function makeFilename(tags) {
+      const now = new Date();
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+      const extra = tags.browserProcessing ? '_aec' : '';
+      return `corpus_${slugify(tags.device)}_${slugify(tags.instrument)}_${slugify(tags.timbre)}_${slugify(tags.position)}${extra}_${stamp}.wav`;
+    }
+
+    // =========================================================================
+    // 7. Guided Recording State Machine
+    // =========================================================================
+    let activeSession = null;
+    let wakeLock = null;
+    let abortFlag = false;
+    let clockIv = null;
+    let nextResolver = null;
+    let retryRequested = false;
+    let lastBlob = null;
+    let lastFilename = null;
+    let lastDownloadUrl = null;
+    const historyItems = [];
+
+    async function acquireWakeLock() {
+      try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+    }
+    function releaseWakeLock() {
+      try { wakeLock?.release(); } catch {}
+      wakeLock = null;
+    }
+
+    function sleepAbort(ms) {
+      return new Promise((resolve, reject) => {
+        const end = performance.now() + ms;
+        function tick() {
+          if (abortFlag) return reject(new Error('aborted'));
+          if (retryRequested) return resolve('retry');
+          const rem = end - performance.now();
+          if (rem <= 0) return resolve('ok');
+          setTimeout(tick, Math.min(50, rem));
+        }
+        tick();
+      });
+    }
+
+    function waitForUserAction(buttonText, retryVisible = true, minDelayMs = 1200) {
+      return new Promise((resolve, reject) => {
+        const readyAt = performance.now() + minDelayMs;
+        ui.btnNext.textContent = buttonText;
+        ui.btnNext.classList.remove('hidden');
+        ui.btnRetry.classList.toggle('hidden', !retryVisible);
+        nextResolver = (kind) => {
+          if (kind === 'next' && performance.now() < readyAt) return;
+          nextResolver = null;
+          ui.btnNext.classList.add('hidden');
+          ui.btnRetry.classList.add('hidden');
+          if (kind === 'abort') reject(new Error('aborted'));
+          else resolve(kind);
+        };
+      });
+    }
+
+    ui.btnNext.addEventListener('click', () => nextResolver?.('next'));
+    ui.btnRetry.addEventListener('click', () => {
+      if (nextResolver) nextResolver('retry');
+      else retryRequested = true;
+    });
+    ui.btnAbort.addEventListener('click', () => {
+      abortFlag = true;
+      nextResolver?.('abort');
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ui.viewRecord.classList.contains('hidden')) return;
+      if (ev.target?.closest?.('input, select, textarea')) return;
+      if ((ev.key === ' ' || ev.key === 'Enter') && nextResolver) {
+        ev.preventDefault();
+        nextResolver('next');
+      }
+    });
+
+    async function countdown(sec, heading, sub) {
+      for (let s = sec; s >= 1; s--) {
+        setBanner('prep', `${heading} · in ${s}…`, sub);
+        const r = await sleepAbort(900);
+        if (r === 'retry') return 'retry';
+      }
+      return 'ok';
+    }
+
+    async function runTake() {
+      saveMeta();
+      const tags = currentTags();
+      abortFlag = false;
+      retryRequested = false;
+      ui.setupErr.classList.add('hidden');
+      ui.recWarn.classList.add('hidden');
+      ui.btnNext.classList.add('hidden');
+      ui.btnRetry.classList.add('hidden');
+      hideNoteGroups();
+      showView('record');
+      setBanner('quiet', 'Mikrofon wird gestartet…', 'Bitte Mikrofonzugriff erlauben und zunächst komplett still bleiben.');
+      ui.recProgress.style.width = '0%';
+      ui.recClock.textContent = '0:00';
+      ui.recPitch.textContent = '—';
+      ui.recDb.textContent = '— dBFS';
+      ui.recLevel.style.width = '0%';
+
+      await acquireWakeLock();
+      let lastMeterMs = 0;
+      let allowPitchInfo = false;
+
+      const sess = new CorpusSession(({ mic, rms }) => {
+        const now = performance.now();
+        if (now - lastMeterMs < 80) return;
+        lastMeterMs = now;
+        const db = toDb(rms);
+        ui.recDb.textContent = `${db.toFixed(1)} dBFS`;
+        ui.recLevel.style.width = `${clamp((db + 75) / 70 * 100, 0, 100)}%`;
+        if (allowPitchInfo && sess.context) {
+          const m = quickInfoPitch(mic, sess.context.sampleRate);
+          ui.recPitch.textContent = m !== null ? `${germanNote(m)} (${midiToHz(m).toFixed(0)} Hz)` : '—';
+        } else {
+          ui.recPitch.textContent = 'Gerät misst…';
+        }
+      });
+      activeSession = sess;
+
+      try {
+        await sess.open({ browserProcessing: tags.browserProcessing });
+        await sess.waitForFlow(6000);
+      } catch (err) {
+        sess.close();
+        activeSession = null;
+        releaseWakeLock();
+        showView('setup');
+        ui.setupErr.textContent = `Audiostart fehlgeschlagen: ${err.message || err}`;
+        ui.setupErr.classList.remove('hidden');
+        return;
+      }
+
+      const fs = sess.context.sampleRate;
+      const startedWall = Date.now();
+      const hasPhase5 = tags.problem !== 'none';
+      const totalPhasesLabel = hasPhase5 ? '5' : '4';
+      const warnings = [];
+      if (fs < 44000) {
+        warnings.push(`Niedrige Abtastrate (${fs} Hz) – evtl. Bluetooth-Headset aktiv?`);
+        ui.recWarn.textContent = warnings.join(' · ');
+        ui.recWarn.classList.remove('hidden');
+      }
+
+      clockIv = setInterval(() => {
+        ui.recClock.textContent = fmtClock((Date.now() - startedWall) / 1000);
+      }, 250);
+
+      const events = [];
+      const sections = {};
+      const plan = buildPhase1Plan(tags.appVolume);
+      const baseGain = volumeGain(plan.baseVolume);
+      const makePilot = () => (fs >= PILOT_MIN_SAMPLE_RATE ? { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] } : null);
+
+      try {
+        // =====================================================================
+        // PHASE 1: Room, Sweep, Anchors & App Cues (silent user)
+        // =====================================================================
+        allowPitchInfo = false;
+        ui.recPhaseLabel.textContent = `Phase 1/${totalPhasesLabel} · Raum & Gerät (bitte still sein)`;
+        setBanner('quiet', 'Phase 1 · Bitte komplett still sein!', `Gerät misst Raum, Sweep & Testtöne (~${Math.ceil(plan.totalSec)} s)…`);
+
+        const p1StartTime = sess.context.currentTime + 0.15;
+        const p1StartSample = sess.sampleForContextTime(p1StartTime);
+        for (const ev of plan.events) {
+          if (ev.kind === 'silence') {
+            events.push({
+              id: ev.id, kind: 'silence',
+              startSample: sess.sampleForContextTime(p1StartTime + ev.startRel),
+              endSample: sess.sampleForContextTime(p1StartTime + ev.endRel),
+            });
+            continue;
+          }
+          const absStart = p1StartTime + ev.startRel;
+          const g = volumeGain(ev.volume);
+          let buf;
+          if (ev.kind === 'calib_sweep') buf = renderCalibration(fs);
+          else if (ev.kind === 'wide_sweep') buf = renderWideSweep(fs);
+          else if (ev.kind === 'anchors') buf = renderAnchorCalibration(fs, SOUND.pure, true);
+          else buf = renderReference(midiToHz(ev.midi), SOUND[ev.timbre] || SOUND.pure, fs, ev.duration, ev.release, ev.pilot ? makePilot() : null);
+          const placed = sess.playBufferAt(buf, g, absStart);
+          events.push({
+            id: ev.id, kind: ev.kind, role: ev.role || ev.kind,
+            midi: ev.midi ?? null, timbre: ev.timbre || null, volume: ev.volume,
+            pilot: Boolean(ev.pilot && fs >= PILOT_MIN_SAMPLE_RATE),
+            startSample: placed.startSample, endSample: placed.endSample,
+            tailEndSample: sess.sampleForContextTime(p1StartTime + ev.tailEndRel),
+          });
+        }
+
+        const p1WallStart = performance.now();
+        while (performance.now() - p1WallStart < (plan.totalSec + 0.25) * 1000) {
+          const elSec = (performance.now() - p1WallStart) / 1000;
+          ui.recProgress.style.width = `${clamp((elSec / plan.totalSec) * 28, 1, 28)}%`;
+          const cur = plan.events.find((e) => elSec >= e.startRel && elSec <= e.tailEndRel);
+          const label = !cur ? 'Pause'
+            : cur.kind === 'silence' ? 'Raumstille'
+            : cur.kind === 'calib_sweep' ? 'Raum-Sweep (90–3700 Hz)'
+            : cur.kind === 'wide_sweep' ? 'Breitband-Sweep (bis 20 kHz)'
+            : cur.kind === 'anchors' ? '3 Stütztöne + Pilotsignal'
+            : `App-Ton ${germanNote(cur.midi)} (${cur.volume} %)`;
+          ui.recSub.textContent = `Aktiv: ${label} · noch ${Math.max(0, Math.ceil(plan.totalSec - elSec))} s`;
+          await sleepAbort(140);
+        }
+        sections.phase1 = { startSample: p1StartSample, endSample: sess.nowSample() };
+
+        if (sess.peakMicAbs < 1e-5) {
+          throw new Error('Kein Mikrofonsignal messbar (Pegel = 0). Prüfe Mikrofonberechtigung / Stummschaltung.');
+        }
+
+        // Play single clean reference c' BEFORE Phase 2a capture so user knows exact octave
+        allowPitchInfo = true;
+        setBanner('prep', 'Orientierungston c′', 'Höre kurz c′ zur Oktavlage – gleich startet Phase 2a.');
+        sess.playBufferAt(renderReference(midiToHz(60), SOUND.pure, fs, 0.45, 0.08, null), baseGain, sess.context.currentTime + 0.06);
+        await sleepAbort(1150);
+
+        // =====================================================================
+        // PHASE 2a: Full-register Staccato (f .. c''')
+        // =====================================================================
+        while (true) {
+          ui.recPhaseLabel.textContent = `Phase 2a/${totalPhasesLabel} · Register & Staccato (Instrument allein)`;
+          ui.recProgress.style.width = '34%';
+          await countdown(2, 'Bereit für Phase 2a (Staccato)', 'Starte beim kleinen f (unterhalb c′) und spiele jeden Ton 1× kurz.');
+          const startSample = sess.nowSample();
+          setBanner('staccato', 'Phase 2a · Register KURZ (Staccato) spielen!', 'Jeden Ton 1× kurz anschlagen mit kleiner Pause dazwischen.');
+          showNoteGroups([
+            [{ text: 'f' }, { text: 'a' }],
+            [{ text: 'c′' }, { text: 'd′' }, { text: 'e′' }, { text: 'f′' }, { text: 'g′' }, { text: 'a′' }, { text: 'h′' }, { text: 'c″' }],
+            [{ text: 'e″' }, { text: 'g″' }, { text: 'c‴' }],
+          ], 'Bei c‴ angekommen? Kurz pausieren und „Weiter“ tippen (oder Leertaste).');
+          const act = await waitForUserAction('Weiter zu Dynamik (Leertaste)', true, 1200);
+          await sleepAbort(280);
+          sections.phase2a_staccato = {
+            startSample, endSample: sess.nowSample(),
+            style: 'staccato',
+            expectedMidi: SEQ_REGISTER_STACCATO,
+            labels: SEQ_REGISTER_STACCATO.map(germanNote),
+          };
+          if (act === 'next') break;
+        }
+
+        // =====================================================================
+        // PHASE 2b: Dynamics & Quick Repeat on e'
+        // =====================================================================
+        while (true) {
+          ui.recPhaseLabel.textContent = `Phase 2b/${totalPhasesLabel} · Dynamik & Wiederanschlag`;
+          ui.recProgress.style.width = '48%';
+          setBanner('staccato', 'Phase 2b · 4× e′ spielen', '1× sehr leise · 1× kräftig · 2× kurz hintereinander.');
+          showNoteGroups([
+            [{ text: '1. e′ sehr leise', sub: true }],
+            [{ text: '2. e′ kräftig', sub: true }],
+            [{ text: '3. e′ – e′ (2× schnell)', sub: true }],
+          ], 'Danach kurz pausieren und „Weiter zu Legato“ tippen.');
+          const startSample = sess.nowSample();
+          const act = await waitForUserAction('Weiter zu Legato (Leertaste)', true, 1000);
+          await sleepAbort(280);
+          sections.phase2b_dynamics = {
+            startSample, endSample: sess.nowSample(),
+            style: 'dynamics_repeat',
+            expectedMidi: SEQ_DYNAMICS.map((d) => d.midi),
+            roles: SEQ_DYNAMICS.map((d) => d.role),
+            labels: SEQ_DYNAMICS.map((d) => d.label),
+          };
+          if (act === 'next') break;
+        }
+
+        // =====================================================================
+        // PHASE 3: Legato, Intervals & Release Tail
+        // =====================================================================
+        while (true) {
+          ui.recPhaseLabel.textContent = `Phase 3/${totalPhasesLabel} · Legato, Intervalle & Ausklang`;
+          ui.recProgress.style.width = '60%';
+          await countdown(2, 'Bereit für Phase 3 (Legato)', 'Gebunden spielen (Töne leicht überlappen). Am Ende g′ ausklingen lassen.');
+          const startSample = sess.nowSample();
+          setBanner('play', 'Phase 3 · LEGATO (gebunden) spielen!', 'Töne weich verbinden · letztes g′ kurz ausklingen lassen & Taste loslassen.');
+          showNoteGroups([
+            [{ text: 'c′' }, { text: 'd′' }, { text: 'e′' }, { text: 'f′' }],
+            [{ text: 'a′' }, { text: 'e′' }],
+            [{ text: 'h′' }, { text: 'c″' }, { text: 'c′' }],
+            [{ text: 'g′' }, { text: 'g′ (ausklingen)' , sub: true }],
+          ], 'Nach dem Ausklang von g′ auf „Weiter zu Live-Interaktion“ tippen.');
+          const act = await waitForUserAction('Weiter zu Live-Interaktion (Leertaste)', true, 1200);
+          await sleepAbort(350);
+          sections.phase3_legato = {
+            startSample, endSample: sess.nowSample(),
+            style: 'legato',
+            expectedMidi: SEQ_LEGATO,
+            labels: SEQ_LEGATO.map(germanNote),
+          };
+          if (act === 'next') break;
+        }
+
+        // =====================================================================
+        // PHASE 4: Real Live Interaction (4 timed tasks with real speaker cue)
+        // =====================================================================
+        hideNoteGroups();
+        while (true) {
+          retryRequested = false;
+          ui.recPhaseLabel.textContent = `Phase 4/${totalPhasesLabel} · Echte Live-Interaktion mit App-Vorgabe`;
+          ui.recProgress.style.width = '74%';
+          ui.btnRetry.textContent = 'Phase 4 neu starten';
+          ui.btnRetry.classList.remove('hidden');
+
+          const p4Start = sess.nowSample();
+          const liveEvents = [];
+          const playLiveCue = (id, role, midi, expectedPlayerMidi) => {
+            const buf = renderReference(midiToHz(midi), SOUND.pure, fs, DEFAULT_CUE_SEC, DEFAULT_CUE_RELEASE_SEC, makePilot());
+            const placed = sess.playBufferAt(buf, baseGain, sess.context.currentTime + 0.04);
+            const ev = {
+              id, kind: 'live_cue', role, midi, expectedPlayerMidi, timbre: 'pure',
+              volume: plan.baseVolume, pilot: fs >= PILOT_MIN_SAMPLE_RATE,
+              startSample: placed.startSample, endSample: placed.endSample,
+            };
+            liveEvents.push(ev);
+            return ev;
+          };
+
+          // 4a: Normal after cue (c')
+          if ((await countdown(3, '4a/4 · Normal nachspielen (c′)', 'Erst spielt die App c′ (BLAU). Bei GRÜN spielst du c′ normal nach.')) === 'retry') continue;
+          setBanner('quiet', 'App spielt c′… (kurz warten)', 'Gleich bei GRÜN c′ nachspielen.');
+          playLiveCue('live_4a_cue_c4', 'normal', 60, 60);
+          if ((await sleepAbort(820)) === 'retry') continue;
+          const p4aPlay = sess.nowSample();
+          setBanner('play', 'JETZT c′ nachspielen!', 'Normal anschlagen.');
+          if ((await sleepAbort(2100)) === 'retry') continue;
+          liveEvents.push({ id: 'live_4a_play_c4', kind: 'live_play', role: 'normal', midi: 60, startSample: p4aPlay, endSample: sess.nowSample() });
+
+          // 4b: Early overlap (e' DURING running cue!)
+          ui.recProgress.style.width = '80%';
+          if ((await countdown(3, '4b/4 · Sofort reinspielen (e′)', 'Finger auf e′! Sobald es GRÜN wird, spielt die App e′ – spiele SOFORT kurz rein.')) === 'retry') continue;
+          const p4bStart = sess.nowSample();
+          setBanner('play', 'JETZT e′ sofort reinspielen!', 'Kurz anschlagen, während der App-Ton noch läuft!');
+          playLiveCue('live_4b_cue_e4_overlap', 'early_overlap', 64, 64);
+          if ((await sleepAbort(2300)) === 'retry') continue;
+          liveEvents.push({ id: 'live_4b_play_e4', kind: 'live_play', role: 'early_overlap', midi: 64, startSample: p4bStart, endSample: sess.nowSample() });
+
+          // 4c: Ringing g' -> App plays e' (wait!) -> player plays e'
+          ui.recProgress.style.width = '86%';
+          if ((await countdown(3, '4c/4 · Aus dem Nachklang (g′ → e′)', 'Bei GRÜN zuerst g′ spielen & halten. Bei BLAU nichts spielen. Erst beim zweiten GRÜN e′ spielen.')) === 'retry') continue;
+          const p4cG = sess.nowSample();
+          setBanner('play', 'JETZT g′ spielen & liegen lassen!', 'Nicht abdämpfen – gleich spielt die App e′ drüber.');
+          if ((await sleepAbort(1600)) === 'retry') continue;
+          liveEvents.push({ id: 'live_4c_play_g4_ring', kind: 'live_play', role: 'ring_before_cue', midi: 67, startSample: p4cG, endSample: sess.nowSample() });
+
+          setBanner('quiet', 'NICHTS spielen – g′ weiter klingen lassen!', 'App spielt jetzt e′ über den Nachklang…');
+          playLiveCue('live_4c_cue_e4_over_g4', 'cue_over_ring', 64, 64);
+          if ((await sleepAbort(1450)) === 'retry') continue;
+
+          const p4cE = sess.nowSample();
+          setBanner('play', 'JETZT e′ spielen!', 'Normal anschlagen.');
+          if ((await sleepAbort(2100)) === 'retry') continue;
+          liveEvents.push({ id: 'live_4c_play_e4', kind: 'live_play', role: 'after_ring', midi: 64, startSample: p4cE, endSample: sess.nowSample() });
+
+          // 4d: Intentional wrong semitone (cue f' -> play e') + wrong octave (cue c' -> play c'')
+          ui.recProgress.style.width = '92%';
+          if ((await countdown(3, '4d/4 · Absichtlich falsche Töne', '1) App spielt f′ → du spielst e′.  2) App spielt c′ → du spielst c″.')) === 'retry') continue;
+          setBanner('quiet', 'App spielt f′…', 'Gleich bei GRÜN absichtlich e′ (Halbton tiefer) spielen!');
+          playLiveCue('live_4d_cue_f4_wrong_semi', 'wrong_semitone', 65, 64);
+          if ((await sleepAbort(720)) === 'retry') continue;
+          const p4dSemi = sess.nowSample();
+          setBanner('staccato', 'JETZT e′ spielen! (falscher Halbton)', 'Absichtlich einen Halbton unter f′.');
+          if ((await sleepAbort(2000)) === 'retry') continue;
+          liveEvents.push({ id: 'live_4d_play_e4_wrong', kind: 'live_play', role: 'wrong_semitone', midi: 64, targetMidi: 65, startSample: p4dSemi, endSample: sess.nowSample() });
+
+          setBanner('quiet', 'App spielt c′…', 'Gleich bei GRÜN absichtlich c″ (1 Oktave höher) spielen!');
+          playLiveCue('live_4d_cue_c4_wrong_oct', 'wrong_octave', 60, 72);
+          if ((await sleepAbort(720)) === 'retry') continue;
+          const p4dOct = sess.nowSample();
+          setBanner('staccato', 'JETZT c″ spielen! (falsche Oktave)', 'Absichtlich 1 Oktave über c′.');
+          if ((await sleepAbort(2000)) === 'retry') continue;
+          liveEvents.push({ id: 'live_4d_play_c5_wrong', kind: 'live_play', role: 'wrong_octave', midi: 72, targetMidi: 60, startSample: p4dOct, endSample: sess.nowSample() });
+
+          ui.btnRetry.classList.add('hidden');
+          ui.btnRetry.textContent = 'Diesen Teil wiederholen';
+          sections.phase4_live = { startSample: p4Start, endSample: sess.nowSample(), liveEvents };
+          break;
+        }
+
+        // =====================================================================
+        // PHASE 5 (optional): Specific Problem Note 3x or Mechanical Noise
+        // =====================================================================
+        if (hasPhase5) {
+          while (true) {
+            ui.recPhaseLabel.textContent = `Phase 5/${totalPhasesLabel} · Sonder-Check`;
+            ui.recProgress.style.width = '96%';
+            const isNoise = tags.problem === 'noise';
+            const probMidi = isNoise ? null : Number(tags.problem.split(':')[1]);
+            const probLabel = isNoise ? 'Nebengeräusch / Tastenklappern' : germanNote(probMidi);
+            const startSample = sess.nowSample();
+            if (isNoise) {
+              setBanner('prep', 'Phase 5 · 4 s Nebengeräusch / Tastenklappern', 'Z. B. Pedal treten, Tasten leicht antippen/loslassen – dann „Fertig & speichern“.');
+              showNoteGroups([[{ text: 'Tastenklappern / Pedal (ohne Ton)', sub: true }]]);
+            } else {
+              setBanner('play', `Phase 5 · Problemton ${probLabel} 3× anschlagen`, '1× kurz · 1× normal · 1× kräftig mit kleiner Pause dazwischen.');
+              showNoteGroups([[{ text: `${probLabel} (kurz)`, sub: true }, { text: `${probLabel} (normal)`, sub: true }, { text: `${probLabel} (kräftig)`, sub: true }]]);
+            }
+            const act = await waitForUserAction('✓ Fertig & speichern (Leertaste)', true, 900);
+            await sleepAbort(350);
+            sections.phase5_problem = {
+              startSample, endSample: sess.nowSample(),
+              kind: isNoise ? 'noise' : 'problem_note',
+              expectedMidi: isNoise ? [] : [probMidi, probMidi, probMidi],
+              label: probLabel,
+            };
+            if (act === 'next') break;
+          }
+        }
+
+        // Final tail capture & encode
+        hideNoteGroups();
+        ui.recProgress.style.width = '100%';
+        setBanner('quiet', 'Aufnahme wird gespeichert…', 'Erzeuge 48-kHz-Stereo-WAV & Qualitäts-Check…');
+        await sleepAbort(300);
+
+        const { mic, ref } = sess.collect();
+        const durationSec = Number((mic.length / fs).toFixed(2));
+
+        // Compute instant 1-second quality diagnostics
+        const evSil = events.find((e) => e.kind === 'silence');
+        const evWide = events.find((e) => e.kind === 'wide_sweep');
+        const evAnc = events.find((e) => e.kind === 'anchors');
+        const evCueC = events.find((e) => e.id === 'cue_60_std');
+        const noiseRms = evSil ? rmsRange(mic, evSil.startSample + 0.25 * fs, evSil.endSample) : 0;
+        const spkRms = evCueC ? rmsRange(mic, evCueC.startSample, evCueC.tailEndSample) : 0;
+        const instRms = sections.phase2a_staccato ? rmsRange(mic, sections.phase2a_staccato.startSample, sections.phase2a_staccato.endSample) : 0;
+        const sweepLatencyMs = evWide ? estimateSweepLatencyMs(mic, ref, evWide.startSample, evWide.endSample - evWide.startSample, fs) : null;
+        const pilotSnr = evAnc ? measureAnchorPilotSnr(mic, evAnc.startSample, sweepLatencyMs, fs) : null;
+        const instMinusSpeakerDb = spkRms > 1e-6 && instRms > 1e-6 ? Number((toDb(instRms) - toDb(spkRms)).toFixed(1)) : null;
+
+        const quality = {
+          sampleRate: fs,
+          lowSampleRate: fs < 44000,
+          dropouts: sess.dropouts,
+          peakMicAbs: Number(sess.peakMicAbs.toFixed(4)),
+          clippingDetected: sess.peakMicAbs >= 0.97,
+          noiseDb: Number(toDb(noiseRms).toFixed(1)),
+          speakerDb: Number(toDb(spkRms).toFixed(1)),
+          instrumentDb: Number(toDb(instRms).toFixed(1)),
+          instMinusSpeakerDb,
+          sweepLatencyMs,
+          pilotSnr,
+        };
+
+        const meta = {
+          format: 'intervalltrainer-corpus',
+          version: 1,
+          createdAt: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          platform: navigator.platform || '',
+          tags,
+          audio: {
+            sampleRate: fs,
+            baseLatency: sess.context.baseLatency ?? null,
+            outputLatency: sess.context.outputLatency ?? null,
+            capturePath: sess.capturePath,
+            trackLabel: sess.trackLabel,
+            trackSettings: sess.trackSettings,
+            requestedConstraint: sess.requestedConstraint,
+            dropouts: sess.dropouts,
+            dropoutEvents: sess.dropoutLog,
+            peakMicAbs: quality.peakMicAbs,
+            clippingDetected: quality.clippingDetected,
+            durationSec,
+            totalSamples: mic.length,
+          },
+          plan,
+          events,
+          sections,
+          quality,
+        };
+
+        const filename = makeFilename(tags);
+        const wavBlob = encodeCorpusWav(mic, ref, fs, meta);
+
+        clearInterval(clockIv); clockIv = null;
+        sess.close(); activeSession = null;
+        releaseWakeLock();
+
+        showFinishedTake(filename, wavBlob, meta);
+      } catch (err) {
+        clearInterval(clockIv); clockIv = null;
+        sess.close(); activeSession = null;
+        releaseWakeLock();
+        showView('setup');
+        if (err.message !== 'aborted') {
+          ui.setupErr.textContent = `Fehler bei der Aufnahme: ${err.message || err}`;
+          ui.setupErr.classList.remove('hidden');
+        }
+      }
+    }
+
+    function addQaCard(label, value, tone = '') {
+      const d = document.createElement('div');
+      d.className = `qa-card ${tone}`;
+      d.innerHTML = `<small></small><strong></strong>`;
+      d.children[0].textContent = label;
+      d.children[1].textContent = value;
+      ui.qaGrid.append(d);
+    }
+
+    async function uploadToPc(filename, blob) {
+      ui.uploadStatus.textContent = `Sende ${filename} (${(blob.size / 1024 / 1024).toFixed(1)} MB) direkt an PC…`;
+      ui.btnUpload.disabled = true;
+      try {
+        const res = await fetch(`./upload-corpus?name=${encodeURIComponent(filename)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'audio/wav' },
+          body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        ui.uploadStatus.textContent = `✓ Direkt auf PC gespeichert: tests/corpus/${data.filename || filename}`;
+        ui.doneBanner.dataset.tone = 'play';
+        ui.doneTitle.textContent = '✓ Gespeichert in tests/corpus/';
+        ui.doneSub.textContent = `${filename} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`;
+        probePcServer();
+        return true;
+      } catch (err) {
+        ui.uploadStatus.textContent = `PC-Upload fehlgeschlagen (${err.message}). Nutze unten „Als .wav herunterladen“.`;
+        ui.btnUpload.disabled = false;
+        return false;
+      }
+    }
+
+    function triggerDownload(filename, url) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    }
+
+    function renderHistory() {
+      if (!historyItems.length) { ui.viewHistory.classList.add('hidden'); return; }
+      ui.viewHistory.classList.remove('hidden');
+      ui.histCount.textContent = String(historyItems.length);
+      ui.histList.replaceChildren();
+      for (const item of historyItems) {
+        const row = document.createElement('div');
+        row.className = 'hist-item';
+        const info = document.createElement('div');
+        info.innerHTML = `<strong></strong><br><span style="color:var(--muted);"></span>`;
+        info.children[0].textContent = item.filename;
+        info.children[2].textContent = item.summary;
+        const a = document.createElement('a');
+        a.href = item.url;
+        a.download = item.filename;
+        a.textContent = 'WAV laden';
+        row.append(info, a);
+        ui.histList.append(row);
+      }
+    }
+
+    async function showFinishedTake(filename, blob, meta) {
+      lastBlob = blob;
+      lastFilename = filename;
+      lastDownloadUrl = URL.createObjectURL(blob);
+      const q = meta.quality;
+
+      ui.qaGrid.replaceChildren();
+      addQaCard('Abtastrate', `${q.sampleRate} Hz`, q.lowSampleRate ? 'bad' : 'ok');
+      addQaCard('Dropouts / Lücken', String(q.dropouts), q.dropouts === 0 ? 'ok' : q.dropouts <= 2 ? 'warn' : 'bad');
+      addQaCard('Übersteuerung', q.clippingDetected ? `JA (Peak ${q.peakMicAbs})` : `Nein (Peak ${q.peakMicAbs})`, q.clippingDetected ? 'bad' : 'ok');
+      addQaCard('Instrument / LS', q.instMinusSpeakerDb !== null ? `${q.instMinusSpeakerDb > 0 ? '+' : ''}${q.instMinusSpeakerDb} dB` : `${q.instrumentDb} dBFS`, q.instrumentDb < -52 ? 'warn' : 'ok');
+      addQaCard('Rundlauf-Latenz', q.sweepLatencyMs !== null ? `${q.sweepLatencyMs} ms` : 'Kopfhörer / unklar', q.sweepLatencyMs !== null ? 'ok' : 'warn');
+      addQaCard('20-kHz-Pilotton', q.pilotSnr !== null ? `SNR ${q.pilotSnr}×` : 'nicht messbar', q.pilotSnr !== null && q.pilotSnr >= 2.5 ? 'ok' : 'warn');
+
+      const hasSeriousIssue = q.lowSampleRate || q.clippingDetected || q.dropouts > 3;
+      ui.doneBanner.dataset.tone = hasSeriousIssue ? 'prep' : 'play';
+      ui.doneTitle.textContent = hasSeriousIssue ? 'Aufnahme fertig – bitte Ampel prüfen' : 'Aufnahme technisch sauber!';
+      ui.doneSub.textContent = `${filename} · ${meta.audio.durationSec} s · ${(blob.size / 1024 / 1024).toFixed(1)} MB`;
+      ui.uploadStatus.textContent = '';
+      ui.btnUpload.classList.toggle('hidden', !pcUploadAvailable);
+      ui.btnUpload.disabled = false;
+      showView('done');
+
+      historyItems.unshift({
+        filename,
+        url: lastDownloadUrl,
+        summary: `${meta.tags.instrument}/${meta.tags.timbre} · ${meta.tags.position} · ${meta.audio.durationSec} s · ${q.sampleRate} Hz · Dropouts: ${q.dropouts}`,
+      });
+      renderHistory();
+
+      if (pcUploadAvailable) {
+        await uploadToPc(filename, blob);
+      } else {
+        triggerDownload(filename, lastDownloadUrl);
+        ui.uploadStatus.textContent = 'Download gestartet. Falls blockiert, klicke unten auf „Als .wav herunterladen“.';
+      }
+    }
+
+    ui.btnStart.addEventListener('click', runTake);
+    ui.btnUpload.addEventListener('click', () => { if (lastBlob && lastFilename) uploadToPc(lastFilename, lastBlob); });
+    ui.btnDownload.addEventListener('click', () => { if (lastDownloadUrl && lastFilename) triggerDownload(lastFilename, lastDownloadUrl); });
+    ui.btnNewTake.addEventListener('click', () => showView('setup'));
+    window.addEventListener('pagehide', () => {
+      abortFlag = true;
+      activeSession?.close();
+      releaseWakeLock();
+    });
+  </script>
+</body>
+</html>

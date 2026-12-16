@@ -1021,7 +1021,7 @@
       minStableCorrectMs: 50,
       minStableWrongMs: 85,
       commitCooldownMs: 200,
-      tuningToleranceCents: 36,
+      tuningToleranceCents: 42,
       ringingProtection: true,
     };
     const PREFERENCE_RANGES = {
@@ -1885,13 +1885,15 @@
           const preAmbFrames = pilotFrames.filter((f) => f.tRel >= 0 && f.tRel <= .105 && f[key]);
           const postAmbFrames = pilotFrames.filter((f) => f.tRel >= 1.30 && f.tRel <= 1.54 && f[key]);
           const ambFrames = preAmbFrames.some((f) => f[key].mag > 1e-7) ? [...preAmbFrames, ...postAmbFrames] : postAmbFrames;
-          let ambMag = 0;
+          const ambMags = [];
           let ambRatioSum = 0;
           for (const f of ambFrames) {
             const b = f[key];
-            if (b.mag > ambMag) ambMag = b.mag;
+            ambMags.push(b.mag);
             ambRatioSum += b.mag / Math.max(b.guard, 1e-7);
           }
+          ambMags.sort((a, b) => a - b);
+          const ambMag = ambMags.length ? ambMags[Math.min(ambMags.length - 1, Math.floor(ambMags.length * .80))] : 0;
           const ambRatio = ambFrames.length ? ambRatioSum / ambFrames.length : 1;
           const activeProbes = probes.filter((p) => p.pilotIndex === idx);
           let peakMag = 0;
@@ -1907,17 +1909,17 @@
               if (b.mag > probePeak) probePeak = b.mag;
               if (b.mag > peakMag) peakMag = b.mag;
               if (snr > bestSnr) bestSnr = snr;
-              if (b.mag > Math.max(ambMag * 2.8, 2.5e-5) && snr >= 2.8) strongFrames++;
+              if (b.mag > Math.max(ambMag * 2.8, 6.0e-6) && snr >= 2.8) strongFrames++;
             }
             const onset = frames.find((f) => {
               const b = f[key];
-              return b.mag > Math.max(ambMag * 2.6, probePeak * .25, 2.5e-5) &&
+              return b.mag > Math.max(ambMag * 2.6, probePeak * .25, 6.0e-6) &&
                 b.mag / Math.max(b.guard, 1e-7) >= Math.max(2.8, ambRatio * 1.9);
             });
             if (onset) delays.push(clamp(onset.tRel - p.start - .010, .004, .38));
           }
-          const minStrong = Math.max(4, activeProbes.length * 4);
-          const valid = strongFrames >= minStrong && bestSnr >= 5.5 && peakMag > Math.max(ambMag * 3.0, 3.0e-5) &&
+          const minStrong = Math.max(4, activeProbes.length * 3);
+          const valid = strongFrames >= minStrong && bestSnr >= 4.5 && peakMag > Math.max(ambMag * 3.0, 8.0e-6) &&
             (ambRatio < 3.2 || peakMag > ambMag * 3.5);
           if (!valid) return null;
           delays.sort((a, b) => a - b);
@@ -1932,7 +1934,9 @@
             delay,
           };
         };
-        pilot = evalCandidate(0) || evalCandidate(1);
+        const p0 = evalCandidate(0);
+        const p1 = evalCandidate(1);
+        pilot = p0 && (!p1 || p0.snr >= 12 || p0.snr >= p1.snr * .85) ? p0 : (p1 || p0);
       }
 
       if (!anchors.length && !pilot) {
@@ -2012,13 +2016,44 @@
         if (!first) return null;
 
         // A dominant overtone can produce a near-perfect shorter period. Prefer
-        // a better match at the longer period if its own harmonic series is present.
+        // a better match at the longer period if its own harmonic series is present,
+        // while rejecting mechanical low-frequency thumps that lack odd harmonics.
+        const sidebandOf = (hz) => {
+          const delta = Math.max(hz * .06, 2.2 * this.sampleRate / FRAME_SIZE);
+          return Math.max(
+            hz - delta > 30 ? this.partialAmplitude(signal, hz - delta) : 0,
+            hz + delta < this.sampleRate * .47 ? this.partialAmplitude(signal, hz + delta) : 0,
+          );
+        };
+        const confirmSubharmonic = (valley, multiple) => {
+          const aHi = this.partialAmplitude(signal, first.frequency);
+          const aLo = this.partialAmplitude(signal, valley.frequency);
+          if (multiple === 2) {
+            if (aLo >= aHi * .45) return true;
+            const h3Hz = valley.frequency * 3;
+            const a3 = Math.max(this.partialAmplitude(signal, h3Hz),
+              h3Hz > 500 ? Math.max(this.partialAmplitude(signal, h3Hz * .99), this.partialAmplitude(signal, h3Hz * 1.01)) : 0);
+            const side3 = sidebandOf(h3Hz);
+            return a3 >= Math.max(aHi * .055, minimumPartial * .40) && a3 > side3 * 1.75;
+          }
+          if (multiple === 3) {
+            if (aLo >= aHi * .55) return true;
+            for (const mult of [2, 4]) {
+              const hmHz = valley.frequency * mult;
+              if (hmHz >= this.sampleRate * .47) continue;
+              const am = this.partialAmplitude(signal, hmHz);
+              if (am >= Math.max(aHi * .14, minimumPartial * .60) && am > sidebandOf(hmHz) * 1.75) return true;
+            }
+            return false;
+          }
+          return true;
+        };
         first = valleys.find((valley) => {
           const ratio = recoverWeakFundamental ? first.frequency / valley.frequency : valley.period / first.period;
           const multiple = Math.round(ratio);
           const improvement = recoverWeakFundamental ? Math.max(.008, valley.error * .22) : Math.max(.031, first.error * .5);
           return multiple >= 2 && multiple <= 3 && Math.abs(ratio - multiple) < .075 &&
-            first.error - valley.error > improvement && supported(valley);
+            first.error - valley.error > improvement && supported(valley) && confirmSubharmonic(valley, multiple);
         }) || first;
 
         return { midi: hzToMidi(first.frequency), clarity: 1 - first.refinedError };
@@ -2037,6 +2072,18 @@
         if (this.partialAmplitude(signal, frequency) >= minimum) return true;
         if (frequency > 500 && [frequency * .99, frequency * 1.01]
           .some((hz) => this.partialAmplitude(signal, hz) >= minimum)) return true;
+        // Bass notes on tiny speakers (e.g. Casio SA-47) can almost lack H1 while
+        // keeping a crisp H2+H3 pair whose 3rd harmonic decays below 0.13*rms.
+        if (frequency < 265 && frequency * 3.16 < this.sampleRate * .47) {
+          const h2 = this.partialAmplitude(signal, frequency * 2);
+          const h3 = this.partialAmplitude(signal, frequency * 3);
+          if (h2 >= minimum && h3 >= minimum * .40) {
+            const h3Hz = frequency * 3;
+            const delta = Math.max(h3Hz * .06, 2.2 * this.sampleRate / FRAME_SIZE);
+            const side3 = Math.max(this.partialAmplitude(signal, h3Hz - delta), this.partialAmplitude(signal, h3Hz + delta));
+            if (h3 > side3 * 2.1) return true;
+          }
+        }
         // Consecutive partials have the fundamental as their common spacing,
         // even when a microphone barely picks up the fundamental itself.
         let previous = false;
@@ -2607,7 +2654,8 @@
             }
             if (divisor > 1 && (!independent || !fundamental && (!partials[2] || !partials[3] || votes.length < 3))) continue;
             if (divisor === 3 && (!partials[2] || partials[2].a < peak * .16 || votes.length < 4)) continue;
-            if (root < 250 && (upper < 2 || sum < peak * 1.25 || !partials[2] || !partials[3] && !partials[4])) continue;
+            const bassMissingFund = root < 250 && partials[2] && partials[3] && partials[3].a > peak * .05 && sum >= peak * 1.12;
+            if (root < 250 && !bassMissingFund && (upper < 2 || sum < peak * 1.25 || !partials[2] || !partials[3] && !partials[4])) continue;
             if (power < energy * .14 || sum < peak * (divisor > 1 ? 1.13 : 1)) continue;
             const score = Math.sqrt(power) + sum * .25 + (partials[1]?.a || 0) * .10;
             if (best && score <= best.score) continue;
@@ -2680,8 +2728,20 @@
       }
 
       follow(magnitudes) {
-        for (let i = 0; i < this.envelope.length; i++) {
-          if (this.frequencies[i]) this.envelope[i] = Math.max(this.envelope[i], magnitudes[i]);
+        for (const note of this.notes) {
+          let maxRatio = 0;
+          for (let b = 0; b < note.bands.length && b < 4; b++) {
+            const { frequency } = note.bands[b];
+            const env = this.peak(this.envelope, frequency);
+            if (env > 1e-7) maxRatio = Math.max(maxRatio, this.peak(magnitudes, frequency) / env);
+          }
+          const fastDecay = maxRatio < .14 ? .76 : 1;
+          for (const { low, high } of note.bands) {
+            for (let i = low; i <= high; i++) {
+              if (fastDecay < 1) this.envelope[i] *= fastDecay;
+              else if (this.frequencies[i]) this.envelope[i] = Math.max(this.envelope[i], magnitudes[i]);
+            }
+          }
         }
       }
 
@@ -2728,9 +2788,13 @@
         if (knownPitch && elapsed > .108) return false;
         if (playedPitch && this.fundamentalRose(base, onset)) return true;
         if (!knownPitch) {
-          let power = 0;
-          for (const sample of signal) power += sample * sample;
-          if (yin.partialAmplitude(signal, base) < Math.max(floor * .72, Math.sqrt(power / signal.length) * .17)) return false;
+          if (pitch.thumpFiltered) {
+            if (yin.partialAmplitude(signal, base) < floor * 1.25) return false;
+          } else {
+            let power = 0;
+            for (const sample of signal) power += sample * sample;
+            if (yin.partialAmplitude(signal, base) < Math.max(floor * .72, Math.sqrt(power / signal.length) * .17)) return false;
+          }
         }
         let lowGrowth = 0;
         let highGrowth = 0;
@@ -2794,7 +2858,8 @@
         for (let bin = 2; bin < spectrum.length - 1; bin++) {
           const center = spectrum[bin];
           if (center < minimum || center <= spectrum[bin - 1] || center < spectrum[bin + 1]) continue;
-          peaks.push({ frequency: peakBin(spectrum, bin) * this.binHz, amplitude: center });
+          const sideAmp = Math.max(spectrum[bin - 3] || 0, spectrum[bin + 3] || 0);
+          peaks.push({ frequency: peakBin(spectrum, bin) * this.binHz, amplitude: center, sideAmp });
         }
         peaks.sort((a, b) => b.amplitude - a.amplitude);
         const strongest = peaks.slice(0, 20);
@@ -2804,11 +2869,19 @@
           let score = root.amplitude * 1.15;
           let weight = root.amplitude;
           let frequencySum = root.amplitude * root.frequency;
+          let harmonics = 0;
+          let h2Amp = 0;
+          let hasOdd = false;
+          let hasH5 = false;
           for (let harmonic = 2; harmonic <= 7; harmonic++) {
             const frequency = root.frequency * harmonic;
             const tolerance = Math.max(this.binHz * .65, frequency * .012);
             const partial = strongest.find((peak) => Math.abs(peak.frequency - frequency) < tolerance);
             if (!partial) continue;
+            harmonics++;
+            if (harmonic === 2) h2Amp = partial.amplitude;
+            if (harmonic % 2 === 1 && partial.amplitude > root.amplitude * .08) hasOdd = true;
+            if (harmonic === 5 && partial.amplitude > root.amplitude * .08) hasH5 = true;
             score += partial.amplitude / Math.sqrt(harmonic);
             // The higher partials have better frequency resolution than a low, broad peak.
             if (harmonic <= 4) {
@@ -2817,7 +2890,10 @@
               weight += partialWeight;
             }
           }
-          candidates.push({ midi: hzToMidi(frequencySum / weight), score });
+          // Reject isolated/broad low-frequency keybed thumps or missing-H2 subharmonic coincidences (< 250 Hz).
+          if (root.frequency < 250 && (harmonics === 0 || (h2Amp < root.amplitude * .16 && !hasH5) ||
+              (!hasOdd && (h2Amp > root.amplitude * 1.15 || root.amplitude < root.sideAmp * 2.4)))) continue;
+          candidates.push({ midi: hzToMidi(frequencySum / weight), score, harmonics });
         }
         return candidates.sort((a, b) => b.score - a.score);
       }
@@ -4030,6 +4106,16 @@
         this.lastCommitTime = -Infinity;
         this.heldNotes = [];
         this.withoutHeldNotes = new Float32Array(FRAME_SIZE);
+        this.hpFrame = new Float32Array(FRAME_SIZE);
+        {
+          const w0 = 2 * Math.PI * 235 / sampleRate;
+          const cos = Math.cos(w0), alpha = Math.sin(w0) / (2 * .707);
+          const a0 = 1 + alpha;
+          this.hp235 = {
+            b0: (1 + cos) / (2 * a0), b1: -(1 + cos) / a0, b2: (1 + cos) / (2 * a0),
+            a1: -2 * cos / a0, a2: (1 - alpha) / a0,
+          };
+        }
         this.attackAt = null;
         this.stable = [];
         this.anchorCalibration = null;
@@ -4103,6 +4189,7 @@
           start, end, gap, strictEcho: Boolean(strictEcho), responseAt: strictEcho ? end + gap : start,
           base: base || null, latency: latency || 0, referenceGain: referenceGain || 1,
           pureCue: Boolean(pureCue), pilotFirstSeen: null, pilotLastSeen: null,
+          speakerFirstSeen: null, speakerLastSeen: null, peakCueAmp: 0,
           hadEarlyPiano: false, tailMinFund: Infinity,
         };
         this.prompt = prompt;
@@ -4160,7 +4247,7 @@
         }
         this.updatePilotState(pilot, time);
         const ec = this.canceller.process(input, time, reference, trace);
-        const echoState = this.echoWindowState(time);
+        let echoState = this.echoWindowState(time);
         if (trace) {
           trace.room = this.canceller.room.mode;
           trace.calibrationError = this.canceller.room.errorRatio;
@@ -4212,6 +4299,10 @@
           : minSignal;
         this.spectrum.read(signal);
         const magnitudes = this.spectrum.magnitudes;
+        if (this.observeSpeakerCue(rawFrame, time, echoState, floor, level)) {
+          echoState = this.echoWindowState(time);
+          if (trace) trace.speakerEchoActive = echoState.active;
+        }
         const onsetPitch = this.onsets.read(magnitudes, lineFloor, time - echoState.acousticEnd);
         // A measured long decay can contain several distinct reflections.
         // In that room rely on the calibrated speaker checks through the tail.
@@ -4358,9 +4449,12 @@
             this.canceller.voiceResidual(signal,prompt.base,time-FRAME_SIZE/this.canceller.sampleRate,
               this.yin.partialAmplitude(signal,prompt.base));
           const firstAttack = this.attackAt === null && (levelRise || spectralRise || distinct || pianoTrigger || voicedOnset);
-          // A mechanical click can precede the pitched part of a piano attack.
+          // A mechanical click can precede the pitched part of a piano attack,
+          // but never discard an active 2-frame pitch streak on a low-energy thump.
+          const hasActivePitch = this.stable.length >= 2 && time - this.stable.at(-1).time < .045;
           const renewedAttack = this.attackAt !== null && time - this.attackAt > (reattack ? .045 : .13) && this.stable.length < 3 &&
-            (reattack || distinct || tail > previousTail * 1.6 && spectralRise || Boolean(allowHarmonicCueBypass && cuePianoSig?.isPiano && this.stable.length === 0));
+            (reattack || (!hasActivePitch && (distinct || tail > previousTail * 1.6 && spectralRise)) ||
+              Boolean(allowHarmonicCueBypass && cuePianoSig?.isPiano && this.stable.length === 0));
           const audibleChange = voicedOnset || distinct || reattack || pianoTrigger || fresh > Math.max(floor * .33, level * .095);
           if (audibleChange && (firstAttack || renewedAttack)) {
             this.attackAt = time;
@@ -4376,7 +4470,9 @@
             this.attackPeaks.set(magnitudes);
             this.attackRinging.set(this.ringing.envelope);
             this.attackVariation.set(this.ringing.variation);
-            this.stable.length = 0;
+            if (firstAttack || !this.stable.length || time - this.stable.at(-1).time >= .030) {
+              this.stable.length = 0;
+            }
           }
         }
 
@@ -4418,7 +4514,7 @@
         }
 
         // A mixture can mimic a lower note through the harmonics of two different sources.
-        let pitch = sustainedCandidate || this.yin.estimate(signal, !this.ringing.active);
+        let pitch = sustainedCandidate || this.estimateWithThumpGuard(signal, floor, !this.ringing.active, !echoState.active && !ec.active && !this.pilotState.active, magnitudes);
         let directEstimate = pitch;
         let pitchSignal = signal;
         if (trace) {
@@ -4444,10 +4540,12 @@
         if (!sustainedCandidate && !sustainedHold && (this.ringing.active || fresh < level * .49 && (!pitch || wasRinging || pitch.clarity < .87))) {
           const repeatedAttack = wasRinging && this.partialIncreased(pitch.midi);
           const residual = this.spectrum.removeBackground(this.attackBackground, this.attackReference, this.backgroundFrequencies, time);
-          const isolated = this.yin.estimate(residual, false);
+          const isolated = this.estimateWithThumpGuard(residual, floor, false, !echoState.active && !ec.active && !this.pilotState.active, this.spectrum.filteredMagnitudes);
           if (trace) trace.isolatedYin = isolated;
           const independent = (candidate) => this.ringing.supports(candidate, onset, residual, this.yin, true) || continuesAttack(candidate);
           const partialPitch = this.ringing.active ? this.ringing.rankPitches(this.spectrum.filteredMagnitudes, floor).slice(0, 8).find(independent) : null;
+          const keepCleanNew = rawSupported && !wasRinging && pitch.clarity >= .86 &&
+            !this.ringing.matches(midiToHz(pitch.midi));
           if (partialPitch) {
             const agrees = isolated && isolated.clarity >= .83 && Math.abs(isolated.midi - partialPitch.midi) < .35;
             // A loud partial can outrank its fundamental after background subtraction.
@@ -4456,8 +4554,14 @@
             const overtone = multiple >= 1.96 && multiple <= 5.1 && Math.abs(multiple / Math.round(multiple) - 1) < .02;
             const confirmedFundamental = overtone && !wasRinging && isolated && isolated.clarity >= .86 &&
               Math.abs(isolated.midi - pitch.midi) < .30 && this.hasNewHarmonicSeries(pitch, level, floor);
-            pitch = agrees || confirmedFundamental ? isolated : partialPitch;
+            if (keepCleanNew && !agrees && !confirmedFundamental && Math.abs(partialPitch.midi - pitch.midi) > 1.5 &&
+                (pitch.thumpFiltered || (partialPitch.harmonics || 0) < 2)) {
+              // Keep the already verified non-ringing pitch rather than replacing it with a weak/thump spectral bin.
+            } else {
+              pitch = agrees || confirmedFundamental ? isolated : partialPitch;
+            }
           } else if (isolated && isolated.clarity >= .83 && independent(isolated) &&
+              !(keepCleanNew && pitch.thumpFiltered && !isolated.thumpFiltered && isolated.midi < pitch.midi - 1.5) &&
               (this.ringing.active || !pitch || wasRinging || isolated.clarity > pitch.clarity + .035)) {
             pitch = isolated;
           } else if (!rawSupported || wasRinging && !repeatedAttack) {
@@ -4523,6 +4627,11 @@
           else if (pitch && Math.abs(pitch.midi-hzToMidi(prompt.base))>.5) prompt.overlap=null;
         }
         let rejectedAsSpeakerCue = false;
+        if (pitch && this.isDecayingSpeakerTail(pitch, rawFrame, time, echoState, floor, cuePianoSig)) {
+          if (trace) trace.pitchReason = 'speaker-cue';
+          pitch = null;
+          rejectedAsSpeakerCue = true;
+        }
         if (pitch && echoState.active && !(overlap && prompt.overlap && Math.abs(pitch.midi-hzToMidi(prompt.base))<.32) &&
             !this.classifyAgainstSpeakerCue(pitch, signal, rawFrame, time, echoState, floor, cuePianoSig)) {
           if (trace) trace.pitchReason = 'speaker-cue';
@@ -4866,7 +4975,7 @@
         const guard = Math.max(band.guard, baseline * 1.5, 1e-6);
         const ratio = band.mag / guard;
         const expectedPeak = pInfo ? pInfo.peakPerGain * (this.prompt?.referenceGain ?? this.speakerProfile.calibratedGain) : 0;
-        const magFloor = Math.max(baseline * 2.4, expectedPeak * .055, 1.5e-5);
+        const magFloor = Math.max(baseline * 2.4, expectedPeak * .055, 4.0e-6);
         const detected = band.mag > magFloor && ratio >= (pInfo ? this.dsp.pilotMinSnr : 3.2);
         this.pilotState.active = detected;
         this.pilotState.ratio = ratio;
@@ -4891,21 +5000,255 @@
         const cal = this.anchorForHz(this.prompt.base);
         const cueDur = Math.max(.05, this.prompt.end - this.prompt.start);
         const fallbackDelay = this.speakerProfile.mode === 'speaker'
-          ? this.speakerProfile.delay
+          ? Math.max(this.speakerProfile.delay, this.speakerProfile.liveDelay || 0)
           : clamp(this.prompt.latency || .055, .01, .35);
         const expectedStart = this.prompt.start + fallbackDelay;
         const acousticStart = this.prompt.pilotFirstSeen !== null
           ? Math.min(this.prompt.pilotFirstSeen, expectedStart + .035)
-          : expectedStart;
-        const acousticEnd = this.prompt.pilotLastSeen !== null
+          : (this.prompt.speakerFirstSeen !== null ? Math.min(this.prompt.speakerFirstSeen, expectedStart + .035) : expectedStart);
+        const pilotEnd = this.prompt.pilotLastSeen !== null
           ? Math.max(this.prompt.pilotLastSeen + .020, acousticStart + cueDur * .85)
           : (this.prompt.end + fallbackDelay);
+        const speakerEnd = this.prompt.speakerLastSeen !== null
+          ? Math.min(this.prompt.speakerLastSeen + .025, this.prompt.speakerFirstSeen + cueDur + .065)
+          : -Infinity;
+        const acousticEnd = Math.max(pilotEnd, speakerEnd);
         const effectiveTail = clamp(Math.max(cal.tailSec || .28,this.speakerProfile.tailSec||0) + (this.dsp.tailExtraSec || 0), .08, Math.max(.50, this.dsp.tailMaxSec || .50));
         const reverbEnd = acousticEnd + effectiveTail;
         const inPilotCue = this.pilotState.active && time >= this.prompt.start && time <= this.prompt.end + .65;
         const direct = inPilotCue || (time >= acousticStart - .015 && time <= acousticEnd + this.dsp.echoPostMarginSec);
         const active = direct || (time >= acousticStart - .015 && time <= reverbEnd);
         return { active, direct, acousticStart, acousticEnd, reverbEnd, cal };
+      }
+
+      observeSpeakerCue(rawFrame, time, echoState, floor, level) {
+        if (!this.settings.speakerGuard || this.speakerProfile.mode !== 'speaker' || !this.prompt?.base) return false;
+        const prompt = this.prompt;
+        const cueHz = prompt.base;
+        const a1 = this.yin.partialAmplitude(rawFrame, cueHz);
+        if ((echoState.active || time <= prompt.end + .55) && a1 > prompt.peakCueAmp) {
+          prompt.peakCueAmp = a1;
+        }
+        // Track late/drifted pure-tone speaker arrival when ultrasonic pilot did not clock this cue
+        // (e.g. Android audio pipelines whose roundtrip latency drifts +160 ms mid-session).
+        if (!prompt.pureCue || this.pilotState.active || prompt.pilotFirstSeen !== null) return false;
+        const cueDur = Math.max(.05, prompt.end - prompt.start);
+        if (time < prompt.start + .015 || time > prompt.end + .55) return false;
+        if (prompt.speakerLastSeen !== null && time - prompt.speakerLastSeen > .075) return false;
+        if (prompt.speakerFirstSeen !== null && time > prompt.speakerFirstSeen + cueDur + .065) return false;
+        const cal = echoState.cal || this.anchorForHz(cueHz);
+        const expectedA1 = cal.fundPerGain * (prompt.referenceGain || this.speakerProfile.calibratedGain || .35);
+        if (a1 < Math.max(floor * 4, expectedA1 * .18) || (expectedA1 > 0 && a1 > expectedA1 * 2.2)) return false;
+        const sig = this.measurePianoSignature(rawFrame, cueHz, cal, floor);
+        if (sig.isPiano) return false;
+        const domLevel = cueHz < 230 ? a1 + sig.freshH2 : a1;
+        if (domLevel < level * .55) return false;
+        if (prompt.speakerFirstSeen === null) {
+          prompt.speakerFirstSeen = time;
+          if (!this.speakerProfile.pilot) {
+            const observedDelay = clamp(time - prompt.start - .015, this.speakerProfile.delay, .46);
+            if (observedDelay > (this.speakerProfile.liveDelay || this.speakerProfile.delay) + .035) {
+              this.speakerProfile.liveDelay = observedDelay;
+            }
+          }
+        }
+        prompt.speakerLastSeen = time;
+        return true;
+      }
+
+      isDecayingSpeakerTail(pitch, rawFrame, time, echoState, floor, cachedSig = null) {
+        if (!this.settings.speakerGuard || this.speakerProfile.mode !== 'speaker' || !this.prompt?.base) return false;
+        if (echoState.active || time > echoState.acousticEnd + .60) return false;
+        const cueMidi = hzToMidi(this.prompt.base);
+        if (Math.abs(pitch.midi - cueMidi) >= .65) return false;
+        if (this.prompt.peakCueAmp < floor * 8) return false;
+        const cal = echoState.cal || this.anchorForHz(this.prompt.base);
+        const sig = cachedSig || this.measurePianoSignature(rawFrame, this.prompt.base, cal, floor);
+        if (sig.isPiano) return false;
+        const rebound = this.prompt.tailMinFund < Infinity && sig.a1 > Math.max(this.prompt.tailMinFund * 1.65, floor * 5);
+        return !rebound && sig.a1 < this.prompt.peakCueAmp * .032;
+      }
+
+      filterHighpass235(signal) {
+        const out = this.hpFrame;
+        const { b0, b1, b2, a1, a2 } = this.hp235;
+        let x1 = signal[0], x2 = signal[0], y1 = 0, y2 = 0;
+        for (let i = 0; i < signal.length; i++) {
+          const x = signal[i];
+          const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          out[i] = y;
+          x2 = x1; x1 = x; y2 = y1; y1 = y;
+        }
+        x1 = out[0]; x2 = out[0]; y1 = 0; y2 = 0;
+        for (let i = 0; i < out.length; i++) {
+          const x = out[i];
+          const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          out[i] = y;
+          x2 = x1; x1 = x; y2 = y1; y1 = y;
+        }
+        return out;
+      }
+
+      highRegisterTonalPitch(magnitudes, floor, signal = null) {
+        const binHz = this.ringing.binHz;
+        const startBin = Math.ceil(455 / binHz);
+        const endBin = Math.min(magnitudes.length - 5, Math.floor(Math.min(INPUT_RANGE.high * 1.03, 1800) / binHz));
+        const scale = 4 / FRAME_SIZE;
+        let energy = 0;
+        let bestBin = 0;
+        let bestAmp = 0;
+        for (let b = startBin; b <= endBin; b++) {
+          const a = magnitudes[b];
+          energy += a * a;
+          if (a > bestAmp && a > magnitudes[b - 1] && a >= magnitudes[b + 1]) {
+            bestAmp = a;
+            bestBin = b;
+          }
+        }
+        if (!bestBin) return null;
+        const sides = Math.max(magnitudes[bestBin - 3] || 0, magnitudes[bestBin + 3] || 0);
+        if (bestAmp < sides * 3.8) return null;
+        const minAmp = floor * (bestAmp >= sides * 5.0 ? 1.35 : 2.4);
+        if (bestAmp * scale < minAmp) return null;
+        const hz = peakBin(magnitudes, bestBin) * binHz;
+        // Include the note's own H2 in concentration so rich notes like h' (494+988 Hz) aren't penalized.
+        const h2Bin = Math.round(hz * 2 / binHz);
+        const h2Amp = h2Bin < magnitudes.length - 2 ? Math.max(magnitudes[h2Bin - 1], magnitudes[h2Bin], magnitudes[h2Bin + 1]) : 0;
+        if (bestAmp * bestAmp + h2Amp * h2Amp < energy * .30) return null;
+        const pre = Math.max(this.preCueSpectrum[bestBin - 1] || 0, this.preCueSpectrum[bestBin] || 0, this.preCueSpectrum[bestBin + 1] || 0);
+        const bg = Math.max(this.attackBackground[bestBin - 1] || 0, this.attackBackground[bestBin] || 0, this.attackBackground[bestBin + 1] || 0);
+        if (bestAmp < Math.min(pre, bg) * 2.8) return null;
+        const midi = hzToMidi(hz);
+        if (this.heldNotes.some((n) => Math.abs(n.midi - midi) < .60 || Math.abs(midi - n.midi - 12) < .85)) return null;
+        if (this.ringing.active && (this.ringing.matches(hz) ||
+            (this.lastPlayed !== null && Math.abs(midi - this.lastPlayed - 12) < .85))) return null;
+        // Reject upper partials (H2/H3/H4) of any genuine lower note without letting an
+        // isolated 164 Hz mechanical keybed thump falsely veto h' (494 Hz), c'' (523 Hz), or c''' (1047 Hz).
+        const binPeak = (f) => {
+          const b = Math.round(f / binHz);
+          return (b >= 2 && b + 1 < magnitudes.length) ? Math.max(magnitudes[b - 1], magnitudes[b], magnitudes[b + 1]) : 0;
+        };
+        const binSide = (f) => {
+          const b = Math.round(f / binHz);
+          return (b >= 4 && b + 3 < magnitudes.length) ? Math.max(magnitudes[b - 3], magnitudes[b + 3]) : 0;
+        };
+        for (let d = 2; d <= 4; d++) {
+          const subHz = hz / d;
+          if (subHz < 130) continue;
+          const subPk = d === 2 && signal
+            ? Math.max(this.yin.partialAmplitude(signal, subHz) / scale, this.ringing.peak(this.attackPeaks, subHz) * .45)
+            : binPeak(subHz);
+          if (subPk <= Math.max(bestAmp * .28, floor * FRAME_SIZE * .55)) continue;
+          if (d === 2) {
+            const subSide = signal
+              ? Math.max(this.yin.partialAmplitude(signal, subHz * .92), this.yin.partialAmplitude(signal, subHz * 1.08)) / scale
+              : binSide(subHz);
+            const sharpFund = subPk > bestAmp * .45 && subPk > subSide * 2.1;
+            const hasThird = binPeak(subHz * 3) > bestAmp * .12;
+            const peakedEarlier = this.ringing.peak(this.attackPeaks, subHz) > bestAmp * .75;
+            if (sharpFund || hasThird || peakedEarlier || subPk > bestAmp * .85) return null;
+          } else if (d === 3) {
+            // For H3 of a real bass note (e.g. f = 175 Hz -> H3 = 524 Hz), H2 (349 Hz) is also present!
+            if (binPeak(subHz * 2) > Math.max(bestAmp * .28, floor * FRAME_SIZE * .55)) return null;
+          } else if (d === 4) {
+            if (binPeak(subHz * 2) > bestAmp * .25 && binPeak(subHz * 3) > bestAmp * .18) return null;
+          }
+        }
+        return { midi, clarity: .90, thumpFiltered: true };
+      }
+
+      hasLowBandEnergy(magnitudes, floor) {
+        const binHz = this.ringing.binHz;
+        const endBin = Math.min(magnitudes.length - 2, Math.ceil(235 / binHz));
+        const minAmp = floor * FRAME_SIZE * .25;
+        for (let b = 2; b <= endBin; b++) {
+          if (magnitudes[b] >= minAmp) return true;
+        }
+        return false;
+      }
+
+      hasSharpPeakAbove255(magnitudes, floor) {
+        const binHz = this.ringing.binHz;
+        const startBin = Math.ceil(245 / binHz);
+        const endBin = Math.min(magnitudes.length - 5, Math.floor(1800 / binHz));
+        const minAmp = floor * FRAME_SIZE * .28;
+        for (let b = startBin; b <= endBin; b++) {
+          const a = magnitudes[b];
+          if (a < minAmp || a <= magnitudes[b - 1] || a < magnitudes[b + 1]) continue;
+          const sides = Math.max(magnitudes[b - 3] || 0, magnitudes[b + 3] || 0);
+          if (a > sides * 2.5) return true;
+        }
+        return false;
+      }
+
+      estimateWithThumpGuard(signal, floor, recoverWeakFundamental = true, allowHighTonal = false, spec = this.spectrum.magnitudes) {
+        const raw = this.yin.estimate(signal, recoverWeakFundamental);
+        let thumpSuspect = !raw || raw.clarity < this.dsp.minPitchClarity;
+        let lowUnharmonicThump = false;
+        if (!thumpSuspect && raw.midi < 57.5) {
+          // Verify whether a low-register candidate (< A3) is a real bass note or a mechanical keybed thump.
+          const fLo = midiToHz(raw.midi);
+          const aLo = this.yin.partialAmplitude(signal, fLo);
+          const a2 = this.yin.partialAmplitude(signal, fLo * 2);
+          const a3 = this.yin.partialAmplitude(signal, fLo * 3);
+          const delta3 = Math.max(fLo * 3 * .06, 2.2 * this.yin.sampleRate / FRAME_SIZE);
+          const side3 = Math.max(this.yin.partialAmplitude(signal, fLo * 3 - delta3), this.yin.partialAmplitude(signal, fLo * 3 + delta3));
+          const hasBassSeries = (aLo > floor * 2 && a2 > aLo * .12 && a3 > Math.max(aLo * .05, side3 * 2.0)) ||
+            (a2 > aLo * 1.5 && a3 > Math.max(a2 * .05, side3 * 2.0));
+          if (!hasBassSeries) {
+            thumpSuspect = true;
+            const deltaLo = Math.max(fLo * .08, 2.2 * this.yin.sampleRate / FRAME_SIZE);
+            const sideLo = Math.max(
+              fLo - deltaLo > 30 ? this.yin.partialAmplitude(signal, fLo - deltaLo) : 0,
+              this.yin.partialAmplitude(signal, fLo + deltaLo),
+            );
+            // A damped chassis/keybed resonance lacks H2: either isolated (no H2/H3) or coinciding with a real high note at 3*fLo (no H2/H5).
+            const a5 = fLo * 5 < this.yin.sampleRate * .47 ? this.yin.partialAmplitude(signal, fLo * 5) : 0;
+            const missingH2Coincidence = a2 < Math.max(aLo * .16, a3 * .22) && a3 >= aLo * .18 && a5 < Math.max(aLo * .08, a3 * .15);
+            if (missingH2Coincidence || (a2 < aLo * .12 && a3 < aLo * .06 &&
+                (aLo < sideLo * 2.6 || this.hasSharpPeakAbove255(spec, floor)))) {
+              lowUnharmonicThump = true;
+            }
+          }
+        }
+        if (!thumpSuspect) return raw;
+        const canRescueHigh = this.hasSharpPeakAbove255(spec, floor);
+        if (canRescueHigh && ((raw && raw.midi < 57.5) || this.hasLowBandEnergy(spec, floor))) {
+          const hp = this.filterHighpass235(signal);
+          const hi = this.yin.estimate(hp, false);
+          if (hi && hi.midi >= 59.5 && hi.clarity >= .82) {
+            const fHi = midiToHz(hi.midi);
+            const aHi = this.yin.partialAmplitude(signal, fHi);
+            const sideHi = Math.max(this.yin.partialAmplitude(signal, fHi * .92), this.yin.partialAmplitude(signal, fHi * 1.08));
+            if (aHi >= Math.max(floor * 1.15, sideHi * 2.5)) {
+              // Never promote an octave harmonic (H2) of a currently held/ringing note or a real tone >= 235 Hz.
+              let isOctaveOver = this.heldNotes.some((n) => Math.abs(hi.midi - n.midi - 12) < .85) ||
+                (this.ringing.active && this.lastPlayed !== null && Math.abs(hi.midi - this.lastPlayed - 12) < .85);
+              const fSub = fHi / 2;
+              if (!isOctaveOver && fSub >= 130) {
+                const aSub = this.yin.partialAmplitude(signal, fSub);
+                if (fSub >= 235) {
+                  if (aSub > Math.max(aHi * .20, floor * 1.4)) isOctaveOver = true;
+                } else {
+                  const sideSub = Math.max(this.yin.partialAmplitude(signal, fSub * .92), this.yin.partialAmplitude(signal, fSub * 1.08));
+                  const aSub3 = this.yin.partialAmplitude(signal, fSub * 3);
+                  const deltaSub3 = Math.max(fSub * 3 * .06, 2.2 * this.yin.sampleRate / FRAME_SIZE);
+                  const sideSub3 = Math.max(this.yin.partialAmplitude(signal, fSub * 3 - deltaSub3), this.yin.partialAmplitude(signal, fSub * 3 + deltaSub3));
+                  const strongFund = aSub > aHi * .55 && aSub > sideSub * 2.5;
+                  const strongOdd = aSub3 > Math.max(aHi * .06, floor * 2.0) && aSub3 > sideSub3 * 2.2;
+                  if (strongFund || strongOdd) isOctaveOver = true;
+                }
+              }
+              if (!isOctaveOver) return { ...hi, thumpFiltered: true };
+            }
+          }
+        }
+        if (allowHighTonal && canRescueHigh) {
+          const tonal = this.highRegisterTonalPitch(spec, floor, signal);
+          if (tonal) return tonal;
+        }
+        if (lowUnharmonicThump) return null;
+        return raw;
       }
 
       spectrumPeakAmp(spectrum, hz, allowInharmonic = false) {
@@ -5003,6 +5346,11 @@
         }
         const sig = cachedSig || this.measurePianoSignature(rawFrame, cueHz, echoState.cal, floor);
         if (!this.dsp.blockSamePitchDuringDirect && sig.isPiano) return true;
+        if (!echoState.direct && !this.pilotState.active && this.speakerProfile.tailSec <= .34) {
+          const expectedSpeaker = echoState.cal.fundPerGain * (this.prompt.referenceGain || this.speakerProfile.calibratedGain || .35);
+          if (sig.isPiano && sig.a1 > Math.max(floor * 4, expectedSpeaker * .25)) return true;
+          if (expectedSpeaker > 0 && sig.a1 > Math.max(floor * 6, expectedSpeaker * 2.2)) return true;
+        }
         if (!echoState.direct && time-this.prompt.tailEvidence<.095 && sig.freshH2>floor*2) return true;
         if (!echoState.direct && this.prompt.tailMinFund < Infinity && sig.freshH2>Math.max(.005,sig.a1*.17) &&
             sig.a1 > Math.max(this.prompt.tailMinFund * 1.75, floor * 2.8) &&
@@ -5025,7 +5373,18 @@
             this.canceller.subtractLine(buf, heldHz * h);
           }
         }
-        const candidate = this.yin.estimate(buf, false);
+        let candidate = this.yin.estimate(buf, false);
+        if ((!candidate || candidate.clarity < .88) && this.hasLowBandEnergy(this.spectrum.magnitudes, floor) &&
+            this.hasSharpPeakAbove255(this.spectrum.magnitudes, floor)) {
+          const hi = this.yin.estimate(this.filterHighpass235(buf), false);
+          if (hi && hi.midi >= 59.5 && hi.clarity >= .88) {
+            const fSub = midiToHz(hi.midi) / 2;
+            const aHi = this.yin.partialAmplitude(buf, midiToHz(hi.midi));
+            const aSub = fSub >= 130 ? this.yin.partialAmplitude(buf, fSub) : 0;
+            const aSub3 = fSub >= 130 ? this.yin.partialAmplitude(buf, fSub * 3) : 0;
+            if (aSub <= aHi * .55 && aSub3 <= aHi * .08) candidate = { ...hi, thumpFiltered: true };
+          }
+        }
         if (!candidate || candidate.clarity < .88) return null;
         const candHz = midiToHz(candidate.midi);
         const ratio = candHz / cueHz;
@@ -5068,6 +5427,7 @@
           if (candAmp < Math.max(floor * 1.5, preAmp * this.dsp.sustainedPreRatio)) return null;
           const cueMidi = hzToMidi(this.prompt.base);
           if (Math.abs(candidate.midi - cueMidi) < .65 && this.speakerProfile.mode !== 'headphones') {
+            if (this.isDecayingSpeakerTail(candidate, rawFrame, time, echoState, floor)) return null;
             const cal = echoState.cal || this.anchorForHz(this.prompt.base);
             const safeAfterCue = echoState.acousticEnd + Math.max(cal.tailSec + (this.dsp.tailExtraSec || 0) + .04, this.dsp.sustainedSafeAfterSec);
             const allowEarlySig = !this.dsp.blockSamePitchDuringDirect &&
@@ -5078,7 +5438,7 @@
           }
           return candidate;
         };
-        const direct = validate(this.yin.estimate(signal, !this.ringing.active), signal);
+        const direct = validate(this.estimateWithThumpGuard(signal, floor, !this.ringing.active, false), signal);
         if (direct) return direct;
         if (this.ringing.active && this.heldNotes.length) {
           const isolated = this.isolateNewAttack(signal);
