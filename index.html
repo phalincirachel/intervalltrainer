@@ -9,386 +9,491 @@
     :root {
       color-scheme: light;
       --paper: #f3f2ea;
-      --paper-edge: color-mix(in srgb, var(--paper) 91%, var(--accent) 9%);
+      --paper-edge: color-mix(in srgb, var(--paper) 88%, var(--accent) 12%);
       --surface: #fffdf6;
-      --surface-top: #fffefa;
-      --surface-sub: color-mix(in srgb, var(--surface) 62%, var(--paper) 38%);
+      --surface-sub: color-mix(in srgb, var(--surface) 64%, var(--paper) 36%);
       --ink: #1c3028;
       --muted: #526457;
       --accent: #245c47;
       --accent-deep: #153c2e;
       --accent-deep: color-mix(in srgb, var(--accent) 68%, #09130f 32%);
-      --accent-mid: #2f755b;
-      --accent-mid: color-mix(in srgb, var(--accent) 82%, #ffffff 18%);
-      --accent-bright: #5ca588;
-      --accent-bright: color-mix(in srgb, var(--accent) 56%, #ffffff 44%);
-      --accent-core: #c4e4d6;
-      --accent-core: color-mix(in srgb, var(--accent) 26%, #ffffff 74%);
       --accent-light: #dcebdd;
-      --accent-light: color-mix(in srgb, var(--surface) 82%, var(--accent) 18%);
+      --accent-light: color-mix(in srgb, var(--surface) 80%, var(--accent) 20%);
       --line: #d4dad0;
-      --line: color-mix(in srgb, var(--paper) 70%, var(--accent) 30%);
-      --card-border: #c5d0c4;
-      --card-border: color-mix(in srgb, var(--paper) 58%, var(--accent) 42%);
+      --line: color-mix(in srgb, var(--paper) 68%, var(--accent) 32%);
+      --line-strong: color-mix(in srgb, var(--paper) 46%, var(--accent) 54%);
       --metal: #7b7b5f;
-      --metal: color-mix(in srgb, #9b8862 60%, var(--accent) 40%);
-      --metal-light: #ede8d8;
-      --metal-light: color-mix(in srgb, #f6f0e1 80%, var(--accent) 20%);
-      --metal-dark: #383c30;
-      --metal-dark: color-mix(in srgb, #3a3428 54%, var(--accent) 46%);
+      --metal: color-mix(in srgb, #9b8862 58%, var(--accent) 42%);
       --wrong: #9c3d35;
       --wrong-light: #f7e4dc;
       --gold: #8a6427;
-      --font-sans: 'Avenir Next', 'Bahnschrift', 'Segoe UI', 'Noto Sans', 'Helvetica Neue', system-ui, sans-serif;
-      --font-display: 'Avenir Next', 'Futura', 'Century Gothic', 'Bahnschrift', 'Segoe UI', 'Noto Sans', sans-serif;
+      --font-display: 'Futura', 'Century Gothic', 'Avenir Next', 'Bahnschrift', 'Segoe UI', 'Noto Sans', sans-serif;
+      --font-sans: 'Avenir Next', 'Bahnschrift', 'Segoe UI', 'Noto Sans', system-ui, sans-serif;
+      --font-mono: 'Consolas', 'SF Mono', 'Cascadia Mono', 'Liberation Mono', ui-monospace, monospace;
       font: 16px/1.45 var(--font-sans);
       color: var(--ink);
       background: var(--paper);
-      transition: background-color .4s ease, color .4s ease;
+      transition: background-color .5s ease, color .4s ease;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; min-width: 280px; min-height: 100dvh;
       background:
-        radial-gradient(ellipse 90% 65% at 50% 0%, color-mix(in srgb, #ffffff 48%, var(--paper) 52%), transparent 72%),
-        radial-gradient(ellipse 110% 80% at 50% 100%, var(--paper-edge), transparent 70%),
+        radial-gradient(ellipse 75% 58% at 50% 42%, color-mix(in srgb, #ffffff 62%, var(--paper) 38%), transparent 72%),
+        radial-gradient(ellipse 120% 85% at 50% 100%, var(--paper-edge), transparent 72%),
         var(--paper);
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
     button, select, summary, input { font: inherit; }
     button, select, summary { color: inherit; }
     button, select, summary, input[type="range"] { cursor: pointer; }
-    button:disabled { cursor: default; opacity: .48; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-    .shell { max-width: 1136px; margin: auto; padding: 0 clamp(16px, 4vw, 48px) 20px; }
-    .topbar {
-      position: relative; z-index: 1; display: flex; align-items: center;
-      justify-content: space-between; gap: 12px; height: 78px;
-      border-bottom: 1px solid var(--line);
+    button:disabled { cursor: default; opacity: .44; }
+    :focus-visible { outline: 1.5px solid var(--accent); outline-offset: 4px; }
+
+    /* ── Architectural Shell & Header ── */
+    .shell {
+      max-width: 1120px; min-height: 100dvh; margin: auto;
+      padding: 0 clamp(16px, 4vw, 48px) 22px;
+      display: grid; grid-template-rows: auto 1fr;
     }
-    .topbar::after {
-      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--metal) 45%, transparent) 22%, color-mix(in srgb, var(--accent) 42%, transparent) 50%, color-mix(in srgb, var(--metal) 45%, transparent) 78%, transparent);
-      pointer-events: none;
+    .topbar {
+      position: relative; z-index: 2;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      height: 68px; border-bottom: 1px solid var(--line);
     }
     .brand, .top-actions, .score { display: flex; align-items: center; }
     .brand {
-      gap: 12px; font-family: var(--font-display); font-size: .88rem; font-weight: 500;
-      letter-spacing: .19em; text-transform: uppercase; color: var(--ink);
+      gap: 13px;
+      font-family: var(--font-display); font-size: .82rem; font-weight: 500;
+      letter-spacing: .24em; text-transform: uppercase; color: var(--ink);
     }
     .brand-mark {
-      display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+      display: grid; place-items: center; width: 28px; height: 28px; flex: none;
       color: var(--accent);
     }
-    .brand-mark svg { width: 100%; height: 100%; display: block; overflow: visible; }
-    .top-actions { gap: clamp(8px, 2.5vw, 18px); }
+    .brand-mark svg { width: 100%; height: 100%; display: block; }
+    .top-actions { gap: clamp(12px, 2.5vw, 24px); }
     .score {
-      gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap;
-      padding: 6px 12px; border-radius: 999px;
-      border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 74%, transparent);
-      font-size: .86rem;
+      gap: 7px; font-variant-numeric: tabular-nums; white-space: nowrap;
+      font-size: .84rem;
     }
-    .score i { color: var(--metal); font-style: normal; font-size: .78rem; }
-    .score strong { font-weight: 600; letter-spacing: .02em; }
+    .score i { color: var(--accent); font-style: normal; font-size: .7rem; opacity: .8; }
+    .score strong { font-family: var(--font-mono); font-weight: 600; letter-spacing: .04em; }
     .score small {
-      color: var(--muted); font-size: .68rem; font-weight: 500;
-      letter-spacing: .12em; text-transform: uppercase;
+      color: var(--muted); font-family: var(--font-display); font-size: .66rem;
+      font-weight: 500; letter-spacing: .18em; text-transform: uppercase;
     }
+
+    /* Sharp architectural controls (zero bubbly rounding) */
     .profile { position: relative; }
     .profile summary, .control, .select-wrap {
-      border: 1px solid var(--line); background: transparent; border-radius: 10px;
-      min-height: 41px; padding: 8px 12px; font-size: .85rem; font-weight: 600;
+      border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 72%, transparent);
+      border-radius: 2px; min-height: 38px; padding: 7px 13px;
+      font-size: .82rem; font-weight: 500; letter-spacing: .04em;
+      transition: background-color .2s ease, border-color .2s ease, color .2s ease;
     }
     .profile summary { list-style: none; white-space: nowrap; }
     .profile summary::-webkit-details-marker { display: none; }
-    .profile summary span { color: var(--muted); margin-left: 3px; }
+    .profile summary span { color: var(--muted); margin-left: 4px; }
     .profile-menu {
-      position: absolute; right: 0; top: calc(100% + 7px); z-index: 2; display: grid;
-      width: 168px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 12px; padding: 5px; box-shadow: 0 12px 24px #1c302815;
+      position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; display: grid;
+      width: 172px; background: var(--surface); border: 1px solid var(--line-strong);
+      border-radius: 2px; padding: 4px; box-shadow: 0 14px 30px #0f1c1618;
     }
     .profile-menu button {
-      background: transparent; border: 0; border-radius: 7px; padding: 9px;
-      font-size: .88rem; text-align: left;
+      background: transparent; border: 0; border-radius: 1px; padding: 8px 10px;
+      font-size: .85rem; text-align: left;
     }
-    .profile-menu button:hover, .profile summary:hover, .control:not(:disabled):hover { background: var(--accent-light); }
+    .profile-menu button:hover, .profile summary:hover, .control:not(:disabled):hover {
+      background: var(--accent-light); border-color: var(--line-strong);
+    }
     .profile-menu .reset-profile { color: var(--wrong); }
     .profile-menu .reset-profile:hover { background: var(--wrong-light); }
+    #settings-toggle {
+      min-width: 38px; min-height: 38px; padding: 8px;
+      display: grid; place-items: center; border-radius: 2px;
+      background: transparent;
+    }
+    #settings-toggle svg { display: block; width: 19px; height: 19px; }
+
+    /* ── Main Monumental Stage (Open Space, Zero Card Box) ── */
     .layout {
-      display: grid; grid-template-columns: minmax(114px, 1fr) minmax(0, 3.8fr);
-      gap: clamp(18px, 5vw, 74px); max-width: 922px; margin: clamp(36px, 7vh, 78px) auto 0;
+      display: grid; align-content: center;
+      width: 100%; max-width: 760px; margin: 0 auto;
+      padding: clamp(12px, 2.4vh, 28px) 0 4px;
     }
-    .progress-panel { padding-top: 21px; }
-    .progress-panel h2, .round-label {
-      margin: 0; color: var(--muted); font-size: .78rem; font-weight: 650; letter-spacing: .025em;
-    }
-    .progress-value { margin: 4px 0 22px; white-space: nowrap; font-size: .87rem; color: var(--muted); }
-    .progress-value strong {
-      font: 400 clamp(1.7rem, 3.6vw, 2.8rem)/1.2 Georgia, serif; color: var(--ink);
-      font-variant-numeric: lining-nums tabular-nums;
-    }
-    .progress-scale { position: relative; margin-left: 6px; height: clamp(218px, 39vh, 351px); }
-    .progress-track {
-      position: absolute; inset: 0 auto 0 0; width: 8px; border-radius: 12px; background: #e0e5d8;
-    }
-    .progress-fill {
-      position: absolute; inset: auto 0 0; height: var(--progress, 0%); border-radius: inherit;
-      background: var(--accent); transition: height .65s cubic-bezier(.27,.75,.23,1);
-    }
-    .milestone {
-      position: absolute; bottom: var(--at); left: 17px; transform: translateY(50%);
-      font-size: .72rem; color: var(--muted); white-space: nowrap;
-    }
-    .milestone::before {
-      content: ""; position: absolute; top: 50%; left: -9px; width: 5px; height: 1px; background: #a4af9f;
-    }
-    .training { min-width: 0; }
+    .training { min-width: 0; display: grid; gap: clamp(8px, 1.8vh, 18px); }
     .stage-title {
-      display: grid; grid-template-columns: max-content minmax(0, 1fr);
-      align-items: end; gap: clamp(8px, 2vw, 22px); margin: 0 0 22px 2px;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end; gap: 10px;
     }
-    .round-label { display: flex; align-items: center; gap: 7px; }
-    .round-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-    h1 { margin: 3px 0 0; font: 400 clamp(2.15rem, 6.1vw, 4.65rem)/1.03 Georgia, serif; letter-spacing: -.065em; }
-    .training-card {
-      border: 1px solid var(--line); border-radius: 28px; background: var(--surface);
-      box-shadow: 0 10px 32px #1c302807; padding: clamp(18px, 4.3vw, 39px) clamp(13px, 4.5vw, 40px) 0;
+    .stage-meta { display: grid; gap: 3px; }
+    .round-label {
+      margin: 0;
+      font-family: var(--font-display); font-size: .68rem; font-weight: 500;
+      letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
     }
-    .round-slots { display: flex; justify-content: center; gap: clamp(8px, 2.5vw, 18px); }
-    .slot {
-      display: grid; place-items: center; width: clamp(28px, 5.2vw, 44px); aspect-ratio: 1;
-      border-radius: 50%; border: 1px solid #d5dacd; background: #f8f8ef; font-size: 1rem; font-weight: 750;
-      transition: background .2s, color .2s, border-color .2s;
+    .stage-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+    h1 {
+      margin: 0;
+      font-family: var(--font-display); font-weight: 400;
+      font-size: clamp(1.35rem, 3.2vw, 1.95rem); line-height: 1.05;
+      letter-spacing: .2em; text-transform: uppercase; color: var(--ink);
     }
-    .slot[data-active="true"] { outline: 2px solid #84a18c; outline-offset: 3px; background: #edf2e8; }
-    .slot[data-result="hit"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-    .slot[data-result="miss"] { color: var(--wrong); background: var(--wrong-light); border-color: #e4a998; }
-    .station { display: grid; justify-items: center; padding: clamp(23px, 5.6vh, 53px) 0 21px; }
-    .session-button {
-      display: grid; place-content: center; justify-items: center; row-gap: 4px; width: clamp(94px, 15vw, 127px);
-      aspect-ratio: 1; border-radius: 50%; border: 1px solid #1e533f; color: #fffdf6;
-      background: var(--accent); box-shadow: 0 0 0 8px #edf1e8, inset 0 1px 0 #ffffff28;
-      font-size: .88rem; font-weight: 680; transition: background .2s, box-shadow .2s;
+    .stage-motto {
+      font-family: var(--font-display); font-size: .74rem; font-weight: 500;
+      letter-spacing: .18em; text-transform: uppercase; color: var(--accent);
     }
-    .session-button:hover { background: #174e39; box-shadow: 0 0 0 10px #e6f0e2; }
-    .session-button:focus-visible { outline-offset: 11px; }
-    .session-icon { height: 27px; display: grid; place-items: center; }
+
+    /* Open training stage — zero card, zero border-radius, zero corner clutter */
+    .training-stage {
+      position: relative;
+      display: grid; justify-items: center;
+    }
+    .station {
+      position: relative;
+      display: grid; justify-items: center; width: 100%;
+      padding: clamp(14px, 2.6vh, 28px) 0 8px;
+    }
+
+    /* ── True 3D WebGL Armillary Sphere Container ── */
+    .dial {
+      position: relative; isolation: isolate;
+      width: min(84vw, 52vh, 410px); min-width: 236px; aspect-ratio: 1;
+      display: grid; place-items: center;
+    }
+    .dial > * { grid-area: 1 / 1; }
+
+    /* WebGL Canvas bleeds beyond .dial so 3D tilts & glow never clip */
+    #sphere-canvas {
+      position: absolute; inset: -14%;
+      width: 128%; height: 128%;
+      display: block; pointer-events: none; z-index: 1;
+    }
+    /* Soft ambient floor shadow giving levitation weight */
+    .sphere-shadow {
+      position: absolute; left: 16%; right: 16%; bottom: -9%; height: 12%;
+      pointer-events: none; z-index: 0;
+      background: radial-gradient(ellipse 50% 48% at 50% 50%, color-mix(in srgb, var(--ink) 16%, transparent), transparent 72%);
+      opacity: .75;
+    }
+
+    /* Progress ARIA node (driven by WebGL ring 1) */
+    #progress {
+      position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    }
+
+    /* Outer ring clickable stats zone — clean floating readout above 12 o'clock */
+    #stats-open {
+      position: absolute; inset: 0; z-index: 2;
+      border-radius: 50%; background: transparent; border: none; padding: 0;
+      color: var(--accent); font-variant-numeric: tabular-nums;
+    }
+    #stats-open span {
+      position: absolute; top: -8.5%; left: 50%; transform: translateX(-50%);
+      display: inline-flex; align-items: baseline; gap: 2px;
+      padding: 2px 6px;
+      font-family: var(--font-mono); font-size: clamp(.74rem, 2vw, .86rem);
+      font-weight: 600; letter-spacing: .12em; color: var(--accent);
+      white-space: nowrap;
+      transition: color .2s ease, opacity .2s ease;
+    }
+    #stats-open span::after {
+      content: ""; position: absolute; left: 50%; top: 100%;
+      width: 1px; height: 9px; transform: translateX(-50%);
+      background: color-mix(in srgb, var(--accent) 46%, transparent);
+    }
+    #stats-open:hover span, #stats-open:focus-visible span {
+      color: var(--ink);
+    }
+    #stats-open:focus-visible { outline-offset: 2px; }
+
+    /* Transparent hit-barrier separating outer stats ring from inner core */
+    .inner-track {
+      position: absolute; inset: 17%; z-index: 3;
+      border-radius: 50%; background: transparent; border: none;
+    }
+
+    /* Interactive core directly over the central 3D sphere (no flat green button!) */
+    .dial #session {
+      position: relative; z-index: 5;
+      width: 39%; aspect-ratio: 1; border-radius: 50%;
+      display: grid; place-content: center; justify-items: center; row-gap: 6px;
+      background: transparent; border: none; padding: 0;
+      color: #fffdf6;
+      font-family: var(--font-display); font-size: clamp(.64rem, 1.9vw, .74rem);
+      font-weight: 500; letter-spacing: .24em; text-transform: uppercase;
+      text-shadow: 0 1px 10px #00000088, 0 0 2px #00000066;
+      transition: transform .22s ease, opacity .22s ease;
+    }
+    .dial #session:hover { transform: scale(1.04); }
+    .dial #session:active { transform: scale(.96); }
+    .dial #session:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 8px; }
+    .session-icon { height: 22px; display: grid; place-items: center; }
     .session-icon::before {
-      content: ""; width: 0; height: 0; border: solid transparent; border-width: 9px 0 9px 13px;
+      content: ""; width: 0; height: 0;
+      border: solid transparent; border-width: 7px 0 7px 12px;
       border-left-color: currentColor; margin-left: 3px;
+      filter: drop-shadow(0 1px 4px #00000066);
     }
     .session-button[data-running="true"] .session-icon::before {
-      width: 12px; height: 16px; border-width: 0 3px; border-color: currentColor; margin: 0;
+      width: 10px; height: 14px; border-width: 0 2px; border-color: currentColor; margin: 0;
     }
-    .status { margin: 17px 0 3px; min-height: 23px; text-align: center; font-size: .87rem; font-weight: 650; }
+
+    /* Precision replay trigger at lower meridian (exact 83% hit zone for tests) */
+    #replay {
+      position: absolute; z-index: 5;
+      display: grid; place-items: center;
+      bottom: 17%; transform: translateY(50%);
+      width: clamp(36px, 11.5%, 44px); height: clamp(36px, 11.5%, 44px);
+      padding: 0; border-radius: 50%;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--metal));
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 16%, transparent);
+      transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .18s ease, box-shadow .2s ease;
+    }
+    #replay svg { width: 48%; height: 48%; }
+    #replay:disabled {
+      opacity: 1;
+      background: color-mix(in srgb, var(--paper) 82%, transparent);
+      color: color-mix(in srgb, var(--muted) 38%, transparent);
+      border-color: color-mix(in srgb, var(--line) 80%, transparent);
+      box-shadow: none;
+    }
+    #replay:enabled:hover {
+      background: var(--surface);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent), 0 4px 16px color-mix(in srgb, var(--ink) 18%, transparent);
+      transform: translateY(50%) scale(1.08);
+    }
+    #replay:enabled:active { transform: translateY(50%) scale(.95); }
+
+    /* Calibrating state */
+    [data-calibrating="true"] {
+      --accent: #c46212;
+      --accent-deep: #7a3908;
+      --accent-light: #f6e2cc;
+      --metal: #b67a3d;
+    }
+
+    /* Status & ultra-crisp acoustic needle meter */
+    .status {
+      margin: clamp(18px, 3vh, 28px) 0 4px; min-height: 20px; text-align: center;
+      font-family: var(--font-display); font-size: .74rem; font-weight: 500;
+      letter-spacing: .24em; text-transform: uppercase; color: var(--ink);
+    }
     [data-phase="wrong"] .status, [data-phase="error"] .status { color: var(--wrong); }
     [data-phase="correct"] .status { color: var(--accent); }
-    .meter { display: flex; align-items: center; gap: 5px; height: 29px; }
+    [data-calibrating="true"] .status { color: var(--accent); }
+
+    .meter { display: flex; align-items: center; gap: 6px; height: 24px; }
     .meter i {
-      width: 3px; height: var(--bar, 4px); border-radius: 6px; background: #b6c4b4;
-      transition: height .12s, background .15s;
+      width: 1.5px; height: 22px;
+      background: color-mix(in srgb, var(--metal) 46%, transparent);
+      transform: scaleY(var(--bar-s, .14)); transform-origin: center;
+      transition: transform .09s ease-out, background-color .2s ease;
     }
-    [data-phase="listen"] .meter i, [data-phase="cue"] .meter i { background: #448365; }
-    .controls {
-      display: flex; align-items: center; justify-content: center; gap: 9px 13px; flex-wrap: wrap;
-      min-height: 75px; padding: 10px 0; border-top: 1px solid var(--line);
+    [data-phase="listen"] .meter i,
+    [data-phase="cue"] .meter i,
+    [data-calibrating="true"] .meter i { background: var(--accent); }
+
+    /* Five sharp architectural round indicators (zero bubbly circles) */
+    .round-slots {
+      position: relative; z-index: 2;
+      display: flex; justify-content: center; gap: clamp(12px, 3vw, 24px);
+      width: fit-content; margin: 10px auto 0;
     }
-    .control span { margin-right: 4px; font-size: 1rem; line-height: 1; }
-    .select-wrap { display: flex; align-items: center; gap: 5px; padding: 7px 8px 7px 11px; }
-    .select-wrap select { max-width: 112px; padding: 2px; border: 0; background: transparent; font-size: .85rem; }
-    .control-label { color: var(--muted); font-size: .74rem; font-weight: 550; }
-    .volume { display: flex; align-items: center; gap: 6px; }
-    .volume input { accent-color: var(--accent); width: clamp(44px, 8vw, 84px); margin: 0; min-height: 30px; }
-    .control[aria-expanded="true"] { background: var(--accent-light); border-color: #b7cbb8; }
-    .control-sm { min-height: 34px; padding: 5px 10px; font-size: .78rem; }
-    .settings-panel {
-      margin: 0 calc(clamp(13px, 4.5vw, 40px) * -1);
-      padding: 18px clamp(13px, 4.5vw, 40px) 22px;
-      border-top: 1px solid var(--line);
-      background: #f8f7ef;
-      border-radius: 0 0 27px 27px;
+    .round-slots::before {
+      content: ""; position: absolute; left: 16px; right: 16px; top: 50%; height: 1px;
+      background: var(--line); z-index: 0; pointer-events: none;
     }
+    .slot {
+      position: relative; z-index: 1;
+      display: grid; place-items: center;
+      width: clamp(28px, 4.8vw, 36px); aspect-ratio: 1;
+      border-radius: 1px;
+      border: 1px solid color-mix(in srgb, var(--metal) 52%, var(--line));
+      background: var(--paper);
+      font-family: var(--font-mono); font-size: .88rem; font-weight: 600;
+      transition: background-color .22s ease, color .22s ease, border-color .22s ease, box-shadow .22s ease;
+    }
+    .slot[data-active="true"] {
+      border-color: var(--accent);
+      background: var(--surface);
+      box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+    .slot[data-result="hit"] {
+      color: #fffdf6; background: var(--accent); border-color: var(--accent);
+      box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 26%, transparent);
+    }
+    .slot[data-result="miss"] {
+      color: var(--wrong); background: var(--wrong-light); border-color: #d99b8a;
+      box-shadow: none;
+    }
+
+    /* Feedback & Achievements */
+    .feedback {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      min-height: 22px; margin-top: 6px;
+    }
+    .feedback output {
+      color: var(--gold); font-family: var(--font-display);
+      font-size: .74rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase;
+    }
+    .feedback .notice { margin-left: auto; color: var(--muted); text-align: right; text-transform: none; letter-spacing: .02em; font-family: var(--font-sans); font-size: .82rem; }
+    .achievement-feed { position: relative; }
+    .achievement {
+      position: absolute; inset: auto 0 0 auto;
+      display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 11px;
+      width: max-content; max-width: 100%; padding: 8px 14px 8px 9px;
+      border: 1px solid var(--line-strong); border-radius: 2px; background: var(--surface);
+      box-shadow: 0 10px 26px #0f1c1614;
+      animation: achievement-reveal var(--duration) cubic-bezier(.2,.7,.3,1) both;
+    }
+    .achievement-mark {
+      display: grid; place-items: center; width: 30px; aspect-ratio: 1; border-radius: 1px;
+      color: var(--accent); background: var(--accent-light); font-size: 1rem;
+    }
+    .achievement[data-kind="accuracy"] .achievement-mark {
+      background: conic-gradient(var(--accent) var(--rate), var(--accent-light) 0);
+      font-size: .8rem; font-weight: 700; color: var(--surface);
+    }
+    .achievement strong { display: block; color: var(--accent); font-size: .82rem; font-weight: 600; letter-spacing: .04em; overflow-wrap: anywhere; }
+    .achievement small { display: block; color: var(--muted); font-size: .74rem; }
+    @keyframes achievement-reveal {
+      from { opacity: 0; transform: translateY(6px); }
+      10%, 92% { opacity: 1; transform: none; }
+      to { opacity: 0; transform: translateY(3px); }
+    }
+
+    /* Diagnostic Flight Panel */
+    .flight-panel { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-sub); }
+    .flight-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+    .flight-panel p { margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
+    .flight-clock { margin-left: .5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* ── Sharp Architectural Dialogs, Settings & Calibration Suite ── */
+    .select-wrap { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 11px; }
+    .select-wrap select { max-width: 140px; padding: 2px; border: 0; background: transparent; font-size: .84rem; }
+    .control-label { color: var(--muted); font-size: .72rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+    .volume { display: flex; align-items: center; gap: 8px; }
+    .volume input { accent-color: var(--accent); width: clamp(64px, 10vw, 104px); margin: 0; min-height: 30px; }
+    .control[aria-expanded="true"] { background: var(--accent-light); border-color: var(--line-strong); }
+    .control-sm { min-height: 32px; padding: 5px 10px; font-size: .76rem; }
+
     .settings-header {
       display: flex; align-items: flex-start; justify-content: space-between;
       gap: 10px 14px; flex-wrap: wrap; margin-bottom: 14px;
     }
-    .settings-header h2 { margin: 0; font-size: .95rem; font-weight: 700; }
-    .settings-summary {
-      margin: 2px 0 0; font-size: .8rem; color: var(--accent); font-weight: 620;
-      font-variant-numeric: tabular-nums;
-    }
+    .settings-header h2 { margin: 0; font-size: .92rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .settings-summary { margin: 3px 0 0; font-size: .8rem; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; }
     .settings-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .settings-group {
       margin: 0; padding: 12px 14px; border: 1px solid var(--line);
-      border-radius: 14px; background: var(--surface);
+      border-radius: 2px; background: var(--surface-sub);
       display: grid; gap: 11px; align-content: start;
     }
     .settings-group legend {
-      padding: 0 6px; font-size: .76rem; font-weight: 700;
-      color: var(--muted); letter-spacing: .02em;
+      padding: 0 6px; font-family: var(--font-display); font-size: .7rem; font-weight: 600;
+      color: var(--muted); letter-spacing: .14em; text-transform: uppercase;
     }
     .setting-slider { display: grid; gap: 3px; }
-    .setting-slider.is-dimmed { opacity: .55; }
-    .setting-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-      font-size: .83rem; font-weight: 600;
-    }
-    .setting-head output {
-      color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
-    }
+    .setting-slider.is-dimmed { opacity: .52; }
+    .setting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .82rem; font-weight: 500; }
+    .setting-head output { color: var(--accent); font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .setting-slider input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; min-height: 26px; }
     .setting-slider small, .setting-check small { display: block; font-size: .73rem; color: var(--muted); line-height: 1.35; }
-    .setting-check {
-      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px;
-      align-items: start; cursor: pointer;
-    }
+    .setting-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; }
     .setting-check input { accent-color: var(--accent); margin-top: 3px; width: 16px; height: 16px; cursor: pointer; }
-    .setting-check strong { display: block; font-size: .82rem; font-weight: 650; }
+    .setting-check strong { display: block; font-size: .82rem; font-weight: 600; }
     .setting-inline-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .live-meter-wrap { display: grid; gap: 5px; }
-    .live-bar-track {
-      position: relative; height: 10px; border-radius: 6px; background: #e3e7dc; overflow: hidden;
-    }
-    .live-bar-fill {
-      height: 100%; width: 0%; background: var(--accent); border-radius: inherit;
-      transition: width .07s linear;
-    }
-    .live-bar-mark {
-      position: absolute; top: 0; bottom: 0; width: 2px; background: var(--wrong); left: 5%;
-    }
+    .live-bar-track { position: relative; height: 8px; border-radius: 1px; background: var(--line); overflow: hidden; }
+    .live-bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width .07s linear; }
+    .live-bar-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--wrong); left: 5%; }
     .diag-list { margin: 2px 0 0; display: grid; gap: 6px; font-size: .77rem; }
-    .diag-list div {
-      display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
-      border-bottom: 1px dashed #e7e8dc; padding-bottom: 4px;
-    }
+    .diag-list div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
     .diag-list div:last-child { border-bottom: 0; padding-bottom: 0; }
     .diag-list dt { color: var(--muted); }
-    .diag-list dd {
-      margin: 0; font-weight: 620; text-align: right; font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
+    .diag-list dd { margin: 0; font-family: var(--font-mono); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+
+    dialog, dialog.settings-panel {
+      width: min(94vw, 730px); max-width: 94vw; max-height: 90dvh;
+      padding: clamp(16px, 4vw, 30px);
+      border: 1px solid var(--line-strong); border-radius: 2px;
+      color: var(--ink); background: var(--surface);
+      margin: auto; text-align: left; overflow: auto;
+      box-shadow: 0 28px 72px color-mix(in srgb, var(--ink) 28%, transparent);
     }
-    .flight-panel { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
-    .flight-controls { display: flex; flex-wrap: wrap; gap: 6px; }
-    .flight-panel p { margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
-    .flight-clock { margin-left: .5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .feedback { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 26px; margin: 12px 2px 0; }
-    .feedback output { color: var(--gold); font-size: .84rem; font-weight: 670; }
-    .feedback .notice { margin-left: auto; color: var(--muted); text-align: right; }
-    .achievement-feed { position: relative; }
-    .achievement {
-      position: absolute; inset: auto 0 0 auto; display: grid; grid-template-columns: auto minmax(0, 1fr);
-      align-items: center; gap: 11px; width: max-content; max-width: 100%; padding: 8px 16px 8px 9px;
-      border: 1px solid #c8d8c8; border-radius: 15px; background: var(--surface);
-      box-shadow: 0 8px 22px #1c302811;
-      animation: achievement-reveal var(--duration) cubic-bezier(.2,.7,.3,1) both;
+    dialog::backdrop { background: color-mix(in srgb, var(--ink) 56%, transparent); }
+    #welcome { width: min(94vw, 490px); }
+    dialog h2, .suite-head h2 {
+      font-family: var(--font-display); font-weight: 400;
+      font-size: clamp(1.1rem, 2.8vw, 1.4rem); line-height: 1.2;
+      letter-spacing: .16em; text-transform: uppercase; margin: 0;
     }
-    .achievement-mark {
-      display: grid; place-items: center; width: 35px; aspect-ratio: 1; border-radius: 50%;
-      color: var(--accent); background: var(--accent-light); font-size: 1.15rem;
+    dialog p, dialog summary { font-size: .92rem; }
+    dialog details, dialog fieldset, .actions, dialog .settings-header { margin-top: 16px; }
+    .actions, .range-labels { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .range-labels { justify-content: space-between; font-family: var(--font-mono); font-size: 1.25rem; font-weight: 500; }
+    .range-slider { position: relative; height: 42px; }
+    .range-slider::before { content: ""; position: absolute; inset: 19px 0; background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo) var(--hi), var(--line) var(--hi)); }
+    .range-slider input { appearance: none; position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; pointer-events: none; }
+    .range-slider input::-webkit-slider-thumb { appearance: none; background: var(--accent); width: 18px; height: 18px; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); border-radius: 1px; pointer-events: auto; }
+    .range-slider input::-moz-range-thumb { background: var(--accent); width: 18px; height: 18px; border: 2px solid var(--surface); border-radius: 1px; pointer-events: auto; }
+    .range-slider input:focus-visible { z-index: 2; }
+    #statistics details { border-top: 1px solid var(--line); padding-top: 12px; }
+    #statistics summary, #advanced summary { font-weight: 600; }
+    #statistics small { color: var(--muted); }
+    .stats-banner {
+      padding: 10px 14px; border-radius: 2px; margin: 12px 0 4px;
+      background: var(--accent-light); border-left: 3px solid var(--accent);
+      font-family: var(--font-display); font-size: .76rem; font-weight: 500;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
     }
-    .achievement[data-kind="accuracy"] .achievement-mark {
-      background: radial-gradient(circle closest-side, var(--surface) 80%, transparent 82%),
-        conic-gradient(var(--accent) var(--rate), var(--accent-light) 0);
-      font-size: .88rem; font-weight: 750;
-    }
-    .achievement strong { display: block; color: var(--accent); font-size: .87rem; font-weight: 700; overflow-wrap: anywhere; }
-    .achievement small { display: block; color: var(--muted); font-size: .76rem; }
-    @keyframes achievement-reveal {
-      from { opacity: 0; transform: translateY(7px) scale(.98); }
-      10%, 92% { opacity: 1; transform: none; }
-      to { opacity: 0; transform: translateY(3px); }
-    }
-    @media (max-width: 580px) {
-      .topbar { height: 64px; }
-      .layout { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; margin-top: 30px; }
-      .progress-panel { padding-top: 76px; }
-      .progress-panel h2, .milestone { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      .progress-value { margin-bottom: 11px; font-size: .66rem; }
-      .progress-value strong { font-size: 1.33rem; }
-      .progress-scale { height: 216px; margin-left: 10px; }
-      .training-card { border-radius: 20px; }
-      .stage-title { margin-bottom: 15px; }
-      .achievement { gap: 6px; padding: 6px 8px; border-radius: 12px; }
-      .achievement-mark { width: 25px; font-size: .88rem; }
-      .achievement strong { font-size: .76rem; }
-      .achievement small { font-size: .71rem; }
-      .controls { gap: 7px; min-height: 65px; }
-      .control, .select-wrap { padding: 6px 7px; font-size: .75rem; min-height: 37px; }
-      .select-wrap .control-label { display: none; }
-      .select-wrap select { font-size: .78rem; }
-      .settings-panel { border-radius: 0 0 19px 19px; padding-block: 14px 16px; }
-      .settings-grid { grid-template-columns: minmax(0, 1fr); }
-    }
-    @media (max-width: 380px) {
-      .shell { padding-inline: 11px; }
-      .brand { gap: 6px; font-size: .87rem; }
-      .brand-mark { width: 29px; height: 29px; }
-      .profile summary { padding-inline: 7px; }
-      .score small { font-size: .69rem; }
-      .achievement { grid-template-columns: minmax(0, 1fr); }
-      .achievement-mark { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition: none !important; }
-      .achievement { animation: none; }
-    }
+    dialog .profile-menu { position: static; box-shadow: none; width: 100%; border: 0; }
+    .actions select { max-width: 160px; }
+
+    /* Calibration Suite Modal */
     .suite-modal {
-      position: fixed; inset: 0; z-index: 40; background: #16241ee0;
-      display: grid; place-items: center; padding: clamp(10px, 2.5vw, 24px);
-      overflow-y: auto;
+      position: fixed; inset: 0; z-index: 40;
+      background: color-mix(in srgb, var(--ink) 74%, transparent);
+      display: grid; place-items: center; padding: clamp(10px, 2.5vw, 24px); overflow-y: auto;
     }
     .suite-modal[hidden] { display: none; }
     .suite-sheet {
       width: min(880px, 100%); max-height: calc(100dvh - 28px); overflow-y: auto;
-      background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
-      box-shadow: 0 24px 60px #0f1b1644; padding: clamp(16px, 3vw, 28px);
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: 2px;
+      box-shadow: 0 28px 70px #09130f44; padding: clamp(16px, 3vw, 28px);
       display: grid; gap: 16px;
     }
-    .suite-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      border-bottom: 1px solid var(--line); padding-bottom: 12px;
-    }
-    .suite-head h2 { margin: 0; font: 600 1.2rem/1.2 Georgia, serif; }
+    .suite-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
     .suite-head small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px; }
     .suite-view { display: grid; gap: 14px; }
     .suite-view[hidden] { display: none; }
     .suite-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-    .suite-steps li {
-      display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start;
-      padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #f8f7ef;
-      font-size: .88rem;
-    }
-    .suite-steps .snum {
-      display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-      background: var(--accent); color: #fff; font-weight: 700; font-size: .8rem;
-    }
-    .suite-form {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px;
-      padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #f8f7ef;
-    }
+    .suite-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-sub); font-size: .88rem; }
+    .suite-steps .snum { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 1px; background: var(--accent); color: #fff; font-weight: 700; font-size: .78rem; }
+    .suite-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface-sub); }
     .suite-field { display: grid; gap: 4px; font-size: .82rem; font-weight: 600; }
-    .suite-field input[type="text"], .suite-field select {
-      border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface);
-      font-size: .88rem; width: 100%;
-    }
+    .suite-field input[type="text"], .suite-field select { border: 1px solid var(--line); border-radius: 2px; padding: 7px 10px; background: var(--surface); font-size: .88rem; width: 100%; }
     .suite-field small { color: var(--muted); font-weight: 450; font-size: .74rem; }
     .suite-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .suite-btn {
-      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-      border-radius: 11px; padding: 10px 16px; font-size: .9rem; font-weight: 650;
+      border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+      border-radius: 2px; padding: 9px 16px; font-size: .84rem; font-weight: 600; letter-spacing: .05em;
     }
     .suite-btn:hover:not(:disabled) { background: var(--accent-light); }
-    .suite-btn.primary { background: var(--accent); border-color: #1c4e3b; color: #fffdf6; }
-    .suite-btn.primary:hover:not(:disabled) { background: #1a4b38; }
-    .suite-btn.danger { color: var(--wrong); border-color: #e4b5a8; }
+    .suite-btn.primary { background: var(--accent); border-color: var(--accent-deep); color: #fffdf6; }
+    .suite-btn.primary:hover:not(:disabled) { background: var(--accent-deep); }
+    .suite-btn.danger { color: var(--wrong); border-color: #d99b8a; }
     .suite-btn.danger:hover:not(:disabled) { background: var(--wrong-light); }
-    .suite-banner {
-      border: 2px solid var(--line); border-radius: 18px; padding: clamp(18px, 3vw, 28px) 18px;
-      text-align: center; background: #f7f7ef; display: grid; gap: 8px;
-    }
-    .suite-banner strong { font-size: clamp(1.25rem, 3vw, 1.75rem); line-height: 1.2; }
-    .suite-banner p { margin: 0; font-size: .95rem; color: var(--muted); }
+    .suite-banner { border: 1px solid var(--line-strong); border-radius: 2px; padding: clamp(18px, 3vw, 28px) 18px; text-align: center; background: var(--surface-sub); display: grid; gap: 8px; }
+    .suite-banner strong { font-size: clamp(1.2rem, 3vw, 1.65rem); line-height: 1.2; }
+    .suite-banner p { margin: 0; font-size: .94rem; color: var(--muted); }
     .suite-banner[data-tone="quiet"] { border-color: #7c97b8; background: #eff4fa; }
     .suite-banner[data-tone="quiet"] strong { color: #22466e; }
     .suite-banner[data-tone="prep"] { border-color: #c89a4a; background: #fbf4e4; }
@@ -399,487 +504,46 @@
     .suite-banner[data-tone="staccato"] strong { color: #1b525d; }
     .suite-banner[data-tone="warn"] { border-color: var(--wrong); background: var(--wrong-light); }
     .suite-banner[data-tone="warn"] strong { color: var(--wrong); }
-    .suite-pills {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
-    }
-    .suite-pill {
-      min-width: 40px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line);
-      background: #f5f5ec; text-align: center; font-size: .84rem; font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .suite-pill[data-state="active"] {
-      border-color: var(--accent); background: var(--accent-light); color: var(--accent);
-      outline: 2px solid #84a18c; outline-offset: 1px;
-    }
-    .suite-pill[data-state="done"] {
-      border-color: var(--accent); background: var(--accent); color: #fff;
-    }
+    .suite-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .suite-pill { min-width: 40px; padding: 6px 8px; border-radius: 2px; border: 1px solid var(--line); background: var(--surface-sub); text-align: center; font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .suite-pill[data-state="active"] { border-color: var(--accent); background: var(--accent-light); color: var(--accent); outline: 1px solid var(--accent); }
+    .suite-pill[data-state="done"] { border-color: var(--accent); background: var(--accent); color: #fff; }
     .suite-bar-wrap { display: grid; gap: 4px; }
     .suite-bar-head { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .suite-bar-track { height: 10px; border-radius: 99px; background: #e1e5da; overflow: hidden; }
-    .suite-bar-fill { height: 100%; width: 0%; background: var(--accent); border-radius: inherit; transition: width .12s linear; }
+    .suite-bar-track { height: 6px; border-radius: 1px; background: var(--line); overflow: hidden; }
+    .suite-bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width .12s linear; }
     .suite-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .suite-card {
-      border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #f8f7ef;
-      display: grid; gap: 5px; font-size: .83rem;
-    }
-    .suite-card h3 { margin: 0; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-    .suite-card .big { font: 500 1.45rem/1.15 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+    .suite-card { border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; background: var(--surface-sub); display: grid; gap: 5px; font-size: .83rem; }
+    .suite-card h3 { margin: 0; font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+    .suite-card .big { font: 500 1.4rem/1.15 var(--font-mono); color: var(--ink); }
     .suite-card.good { border-color: #9ec4aa; background: #eef7f0; }
     .suite-card.good .big { color: var(--accent); }
     .suite-card.bad { border-color: #dfb0a6; background: #fcf1ed; }
     .suite-card.bad .big { color: var(--wrong); }
     .suite-diag-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .86rem; }
-    .suite-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+    .suite-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 2px; }
     .suite-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
-    .suite-table th, .suite-table td { padding: 7px 10px; border-bottom: 1px solid #e7e8dc; text-align: left; }
-    .suite-table th { background: #f3f2ea; color: var(--muted); font-weight: 650; }
+    .suite-table th, .suite-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+    .suite-table th { background: var(--paper); color: var(--muted); font-weight: 600; }
     .suite-table tr:last-child td { border-bottom: 0; }
-    .suite-badge {
-      display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: .75rem; font-weight: 700;
-    }
+    .suite-badge { display: inline-block; padding: 2px 7px; border-radius: 2px; font-size: .74rem; font-weight: 700; }
     .suite-badge.ok { background: #d6eedc; color: #195138; }
     .suite-badge.warn { background: #f9eccb; color: #7a5210; }
     .suite-badge.bad { background: #f6ded7; color: #8c2e26; }
-    .suite-details { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: #f8f7ef; font-size: .82rem; }
-    .suite-details summary { font-weight: 650; }
-    /* ── Sphärenharmonie · Clean Alchemical-Futurist Instrument ── */
-    .control, .select-wrap, .profile summary {
-      border-color: var(--line);
-      background: color-mix(in srgb, var(--surface) 78%, transparent);
-      border-radius: 10px;
-      font-weight: 500;
-      letter-spacing: .02em;
-      transition: background-color .2s ease, border-color .2s ease, color .2s ease;
-    }
-    .control:not(:disabled):hover, .profile summary:hover {
-      background: var(--accent-light);
-      border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
-    }
-    .settings-panel, .suite-steps li, .suite-form, .suite-card, .suite-details, .suite-banner {
-      background: var(--surface-sub);
-    }
-    .suite-table th { background: var(--paper); }
-    .layout { display: block; margin: clamp(14px, 3vh, 34px) auto 0; max-width: 680px; }
-    .stage-title {
-      align-items: end; grid-template-columns: minmax(0, 1fr) auto;
-      gap: 10px; margin: 0 2px 14px;
-    }
-    .round-label {
-      display: flex; align-items: center; gap: 8px;
-      font-family: var(--font-display); font-size: .72rem; font-weight: 500;
-      letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
-    }
-    .round-label::before {
-      content: ""; width: 7px; height: 7px; flex: none;
-      border-radius: 1px; transform: rotate(45deg);
-      border: 1px solid var(--accent);
-      background: color-mix(in srgb, var(--accent) 28%, transparent);
-    }
-    .stage-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; }
-    h1 {
-      margin: 0; font-family: var(--font-display); font-weight: 400;
-      font-size: clamp(1.5rem, 3.8vw, 2.25rem); line-height: 1.08;
-      letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
-    }
-    .stage-motto {
-      font-family: var(--font-display); font-size: .78rem; font-weight: 500;
-      letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
-      opacity: .88;
-    }
-    .training-card {
-      position: relative;
-      border: 1px solid var(--card-border);
-      border-radius: 26px;
-      background: linear-gradient(180deg, var(--surface-top) 0%, var(--surface) 100%);
-      box-shadow:
-        0 18px 46px color-mix(in srgb, var(--metal-dark) 8%, transparent),
-        0 2px 8px color-mix(in srgb, var(--metal-dark) 5%, transparent),
-        inset 0 1px 0 #ffffffd8,
-        inset 0 -1px 0 color-mix(in srgb, var(--metal) 18%, transparent);
-      padding: clamp(18px, 3.2vh, 34px) clamp(14px, 3vw, 28px) clamp(18px, 3vh, 28px);
-      transition: border-color .4s ease, box-shadow .4s ease;
-    }
-    /* Subtle Kubrick-era blueprint registration corners */
-    .card-corners {
-      position: absolute; inset: 14px; pointer-events: none; z-index: 0;
-    }
-    .card-corners i {
-      position: absolute; width: 12px; height: 12px;
-      border-color: color-mix(in srgb, var(--metal) 46%, transparent);
-      border-style: solid; border-width: 0;
-      transition: border-color .4s ease;
-    }
-    .card-corners i:nth-child(1) { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
-    .card-corners i:nth-child(2) { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
-    .card-corners i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
-    .card-corners i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
-
-    .station { position: relative; z-index: 1; padding: 0 0 14px; }
-
-    /* ── Armillary Sphere Dial ── */
-    .dial {
-      position: relative; isolation: isolate; contain: layout style;
-      width: min(82vw, 50vh, 368px); min-width: 228px; aspect-ratio: 1;
-      display: grid; place-items: center;
-      border-radius: 50%;
-    }
-    .dial > * { grid-area: 1 / 1; }
-    .dial > button, .dial-plinth, .inner-track { border-radius: 50%; }
-    .dial-plinth {
-      position: absolute; inset: 1%; pointer-events: none; z-index: 0;
-      background:
-        radial-gradient(circle at 50% 50%,
-          color-mix(in srgb, var(--surface) 92%, var(--paper) 8%) 0%,
-          color-mix(in srgb, var(--paper) 62%, var(--surface) 38%) 66%,
-          color-mix(in srgb, var(--metal) 12%, var(--paper) 88%) 86%,
-          transparent 99%);
-      box-shadow:
-        inset 0 2px 10px color-mix(in srgb, var(--metal-dark) 9%, transparent),
-        inset 0 -2px 8px #ffffffcc;
-    }
-    .dial-svg {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; overflow: visible;
-    }
-    .ring-outer { z-index: 1; will-change: transform; }
-    .dial #progress {
-      position: absolute; inset: 0; background: none; mask: none;
-      pointer-events: none; z-index: 1;
-    }
-    .progress-svg { width: 100%; height: 100%; display: block; }
-    .p-arc {
-      transition: stroke-dashoffset .6s cubic-bezier(.22, .78, .26, 1), opacity .35s ease, stroke .4s ease;
-    }
-    .p-tip {
-      transform-origin: 180px 180px;
-      transform: rotate(calc(var(--progress-num, 0) * 3.6deg));
-      transition: transform .6s cubic-bezier(.22, .78, .26, 1), opacity .35s ease;
-      will-change: transform;
-    }
-    #progress[data-empty="true"] .p-arc,
-    #progress[data-empty="true"] .p-tip,
-    #progress[data-complete="true"] .p-tip { opacity: 0; }
-    #progress .p-sweep { opacity: 0; }
-    .dial.is-complete #progress .p-sweep {
-      transform-origin: 180px 180px;
-      animation: complete-sweep 1.8s cubic-bezier(.25, .6, .3, 1) forwards;
-    }
-    .dial.is-advancing .ring-outer {
-      animation: spin-cw 210s linear infinite, stage-swell .48s cubic-bezier(.22, .7, .3, 1);
-    }
-
-    #stats-open {
-      position: absolute; inset: 0; z-index: 1;
-      background: transparent; border: none; padding: 0;
-      font-variant-numeric: tabular-nums; color: var(--accent);
-    }
-    #stats-open span {
-      position: absolute; top: 8.4%; left: 50%; transform: translateX(-50%);
-      display: inline-flex; align-items: baseline; gap: 1px;
-      padding: 2px 10px; border-radius: 999px;
-      background: color-mix(in srgb, var(--surface) 88%, transparent);
-      border: 1px solid color-mix(in srgb, var(--metal) 30%, transparent);
-      font-family: var(--font-display); font-size: clamp(.72rem, 2.2vw, .88rem);
-      font-weight: 500; letter-spacing: .08em; line-height: 1.25;
-      color: var(--accent); white-space: nowrap;
-      transition: background-color .2s ease, border-color .2s ease, color .2s ease;
-    }
-    #stats-open strong { font-weight: 600; }
-    #stats-open:hover span, #stats-open:focus-visible span {
-      text-decoration: none;
-      background: var(--surface);
-      border-color: var(--accent);
-    }
-    #stats-open:focus-visible { outline-offset: -3px; }
-
-    .inner-track {
-      position: absolute; inset: 17%; z-index: 2;
-      border: 1px solid color-mix(in srgb, var(--metal) 52%, transparent);
-      background:
-        radial-gradient(circle at 38% 32%,
-          var(--surface-top) 0%,
-          var(--surface) 62%,
-          color-mix(in srgb, var(--paper) 54%, var(--surface) 46%) 100%);
-      box-shadow:
-        inset 0 2px 8px color-mix(in srgb, var(--metal-dark) 8%, transparent),
-        inset 0 -2px 6px #ffffffd8,
-        0 0 0 3px color-mix(in srgb, var(--metal) 10%, transparent);
-      transition: border-color .4s ease, box-shadow .4s ease;
-    }
-    .ring-motif {
-      z-index: 3; opacity: .9;
-      transition: opacity .4s ease;
-    }
-    .ring-middle { z-index: 3; will-change: transform; }
-    .ring-inner { z-index: 4; will-change: transform; }
-
-    /* Replay satellite node on the middle ring */
-    #replay {
-      position: absolute; z-index: 5;
-      display: grid; place-items: center;
-      bottom: 17%; transform: translateY(50%);
-      width: clamp(38px, 12.5%, 46px); height: clamp(38px, 12.5%, 46px);
-      padding: 0;
-      background:
-        radial-gradient(circle at 34% 28%, var(--surface-top), var(--surface) 68%, var(--accent-light) 100%);
-      color: var(--accent);
-      border: 1.5px solid color-mix(in srgb, var(--metal) 72%, var(--accent) 28%);
-      box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--surface) 92%, transparent),
-        0 3px 10px color-mix(in srgb, var(--metal-dark) 16%, transparent),
-        inset 0 1px 0 #ffffff;
-      transition: background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .18s ease, opacity .2s ease;
-    }
-    #replay svg { width: 52%; height: 52%; }
-    #replay:disabled {
-      opacity: 1;
-      background: var(--surface);
-      color: color-mix(in srgb, var(--muted) 42%, transparent);
-      border-color: var(--line);
-      box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--surface) 92%, transparent),
-        inset 0 1px 3px color-mix(in srgb, var(--metal-dark) 8%, transparent);
-    }
-    #replay:enabled:hover {
-      background: radial-gradient(circle at 34% 28%, #ffffff, var(--accent-light) 100%);
-      border-color: var(--accent);
-      box-shadow:
-        0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
-        0 5px 14px color-mix(in srgb, var(--accent) 24%, transparent),
-        inset 0 1px 0 #ffffff;
-      transform: translateY(50%) scale(1.06);
-    }
-    #replay:enabled:active { transform: translateY(50%) scale(.96); }
-
-    /* Central 3D-shaded sphere core */
-    .dial #session {
-      position: relative; z-index: 6;
-      width: 44%; aspect-ratio: 1; row-gap: 5px;
-      border-radius: 50%;
-      border: 1.5px solid color-mix(in srgb, var(--metal-light) 55%, var(--accent-deep) 45%);
-      color: #fffdf6;
-      background:
-        radial-gradient(circle at 32% 26%, color-mix(in srgb, #ffffff 34%, transparent) 0%, transparent 40%),
-        radial-gradient(circle at 74% 80%, color-mix(in srgb, var(--accent-bright) 34%, transparent) 0%, transparent 48%),
-        radial-gradient(circle at 46% 42%, var(--accent-mid) 0%, var(--accent) 56%, var(--accent-deep) 100%);
-      box-shadow:
-        0 0 0 5px color-mix(in srgb, var(--surface) 92%, transparent),
-        0 0 0 6px color-mix(in srgb, var(--metal) 46%, transparent),
-        0 12px 28px color-mix(in srgb, var(--accent-deep) 28%, transparent),
-        0 2px 6px color-mix(in srgb, var(--metal-dark) 22%, transparent),
-        inset 0 1.5px 2px #ffffff55,
-        inset 0 -8px 16px color-mix(in srgb, #000000 22%, transparent);
-      font-family: var(--font-display); font-size: clamp(.68rem, 2.2vw, .78rem);
-      font-weight: 500; letter-spacing: .18em; text-transform: uppercase;
-      transition: transform .2s ease, box-shadow .3s ease, border-color .3s ease;
-    }
-    .dial #session:hover {
-      transform: scale(1.025);
-      border-color: color-mix(in srgb, var(--metal-light) 78%, var(--accent-bright) 22%);
-      box-shadow:
-        0 0 0 5px color-mix(in srgb, var(--surface) 96%, transparent),
-        0 0 0 6.5px color-mix(in srgb, var(--accent) 62%, var(--metal) 38%),
-        0 0 26px color-mix(in srgb, var(--accent-bright) 32%, transparent),
-        0 14px 30px color-mix(in srgb, var(--accent-deep) 32%, transparent),
-        inset 0 1.5px 3px #ffffff6e,
-        inset 0 -8px 16px color-mix(in srgb, #000000 24%, transparent);
-    }
-    .dial #session:active { transform: scale(.985); }
-    .dial #session:focus-visible { outline-offset: 10px; }
-    .session-icon { height: 26px; display: grid; place-items: center; }
-    .session-icon::before {
-      border-width: 8px 0 8px 13px; margin-left: 3px;
-    }
-    .session-button[data-running="true"] .session-icon::before {
-      width: 11px; height: 15px; border-width: 0 2.5px; margin: 0;
-    }
-
-    /* Phase feedback (calm, non-pulsing during listening per SPHAERENHARMONIE.md) */
-    [data-phase="listen"] .dial #session,
-    [data-phase="cue"] .dial #session {
-      box-shadow:
-        0 0 0 5px color-mix(in srgb, var(--surface) 94%, transparent),
-        0 0 0 6.5px color-mix(in srgb, var(--accent) 55%, var(--metal) 45%),
-        0 0 24px color-mix(in srgb, var(--accent-bright) 26%, transparent),
-        0 12px 28px color-mix(in srgb, var(--accent-deep) 28%, transparent),
-        inset 0 1.5px 2px #ffffff55,
-        inset 0 -8px 16px color-mix(in srgb, #000000 22%, transparent);
-    }
-    [data-phase="wrong"] .dial #session,
-    [data-phase="error"] .dial #session {
-      box-shadow:
-        0 0 0 5px color-mix(in srgb, var(--surface) 94%, transparent),
-        0 0 0 6.5px color-mix(in srgb, var(--wrong) 72%, var(--metal) 28%),
-        0 0 20px color-mix(in srgb, var(--wrong) 24%, transparent),
-        0 12px 28px color-mix(in srgb, var(--accent-deep) 26%, transparent),
-        inset 0 1.5px 2px #ffffff55,
-        inset 0 -8px 16px color-mix(in srgb, #000000 22%, transparent);
-    }
-    [data-phase="correct"] .inner-track {
-      border-color: color-mix(in srgb, var(--accent) 68%, var(--metal) 32%);
-      box-shadow:
-        inset 0 2px 8px color-mix(in srgb, var(--metal-dark) 8%, transparent),
-        inset 0 -2px 6px #ffffffd8,
-        0 0 0 4px color-mix(in srgb, var(--accent-bright) 24%, transparent);
-    }
-
-    /* Calibration amber-copper palette */
-    [data-calibrating="true"] {
-      --accent: #b85d12;
-      --accent-deep: #7a3908;
-      --accent-mid: #d67622;
-      --accent-bright: #eda55c;
-      --accent-core: #fce1be;
-      --accent-light: #f6e2cc;
-      --metal: #b67a3d;
-    }
-
-    /* Status & acoustic meter (compositor-only scaleY) */
-    .status {
-      margin: 18px 0 4px; min-height: 22px; text-align: center;
-      font-family: var(--font-display); font-size: .78rem; font-weight: 500;
-      letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
-    }
-    .meter { display: flex; align-items: center; gap: 6px; height: 28px; }
-    .meter i {
-      width: 2px; height: 26px; border-radius: 2px;
-      background: color-mix(in srgb, var(--metal) 52%, transparent);
-      transform: scaleY(var(--bar-s, .15));
-      transform-origin: center;
-      transition: transform .1s ease-out, background-color .2s ease;
-    }
-    [data-phase="listen"] .meter i,
-    [data-phase="cue"] .meter i { background: var(--accent); }
-    [data-calibrating="true"] .meter i { background: var(--accent); }
-    [data-calibrating="true"] .status { color: var(--accent); }
-
-    /* Five round wells linked by a subtle hairline rail */
-    .round-slots {
-      position: relative; z-index: 1;
-      display: flex; justify-content: center; gap: clamp(10px, 3vw, 22px);
-      width: fit-content; margin: 2px auto 0;
-    }
-    .round-slots::before {
-      content: ""; position: absolute; left: 16px; right: 16px; top: 50%; height: 1px;
-      background: var(--line); z-index: 0; pointer-events: none;
-    }
-    .slot {
-      position: relative; z-index: 1;
-      display: grid; place-items: center;
-      width: clamp(30px, 5.4vw, 42px); aspect-ratio: 1;
-      border-radius: 50%;
-      border: 1px solid color-mix(in srgb, var(--metal) 46%, var(--line));
-      background: var(--surface);
-      box-shadow: inset 0 1px 3px color-mix(in srgb, var(--metal-dark) 9%, transparent);
-      font-size: .95rem; font-weight: 600;
-      transition: background-color .22s ease, color .22s ease, border-color .22s ease, box-shadow .22s ease;
-    }
-    .slot[data-active="true"] {
-      outline: none;
-      border-color: var(--accent);
-      background: var(--accent-light);
-      box-shadow:
-        0 0 0 3px var(--surface),
-        0 0 0 4.5px color-mix(in srgb, var(--accent) 46%, transparent);
-    }
-    .slot[data-result="hit"] {
-      color: #fffdf6; background: var(--accent); border-color: var(--accent);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
-    }
-    .slot[data-result="miss"] {
-      color: var(--wrong); background: var(--wrong-light); border-color: #d99b8a;
-      box-shadow: none;
-    }
-
-    .feedback { margin: 14px 4px 0; }
-    .feedback output {
-      font-family: var(--font-display); font-size: .78rem; font-weight: 500; letter-spacing: .06em;
-    }
-    .achievement {
-      border-color: var(--card-border); border-radius: 14px;
-      box-shadow: 0 10px 26px color-mix(in srgb, var(--metal-dark) 12%, transparent);
-    }
-
-    #settings-toggle {
-      min-width: 42px; min-height: 42px; padding: 9px;
-      display: grid; place-items: center; border-radius: 50%;
-    }
-    #settings-toggle svg { display: block; width: 20px; height: 20px; }
-
-    dialog, dialog.settings-panel {
-      width: min(94vw, 730px); max-width: 94vw; max-height: 90dvh;
-      padding: clamp(16px, 4vw, 30px);
-      border: 1px solid var(--card-border); border-radius: 22px;
-      color: var(--ink); background: var(--surface);
-      margin: auto; text-align: left; overflow: auto;
-      box-shadow: 0 24px 64px color-mix(in srgb, var(--metal-dark) 26%, transparent);
-    }
-    dialog::backdrop { background: color-mix(in srgb, var(--ink) 64%, transparent); }
-    #welcome { width: min(94vw, 490px); }
-    dialog h2, .suite-head h2 {
-      font-family: var(--font-display); font-weight: 400;
-      font-size: clamp(1.2rem, 3vw, 1.55rem); line-height: 1.2;
-      letter-spacing: .12em; text-transform: uppercase; margin: 0;
-    }
-    dialog p, dialog summary { font-size: .92rem; }
-    dialog details, dialog fieldset, .actions, dialog .settings-header { margin-top: 16px; }
-    .actions, .range-labels { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-    .range-labels {
-      justify-content: space-between;
-      font-family: var(--font-display); font-size: 1.35rem; font-weight: 500; letter-spacing: .04em;
-    }
-    .range-slider { position: relative; height: 42px; }
-    .range-slider::before { content: ""; position: absolute; inset: 19px 0; background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo) var(--hi), var(--line) var(--hi)); border-radius: 10px; }
-    .range-slider input { appearance: none; position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; pointer-events: none; }
-    .range-slider input::-webkit-slider-thumb { appearance: none; background: var(--accent); width: 23px; height: 23px; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); border-radius: 50%; pointer-events: auto; }
-    .range-slider input::-moz-range-thumb { background: var(--accent); width: 20px; height: 20px; border: 3px solid var(--surface); border-radius: 50%; pointer-events: auto; }
-    .range-slider input:focus-visible { z-index: 2; }
-    #statistics details { border-top: 1px solid var(--line); padding-top: 12px; }
-    #statistics summary, #advanced summary { font-weight: 600; }
-    #statistics small { color: var(--muted); }
-    .stats-banner {
-      padding: 10px 14px; border-radius: 12px; margin: 12px 0 4px;
-      background: var(--accent-light); border: 1px solid var(--line);
-      font-family: var(--font-display); font-size: .78rem; font-weight: 500;
-      letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
-    }
-    dialog .profile-menu { position: static; box-shadow: none; width: 100%; border: 0; }
-    .actions select { max-width: 160px; }
+    .suite-details { border: 1px solid var(--line); border-radius: 2px; padding: 8px 12px; background: var(--surface-sub); font-size: .82rem; }
+    .suite-details summary { font-weight: 600; }
     [hidden] { display: none !important; }
 
     @media (max-width: 580px) {
-      .layout { display: block; margin-top: 18px; }
-      .training-card { border-radius: 20px; padding: 20px 12px 22px; }
-      .card-corners { inset: 10px; }
-      .stage-title { margin-bottom: 14px; }
+      .topbar { height: 58px; }
+      .settings-grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 480px) {
       .stage-title { grid-template-columns: 1fr; }
-      .topbar { height: 64px; }
-      .brand { gap: 8px; font-size: .78rem; letter-spacing: .14em; }
-      .brand-mark { width: 28px; height: 28px; }
-      .score { padding: 5px 10px; font-size: .82rem; }
+      .brand { gap: 9px; font-size: .74rem; letter-spacing: .16em; }
+      .brand-mark { width: 24px; height: 24px; }
       .score small { display: none; }
-      .shell { padding-inline: 10px; }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .ring-outer { animation: spin-cw 210s linear infinite; }
-      .ring-middle { animation: spin-ccw 127s linear infinite; }
-      .ring-inner { animation: spin-cw 83s linear infinite; }
-      @keyframes spin-cw { to { transform: rotate(360deg); } }
-      @keyframes spin-ccw { to { transform: rotate(-360deg); } }
-      @keyframes stage-swell {
-        0% { scale: 1; }
-        42% { scale: 1.02; }
-        100% { scale: 1; }
-      }
-      @keyframes complete-sweep {
-        0% { opacity: 0; transform: rotate(0deg); }
-        15% { opacity: .95; }
-        80% { opacity: .9; }
-        100% { opacity: 0; transform: rotate(360deg); }
-      }
+      .shell { padding-inline: 12px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -891,14 +555,10 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 36 36" fill="none">
-            <circle cx="18" cy="18" r="14.5" stroke="var(--metal)" stroke-width="0.9" stroke-opacity=".75"/>
-            <ellipse cx="18" cy="18" rx="14.2" ry="6.2" transform="rotate(-32 18 18)" stroke="currentColor" stroke-width="1.25"/>
-            <ellipse cx="18" cy="18" rx="14.2" ry="6.2" transform="rotate(32 18 18)" stroke="var(--metal)" stroke-width="0.95" stroke-opacity=".85"/>
-            <circle cx="18" cy="18" r="3.4" fill="currentColor"/>
-            <circle cx="18" cy="18" r="1.2" fill="var(--surface)" fill-opacity=".65"/>
-            <circle cx="6.2" cy="25.3" r="1.5" fill="var(--surface)" stroke="currentColor" stroke-width="1"/>
-            <circle cx="29.8" cy="10.7" r="1.5" fill="currentColor"/>
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="13.5" stroke="currentColor" stroke-width="1.35"/>
+            <ellipse cx="16" cy="16" rx="13.5" ry="5.4" transform="rotate(-28 16 16)" stroke="currentColor" stroke-width="1.15" opacity=".72"/>
+            <circle cx="16" cy="16" r="4.2" fill="currentColor"/>
           </svg>
         </span>
         Intervalltrainer
@@ -906,7 +566,7 @@
       <div class="top-actions">
         <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small>Punkte</small></div>
         <button class="control" id="settings-toggle" type="button" aria-label="Einstellungen" aria-expanded="false" aria-controls="settings-panel">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M10 2h4l.6 2.6 2 .9L19 4.2l2.8 3-1.5 2.1.8 2.1 2 .6v3l-2.5.5-.9 1.8.9 2-2.6 2-2.1-1.4-2 .6L13 23h-3l-.5-2.6-2-.9-2.1 1-2.5-2.7 1.4-2.3-.7-2L1 13v-3l2.7-.7.8-1.9-1.1-2L6 3.2l2.2 1.5 1.4-.5Z"/><circle cx="12" cy="12" r="3.6"/>
           </svg>
         </button>
@@ -915,7 +575,7 @@
     <main class="layout">
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
-          <div>
+          <div class="stage-meta">
             <p class="round-label" id="round">Sekunden · Runde 1</p>
             <div class="stage-heading">
               <h1 id="level-name">Stufe 1</h1>
@@ -935,113 +595,16 @@
             <span class="flight-clock" id="flight-clock" aria-hidden="true" hidden></span>
           </p>
         </section>
-        <div class="training-card" id="card" data-phase="idle">
-          <span class="card-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div class="training-stage" id="card" data-phase="idle">
           <div class="station">
             <div class="dial" id="dial">
-              <div class="dial-plinth" aria-hidden="true"></div>
-              <svg class="dial-svg ring-outer" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="m-outer" x1="0" y1="0" x2="360" y2="360" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="var(--metal-light)"/>
-                    <stop offset="32%" stop-color="var(--metal)"/>
-                    <stop offset="68%" stop-color="var(--metal-dark)"/>
-                    <stop offset="100%" stop-color="var(--metal-light)"/>
-                  </linearGradient>
-                </defs>
-                <!-- Outer precision bezel & degree ticks -->
-                <circle cx="180" cy="180" r="175" stroke="url(#m-outer)" stroke-width="0.9" opacity=".68"/>
-                <circle cx="180" cy="180" r="171.5" pathLength="360" stroke="var(--metal)" stroke-width="3.2" stroke-dasharray="0.55 9.45" opacity=".48"/>
-                <circle cx="180" cy="180" r="172.2" pathLength="360" stroke="var(--metal-dark)" stroke-width="5.2" stroke-dasharray="0.9 29.1" opacity=".52"/>
-                <!-- Opposing machined astrolabe arc segments -->
-                <circle cx="180" cy="180" r="168" pathLength="360" stroke="url(#m-outer)" stroke-width="1.35" stroke-dasharray="58 122" stroke-dashoffset="29" opacity=".82"/>
-                <circle cx="180" cy="180" r="154" pathLength="360" stroke="var(--metal)" stroke-width="0.85" stroke-dasharray="44 136" stroke-dashoffset="-22" opacity=".55"/>
-                <!-- Fine inner vernier scale -->
-                <circle cx="180" cy="180" r="151.5" pathLength="360" stroke="var(--metal)" stroke-width="2.2" stroke-dasharray="0.45 4.55" opacity=".32"/>
-                <!-- Subtle cardinal diamond rivets -->
-                <polygon points="180,3.8 182.4,6.8 180,9.8 177.6,6.8" fill="var(--metal-dark)" opacity=".68"/>
-                <polygon points="180,350.2 182.4,353.2 180,356.2 177.6,353.2" fill="var(--metal-dark)" opacity=".68"/>
-                <circle cx="8" cy="180" r="2.2" fill="var(--surface)" stroke="var(--metal-dark)" stroke-width="1" opacity=".78"/>
-                <circle cx="352" cy="180" r="2.2" fill="var(--surface)" stroke="var(--metal-dark)" stroke-width="1" opacity=".78"/>
-              </svg>
-              <div id="progress" role="progressbar" aria-label="Gesamtfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-empty="true" data-complete="false">
-                <svg class="progress-svg" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-                  <defs>
-                    <radialGradient id="p-tip-glow">
-                      <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
-                      <stop offset="32%" stop-color="var(--accent-core)" stop-opacity=".85"/>
-                      <stop offset="64%" stop-color="var(--accent-bright)" stop-opacity=".28"/>
-                      <stop offset="100%" stop-color="var(--accent-bright)" stop-opacity="0"/>
-                    </radialGradient>
-                    <linearGradient id="p-sweep-g" x1="180" y1="18" x2="295" y2="105" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-                      <stop offset="55%" stop-color="var(--accent-core)" stop-opacity=".95"/>
-                      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-                    </linearGradient>
-                  </defs>
-                  <!-- Recessed machined channel -->
-                  <circle cx="180" cy="180" r="165.4" stroke="var(--metal-light)" stroke-width="0.9" opacity=".85"/>
-                  <circle cx="180" cy="180" r="162" stroke="var(--metal-dark)" stroke-width="6.4" opacity=".11"/>
-                  <circle cx="180" cy="180" r="158.6" stroke="var(--metal)" stroke-width="0.7" opacity=".38"/>
-                  <!-- Multi-layered luminous progress arc (zero blur filter for 60fps audio safety) -->
-                  <g transform="rotate(-90 180 180)">
-                    <circle class="p-arc" cx="180" cy="180" r="162" pathLength="100" stroke="var(--accent-bright)" stroke-width="21" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="calc(100 - var(--progress-num, 0))" opacity=".15"/>
-                    <circle class="p-arc" cx="180" cy="180" r="162" pathLength="100" stroke="var(--accent-bright)" stroke-width="12.5" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="calc(100 - var(--progress-num, 0))" opacity=".32"/>
-                    <circle class="p-arc" cx="180" cy="180" r="162" pathLength="100" stroke="var(--accent)" stroke-width="6.2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="calc(100 - var(--progress-num, 0))" opacity="1"/>
-                    <circle class="p-arc" cx="180" cy="180" r="162" pathLength="100" stroke="var(--accent-core)" stroke-width="2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="calc(100 - var(--progress-num, 0))" opacity=".92"/>
-                    <circle class="p-sweep" cx="180" cy="180" r="162" pathLength="100" stroke="url(#p-sweep-g)" stroke-width="7" stroke-linecap="round" stroke-dasharray="22 78"/>
-                  </g>
-                  <!-- Luminous leading orbital node -->
-                  <g class="p-tip">
-                    <circle cx="180" cy="18" r="14" fill="url(#p-tip-glow)"/>
-                    <circle cx="180" cy="18" r="3" fill="#ffffff" stroke="var(--accent)" stroke-width="1"/>
-                  </g>
-                </svg>
-              </div>
+              <div class="sphere-shadow" aria-hidden="true"></div>
+              <canvas id="sphere-canvas" aria-hidden="true"></canvas>
+              <div id="progress" role="progressbar" aria-label="Gesamtfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
               <button type="button" id="stats-open" aria-label="Statistik öffnen"><span><strong id="progress-value">0</strong>&nbsp;%</span></button>
               <div class="inner-track" aria-hidden="true"></div>
-              <svg class="dial-svg ring-motif" id="stage-motif" viewBox="0 0 360 360" fill="none" aria-hidden="true"></svg>
-              <svg class="dial-svg ring-middle" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="m-mid" x1="360" y1="30" x2="20" y2="330" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="var(--metal-light)"/>
-                    <stop offset="40%" stop-color="var(--metal)"/>
-                    <stop offset="78%" stop-color="var(--metal-dark)"/>
-                    <stop offset="100%" stop-color="var(--metal-light)"/>
-                  </linearGradient>
-                </defs>
-                <!-- Inclined armillary gimbal ellipses for slow planetary motion -->
-                <ellipse cx="180" cy="180" rx="125" ry="111" transform="rotate(-18 180 180)" stroke="url(#m-mid)" stroke-width="1.35" opacity=".76"/>
-                <ellipse cx="180" cy="180" rx="121" ry="107" transform="rotate(-18 180 180)" stroke="var(--metal)" stroke-width="0.6" opacity=".42"/>
-                <ellipse cx="180" cy="180" rx="112" ry="123" transform="rotate(24 180 180)" stroke="var(--accent)" stroke-width="0.65" stroke-dasharray="62 28 14 28" opacity=".32"/>
-                <!-- Segmented circular orbital rail -->
-                <circle cx="180" cy="180" r="118.8" pathLength="360" stroke="var(--metal)" stroke-width="2.4" stroke-dasharray="0.5 14.5" opacity=".46"/>
-                <!-- Two opposing ringed gimbal beads -->
-                <g transform="rotate(-18 180 180)">
-                  <circle cx="305" cy="180" r="4.2" fill="var(--surface)" stroke="var(--metal-dark)" stroke-width="1.1" opacity=".88"/>
-                  <circle cx="305" cy="180" r="1.5" fill="var(--accent)"/>
-                  <circle cx="55" cy="180" r="3" fill="var(--metal)" opacity=".75"/>
-                </g>
-              </svg>
-              <svg class="dial-svg ring-inner" viewBox="0 0 360 360" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="m-inner" x1="80" y1="80" x2="280" y2="280" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="var(--metal-light)"/>
-                    <stop offset="50%" stop-color="var(--metal)"/>
-                    <stop offset="100%" stop-color="var(--metal-dark)"/>
-                  </linearGradient>
-                </defs>
-                <!-- Fine vernier collar hugging the central sphere -->
-                <circle cx="180" cy="180" r="95" stroke="url(#m-inner)" stroke-width="0.95" opacity=".7"/>
-                <circle cx="180" cy="180" r="91.5" pathLength="360" stroke="var(--metal)" stroke-width="3" stroke-dasharray="0.6 6.9" opacity=".52"/>
-                <circle cx="180" cy="180" r="88" pathLength="360" stroke="var(--accent)" stroke-width="1.1" stroke-dasharray="84 156 36 84" opacity=".44"/>
-                <!-- Three inward-pointing alchemical index pips -->
-                <polygon points="180,82 182.4,86.5 177.6,86.5" fill="var(--accent)" opacity=".75"/>
-                <polygon points="180,82 182.4,86.5 177.6,86.5" transform="rotate(120 180 180)" fill="var(--metal-dark)" opacity=".6"/>
-                <polygon points="180,82 182.4,86.5 177.6,86.5" transform="rotate(240 180 180)" fill="var(--metal-dark)" opacity=".6"/>
-              </svg>
               <button id="replay" type="button" aria-label="Zielton wiederholen" title="Zielton wiederholen" disabled>
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 11a8 8 0 1 0-1.5 6M20 4v7h-7"/>
                 </svg>
               </button>
@@ -9379,152 +8942,850 @@
       ui.session.dataset.running = String(active);
       ui['session-label'].textContent = value === 'opening' ? 'Abbrechen' : active ? 'Pause' : value === 'paused' ? 'Weiter' : 'Start';
       ui.replay.disabled = value !== 'listen';
+      sphere3d?.setPhase(value, Boolean(ui.card.dataset.calibrating));
     }
 
     const SPHERES = [
-      { paper: '#f3f2ea', accent: '#245c47', motto: 'Erde und Mond' },
-      { paper: '#edf3f1', accent: '#205f61', motto: 'Merkur' },
-      { paper: '#eaf0f5', accent: '#3e5779', motto: 'Dreiklangsterzen' },
-      { paper: '#f0edf7', accent: '#57477d', motto: 'Jupiter und Saturn' },
-      { paper: '#f3eaf1', accent: '#734367', motto: 'Weiter Tonraum' },
-      { paper: '#f6ebe6', accent: '#874139', motto: 'Hohe und tiefe Lage' },
-      { paper: '#f8eedd', accent: '#805024', motto: 'Quadrant' },
-      { paper: '#faf1d8', accent: '#774b12', motto: 'Mars und Erde' },
-      { paper: '#f1f1dc', accent: '#546120', motto: 'Quarten und Quinten' },
-      { paper: '#e3f1e7', accent: '#246348', motto: 'Wechsel und Umkehrung' },
-      { paper: '#e5f3f3', accent: '#165c6a', motto: 'Erde und Venus' },
-      { paper: '#e7effa', accent: '#2a5186', motto: 'Offene Bahn' },
-      { paper: '#edecf9', accent: '#50488d', motto: 'Wiederkehr' },
-      { paper: '#f5eaf6', accent: '#73447a', motto: 'Nächster Schritt' },
-      { paper: '#f9eae8', accent: '#883b52', motto: 'Jupiter und Mars' },
-      { paper: '#f8f1de', accent: '#684b1b', motto: 'Acht Stimmen' },
+      { paper: '#f3f2ea', accent: '#245c47', glow: '#0ec978', metalA: '#adb5ac', metalB: '#b59d6e', motto: 'Erde und Mond' },
+      { paper: '#edf3f1', accent: '#205f61', glow: '#0ec4ce', metalA: '#a8b5b4', metalB: '#ad9f76', motto: 'Merkur' },
+      { paper: '#eaf0f5', accent: '#3e5779', glow: '#3b82f2', metalA: '#aab3c2', metalB: '#a49880', motto: 'Dreiklangsterzen' },
+      { paper: '#f0edf7', accent: '#57477d', glow: '#855ef2', metalA: '#b2adc2', metalB: '#b39d7e', motto: 'Jupiter und Saturn' },
+      { paper: '#f3eaf1', accent: '#734367', glow: '#cc4cad', metalA: '#baadb7', metalB: '#ba997e', motto: 'Weiter Tonraum' },
+      { paper: '#f6ebe6', accent: '#874139', glow: '#e0533d', metalA: '#bdb0aa', metalB: '#c0936d', motto: 'Hohe und tiefe Lage' },
+      { paper: '#f8eedd', accent: '#805024', glow: '#e68c1e', metalA: '#bfb3a0', metalB: '#c6985a', motto: 'Quadrant' },
+      { paper: '#faf1d8', accent: '#774b12', glow: '#eba218', metalA: '#c4b89c', metalB: '#cc9f52', motto: 'Mars und Erde' },
+      { paper: '#f1f1dc', accent: '#546120', glow: '#8cbd1a', metalA: '#b5b8a0', metalB: '#b99f60', motto: 'Quarten und Quinten' },
+      { paper: '#e3f1e7', accent: '#246348', glow: '#12cc7e', metalA: '#a7b8ad', metalB: '#b0a272', motto: 'Wechsel und Umkehrung' },
+      { paper: '#e5f3f3', accent: '#165c6a', glow: '#0bc4db', metalA: '#a5b7ba', metalB: '#ad9f78', motto: 'Erde und Venus' },
+      { paper: '#e7effa', accent: '#2a5186', glow: '#357ef5', metalA: '#a7b3c4', metalB: '#a89c80', motto: 'Offene Bahn' },
+      { paper: '#edecf9', accent: '#50488d', glow: '#7164f5', metalA: '#b0afc6', metalB: '#b29e78', motto: 'Wiederkehr' },
+      { paper: '#f5eaf6', accent: '#73447a', glow: '#bf52dc', metalA: '#baaebe', metalB: '#b99c7c', motto: 'Nächster Schritt' },
+      { paper: '#f9eae8', accent: '#883b52', glow: '#e54574', metalA: '#c0aeb0', metalB: '#c29776', motto: 'Jupiter und Mars' },
+      { paper: '#f8f1de', accent: '#684b1b', glow: '#ebab1c', metalA: '#c9b78a', metalB: '#d4a648', motto: 'Acht Stimmen' },
     ];
-    let renderedSphereKey = '';
-    const SVG_NS = 'http://www.w3.org/2000/svg';
-    function svgEl(tag, attrs = {}) {
-      const el = document.createElementNS(SVG_NS, tag);
-      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-      return el;
+
+    function hexRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
-    function buildStageMotif(svg, stage, closed) {
-      svg.replaceChildren();
-      const pt = (deg, r) => {
-        const a = (deg - 90) * Math.PI / 180;
-        return [+(180 + Math.cos(a) * r).toFixed(1), +(180 + Math.sin(a) * r).toFixed(1)];
+
+    /* ── Real 3D WebGL Armillary Sphere Engine (Kubrick / Alchemical-Futurist) ── */
+    function createArmillary3D(canvas, dialEl) {
+      const state = {
+        progress: 0, targetProgress: 0,
+        energy: 0, targetEnergy: 0,
+        active: 0, targetActive: 0,
+        wrongFlash: 0, impulse: 0, sweep: 0,
+        hover: 0, targetHover: 0,
+        px: 0, py: 0, tpx: 0, tpy: 0,
+        calibrating: false,
+        stageIdx: 0,
+        paper: hexRgb(SPHERES[0].paper), tPaper: hexRgb(SPHERES[0].paper),
+        accent: hexRgb(SPHERES[0].accent), tAccent: hexRgb(SPHERES[0].accent),
+        glow: hexRgb(SPHERES[0].glow), tGlow: hexRgb(SPHERES[0].glow),
+        metalA: hexRgb(SPHERES[0].metalA), tMetalA: hexRgb(SPHERES[0].metalA),
+        metalB: hexRgb(SPHERES[0].metalB), tMetalB: hexRgb(SPHERES[0].metalB),
+        t: 0.8, lastNow: 0, raf: 0,
       };
-      const arc = (r, a0, a1, attrs = {}) => {
-        const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
-        const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
-        const sweep = a1 > a0 ? 1 : 0;
-        svg.append(svgEl('path', {
-          d: `M${x0} ${y0} A${r} ${r} 0 ${large} ${sweep} ${x1} ${y1}`,
-          stroke: 'var(--accent)', 'stroke-width': '1', opacity: '.34', ...attrs,
-        }));
-      };
-      const dot = (deg, r, size = 2.6, filled = true, attrs = {}) => {
-        const [cx, cy] = pt(deg, r);
-        svg.append(svgEl('circle', {
-          cx, cy, r: size,
-          fill: filled ? 'var(--accent)' : 'var(--surface)',
-          stroke: 'var(--accent)', 'stroke-width': filled ? '0' : '1',
-          opacity: filled ? '.48' : '.62', ...attrs,
-        }));
-      };
-      const ring = (r, attrs = {}) => svg.append(svgEl('circle', {
-        cx: 180, cy: 180, r, stroke: 'var(--metal)', 'stroke-width': '.75', opacity: '.32', ...attrs,
-      }));
-      const line = (d0, r0, d1, r1, attrs = {}) => {
-        const [x1, y1] = pt(d0, r0), [x2, y2] = pt(d1, r1);
-        svg.append(svgEl('line', {
-          x1, y1, x2, y2, stroke: 'var(--accent)', 'stroke-width': '.75', opacity: '.28', ...attrs,
-        }));
-      };
-      const poly = (degs, r, attrs = {}) => {
-        svg.append(svgEl('polygon', {
-          points: degs.map(d => pt(d, r).join(',')).join(' '),
-          stroke: 'var(--accent)', 'stroke-width': '.85', opacity: '.28', ...attrs,
-        }));
-      };
-      const triA = [35, 155, 275];
-      const triB = [95, 215, 335];
-      if (stage === 1) {
-        arc(138, 38, 82); dot(38, 138, 2.8); dot(82, 138, 2.2, false);
-        arc(104, 218, 262, { stroke: 'var(--metal)', opacity: '.36' });
-      } else if (stage === 2) {
-        arc(138, 32, 92); dot(32, 138, 2.8); dot(54, 138, 2.1, false); dot(92, 138, 2.8);
-      } else if (stage === 3) {
-        poly(triA, 134, { 'stroke-dasharray': '68 18' });
-        line(35, 134, 155, 134, { opacity: '.22' });
-        triA.forEach(d => dot(d, 134, 3.2, false));
-      } else if (stage === 4) {
-        poly(triA, 134, { opacity: '.24' }); poly(triB, 134, { stroke: 'var(--metal)', opacity: '.3' });
-        triA.forEach(d => dot(d, 134, 2.8));
-        const [sx, sy] = pt(95, 134);
-        svg.append(svgEl('ellipse', { cx: sx, cy: sy, rx: 7, ry: 2.6, transform: `rotate(-25 ${sx} ${sy})`, stroke: 'var(--accent)', 'stroke-width': '.9', opacity: '.52' }));
-        dot(215, 134, 3.4, false); dot(335, 134, 2.2);
-      } else if (stage === 5) {
-        poly(triA, 138, { opacity: '.22' }); poly(triB, 138, { stroke: 'var(--metal)', opacity: '.26' });
-        arc(146, 20, 110, { stroke: 'var(--metal)', opacity: '.38' });
-        arc(146, 200, 290, { stroke: 'var(--metal)', opacity: '.38' });
-        triA.forEach(d => dot(d, 138, 2.4));
-      } else if (stage === 6) {
-        arc(142, 318, 402); arc(142, 138, 222);
-        dot(0, 142, 4.2, false); dot(0, 142, 1.6, true);
-        dot(180, 104, 3.4, false); line(320, 142, 40, 142, { opacity: '.18' });
-        line(140, 104, 220, 104, { opacity: '.18' });
-      } else if (stage === 7) {
-        for (const a of [18, 108, 198, 288]) {
-          arc(136, a, a + 54);
-          line(a, 132, a, 140, { opacity: '.42' });
-          line(a + 54, 132, a + 54, 140, { opacity: '.42' });
-        }
-      } else if (stage === 8) {
-        ring(136, { opacity: '.24' }); ring(105, { opacity: '.24' });
-        line(38, 98, 218, 144, { opacity: '.22' });
-        for (let i = 0; i < 5; i++) line(25 + i * 72, 105, 25 + i * 72, 138, { opacity: '.38' });
-      } else if (stage === 9) {
-        for (const a of [18, 108, 198, 288]) arc(140, a, a + 54);
-        for (let i = 0; i < 5; i++) line(25 + i * 72, 104, 25 + i * 72, 132, { stroke: 'var(--metal)', opacity: '.38' });
-      } else if (stage === 10) {
-        arc(136, 20, 160); arc(136, 200, 340, { stroke: 'var(--metal)', opacity: '.44' });
-        arc(105, 110, 250, { stroke: 'var(--metal)', opacity: '.34' }); arc(105, 290, 430);
-        line(42, 100, 222, 144, { opacity: '.2' }); line(138, 100, 318, 144, { opacity: '.2' });
-      } else if (stage === 11) {
-        svg.append(svgEl('ellipse', { cx: 185, cy: 178, rx: 138, ry: 128, stroke: 'var(--accent)', 'stroke-width': '.85', opacity: '.28' }));
-        svg.append(svgEl('ellipse', { cx: 175, cy: 182, rx: 132, ry: 138, stroke: 'var(--metal)', 'stroke-width': '.8', opacity: '.3' }));
-        [24, 52, 132, 198, 232, 318].forEach((d, i) => dot(d, i % 2 ? 140 : 132, 2.5, i % 2 === 0));
-      } else if (stage === 12) {
-        arc(138, 118, 412, { 'stroke-dasharray': '140 12' });
-        for (let i = 0; i < 7; i++) dot(126 + i * 44, 138, 2.4, i !== 6);
-      } else if (stage === 13) {
-        ring(140, { stroke: 'var(--accent)', opacity: '.34' });
-        ring(104, { stroke: 'var(--accent)', opacity: '.26' });
-        line(28, 100, 208, 144, { opacity: '.22' });
-        dot(28, 140, 3.4); dot(68, 140, 2.8, false);
-      } else if (stage === 14) {
-        ring(132, { stroke: 'var(--accent)', opacity: '.32' });
-        arc(146, 30, 86, { 'stroke-width': '1.2', opacity: '.48' });
-        dot(30, 146, 3); dot(86, 146, 2.2, false);
-      } else if (stage === 15) {
-        ring(130, { stroke: 'var(--accent)', opacity: '.32' });
-        poly(triA, 146, { opacity: '.34' });
-        triA.forEach(d => dot(d, 146, 3, false));
-      } else {
-        for (let i = 0; i < 8; i++) {
-          const r = 100 + i * 6.5;
-          if (closed) ring(r, { stroke: i % 2 ? 'var(--accent)' : 'var(--metal)', opacity: (0.2 + i * 0.03).toFixed(2) });
-          else arc(r, 18 + i * 19, 310 + i * 19, { stroke: i % 2 ? 'var(--accent)' : 'var(--metal)', opacity: (0.22 + i * 0.03).toFixed(2) });
-        }
-        [35, 155, 275].forEach(d => dot(d, 139, 3, true, { opacity: closed ? '.7' : '.48' }));
+      const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      // Matrix math (column-major Float32Array, zero per-frame allocations)
+      const M = () => new Float32Array(16);
+      function matPerspective(out, fovRad, aspect, near, far) {
+        const f = 1 / Math.tan(fovRad * 0.5), nf = 1 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect; out[5] = f;
+        out[10] = (far + near) * nf; out[11] = -1;
+        out[14] = 2 * far * near * nf;
+        return out;
       }
+      function matEuler(out, rx, ry, rz) {
+        const cx = Math.cos(rx), sx = Math.sin(rx);
+        const cy = Math.cos(ry), sy = Math.sin(ry);
+        const cz = Math.cos(rz), sz = Math.sin(rz);
+        // R = Ry * Rx * Rz (smooth non-gimbal-locked orbital rotation)
+        out[0] = cy * cz + sy * sx * sz;
+        out[1] = cx * sz;
+        out[2] = -sy * cz + cy * sx * sz;
+        out[3] = 0;
+        out[4] = -cy * sz + sy * sx * cz;
+        out[5] = cx * cz;
+        out[6] = sy * sz + cy * sx * cz;
+        out[7] = 0;
+        out[8] = sy * cx;
+        out[9] = -sx;
+        out[10] = cy * cx;
+        out[11] = 0;
+        out[12] = 0; out[13] = 0; out[14] = 0; out[15] = 1;
+        return out;
+      }
+      function matMul(out, a, b) {
+        for (let c = 0; c < 4; c++) {
+          const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+          out[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+          out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+          out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+      function matTranslateZ(out, z) {
+        out.fill(0); out[0] = 1; out[5] = 1; out[10] = 1; out[15] = 1; out[14] = z;
+        return out;
+      }
+
+      // Procedural chamfered 3D ring mesh builder (sharp machined bevels, exact CCW outward normals)
+      function buildRingGeometry(R, profile, segs) {
+        const verts = [], idx = [];
+        const pCount = profile.length;
+        for (let p = 0; p < pCount; p++) {
+          const [r0, z0, tag] = profile[p];
+          const [r1, z1] = profile[(p + 1) % pCount];
+          const dr = r1 - r0, dz = z1 - z0;
+          const len = Math.hypot(dr, dz) || 1;
+          const nr = dz / len, nz = -dr / len; // exact outward normal for CCW (r,z)
+          const base = verts.length / 8;
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs;
+            const th = u * Math.PI * 2; // 0 = 12 o'clock, clockwise
+            const st = Math.sin(th), ct = Math.cos(th);
+            const nx = nr * st, ny = nr * ct;
+            const R0 = R + r0, R1 = R + r1;
+            verts.push(R0 * st, R0 * ct, z0, nx, ny, nz, u, tag);
+            verts.push(R1 * st, R1 * ct, z1, nx, ny, nz, u, tag);
+          }
+          for (let i = 0; i < segs; i++) {
+            const a0 = base + i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+            idx.push(a0, b0, a1, a1, b0, b1);
+          }
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      // Smooth 3D sphere mesh builder
+      function buildSphereGeometry(R, latSegs, lonSegs) {
+        const verts = [], idx = [];
+        for (let i = 0; i <= latSegs; i++) {
+          const phi = (i / latSegs) * Math.PI;
+          const sp = Math.sin(phi), cp = Math.cos(phi);
+          for (let j = 0; j <= lonSegs; j++) {
+            const lam = (j / lonSegs) * Math.PI * 2;
+            const x = sp * Math.cos(lam), y = cp, z = sp * Math.sin(lam);
+            verts.push(x * R, y * R, z * R, x, y, z, j / lonSegs, 4.0);
+          }
+        }
+        const stride = lonSegs + 1;
+        for (let i = 0; i < latSegs; i++) {
+          for (let j = 0; j < lonSegs; j++) {
+            const a = i * stride + j, b = a + stride, c = a + 1, d = b + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      // 3D volumetric progress glow corona ribbon (front + back planes on Ring 1)
+      function buildGlowRibbon(R, halfW, zOffset, segs) {
+        const verts = [], idx = [];
+        for (const zSign of [1, -1]) {
+          const base = verts.length / 5;
+          const z = zOffset * zSign;
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs, th = u * Math.PI * 2;
+            const st = Math.sin(th), ct = Math.cos(th);
+            verts.push((R - halfW) * st, (R - halfW) * ct, z, u, -1.0);
+            verts.push((R + halfW) * st, (R + halfW) * ct, z, u,  1.0);
+          }
+          for (let i = 0; i < segs; i++) {
+            const a = base + i * 2;
+            idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+          }
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      const gl = canvas.getContext('webgl', {
+        alpha: true, antialias: true, depth: true,
+        premultipliedAlpha: true, powerPreference: 'default',
+      });
+
+      const CAM_Z = 4.9;
+      const proj = matPerspective(M(), 30 * Math.PI / 180, 1, 0.5, 20);
+      const view = matTranslateZ(M(), -CAM_Z);
+      const vp = matMul(M(), proj, view);
+      const mOuter = M(), mMid = M(), mInner = M(), mSphere = M(), mBase = M(), mTmp = M(), mvp = M();
+
+      function computeTransforms() {
+        const t = state.t;
+        const viewRx = state.py * 0.17;
+        const viewRy = state.px * 0.19;
+        matEuler(mBase, viewRx, viewRy, 0);
+
+        // Ring 1 (Outer): dignified slow 3D spatial tilt/precession with clear machined depth, keeping 12 o'clock upright
+        const oRx = -0.16 + 0.24 * Math.sin(t * 0.21) + 0.06 * Math.cos(t * 0.09);
+        const oRy = 0.14 + 0.28 * Math.cos(t * 0.16) + state.impulse * 0.34;
+        matMul(mOuter, mBase, matEuler(mTmp, oRx, oRy, 0));
+
+        // Ring 2 (Middle): bold diagonal 3D gimbal rotation passing smoothly in front of & behind the core sphere
+        const mRx = 0.96 + t * 0.21 + state.impulse * 0.55;
+        const mRy = 0.38 + t * 0.26 + 0.22 * Math.sin(t * 0.09);
+        const mRz = 0.66 + 0.24 * Math.sin(t * 0.11);
+        matMul(mMid, mBase, matEuler(mTmp, mRx, mRy, mRz));
+
+        // Ring 3 (Inner): opposing orthogonal diagonal 3D stabilizer orbiting closely around the sphere
+        const iRx = -0.84 - t * 0.29 - state.impulse * 0.75;
+        const iRy = -0.44 - t * 0.22 + 0.18 * Math.cos(t * 0.13);
+        const iRz = -0.74 + 0.22 * Math.cos(t * 0.12);
+        matMul(mInner, mBase, matEuler(mTmp, iRx, iRy, iRz));
+
+        // Central Sphere: serene slow axial drift
+        matMul(mSphere, mBase, matEuler(mTmp, 0.14 * Math.sin(t * 0.12), t * 0.09, 0));
+      }
+
+      function syncSize() {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        const w = Math.max(2, Math.round(rect.width * dpr));
+        const h = Math.max(2, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w; canvas.height = h;
+          if (gl) gl.viewport(0, 0, w, h);
+        }
+        return true;
+      }
+
+      // ── WebGL Primary Renderer ──
+      let drawWebGL = null;
+      if (gl) {
+        const compile = (type, src) => {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src); gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+          return s;
+        };
+        const link = (vs, fs) => {
+          const p = gl.createProgram();
+          gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+          gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+          gl.linkProgram(p);
+          if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+          return p;
+        };
+
+        const mainProg = link(`
+          attribute vec3 aPos;
+          attribute vec3 aNorm;
+          attribute float aAngle;
+          attribute float aTag;
+          uniform mat4 uMVP;
+          uniform mat4 uModel;
+          varying vec3 vWorldPos;
+          varying vec3 vNorm;
+          varying vec3 vLocalPos;
+          varying float vAngle;
+          varying float vTag;
+          void main() {
+            vec4 wp = uModel * vec4(aPos, 1.0);
+            vWorldPos = wp.xyz;
+            vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+            vLocalPos = aPos;
+            vAngle = aAngle;
+            vTag = aTag;
+            gl_Position = uMVP * vec4(aPos, 1.0);
+          }
+        `, `
+          precision mediump float;
+          varying vec3 vWorldPos;
+          varying vec3 vNorm;
+          varying vec3 vLocalPos;
+          varying float vAngle;
+          varying float vTag;
+
+          uniform vec3 uCamPos;
+          uniform vec3 uPaper;
+          uniform vec3 uAccent;
+          uniform vec3 uGlow;
+          uniform vec3 uMetal;
+          uniform vec3 uArcLightDir;
+          uniform float uArcLightPower;
+          uniform float uProgress;
+          uniform float uActive;
+          uniform float uEnergy;
+          uniform float uHover;
+          uniform float uWrong;
+          uniform float uSweep;
+          uniform float uTime;
+
+          // Kubrick 2001 architectural studio environment reflection
+          vec3 sampleStudioEnv(vec3 R) {
+            // Overhead gallery softbox
+            float topBox = smoothstep(0.36, 0.78, R.y) * (0.65 + 0.35 * smoothstep(-0.6, 0.4, -R.x));
+            // Left platinum light strip
+            float leftStrip = smoothstep(0.38, 0.80, -R.x) * smoothstep(-0.35, 0.55, R.y);
+            // Right warm alchemical gold rim strip
+            float rightStrip = smoothstep(0.48, 0.86, R.x) * smoothstep(-0.25, 0.55, R.y);
+            // Deep metallic studio horizon band (crucial for real metal contrast!)
+            float horizonDark = 1.0 - 0.80 * exp(-R.y * R.y * 16.0);
+            // Warm gallery floor bounce
+            float floorBounce = smoothstep(-0.08, -0.78, R.y);
+
+            vec3 env = mix(vec3(0.11, 0.125, 0.13), uPaper * 0.78, 0.34);
+            env *= horizonDark;
+            env += vec3(1.55, 1.53, 1.47) * topBox;
+            env += vec3(0.82, 0.88, 0.92) * leftStrip * 0.72;
+            env += vec3(1.05, 0.92, 0.72) * rightStrip * 0.62;
+            env += (uPaper * 0.95) * floorBounce * 0.55;
+            return env;
+          }
+
+          void main() {
+            vec3 N = normalize(vNorm);
+            vec3 V = normalize(uCamPos - vWorldPos);
+            float NdotV = max(dot(N, V), 0.001);
+            vec3 R = reflect(-V, N);
+
+            // Key & rim directional studio lights
+            vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
+            vec3 L2 = normalize(vec3(0.72, -0.32, 0.52));
+            vec3 H1 = normalize(L1 + V);
+            vec3 H2 = normalize(L2 + V);
+
+            float diff1 = max(dot(N, L1), 0.0);
+            float diff2 = max(dot(N, L2), 0.0);
+            vec3 envCol = sampleStudioEnv(R);
+            vec3 glowCore = mix(uGlow, vec3(1.0, 0.99, 0.95), 0.68);
+
+            // Progress arc mask (0 = 12 o'clock, clockwise)
+            float lit = 0.0;
+            float tipFlare = 0.0;
+            float sweepPulse = 0.0;
+            if (uProgress > 0.001) {
+              float sFade = uProgress >= 0.995 ? 1.0 : smoothstep(0.0, 0.007, vAngle);
+              float eFade = uProgress >= 0.995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.012, uProgress + 0.006, vAngle));
+              lit = sFade * eFade;
+              if (uProgress < 0.995) {
+                float dTip = abs(vAngle - uProgress);
+                dTip = min(dTip, 1.0 - dTip);
+                tipFlare = exp(-dTip * dTip * 4600.0);
+              }
+            }
+            if (uSweep > 0.001) {
+              float dSw = abs(vAngle - fract(uSweep));
+              dSw = min(dSw, 1.0 - dSw);
+              sweepPulse = exp(-dSw * dSw * 140.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159);
+            }
+
+            vec3 col;
+
+            if (vTag > 3.5) {
+              // ── Central 3D Dark Satin-Obsidian Alien Core Sphere ──
+              float fresnel = pow(1.0 - NdotV, 2.7);
+              float deepRim = pow(1.0 - NdotV, 4.2);
+              float mineral = 0.5 + 0.5 * sin(vLocalPos.x * 15.0 + uTime * 0.32) * cos(vLocalPos.y * 13.0 - vLocalPos.z * 11.0 - uTime * 0.2);
+              vec3 darkCore = mix(vec3(0.024, 0.032, 0.035), uAccent * 0.36, 0.54);
+              darkCore += uAccent * 0.042 * mineral;
+
+              // Sleek dark obsidian-mineral center with crisp grazing skylight rim
+              float skyStrip = smoothstep(0.76, 0.94, R.y) * smoothstep(-0.4, 0.3, -R.x);
+              float horizonLine = exp(-pow(R.y - 0.14, 2.0) * 80.0) * 0.24;
+              vec3 envRefl = envCol * (0.022 + 0.36 * fresnel) + vec3(0.95, 0.96, 0.93) * (skyStrip * 0.28 + horizonLine * (0.2 + 0.8 * fresnel));
+              float spec1 = pow(max(dot(N, H1), 0.0), 140.0) * 0.28;
+              float spec2 = pow(max(dot(N, H2), 0.0), 40.0) * 0.16;
+
+              // Dynamic bounce from the outer ring's glowing progress arc
+              float arcN = max(dot(N, uArcLightDir), 0.0);
+              vec3 arcBounce = uGlow * (arcN * 0.26 + pow(max(dot(N, normalize(uArcLightDir + V)), 0.0), 22.0) * 0.40) * uArcLightPower;
+
+              // Luminous Fresnel core rim aura + acoustic resonance + hover
+              float rimBoost = 0.30 + 0.34 * uActive + 0.40 * uEnergy + 0.30 * uHover;
+              vec3 rimGlow = uGlow * fresnel * rimBoost + glowCore * deepRim * (0.18 + 0.28 * uActive + 0.22 * uHover);
+              vec3 wrongRim = vec3(0.95, 0.26, 0.20) * fresnel * uWrong * 0.95;
+
+              col = darkCore * (0.44 + 0.54 * diff1 + 0.18 * diff2)
+                  + envRefl
+                  + vec3(1.0, 0.99, 0.96) * spec1
+                  + mix(uMetal, vec3(1.0), 0.35) * spec2
+                  + arcBounce + rimGlow + wrongRim;
+            } else {
+              // ── Precision Brushed 3D Metallic Rings ──
+              float aniso = 0.93 + 0.07 * sin(vAngle * 420.0);
+              float fresnel = pow(1.0 - NdotV, 3.4);
+              float spec1 = pow(max(dot(N, H1), 0.0), 54.0 * aniso);
+              float spec2 = pow(max(dot(N, H2), 0.0), 24.0);
+              float isDarkInlay = (vTag > 1.8 && vTag < 2.5) ? 1.0 : 0.0;
+              vec3 baseMetal = mix(uMetal, uMetal * 0.20, isDarkInlay);
+
+              // Real metallic PBR reflection: rich dark valleys + crisp bright studio ridges
+              vec3 metalCol = baseMetal * (0.20 + 0.52 * diff1 + 0.20 * diff2)
+                            + envCol * mix(baseMetal, vec3(0.98), fresnel * 0.62) * (isDarkInlay > 0.5 ? 0.32 : 0.86)
+                            + mix(baseMetal, vec3(1.0), 0.58) * spec1 * (isDarkInlay > 0.5 ? 0.32 : 1.05)
+                            + baseMetal * spec2 * 0.36;
+
+              // Reflected colored light from the glowing progress arc onto metal rings
+              float arcDiff = max(dot(N, uArcLightDir), 0.0);
+              metalCol += uGlow * arcDiff * 0.20 * uArcLightPower;
+
+              if (vTag > 0.8 && vTag < 1.25) {
+                // Outer ring recessed progress filament channel
+                vec3 darkChannel = baseMetal * 0.14 + envCol * 0.07;
+                vec3 emissive = uGlow * (1.38 * lit + 1.05 * tipFlare + 1.15 * sweepPulse)
+                              + glowCore * (0.48 * lit + 0.92 * tipFlare + 0.72 * sweepPulse);
+                col = mix(darkChannel, emissive, clamp(lit + tipFlare + sweepPulse, 0.0, 1.0));
+              } else if (vTag > 1.3 && vTag < 1.75) {
+                // Chamfered metallic lips catching intense colored spill glow
+                col = metalCol + uGlow * (0.72 * lit + 0.90 * tipFlare + 0.65 * sweepPulse)
+                               + glowCore * (0.14 * lit + 0.32 * tipFlare);
+              } else if (vTag > 2.8 && vTag < 3.25) {
+                // Inner stabilizer ring subtle alchemical core seam
+                float seamPower = 0.28 + 0.42 * uActive + 0.44 * uEnergy;
+                col = mix(metalCol, uGlow * 1.2 + glowCore * 0.32, clamp(seamPower, 0.0, 0.90));
+              } else {
+                col = metalCol;
+              }
+            }
+
+            // Filmic soft shoulder tone mapping (keeps specular glints crisp without harsh clipping)
+            col = (col * (2.35 * col + 0.04)) / (col * (2.15 * col + 0.52) + 0.12);
+            gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+          }
+        `);
+
+        const glowProg = link(`
+          attribute vec3 aPos;
+          attribute float aAngle;
+          attribute float aRadial;
+          uniform mat4 uMVP;
+          varying float vAngle;
+          varying float vRadial;
+          void main() {
+            vAngle = aAngle;
+            vRadial = aRadial;
+            gl_Position = uMVP * vec4(aPos, 1.0);
+          }
+        `, `
+          precision mediump float;
+          varying float vAngle;
+          varying float vRadial;
+          uniform vec3 uGlow;
+          uniform float uProgress;
+          uniform float uSweep;
+          uniform float uActive;
+          void main() {
+            float lit = 0.0;
+            float tipFlare = 0.0;
+            float sweepPulse = 0.0;
+            if (uProgress > 0.001) {
+              float sFade = uProgress >= 0.995 ? 1.0 : smoothstep(0.0, 0.012, vAngle);
+              float eFade = uProgress >= 0.995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.016, uProgress + 0.012, vAngle));
+              lit = sFade * eFade;
+              if (uProgress < 0.995) {
+                float dTip = abs(vAngle - uProgress);
+                dTip = min(dTip, 1.0 - dTip);
+                tipFlare = exp(-dTip * dTip * 1800.0);
+              }
+            }
+            if (uSweep > 0.001) {
+              float dSw = abs(vAngle - fract(uSweep));
+              dSw = min(dSw, 1.0 - dSw);
+              sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159);
+            }
+            float aura = exp(-vRadial * vRadial * 5.2);
+            float core = exp(-vRadial * vRadial * 26.0);
+            float intensity = (aura * 0.56 + core * 0.42) * lit
+                            + exp(-vRadial * vRadial * 6.5) * tipFlare * 0.82
+                            + aura * sweepPulse * 0.72;
+            if (intensity < 0.004) discard;
+            vec3 glowCore = mix(uGlow, vec3(1.0, 0.995, 0.96), 0.58);
+            vec3 col = mix(uGlow, glowCore, clamp(core * 0.55 + tipFlare * 0.45 + sweepPulse * 0.45, 0.0, 1.0));
+            float a = clamp(intensity * (0.94 + 0.12 * uActive), 0.0, 0.92);
+            gl_FragColor = vec4(col * a, a);
+          }
+        `);
+
+        const uploadMesh = (geo) => {
+          const vb = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+          gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
+          const ib = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.STATIC_DRAW);
+          return { vb, ib, count: geo.idx.length };
+        };
+
+        const meshOuter = uploadMesh(buildRingGeometry(0.99, [
+          [ 0.056, -0.044, 0.0],
+          [ 0.056,  0.044, 0.0],
+          [ 0.036,  0.064, 1.5],
+          [ 0.022,  0.048, 1.0],
+          [-0.022,  0.048, 1.5],
+          [-0.036,  0.064, 0.0],
+          [-0.056,  0.044, 0.0],
+          [-0.056, -0.044, 0.0],
+          [-0.036, -0.064, 1.5],
+          [-0.022, -0.048, 1.0],
+          [ 0.022, -0.048, 1.5],
+          [ 0.036, -0.064, 0.0],
+        ], 128));
+
+        const meshMid = uploadMesh(buildRingGeometry(0.76, [
+          [ 0.038, -0.032, 0.0],
+          [ 0.038,  0.032, 0.0],
+          [ 0.020,  0.048, 0.0],
+          [ 0.011,  0.048, 2.0],
+          [ 0.008,  0.040, 2.0],
+          [-0.008,  0.040, 2.0],
+          [-0.011,  0.048, 0.0],
+          [-0.020,  0.048, 0.0],
+          [-0.038,  0.032, 0.0],
+          [-0.038, -0.032, 0.0],
+          [-0.020, -0.048, 0.0],
+          [-0.011, -0.048, 2.0],
+          [-0.008, -0.040, 2.0],
+          [ 0.008, -0.040, 2.0],
+          [ 0.011, -0.048, 0.0],
+          [ 0.020, -0.048, 0.0],
+        ], 112));
+
+        const meshInner = uploadMesh(buildRingGeometry(0.56, [
+          [ 0.026, -0.018, 0.0],
+          [ 0.026,  0.018, 0.0],
+          [ 0.006,  0.034, 0.0],
+          [-0.014,  0.024, 0.0],
+          [-0.026,  0.008, 3.0],
+          [-0.026, -0.008, 0.0],
+          [-0.014, -0.024, 0.0],
+          [ 0.006, -0.034, 0.0],
+        ], 96));
+
+        const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56));
+        const meshCorona = uploadMesh(buildGlowRibbon(0.99, 0.215, 0.056, 128));
+
+        const loc = {
+          pos: gl.getAttribLocation(mainProg, 'aPos'),
+          norm: gl.getAttribLocation(mainProg, 'aNorm'),
+          ang: gl.getAttribLocation(mainProg, 'aAngle'),
+          tag: gl.getAttribLocation(mainProg, 'aTag'),
+          mvp: gl.getUniformLocation(mainProg, 'uMVP'),
+          model: gl.getUniformLocation(mainProg, 'uModel'),
+          cam: gl.getUniformLocation(mainProg, 'uCamPos'),
+          paper: gl.getUniformLocation(mainProg, 'uPaper'),
+          accent: gl.getUniformLocation(mainProg, 'uAccent'),
+          glow: gl.getUniformLocation(mainProg, 'uGlow'),
+          metal: gl.getUniformLocation(mainProg, 'uMetal'),
+          arcDir: gl.getUniformLocation(mainProg, 'uArcLightDir'),
+          arcPow: gl.getUniformLocation(mainProg, 'uArcLightPower'),
+          prog: gl.getUniformLocation(mainProg, 'uProgress'),
+          act: gl.getUniformLocation(mainProg, 'uActive'),
+          eng: gl.getUniformLocation(mainProg, 'uEnergy'),
+          hov: gl.getUniformLocation(mainProg, 'uHover'),
+          wrg: gl.getUniformLocation(mainProg, 'uWrong'),
+          swp: gl.getUniformLocation(mainProg, 'uSweep'),
+          time: gl.getUniformLocation(mainProg, 'uTime'),
+        };
+        const gloc = {
+          pos: gl.getAttribLocation(glowProg, 'aPos'),
+          ang: gl.getAttribLocation(glowProg, 'aAngle'),
+          rad: gl.getAttribLocation(glowProg, 'aRadial'),
+          mvp: gl.getUniformLocation(glowProg, 'uMVP'),
+          glow: gl.getUniformLocation(glowProg, 'uGlow'),
+          prog: gl.getUniformLocation(glowProg, 'uProgress'),
+          swp: gl.getUniformLocation(glowProg, 'uSweep'),
+          act: gl.getUniformLocation(glowProg, 'uActive'),
+        };
+
+        const drawSolid = (mesh, modelMat, metalRgb) => {
+          matMul(mvp, vp, modelMat);
+          gl.uniformMatrix4fv(loc.mvp, false, mvp);
+          gl.uniformMatrix4fv(loc.model, false, modelMat);
+          gl.uniform3fv(loc.metal, metalRgb);
+          gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
+          gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, 0);
+          gl.vertexAttribPointer(loc.norm, 3, gl.FLOAT, false, 32, 12);
+          gl.vertexAttribPointer(loc.ang, 1, gl.FLOAT, false, 32, 24);
+          gl.vertexAttribPointer(loc.tag, 1, gl.FLOAT, false, 32, 28);
+          gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+        };
+
+        const arcDir = new Float32Array(3);
+        const metalC = new Float32Array(3);
+
+        drawWebGL = () => {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          // Direction to midpoint of glowing progress arc in world space
+          const midA = Math.min(state.progress, 1) * Math.PI;
+          const lx = Math.sin(midA), ly = Math.cos(midA);
+          arcDir[0] = mOuter[0] * lx + mOuter[4] * ly;
+          arcDir[1] = mOuter[1] * lx + mOuter[5] * ly;
+          arcDir[2] = mOuter[2] * lx + mOuter[6] * ly + 0.35;
+          const al = Math.hypot(arcDir[0], arcDir[1], arcDir[2]) || 1;
+          arcDir[0] /= al; arcDir[1] /= al; arcDir[2] /= al;
+
+          // Slightly warmer bright alloy for inner ring
+          metalC[0] = Math.min(1, state.metalB[0] * 1.07);
+          metalC[1] = Math.min(1, state.metalB[1] * 1.04);
+          metalC[2] = Math.min(1, state.metalB[2] * 0.96);
+
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthMask(true);
+          gl.enable(gl.CULL_FACE);
+          gl.disable(gl.BLEND);
+
+          gl.useProgram(mainProg);
+          gl.enableVertexAttribArray(loc.pos);
+          gl.enableVertexAttribArray(loc.norm);
+          gl.enableVertexAttribArray(loc.ang);
+          gl.enableVertexAttribArray(loc.tag);
+
+          gl.uniform3f(loc.cam, 0, 0, CAM_Z);
+          gl.uniform3fv(loc.paper, state.paper);
+          gl.uniform3fv(loc.accent, state.accent);
+          gl.uniform3fv(loc.glow, state.glow);
+          gl.uniform3fv(loc.arcDir, arcDir);
+          gl.uniform1f(loc.arcPow, Math.min(1, state.progress * 2.4));
+          gl.uniform1f(loc.prog, state.progress);
+          gl.uniform1f(loc.act, state.active);
+          gl.uniform1f(loc.eng, state.energy);
+          gl.uniform1f(loc.hov, state.hover);
+          gl.uniform1f(loc.wrg, state.wrongFlash);
+          gl.uniform1f(loc.swp, state.sweep);
+          gl.uniform1f(loc.time, state.t);
+
+          drawSolid(meshSphere, mSphere, state.metalA);
+          drawSolid(meshInner, mInner, metalC);
+          drawSolid(meshMid, mMid, state.metalB);
+          drawSolid(meshOuter, mOuter, state.metalA);
+
+          gl.disableVertexAttribArray(loc.norm);
+          gl.disableVertexAttribArray(loc.tag);
+
+          // Soft volumetric 3D progress glow corona (exact premultiplied alpha — pure luminous glow, zero dark fringe)
+          if (state.progress > 0.001 || state.sweep > 0.001) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+            gl.disable(gl.CULL_FACE);
+
+            gl.useProgram(glowProg);
+            matMul(mvp, vp, mOuter);
+            gl.uniformMatrix4fv(gloc.mvp, false, mvp);
+            gl.uniform3fv(gloc.glow, state.glow);
+            gl.uniform1f(gloc.prog, state.progress);
+            gl.uniform1f(gloc.swp, state.sweep);
+            gl.uniform1f(gloc.act, state.active);
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, meshCorona.vb);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCorona.ib);
+            gl.enableVertexAttribArray(gloc.pos);
+            gl.enableVertexAttribArray(gloc.ang);
+            gl.enableVertexAttribArray(gloc.rad);
+            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 20, 0);
+            gl.vertexAttribPointer(gloc.ang, 1, gl.FLOAT, false, 20, 12);
+            gl.vertexAttribPointer(gloc.rad, 1, gl.FLOAT, false, 20, 16);
+            gl.drawElements(gl.TRIANGLES, meshCorona.count, gl.UNSIGNED_SHORT, 0);
+            gl.disableVertexAttribArray(gloc.rad);
+            gl.depthMask(true);
+          }
+        };
+      }
+
+      // ── 2D Software-Projected 3D Fallback (only if WebGL context is unavailable) ──
+      const ctx2d = !gl ? canvas.getContext('2d') : null;
+      function drawFallback2D() {
+        if (!ctx2d) return;
+        const w = canvas.width, h = canvas.height, cx = w * 0.5, cy = h * 0.5;
+        const scale = w * 0.382;
+        ctx2d.clearRect(0, 0, w, h);
+        const toCss = (rgb, a = 1) => `rgba(${Math.round(rgb[0]*255)},${Math.round(rgb[1]*255)},${Math.round(rgb[2]*255)},${a})`;
+        const segs = [];
+        const pushRing = (R, mat, thickness, rgb, isOuter) => {
+          const N = 72;
+          for (let i = 0; i < N; i++) {
+            const u0 = i / N, u1 = (i + 1) / N;
+            const a0 = u0 * Math.PI * 2, a1 = u1 * Math.PI * 2;
+            const x0 = R * Math.sin(a0), y0 = R * Math.cos(a0);
+            const x1 = R * Math.sin(a1), y1 = R * Math.cos(a1);
+            const wx0 = mat[0]*x0 + mat[4]*y0, wy0 = mat[1]*x0 + mat[5]*y0, wz0 = mat[2]*x0 + mat[6]*y0;
+            const wx1 = mat[0]*x1 + mat[4]*y1, wy1 = mat[1]*x1 + mat[5]*y1, wz1 = mat[2]*x1 + mat[6]*y1;
+            const zMid = (wz0 + wz1) * 0.5;
+            const p0 = CAM_Z / (CAM_Z - wz0), p1 = CAM_Z / (CAM_Z - wz1);
+            segs.push({
+              z: zMid, kind: 'seg',
+              x0: cx + wx0 * p0 * scale, y0: cy - wy0 * p0 * scale,
+              x1: cx + wx1 * p1 * scale, y1: cy - wy1 * p1 * scale,
+              w: thickness * ((p0 + p1) * 0.5) * (w / 460),
+              rgb, lit: isOuter && state.progress > 0.001 && u0 <= state.progress,
+            });
+          }
+        };
+        pushRing(0.99, mOuter, 15, state.metalA, true);
+        pushRing(0.76, mMid, 10, state.metalB, false);
+        pushRing(0.56, mInner, 7, state.metalB, false);
+        segs.push({ z: 0, kind: 'sphere' });
+        segs.sort((a, b) => a.z - b.z);
+        for (const s of segs) {
+          if (s.kind === 'sphere') {
+            const r = 0.395 * scale;
+            const g = ctx2d.createRadialGradient(cx - r * 0.32, cy - r * 0.34, r * 0.06, cx, cy, r);
+            g.addColorStop(0, toCss([0.55, 0.58, 0.58], 1));
+            g.addColorStop(0.38, toCss(state.accent.map(c => c * 0.72), 1));
+            g.addColorStop(1, 'rgb(14,18,18)');
+            ctx2d.fillStyle = g;
+            ctx2d.beginPath(); ctx2d.arc(cx, cy, r, 0, Math.PI * 2); ctx2d.fill();
+          } else {
+            ctx2d.lineCap = 'round';
+            const shade = clamp(0.68 + s.z * 0.25, 0.35, 1.15);
+            ctx2d.strokeStyle = toCss(s.rgb.map(c => Math.min(1, c * shade)), 1);
+            ctx2d.lineWidth = s.w;
+            ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
+            if (s.lit) {
+              ctx2d.strokeStyle = toCss(state.glow, 0.36);
+              ctx2d.lineWidth = s.w * 1.9;
+              ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
+              ctx2d.strokeStyle = toCss(state.glow, 0.96);
+              ctx2d.lineWidth = s.w * 0.42;
+              ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
+            }
+          }
+        }
+      }
+
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const lerp3 = (dst, src, k) => {
+        dst[0] += (src[0] - dst[0]) * k;
+        dst[1] += (src[1] - dst[1]) * k;
+        dst[2] += (src[2] - dst[2]) * k;
+      };
+
+      function renderFrame(now) {
+        if (!syncSize()) return;
+        const dt = state.lastNow ? Math.min(0.05, (now - state.lastNow) * 0.001) : 0.016;
+        state.lastNow = now;
+        const calm = reducedMotion();
+        // Always keep majestic, serene 3D orbital drift alive (gentler & without abrupt impulses when reduced motion is enabled)
+        state.t += dt * (calm ? 0.55 : (0.9 + 0.25 * state.active));
+        const k = calm ? 1 : Math.min(1, dt * 6.5);
+        state.progress = lerp(state.progress, state.targetProgress, calm ? 1 : Math.min(1, dt * 5.2));
+        state.energy = lerp(state.energy, state.targetEnergy, calm ? Math.min(1, dt * 8) : Math.min(1, dt * 11));
+        state.targetEnergy *= Math.exp(-dt * 4.5);
+        state.active = lerp(state.active, state.targetActive, k);
+        state.hover = lerp(state.hover, state.targetHover, k);
+        state.px = calm ? 0 : lerp(state.px, state.tpx, Math.min(1, dt * 4));
+        state.py = calm ? 0 : lerp(state.py, state.tpy, Math.min(1, dt * 4));
+        state.wrongFlash *= Math.exp(-dt * 4.2);
+        state.impulse = calm ? 0 : state.impulse * Math.exp(-dt * 2.2);
+        if (state.sweep > 0) {
+          state.sweep = calm ? 0 : state.sweep + dt * 0.62;
+          if (state.sweep >= 1) state.sweep = 0;
+        }
+        lerp3(state.paper, state.tPaper, k);
+        lerp3(state.accent, state.tAccent, k);
+        lerp3(state.glow, state.tGlow, k);
+        lerp3(state.metalA, state.tMetalA, k);
+        lerp3(state.metalB, state.tMetalB, k);
+
+        computeTransforms();
+        if (drawWebGL) drawWebGL();
+        else drawFallback2D();
+      }
+
+      function loop(now) {
+        state.raf = 0;
+        if (document.hidden) return;
+        renderFrame(now);
+        state.raf = requestAnimationFrame(loop);
+      }
+      function kick() {
+        if (document.hidden) return;
+        if (!state.raf) { state.lastNow = 0; state.raf = requestAnimationFrame(loop); }
+      }
+
+      // Subtle magnetic 3D parallax toward pointer
+      if (dialEl) {
+        dialEl.addEventListener('pointermove', (e) => {
+          const r = dialEl.getBoundingClientRect();
+          state.tpx = clamp(((e.clientX - r.left) / r.width - 0.5) * 2, -1, 1);
+          state.tpy = clamp(((e.clientY - r.top) / r.height - 0.5) * 2, -1, 1);
+        }, { passive: true });
+        dialEl.addEventListener('pointerleave', () => { state.tpx = 0; state.tpy = 0; state.targetHover = 0; }, { passive: true });
+        const sb = get('session');
+        sb?.addEventListener('pointerenter', () => { state.targetHover = 1; }, { passive: true });
+        sb?.addEventListener('pointerleave', () => { state.targetHover = 0; }, { passive: true });
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { cancelAnimationFrame(state.raf); state.raf = 0; }
+        else kick();
+      });
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => kick()).observe(canvas);
+      window.addEventListener('resize', kick, { passive: true });
+      canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(state.raf); state.raf = 0; });
+      canvas.addEventListener('webglcontextrestored', () => kick());
+
+      function syncPalette() {
+        const sp = SPHERES[state.stageIdx];
+        state.tPaper = hexRgb(sp.paper);
+        if (state.calibrating) {
+          state.tAccent = hexRgb('#c46212');
+          state.tGlow = hexRgb('#f29224');
+          state.tMetalA = hexRgb('#d4c1aa');
+          state.tMetalB = hexRgb('#cf9652');
+        } else {
+          state.tAccent = hexRgb(sp.accent);
+          state.tGlow = hexRgb(sp.glow);
+          state.tMetalA = hexRgb(sp.metalA);
+          state.tMetalB = hexRgb(sp.metalB);
+        }
+        kick();
+      }
+
+      kick();
+      return {
+        setStage(idx) {
+          state.stageIdx = clamp(idx, 0, SPHERES.length - 1);
+          syncPalette();
+        },
+        setProgress(p) {
+          state.targetProgress = clamp(p, 0, 1);
+          kick();
+        },
+        setPhase(val, calibrating) {
+          state.calibrating = Boolean(calibrating);
+          state.targetActive = (val === 'listen' || val === 'cue' || val === 'opening') ? 1 : 0;
+          if (val === 'wrong' || val === 'error') state.wrongFlash = 1;
+          syncPalette();
+        },
+        setEnergy(e) { state.targetEnergy = clamp(e, 0, 1); },
+        pulseAdvance() { state.impulse = 1; kick(); },
+        pulseComplete() { state.sweep = 0.01; state.impulse = 0.8; kick(); },
+        snapNow() {
+          state.progress = state.targetProgress;
+          state.active = state.targetActive;
+          state.paper = [...state.tPaper];
+          state.accent = [...state.tAccent];
+          state.glow = [...state.tGlow];
+          state.metalA = [...state.tMetalA];
+          state.metalB = [...state.tMetalB];
+          renderFrame(performance.now());
+        },
+      };
     }
-    function applySphereTheme(stageNumber, closed) {
+
+    let sphere3d = null;
+    try {
+      const c = get('sphere-canvas');
+      if (c) sphere3d = createArmillary3D(c, get('dial'));
+    } catch {}
+
+    let renderedStage = -1;
+    function applySphereTheme(stageNumber) {
       try {
         const idx = clamp((Number(stageNumber) || 1) - 1, 0, SPHERES.length - 1);
+        if (idx === renderedStage) return;
+        renderedStage = idx;
         const sphere = SPHERES[idx];
-        const key = `${idx + 1}:${closed ? 1 : 0}`;
-        if (key === renderedSphereKey) return;
-        renderedSphereKey = key;
         const root = document.documentElement;
         root.style.setProperty('--paper', sphere.paper);
         root.style.setProperty('--accent', sphere.accent);
@@ -9532,8 +9793,7 @@
         if (meta) meta.setAttribute('content', sphere.paper);
         const motto = get('stage-motto');
         if (motto) motto.textContent = sphere.motto;
-        const motif = get('stage-motif');
-        if (motif) buildStageMotif(motif, idx + 1, closed);
+        sphere3d?.setStage(idx);
       } catch {}
     }
 
@@ -9547,11 +9807,8 @@
       const percent = Math.floor(fill);
       ui['progress-value'].textContent = percent;
       ui.progress.setAttribute('aria-valuenow', percent);
-      ui.progress.style.setProperty('--progress', `${fill}%`);
-      ui.progress.style.setProperty('--progress-num', fill.toFixed(2));
-      ui.progress.dataset.empty = String(fill <= 0);
-      ui.progress.dataset.complete = String(fill >= 100);
-      applySphereTheme(training.stage.number, Boolean(profile.completed || fill >= 100));
+      applySphereTheme(training.stage.number);
+      sphere3d?.setProgress(fill / 100);
       renderSettings();
 
       for (let i = 0; i < slots.length; i++) {
@@ -9569,7 +9826,8 @@
     function meter(energy) {
       const a = clamp(energy, 0, 1);
       const weights = [.32, .56, .85, 1, .74, .52, .31];
-      bars.forEach((bar, i) => bar.style.setProperty('--bar-s', (0.15 + a * 0.85 * weights[i]).toFixed(3)));
+      bars.forEach((bar, i) => bar.style.setProperty('--bar-s', (0.14 + a * 0.86 * weights[i]).toFixed(3)));
+      sphere3d?.setEnergy(a);
     }
 
     function currentTimbre() {
@@ -9675,15 +9933,13 @@
         if (event.type==='accuracy') announceAchievement(event);
         if (event.type==='complete') {
           ui.notice.textContent='Du hast alle Stufen geschafft. Jetzt kannst du daran arbeiten, die Töne schneller zu finden.';
-          const dial = get('dial');
-          if (dial) { dial.classList.remove('is-complete'); void dial.offsetWidth; dial.classList.add('is-complete'); setTimeout(() => dial.classList.remove('is-complete'), 1900); }
+          sphere3d?.pulseComplete();
         }
         if (event.type === 'intro') announceAchievement({ title: `Neu: ${event.title}` });
         if (event.type === 'advance') {
           announceAchievement({ title: `Stufe ${event.stage}: ${event.title}` });
           ui.notice.textContent = 'Sicher gespielt, es geht weiter';
-          const dial = get('dial');
-          if (dial) { dial.classList.remove('is-advancing'); void dial.offsetWidth; dial.classList.add('is-advancing'); setTimeout(() => dial.classList.remove('is-advancing'), 520); }
+          sphere3d?.pulseAdvance();
         }
         if (event.type === 'retreat') ui.notice.textContent = `Zurück zu Stufe ${event.stage}: ${event.title} festigen`;
       }
