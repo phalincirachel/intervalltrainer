@@ -883,7 +883,7 @@
     // the lower confidence bound of the recent hit rate must reach the threshold.
     const STAGE_WINDOW = 30;
     const NEW_WINDOW = 10;
-    const ADVANCE_CONFIDENCE = .85;
+    const ADVANCE_CONFIDENCE = .82;
     const CONFIDENCE_Z = 1.28;
     // Persistent trouble leads back to the previous stage.
     const RETREAT = { attempts: 12, accuracy: .6, newAttempts: 8, newAccuracy: .5 };
@@ -1449,9 +1449,9 @@
       // Share of new material: generous while it goes well, small while the learner struggles.
       newShare() {
         const recent = this.profile.newLog.slice(-6);
-        if (recent.length < 3) return .5;
+        if (recent.length < 3) return .55;
         const accuracy = mean(recent);
-        return accuracy >= .9 ? .65 : accuracy >= .75 ? .5 : accuracy >= .6 ? .35 : .2;
+        return accuracy >= .85 ? .72 : accuracy >= .70 ? .62 : accuracy >= .55 ? .42 : .22;
       }
 
       // Goals persist across round boundaries. A lead-in is an actual edge, never a jump.
@@ -1487,7 +1487,12 @@
         const missingQuality = s.goals.find(e=>!p.attempts.some(a=>a.stage===s.number &&
           positions.get(a.pos).keys.intervals===e.keys.intervals && !practiceRole(a.role)));
         const introduce = !s.final && [1,3,7,8,11,12,13,14,15].includes(s.number) && missingQuality;
-        const preferNew = introduce || this.random()<this.newShare() || s.number===1 || s.final;
+        const oldSkills = s.pool.filter(k => !s.skills.includes(k));
+        const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k));
+        const baseShare = this.newShare();
+        const focusBoost = !s.final && s.number >= 7 && oldReady && baseShare >= .6 &&
+          (status.missing.length > 0 || status.missingKeys.length > 0 || p.stageNew < s.minNew) ? .16 : 0;
+        const preferNew = introduce || this.random() < Math.min(.88, baseShare + focusBoost) || s.number===1 || s.final;
         let choices = preferNew ? s.goals : direct.filter(e=>!s.isNew(e));
         if (introduce) choices = choices.filter(e=>e.keys.intervals===missingQuality.keys.intervals);
         if (!choices.length) choices = direct;
@@ -1500,8 +1505,12 @@
         const rank = new Map();
         for (const key of s.pool) {
           const results = skillResults(p,key);
+          const ready = !s.final && skillReady(p,key);
           const weakness = s.final ? 1-mean(results) : 1-skillReadiness(p,key);
-          rank.set(key,{weight:tempoWeight(p,this.mode,key),need:weakness*2+Math.max(0,5-results.length)*.3});
+          rank.set(key,{
+            weight:tempoWeight(p,this.mode,key),
+            need:(ready || s.final ? 0 : 2.2) + weakness*4.5 + Math.max(0,5-results.length)*.4,
+          });
         }
         const previous = this.history.at(-2);
         const score = e => {
@@ -1513,7 +1522,7 @@
           const pattern = matching.length>=4 && matching.filter(a=>a.value===0).length>=2;
           const repetitions = this.history.slice(-4).filter(n=>n===e.to).length;
           return (1 + need + (open?3:0) + (status.missingPairs.includes(e.pair)?1:0) +
-            (e.from===from?1:0) + (pattern?.6:0) - .18*repetitions + this.random()*.65)*weight;
+            (e.from===from?.65:0) + (pattern?.6:0) - .18*repetitions + this.random()*.65)*weight;
         };
         let edge = choices.map(edge=>({edge,n:score(edge)})).sort((a,b)=>b.n-a.n)[0].edge;
         const role = preferNew && !s.final?'new':'review';
@@ -1553,10 +1562,10 @@
           const easy = {moves:new Map([...s.moves].map(([n,edges])=>[n,edges.filter(e=>e.steps<=(role==='correction' && edge.steps===2 ? 1 : 2))]))};
           const wanted = e=>e.from===target;
           let distance = movesUntil(easy,wanted);
-          const useEasy = distance.get(from)<=3;
+          const useEasy = role==='correction' ? distance.get(from)<=3 : distance.get(from)<=1;
           if (!useEasy) distance = movesUntil(s,wanted);
           const routes = (useEasy?easy:s).moves.get(from).filter(e=>distance.get(e.to)<distance.get(from));
-          const rank = e=>estimateSuccess(this.profile,e) + (s.isNew(e)?0:.3) + this.random()*.12;
+          const rank = e=>estimateSuccess(this.profile,e) + (useEasy && !s.isNew(e)?.3:0) + this.random()*.12;
           next = routes.map(e=>({e,n:rank(e)})).sort((a,b)=>b.n-a.n)[0].e.to;
         }
         this.addTask(next,makeInterval(from,next,previous),role==='correction'?'relief':'route');
@@ -1570,7 +1579,7 @@
         }
         let f = p.focus.find(f=>f.pos===pos);
         const recent = p.attempts.filter(a=>a.pos===pos).slice(-4);
-        if (f?.control && f.wait && task.role!=='control') f.wait=5;
+        if (f?.control && f.wait && task.role!=='control' && value!==1) f.wait=5;
         const repeated = recent.filter(a=>a.value===0).length>=2;
         if (value===0) {
           this.goal=null;
@@ -1595,7 +1604,7 @@
             f.wait=5; f.control=true; f.tries=0;
           } else if (f.tries>=2) f.wait=6;
         } else if (task.role==='control' && value===1) p.focus.splice(p.focus.indexOf(f),1);
-        else if (f.control && value!==0) f.wait=5;
+        else if (f.control && value===ASSISTED) f.wait=5;
 
       }
 
@@ -1672,6 +1681,8 @@
         profile.newLog = [];
         // On the way back, earlier evidence lets the learner return sooner after a steady phase.
         profile.stageNew = type === 'retreat' ? Math.floor(STAGES[stage - 1].minNew / 2) : 0;
+        const nextStage = course(profile).stages[stage - 1];
+        if (nextStage) profile.focus = profile.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
         this.goal = null;
         this.events.push({ type, stage, title: STAGES[stage - 1].title });
       }
@@ -2652,7 +2663,9 @@
               sum += a;
               power += a * a;
             }
-            if (divisor > 1 && (!independent || !fundamental && (!partials[2] || !partials[3] || votes.length < 3))) continue;
+            const bassPair = divisor === 2 && root < 265 && partials[2] && partials[3] &&
+              partials[3].a > Math.max(peak * .15, partials[3].sides * 2.4);
+            if (divisor > 1 && (!independent || !fundamental && (!partials[2] || !partials[3] || votes.length < 3 && !bassPair))) continue;
             if (divisor === 3 && (!partials[2] || partials[2].a < peak * .16 || votes.length < 4)) continue;
             const bassMissingFund = root < 250 && partials[2] && partials[3] && partials[3].a > peak * .05 && sum >= peak * 1.12;
             if (root < 250 && !bassMissingFund && (upper < 2 || sum < peak * 1.25 || !partials[2] || !partials[3] && !partials[4])) continue;
@@ -2789,11 +2802,19 @@
         if (playedPitch && this.fundamentalRose(base, onset)) return true;
         if (!knownPitch) {
           if (pitch.thumpFiltered) {
-            if (yin.partialAmplitude(signal, base) < floor * 1.25) return false;
+            const h1Amp = yin.partialAmplitude(signal, base);
+            const bassThumpOk = base < 250 && yin.partialAmplitude(signal, base * 2) >= floor * .42 &&
+              yin.partialAmplitude(signal, base * 3) >= floor * .24;
+            if (h1Amp < floor * 1.25 && !bassThumpOk) return false;
           } else {
             let power = 0;
             for (const sample of signal) power += sample * sample;
-            if (yin.partialAmplitude(signal, base) < Math.max(floor * .72, Math.sqrt(power / signal.length) * .17)) return false;
+            const h1Amp = yin.partialAmplitude(signal, base);
+            const rmsMin = Math.max(floor * .72, Math.sqrt(power / signal.length) * .17);
+            const bassHarmSupport = base < 250 && h1Amp < rmsMin &&
+              yin.partialAmplitude(signal, base * 2) >= rmsMin &&
+              yin.partialAmplitude(signal, base * 3) >= Math.max(floor * .55, rmsMin * .35);
+            if (h1Amp < rmsMin && !bassHarmSupport) return false;
           }
         }
         let lowGrowth = 0;
@@ -4721,7 +4742,9 @@
             this.passesSemitoneGuard(directEstimate, input, echoState, floor) &&
             this.canceller.allowsPitch(directEstimate, signal, rawFrame, time, this.lastPlayed)) pitch = directEstimate;
         const reliablePeriod = pitch && directEstimate?.clarity > .82 && Math.abs(pitch.midi - directEstimate.midi) < .35;
-        const allowOnsetPitch = newNote &&
+        const onsetIsOctaveOverYin = Boolean(newNote && directEstimate && directEstimate.clarity >= .85 &&
+          Math.abs(onsetPitch.midi - directEstimate.midi - 12) < .65);
+        const allowOnsetPitch = newNote && !onsetIsOctaveOverYin &&
           (!echoState.active || this.classifyAgainstSpeakerCue(onsetPitch, signal, rawFrame, time, echoState, floor, cuePianoSig)) &&
           (!(this.dsp.semitoneGuardRatio > 0 || this.dsp.semitoneGuardCueMargin > 0) || this.passesSemitoneGuard(onsetPitch, input, echoState, floor));
         if (allowOnsetPitch && (!reliablePeriod || freshRepeat) && (!pitch || Math.abs(pitch.midi - onsetPitch.midi) > 1.5 ||
@@ -4819,7 +4842,7 @@
           const held=this.ringing.peak(this.attackRinging,f);
           const harmonic = 2**((pitch.midi-this.lastPlayed)/12);
           const growingSecond = this.ringing.peak(this.attackPeaks,f*2)>2.35*this.ringing.peak(this.attackBackground,f*2);
-          if (distance<.55 && before>peak*1.08 && !growingSecond ||
+          if (distance<.55 && before>peak*1.08 && !growingSecond && !(newNote && freshRepeat) ||
               harmonic>1.92 && Math.abs(harmonic/Math.round(harmonic)-1)<.035 &&
               (peak<held*1.12 || Math.round(harmonic)>2) && !this.hasNewHarmonicSeries(pitch,level,floor)) {
             if (trace) trace.pitchReason='ringing-swell';
@@ -4983,7 +5006,15 @@
         if (detected) {
           this.pilotState.lastActiveTime = time;
           if (this.prompt && time >= this.prompt.start && time <= this.prompt.end + .65) {
-            if (this.prompt.pilotFirstSeen === null) this.prompt.pilotFirstSeen = time;
+            if (this.prompt.pilotFirstSeen === null) {
+              this.prompt.pilotFirstSeen = time;
+              if (this.speakerProfile.mode === 'speaker') {
+                const obsDelay = clamp(time - this.prompt.start - .015, this.speakerProfile.delay, .46);
+                const prevLive = this.speakerProfile.liveDelay || this.speakerProfile.delay;
+                if (obsDelay > prevLive + .035) this.speakerProfile.liveDelay = obsDelay;
+                else if (obsDelay < prevLive - .04) this.speakerProfile.liveDelay = prevLive * .65 + obsDelay * .35;
+              }
+            }
             this.prompt.pilotLastSeen = time;
           }
         }
@@ -4999,18 +5030,24 @@
         }
         const cal = this.anchorForHz(this.prompt.base);
         const cueDur = Math.max(.05, this.prompt.end - this.prompt.start);
-        const fallbackDelay = this.speakerProfile.mode === 'speaker'
-          ? Math.max(this.speakerProfile.delay, this.speakerProfile.liveDelay || 0)
+        const baseDelay = this.speakerProfile.mode === 'speaker'
+          ? this.speakerProfile.delay
           : clamp(this.prompt.latency || .055, .01, .35);
-        const expectedStart = this.prompt.start + fallbackDelay;
-        const acousticStart = this.prompt.pilotFirstSeen !== null
-          ? Math.min(this.prompt.pilotFirstSeen, expectedStart + .035)
-          : (this.prompt.speakerFirstSeen !== null ? Math.min(this.prompt.speakerFirstSeen, expectedStart + .035) : expectedStart);
+        const fallbackDelay = this.speakerProfile.mode === 'speaker'
+          ? Math.max(baseDelay, this.speakerProfile.liveDelay || 0)
+          : baseDelay;
+        const expectedStart = this.prompt.start + baseDelay;
+        const acousticStart = Math.min(
+          expectedStart,
+          this.prompt.pilotFirstSeen ?? Infinity,
+          this.prompt.speakerFirstSeen ?? Infinity,
+        );
         const pilotEnd = this.prompt.pilotLastSeen !== null
-          ? Math.max(this.prompt.pilotLastSeen + .020, acousticStart + cueDur * .85)
+          ? Math.max(this.prompt.pilotLastSeen + .020, this.prompt.pilotFirstSeen + cueDur * .95)
           : (this.prompt.end + fallbackDelay);
-        const speakerEnd = this.prompt.speakerLastSeen !== null
-          ? Math.min(this.prompt.speakerLastSeen + .025, this.prompt.speakerFirstSeen + cueDur + .065)
+        const speakerOrigin = this.prompt.speakerFirstSeen ?? this.prompt.pilotFirstSeen;
+        const speakerEnd = this.prompt.speakerLastSeen !== null && speakerOrigin !== null
+          ? Math.min(this.prompt.speakerLastSeen + .025, speakerOrigin + cueDur + .065)
           : -Infinity;
         const acousticEnd = Math.max(pilotEnd, speakerEnd);
         const effectiveTail = clamp(Math.max(cal.tailSec || .28,this.speakerProfile.tailSec||0) + (this.dsp.tailExtraSec || 0), .08, Math.max(.50, this.dsp.tailMaxSec || .50));
@@ -5029,23 +5066,28 @@
         if ((echoState.active || time <= prompt.end + .55) && a1 > prompt.peakCueAmp) {
           prompt.peakCueAmp = a1;
         }
-        // Track late/drifted pure-tone speaker arrival when ultrasonic pilot did not clock this cue
+        if (!echoState.direct && time > echoState.acousticEnd && time <= echoState.acousticEnd + .55 && a1 > 0) {
+          prompt.tailMinFund = Math.min(prompt.tailMinFund, a1);
+        }
+        // Track late/drifted pure-tone speaker arrival when ultrasonic pilot is absent or drops mid-cue
         // (e.g. Android audio pipelines whose roundtrip latency drifts +160 ms mid-session).
-        if (!prompt.pureCue || this.pilotState.active || prompt.pilotFirstSeen !== null) return false;
+        if (!prompt.pureCue || this.pilotState.active) return false;
         const cueDur = Math.max(.05, prompt.end - prompt.start);
         if (time < prompt.start + .015 || time > prompt.end + .55) return false;
-        if (prompt.speakerLastSeen !== null && time - prompt.speakerLastSeen > .075) return false;
-        if (prompt.speakerFirstSeen !== null && time > prompt.speakerFirstSeen + cueDur + .065) return false;
+        const lastSeen = prompt.speakerLastSeen ?? prompt.pilotLastSeen;
+        if (lastSeen !== null && time - lastSeen > .085) return false;
+        const origin = prompt.speakerFirstSeen ?? prompt.pilotFirstSeen;
+        if (origin !== null && time > origin + cueDur + .065) return false;
         const cal = echoState.cal || this.anchorForHz(cueHz);
         const expectedA1 = cal.fundPerGain * (prompt.referenceGain || this.speakerProfile.calibratedGain || .35);
-        if (a1 < Math.max(floor * 4, expectedA1 * .18) || (expectedA1 > 0 && a1 > expectedA1 * 2.2)) return false;
+        if (a1 < Math.max(floor * 2.2, expectedA1 * .10) || (expectedA1 > 0 && a1 > expectedA1 * 8.0)) return false;
         const sig = this.measurePianoSignature(rawFrame, cueHz, cal, floor);
         if (sig.isPiano) return false;
-        const domLevel = cueHz < 230 ? a1 + sig.freshH2 : a1;
-        if (domLevel < level * .55) return false;
+        const domLevel = (cueHz < 300 || cal.h2Ratio > .28) ? a1 + sig.freshH2 : a1;
+        if (domLevel < level * .52) return false;
         if (prompt.speakerFirstSeen === null) {
-          prompt.speakerFirstSeen = time;
-          if (!this.speakerProfile.pilot) {
+          prompt.speakerFirstSeen = prompt.pilotFirstSeen ?? time;
+          if (prompt.pilotFirstSeen === null) {
             const observedDelay = clamp(time - prompt.start - .015, this.speakerProfile.delay, .46);
             if (observedDelay > (this.speakerProfile.liveDelay || this.speakerProfile.delay) + .035) {
               this.speakerProfile.liveDelay = observedDelay;
@@ -5066,7 +5108,8 @@
         const sig = cachedSig || this.measurePianoSignature(rawFrame, this.prompt.base, cal, floor);
         if (sig.isPiano) return false;
         const rebound = this.prompt.tailMinFund < Infinity && sig.a1 > Math.max(this.prompt.tailMinFund * 1.65, floor * 5);
-        return !rebound && sig.a1 < this.prompt.peakCueAmp * .032;
+        const tailEnergy = this.prompt.base < 250 ? Math.max(sig.a1, sig.freshH2) : sig.a1;
+        return !rebound && tailEnergy < this.prompt.peakCueAmp * .12;
       }
 
       filterHighpass235(signal) {
@@ -5160,9 +5203,11 @@
       hasLowBandEnergy(magnitudes, floor) {
         const binHz = this.ringing.binHz;
         const endBin = Math.min(magnitudes.length - 2, Math.ceil(235 / binHz));
-        const minAmp = floor * FRAME_SIZE * .25;
+        const minPow = (floor * FRAME_SIZE * .14) ** 2;
+        let lowPow = 0;
         for (let b = 2; b <= endBin; b++) {
-          if (magnitudes[b] >= minAmp) return true;
+          lowPow += magnitudes[b] * magnitudes[b];
+          if (lowPow >= minPow) return true;
         }
         return false;
       }
@@ -5171,12 +5216,13 @@
         const binHz = this.ringing.binHz;
         const startBin = Math.ceil(245 / binHz);
         const endBin = Math.min(magnitudes.length - 5, Math.floor(1800 / binHz));
-        const minAmp = floor * FRAME_SIZE * .28;
+        const softMin = floor * FRAME_SIZE * .13;
+        const loudMin = floor * FRAME_SIZE * .28;
         for (let b = startBin; b <= endBin; b++) {
           const a = magnitudes[b];
-          if (a < minAmp || a <= magnitudes[b - 1] || a < magnitudes[b + 1]) continue;
+          if (a < softMin || a <= magnitudes[b - 1] || a < magnitudes[b + 1]) continue;
           const sides = Math.max(magnitudes[b - 3] || 0, magnitudes[b + 3] || 0);
-          if (a > sides * 2.5) return true;
+          if (a > sides * (a >= loudMin ? 2.5 : 4.5)) return true;
         }
         return false;
       }
@@ -5216,6 +5262,21 @@
         if (canRescueHigh && ((raw && raw.midi < 57.5) || this.hasLowBandEnergy(spec, floor))) {
           const hp = this.filterHighpass235(signal);
           const hi = this.yin.estimate(hp, false);
+          // Weak-fundamental bass notes (e.g. Casio SA-47 f, g, a) buried in <235 Hz room rumble
+          // cleanly produce their true fundamental period via H2+H3 beating once rumble is filtered out.
+          if (hi && hi.midi >= 52.5 && hi.midi < 59.5 && hi.clarity >= .85) {
+            const fLo = midiToHz(hi.midi);
+            const a2 = this.yin.partialAmplitude(signal, fLo * 2);
+            const a3 = this.yin.partialAmplitude(signal, fLo * 3);
+            const delta2 = Math.max(fLo * 2 * .06, 2.2 * this.yin.sampleRate / FRAME_SIZE);
+            const side2 = Math.max(this.yin.partialAmplitude(signal, fLo * 2 - delta2), this.yin.partialAmplitude(signal, fLo * 2 + delta2));
+            const delta3 = Math.max(fLo * 3 * .06, 2.2 * this.yin.sampleRate / FRAME_SIZE);
+            const side3 = Math.max(this.yin.partialAmplitude(signal, fLo * 3 - delta3), this.yin.partialAmplitude(signal, fLo * 3 + delta3));
+            const heldSub = this.heldNotes.some((n) => Math.abs(n.midi - hi.midi - 12) < .85);
+            if (!heldSub && a2 >= floor * .42 && a2 > side2 * 2.2 && a3 >= Math.max(floor * .24, a2 * .10) && a3 > side3 * 2.1) {
+              return { ...hi, thumpFiltered: true };
+            }
+          }
           if (hi && hi.midi >= 59.5 && hi.clarity >= .82) {
             const fHi = midiToHz(hi.midi);
             const aHi = this.yin.partialAmplitude(signal, fHi);
@@ -5235,7 +5296,7 @@
                   const deltaSub3 = Math.max(fSub * 3 * .06, 2.2 * this.yin.sampleRate / FRAME_SIZE);
                   const sideSub3 = Math.max(this.yin.partialAmplitude(signal, fSub * 3 - deltaSub3), this.yin.partialAmplitude(signal, fSub * 3 + deltaSub3));
                   const strongFund = aSub > aHi * .55 && aSub > sideSub * 2.5;
-                  const strongOdd = aSub3 > Math.max(aHi * .06, floor * 2.0) && aSub3 > sideSub3 * 2.2;
+                  const strongOdd = aSub3 > Math.max(aHi * .06, floor * .55) && aSub3 > sideSub3 * 2.2;
                   if (strongFund || strongOdd) isOctaveOver = true;
                 }
               }
@@ -5290,8 +5351,9 @@
         const upperRatio = freshUpperSum / denom;
         const h2Ratio = freshH2 / denom;
         const h4Ratio = freshH4 / denom;
-        const upperThreshRatio = Math.max(.11, cal.upperRatio * this.dsp.upperThreshMul + this.dsp.upperThreshAdd);
-        const upperPeakThreshRatio = Math.max(.082, cal.upperPeakRatio * (this.dsp.upperThreshMul + .25) + this.dsp.upperThreshAdd * .73);
+        const hiCue = baseHz >= 850;
+        const upperThreshRatio = Math.max(hiCue ? .25 : .11, cal.upperRatio * this.dsp.upperThreshMul + this.dsp.upperThreshAdd);
+        const upperPeakThreshRatio = Math.max(hiCue ? .25 : .082, cal.upperPeakRatio * (this.dsp.upperThreshMul + .25) + this.dsp.upperThreshAdd * .73);
         const hasPianoUpper = a1 > floor * 1.2 && freshUpperSum > Math.max(floor * 1.6, a1 * upperThreshRatio) &&
           (upperCount >= 2 || freshUpperMax > Math.max(floor * 1.35, a1 * upperPeakThreshRatio));
         const h2Thresh = Math.max(.14, cal.h2Ratio * this.dsp.h2ThreshMul + this.dsp.h2ThreshAdd);
@@ -5348,8 +5410,11 @@
         if (!this.dsp.blockSamePitchDuringDirect && sig.isPiano) return true;
         if (!echoState.direct && !this.pilotState.active && this.speakerProfile.tailSec <= .34) {
           const expectedSpeaker = echoState.cal.fundPerGain * (this.prompt.referenceGain || this.speakerProfile.calibratedGain || .35);
-          if (sig.isPiano && sig.a1 > Math.max(floor * 4, expectedSpeaker * .25)) return true;
-          if (expectedSpeaker > 0 && sig.a1 > Math.max(floor * 6, expectedSpeaker * 2.2)) return true;
+          const pianoEnergy = cueHz < 250 ? Math.max(sig.a1, sig.freshH2) : sig.a1;
+          if (sig.isPiano && pianoEnergy > Math.max(floor * 4, expectedSpeaker * .25)) return true;
+          const strongRebound = this.prompt.tailMinFund < Infinity &&
+            sig.a1 > Math.max(this.prompt.tailMinFund * 2.0, floor * 6, expectedSpeaker * 1.4);
+          if (strongRebound) return true;
         }
         if (!echoState.direct && time-this.prompt.tailEvidence<.095 && sig.freshH2>floor*2) return true;
         if (!echoState.direct && this.prompt.tailMinFund < Infinity && sig.freshH2>Math.max(.005,sig.a1*.17) &&
