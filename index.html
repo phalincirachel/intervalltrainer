@@ -878,13 +878,12 @@
 
     // The teacher judges every interval quality separately for each direction.
     const SKILL_HISTORY = 10;
-    const SKILL_READY = { attempts: 5, recent: 8, accuracy: .85 };
-    // A stage is passed only when its first attempts are reliably good, not after a lucky streak:
-    // the lower confidence bound of the recent hit rate must reach the threshold.
+    const SKILL_READY = { attempts: 3, recent: 5, accuracy: .8 };
+    // Coverage and direction checks guard against passing on a short streak.
     const STAGE_WINDOW = 30;
     const NEW_WINDOW = 10;
-    const ADVANCE_CONFIDENCE = .82;
-    const CONFIDENCE_Z = 1.28;
+    const ADVANCE_ACCURACY = .85;
+    const MIN_STAGE_ATTEMPTS = 10;
     // Persistent trouble leads back to the previous stage.
     const RETREAT = { attempts: 12, accuracy: .6, newAttempts: 8, newAccuracy: .5 };
     const ACCURACY_MILESTONE = .9;
@@ -982,7 +981,7 @@
         const skills = keys(goals);
         const bySkill = new Map(skills.map(k => [k,goals.filter(e => e.keys.directions === k)]));
         const low = subset[0].midi, high = subset.at(-1).midi;
-        return { title, number:i+1, minNew:[24,16,16,24,20,16,24,24,20,12,20,20,12,16,16,0][i],
+        return { title, number:i+1, minNew:[12,8,8,12,10,8,12,12,10,8,12,12,8,12,12,0][i],
           first, low, high, range:[low,high], contains, allowed, isNew, final, moves, edges, goals, skills, bySkill,
           pool:keys(edges), goalPositions:new Set(goals.map(e=>e.position)), pairs:unique(goals.map(e=>e.pair)) };
       });
@@ -1260,16 +1259,6 @@
       return { title: intervalName(interval), percent: Math.round(rate * 100) };
     }
 
-    // Wilson lower bound: the hit rate the learner reaches with about 90 % certainty.
-    function reliableRate(results) {
-      const n = results.length;
-      if (!n) return 0;
-      const rate = mean(results);
-      const z2 = CONFIDENCE_Z ** 2;
-      const margin = CONFIDENCE_Z * Math.sqrt(rate * (1 - rate) / n + z2 / (4 * n * n));
-      return (rate + z2 / (2 * n) - margin) / (1 + z2 / n);
-    }
-
     const practiceRole = role => ['relief','route','correction','return'].includes(role);
     function coverage(profile,stage) {
       const known = profile.evidence[stage.final ? 'all' : stage.number] || {};
@@ -1300,19 +1289,68 @@
       return { missingPairs,missingPositions,missingKeys,pending,fraction };
     }
 
+    // Reassess on every task. Recent form follows the learner across stages,
+    // but only independent answers from this stage demonstrate the new material.
+    function challengeStatus(profile, stage) {
+      if (stage.final || stage === course(profile).blocked) return null;
+      const recent = [], regular = [], tested = new Set(), pairs = new Set();
+      let freshHits = 0;
+      for (let i = profile.attempts.length - 1; i >= 0 && regular.length < 10; i--) {
+        const a = profile.attempts[i];
+        if (!inRange(profile,a.pos)) continue;
+        if (recent.length < 10) recent.push(a.value);
+        if (practiceRole(a.role)) continue;
+        regular.push(a.value);
+      }
+      if (regular.length && (mean(regular) < .9 || mean(recent) < .9)) return null;
+      for (let i = profile.attempts.length - 1, left = profile.stageLog.length; i >= 0 && left; i--) {
+        const a = profile.attempts[i];
+        if (a.stage !== stage.number) break;
+        if (practiceRole(a.role)) continue;
+        left--;
+        const edge = positions.get(a.pos);
+        if (a.value !== 1 || !stage.goalPositions.has(a.pos) ||
+            !stage.isNew({...edge, previous:SCALE.find(n => n.midi === a.lead)})) continue;
+        freshHits++;
+        tested.add(edge.keys.directions);
+        pairs.add(edge.pair);
+      }
+      const missing = stage.skills.filter(key => {
+        const last = skillResults(profile,key).slice(-5);
+        return !tested.has(key) || last.at(-1) !== 1 ||
+          (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
+      });
+      const ready = regular.length >= 6 && freshHits >= 4 && pairs.size >= 2 &&
+        !missing.length && !profile.focus.some(f => stage.edges.some(e => e.position === f.pos));
+      const progress = Math.min(1, regular.length/6, freshHits/4, pairs.size/2,
+        1 - missing.length/stage.skills.length);
+      return {missing,ready,progress};
+    }
+
     function stageStatus(profile) {
       const stage = activeStage(profile);
       const accuracy = mean(profile.stageLog);
-      const confidence = reliableRate(profile.stageLog);
       const exposure = stage.final ? 1 : Math.min(1, profile.stageNew / stage.minNew);
-      const steadiness = Math.min(1, confidence / ADVANCE_CONFIDENCE);
+      // Stop at the first scored task since a stage or range reset.
+      const recent = [];
+      let remaining = profile.stageLog.length;
+      for (let i = profile.attempts.length - 1; i >= 0 && remaining && recent.length < STAGE_WINDOW; i--) {
+        const a = profile.attempts[i];
+        if (a.stage !== stage.number) break;
+        recent.push(a.value);
+        if (!practiceRole(a.role)) remaining--;
+      }
+      const allAccuracy = recent.length ? mean(recent) : accuracy;
+      const steadiness = Math.min(1, profile.stageLog.length / MIN_STAGE_ATTEMPTS,
+        Math.min(accuracy, allAccuracy) / ADVANCE_ACCURACY);
       const missing = stage.skills.filter(k => !skillReady(profile,k));
       const skills = mean(stage.skills.map(k => skillReadiness(profile,k)));
       const variety = coverage(profile,stage);
       const restricted = stage === course(profile).blocked;
-      const ready = !restricted && !stage.final && exposure >= 1 && confidence >= ADVANCE_CONFIDENCE - 1e-9 &&
-        !missing.length && variety.fraction === 1;
-      return {stage,accuracy,confidence,exposure,steadiness,skills,ready,missing,restricted,...variety};
+      const challenge = challengeStatus(profile,stage);
+      const ready = challenge?.ready || (!restricted && !stage.final && exposure >= 1 && steadiness >= 1 - 1e-9 &&
+        !missing.length && variety.fraction === 1);
+      return {stage,accuracy,allAccuracy,exposure,steadiness,skills,ready,missing,restricted,challenge,...variety};
     }
 
     function finalMastery(profile) {
@@ -1327,7 +1365,8 @@
     function overallProgress(profile) {
       const status = stageStatus(profile);
       const local = status.stage.final ? finalMastery(profile) :
-        Math.min(.98,.3*status.exposure+.25*status.steadiness+.25*status.skills+.2*status.fraction);
+        Math.min(.98, Math.max(status.challenge?.progress ?? 0,
+          .3*status.exposure+.25*status.steadiness+.25*status.skills+.2*status.fraction));
       return (status.stage.number-1+local)/STAGES.length;
     }
 
@@ -1490,11 +1529,18 @@
         const oldSkills = s.pool.filter(k => !s.skills.includes(k));
         const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k));
         const baseShare = this.newShare();
-        const focusBoost = !s.final && s.number >= 7 && oldReady && baseShare >= .6 &&
+        const focusBoost = !s.final && oldReady && baseShare >= .6 &&
           (status.missing.length > 0 || status.missingKeys.length > 0 || p.stageNew < s.minNew) ? .16 : 0;
-        const preferNew = introduce || this.random() < Math.min(.88, baseShare + focusBoost) || s.number===1 || s.final;
+        const probe = status.challenge?.missing.length > 0;
+        const preferNew = introduce || probe || this.random() < Math.min(.88, baseShare + focusBoost) || s.number===1 || s.final;
         let choices = preferNew ? s.goals : direct.filter(e=>!s.isNew(e));
         if (introduce) choices = choices.filter(e=>e.keys.intervals===missingQuality.keys.intervals);
+        if (probe) {
+          const untested = choices.filter(e=>status.challenge.missing.includes(e.keys.directions));
+          if (untested.length) choices = untested;
+          const immediate = choices.filter(e=>e.from===from && s.isNew({...e,previous:this.history.at(-2)}));
+          if (immediate.length) choices = immediate;
+        }
         if (!choices.length) choices = direct;
         if (focus?.control && focus.wait>0) {
           const others=choices.filter(e=>e.position!==focus.pos);
@@ -1509,7 +1555,7 @@
           const weakness = s.final ? 1-mean(results) : 1-skillReadiness(p,key);
           rank.set(key,{
             weight:tempoWeight(p,this.mode,key),
-            need:(ready || s.final ? 0 : 2.2) + weakness*4.5 + Math.max(0,5-results.length)*.4,
+            need:(ready || s.final ? 0 : 2.2) + weakness*4.5 + Math.max(0,(s.final ? FULL_ATTEMPTS : SKILL_READY.attempts)-results.length)*.4,
           });
         }
         const previous = this.history.at(-2);
@@ -1522,7 +1568,8 @@
           const pattern = matching.length>=4 && matching.filter(a=>a.value===0).length>=2;
           const repetitions = this.history.slice(-4).filter(n=>n===e.to).length;
           return (1 + need + (open?3:0) + (status.missingPairs.includes(e.pair)?1:0) +
-            (e.from===from?.65:0) + (pattern?.6:0) - .18*repetitions + this.random()*.65)*weight;
+            (e.from===from ? 1.4 : 0) + (pattern?.6:0) - .18*repetitions + this.random()*.65)*weight
+            - Math.min(2, .25*Math.abs(e.from.index-from.index));
         };
         let edge = choices.map(edge=>({edge,n:score(edge)})).sort((a,b)=>b.n-a.n)[0].edge;
         const role = preferNew && !s.final?'new':'review';
@@ -1530,7 +1577,8 @@
         if (preferNew && s.goalPositions.has(edge.position)) {
           const leads = s.moves.get(edge.from).map(a=>a.to).filter(n=>s.number!==10 || s.isNew({...edge,previous:n}));
           const unused = leads.filter(n=>!used[edge.position]?.includes(n.midi));
-          const needsLead = s.bySkill.get(edge.keys.directions).length<3 && used[edge.position] && unused.length;
+          const needsLead = !probe && status.missingKeys.includes(edge.keys.directions) &&
+            s.bySkill.get(edge.keys.directions).length<3 && used[edge.position] && unused.length;
           if (s.number===10 || needsLead) {
             const pool = unused.length ? unused : leads;
             lead = edge.from===from && pool.includes(previous) ? previous : pool.includes(from) ? from : choose(pool);
@@ -1596,11 +1644,16 @@
         }
         if (!f) return;
         if (task.role==='correction') {
+          // A single slip gets one retry. Reserve the transfer sequence for recurring errors.
+          if (value===1 && f.misses===1) {
+            p.focus.splice(p.focus.indexOf(f),1);
+            return;
+          }
           f.tries++;
           pushLimited(f.hits,value===1 ? task.interval.previous?.midi ?? null : false,3);
           const hits=f.hits.filter(v=>v!==false);
-          if (value===1 && (f.misses<2 || hits.length>=2 &&
-              unique(hits).length>=Math.min(2,this.stage.moves.get(task.interval.from).length))) {
+          if (value===1 && hits.length>=2 &&
+              unique(hits).length>=Math.min(2,this.stage.moves.get(task.interval.from).length)) {
             f.wait=5; f.control=true; f.tries=0;
           } else if (f.tries>=2) f.wait=6;
         } else if (task.role==='control' && value===1) p.focus.splice(p.focus.indexOf(f),1);
@@ -9178,16 +9231,22 @@
       const stage=st.stage;
       append(root,'p','Stufe '+stage.number+' · '+stage.title+' · '+germanNote(stage.low)+' bis '+germanNote(stage.high));
       append(root,'p','Gesamtfortschritt '+ui['progress-value'].textContent+' %'+(profile.completed?' · Alle Stufen bereits geschafft':''));
-      const key=st.missingKeys[0] || st.missing[0];
+      const key=st.challenge ? st.challenge.missing[0] : st.missingKeys[0] || st.missing[0];
       const example=stage.bySkill.get(key)?.[0];
       const direction=e=>e.direction==='up'?'aufwärts':'abwärts';
       append(root,'p',st.restricted?'Für den vollständigen Lehrgang den Tonraum in den Einstellungen erweitern.':
+        st.ready?'Am Rundenende geht es weiter.':
         st.pending.length?'Eine schwierige Stelle steht noch zur freien Kontrolle an.':
+        st.challenge && example?'Nächste Herausforderung · '+intervalName(example)+' '+direction(example)+'.':
+        st.challenge?'Spiele noch ein paar Aufgaben selbstständig für den schnellen Aufstieg.':
         example?intervalName(example)+' '+direction(example)+' in verschiedenen Lagen festigen.':
         st.missingPairs.length?'Noch offene Tonstufenpaare · '+st.missingPairs.length:
-        st.ready?'Am Rundenende geht es weiter.':profile.completed?'Übe weiter und vergleiche deine Antwortzeiten.':
+        profile.completed?'Übe weiter und vergleiche deine Antwortzeiten.':
         stage.final?'Ziel sind mindestens fünf Versuche je Richtung und im Mittel 95 %.' :
-        'Neue Aufgaben in dieser Stufe · '+profile.stageNew+' von mindestens '+stage.minNew+'. Festige die Trefferquote.');
+        profile.stageNew < stage.minNew ? 'Neue Aufgaben in dieser Stufe · '+profile.stageNew+' von '+stage.minNew :
+        profile.stageLog.length < MIN_STAGE_ATTEMPTS ? 'Reguläre Aufgaben · '+profile.stageLog.length+' von '+MIN_STAGE_ATTEMPTS :
+        'Stufenwertung · regulär '+Math.floor(st.accuracy*100)+' %, mit Übungen '+Math.floor(st.allAccuracy*100)+
+          ' %. Ziel sind jeweils '+Math.round(ADVANCE_ACCURACY*100)+' %.');
       append(root,'small','Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.');
       const mode=timeMode(profile,training.mode.split('-')[1]);
       for (let steps=1; steps<=9; steps++) {

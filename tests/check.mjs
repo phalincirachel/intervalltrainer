@@ -143,7 +143,7 @@ test('starter seconds are never announced and thirds are introduced as a family'
   ]);
 });
 
-test('a flawless learner advances quickly but still spends many rounds on seconds and thirds', () => {
+test('a flawless learner reaches fourths quickly without skipping stages', () => {
   for (const seed of [34, 91, 432]) {
     const profile = createProfile();
     const game = new Training(profile, randomSource(seed));
@@ -162,11 +162,52 @@ test('a flawless learner advances quickly but still spends many rounds on second
       entered[profile.stage] ??= round + 1;
       if (overallProgress(profile) === 1) full = round;
     }
-    assert.ok(entered[7] >= 40, `Fourths after ${entered[7]} rounds`);
-    assert.ok(entered[16] <= 160, `Mixed stage after ${entered[16]} rounds`);
+    assert.ok(entered[7] <= 20, `Fourths after ${entered[7]} rounds`);
+    assert.ok(entered[16] <= 45, `Mixed stage after ${entered[16]} rounds`);
     assert.ok(full !== null && full - entered[16] <= 30);
     assert.equal(JSON.stringify(parseProfile(JSON.stringify(profile))), JSON.stringify(profile));
   }
+});
+
+test('occasional slips do not stall strong learners on seconds and thirds', () => {
+  for (const [period, limit] of [[20, 22], [10, 32]]) {
+    for (const seed of [34, 91, 432]) {
+      const profile = createProfile();
+      const game = new Training(profile, randomSource(seed));
+      let count = 0;
+      for (let round = 0; round < limit && profile.stage < 7; round++) {
+        playRound(game, task => task.interval && ++count % period === 0);
+      }
+      assert.equal(profile.stage, 7, `Seed ${seed}, error every ${period} tasks`);
+    }
+  }
+});
+
+test('a rough start does not prevent acceleration after saving and resuming', () => {
+  for (const seed of [34, 91, 432]) {
+    const game = new Training(createProfile(), randomSource(seed));
+    let count = 0;
+    for (let r = 0; r < 25; r++) playRound(game, t => t.interval && ++count % 4 === 0);
+    assert.equal(game.profile.stage, 1);
+    const profile = parseProfile(JSON.stringify(game.profile));
+    const resumed = new Training(profile, randomSource(seed));
+    for (let r = 0; r < 30 && profile.stage < 7; r++) playRound(resumed);
+    assert.equal(profile.stage, 7);
+  }
+});
+
+test('one consistently missed direction blocks acceleration until it improves', () => {
+  const profile = createProfile();
+  profile.stage = 7;
+  const game = new Training(profile, randomSource(91));
+  let misses = 0;
+  for (let r = 0; r < 12; r++) {
+    playRound(game, t => t.interval?.keys.directions === '3:6:down' && ++misses);
+    assert.ok(profile.stage <= 7);
+  }
+  assert.ok(misses >= 2);
+  for (let r = 0; r < 30 && profile.stage < 8; r++) playRound(game);
+  assert.equal(profile.stage, 8);
 });
 
 test('regular mistakes keep the learner on the current material', () => {
