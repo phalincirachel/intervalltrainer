@@ -34,17 +34,19 @@
       font: 16px/1.45 var(--font-sans);
       color: var(--ink);
       background: var(--paper);
+      overflow-x: clip;
+      width: 100%;
       transition: background-color .5s ease, color .4s ease;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; min-width: 280px; min-height: 100dvh;
+      margin: 0; width: 100%; min-width: 280px; min-height: 100dvh;
       background:
         radial-gradient(ellipse 75% 58% at 50% 42%, color-mix(in srgb, #ffffff 62%, var(--paper) 38%), transparent 72%),
         radial-gradient(ellipse 120% 85% at 50% 100%, var(--paper-edge), transparent 72%),
         var(--paper);
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
     button, select, summary, input { font: inherit; }
     button, select, summary { color: inherit; }
@@ -54,12 +56,13 @@
 
     /* ── Architectural Shell & Header ── */
     .shell {
-      max-width: 1120px; min-height: 100dvh; margin: auto;
+      width: 100%; max-width: 1120px; min-height: 100dvh; margin: auto;
       padding: 0 clamp(16px, 4vw, 48px) 22px;
-      display: grid; grid-template-rows: auto 1fr;
+      display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr;
+      overflow-x: clip;
     }
     .topbar {
-      position: relative; z-index: 2;
+      position: relative; z-index: 2; min-width: 0;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       height: 68px; border-bottom: 1px solid var(--line);
     }
@@ -115,11 +118,11 @@
 
     /* ── Main Monumental Stage (Open Space, Zero Card Box) ── */
     .layout {
-      display: grid; align-content: center;
+      display: grid; grid-template-columns: minmax(0, 1fr); align-content: center;
       width: 100%; max-width: 760px; margin: 0 auto;
       padding: clamp(12px, 2.4vh, 28px) 0 4px;
     }
-    .training { min-width: 0; display: grid; gap: clamp(8px, 1.8vh, 18px); }
+    .training { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(8px, 1.8vh, 18px); }
     .stage-title {
       display: grid; grid-template-columns: minmax(0, 1fr) auto;
       align-items: end; gap: 10px;
@@ -152,7 +155,7 @@
     /* ── True 3D WebGL Armillary Sphere Container ── */
     .dial {
       position: relative; isolation: isolate;
-      width: min(84vw, 52vh, 410px); min-width: 236px; aspect-ratio: 1;
+      width: min(82vw, 52vh, 410px); min-width: 220px; aspect-ratio: 1;
       display: grid; place-items: center;
     }
     .dial > * { grid-area: 1 / 1; }
@@ -9275,39 +9278,6 @@
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // Machined 3D Replay Orb + twin mounting collar sockets fused to Ring 2
-      function buildReplayOrbGeometry() {
-        const sphere = buildSphereGeometry(0.104, 24, 32, 5.0);
-        const verts = Array.from(sphere.verts);
-        const idx = Array.from(sphere.idx);
-        const collarProfile = [
-          [-0.132, 0.044], [-0.132, 0.062], [-0.114, 0.072], [-0.082, 0.072],
-          [-0.078, 0.056], [ 0.078, 0.056], [ 0.082, 0.072], [ 0.114, 0.072],
-          [ 0.132, 0.062], [ 0.132, 0.044],
-        ];
-        const segs = 28;
-        for (let p = 0; p < collarProfile.length - 1; p++) {
-          const [x0, r0] = collarProfile[p];
-          const [x1, r1] = collarProfile[p + 1];
-          const dx = x1 - x0, dr = r1 - r0;
-          const len = Math.hypot(dx, dr) || 1;
-          const nx = -dr / len, nr = dx / len;
-          const base = verts.length / 8;
-          for (let i = 0; i <= segs; i++) {
-            const u = i / segs, th = u * Math.PI * 2;
-            const ct = Math.cos(th), st = Math.sin(th);
-            const ny = nr * ct, nz = nr * st;
-            verts.push(x0, r0 * ct, r0 * st, nx, ny, nz, u, 0.0);
-            verts.push(x1, r1 * ct, r1 * st, nx, ny, nz, u, 0.0);
-          }
-          for (let i = 0; i < segs; i++) {
-            const a0 = base + i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
-            idx.push(a0, a1, b0, a1, b1, b0);
-          }
-        }
-        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
-      }
-
       // 3D volumetric progress glow corona ribbon (front + back planes on Ring 1)
       function buildGlowRibbon(R, halfW, zOffset, segs) {
         const verts = [], idx = [];
@@ -9777,7 +9747,7 @@
         ], 96));
 
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
-        const meshReplayOrb = uploadMesh(buildReplayOrbGeometry());
+        const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 24, 32, 5.0));
         const meshCorona = uploadMesh(buildGlowRibbon(0.99, 0.215, 0.056, 128));
 
         const loc = {
@@ -10008,12 +9978,12 @@
         const dt = state.lastNow ? Math.min(0.05, (now - state.lastNow) * 0.001) : 0.016;
         state.lastNow = now;
         const calm = reducedMotion();
-        // Keep majestic, serene 3D orbital drift alive (gentler under reduced motion)
-        const speedMul = calm ? 0.55 : (0.9 + 0.22 * state.active);
+        // Keep majestic, serene 3D orbital drift alive (half speed for heavier, calmer presence)
+        const speedMul = calm ? 0.275 : (0.45 + 0.11 * state.active);
         state.t += dt * speedMul;
         // Ring 2 orbits slowly with magnetic hover brake when aiming at the Replay Orb
         const spinBrake = 1 - 0.92 * state.replayHover;
-        state.midSpin += dt * 0.105 * (calm ? 0.62 : 1.0) * spinBrake;
+        state.midSpin += dt * 0.0525 * (calm ? 0.62 : 1.0) * spinBrake;
 
         const k = calm ? Math.min(1, dt * 10) : Math.min(1, dt * 6.5);
         state.progress = lerp(state.progress, state.targetProgress, calm ? Math.min(1, dt * 10) : Math.min(1, dt * 5.2));
