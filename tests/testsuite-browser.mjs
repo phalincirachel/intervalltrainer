@@ -109,7 +109,14 @@ try {
   await evalJs('get("stats-open").click()');
   assert.equal(await evalJs('get("statistics").querySelectorAll("details").length'),10);
   await evalJs('get("stats-close").click(); get("settings-toggle").click()');
+  assert.equal(await evalJs('document.documentElement.lang'),'en');
+  assert.equal(await evalJs('get("range-end").textContent'),'C6');
+  await evalJs('get("lang-toggle").click()');
+  assert.equal(await evalJs('document.documentElement.lang'),'de');
   assert.equal(await evalJs('get("range-end").textContent'),'c‴');
+  await evalJs('get("lang-toggle").click()');
+  assert.equal(await evalJs('document.documentElement.lang'),'en');
+  assert.equal(await evalJs('get("range-end").textContent'),'C6');
   await evalJs('get("low").value=12;get("range-apply").click();get("settings-toggle").click()');
   assert.equal(await evalJs('profile.range.low'),65);
   await evalJs('get("range-reset").click(); get("range-apply").click()');

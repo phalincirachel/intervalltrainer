@@ -407,7 +407,7 @@ try {
     try {
       const denied = await boot({ denyPermission: true });
       assert.equal(denied.phase, 'error', JSON.stringify(denied));
-      assert.equal(denied.status, 'Mikrofonzugriff erlauben', JSON.stringify(denied));
+      assert.equal(denied.status, 'Allow microphone access', JSON.stringify(denied));
       assert.equal(denied.points, 0, JSON.stringify(denied));
       assert.equal(denied.cues.length, 0, JSON.stringify(denied));
       console.log('PASS | denied microphone permission leaves the trainer stopped');
@@ -499,7 +499,7 @@ try {
     try {
       capturePath = 'AudioWorklet';
       await boot({ diagnostic: true, pendingPermission: true });
-      await eventually(() => page.evaluate('document.querySelector("#flight-status").textContent.includes("Audiostart wartet")'),
+      await eventually(() => page.evaluate('document.querySelector("#flight-status").textContent.includes("Audio start is waiting")'),
         'Flight recorder did not show a hint about the pending permission', 10000, 100);
       await click('#session');
       assert.equal((await snapshot()).phase, 'idle');

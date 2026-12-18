@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
-  <title>Intervalltrainer</title>
+  <title>Interval Trainer</title>
   <style>
     :root {
       color-scheme: light;
@@ -94,7 +94,7 @@
     }
     .profile summary { list-style: none; white-space: nowrap; }
     .profile summary::-webkit-details-marker { display: none; }
-    .profile summary span { color: var(--muted); margin-left: 4px; }
+    .profile summary span[aria-hidden="true"] { color: var(--muted); margin-left: 4px; }
     .profile-menu {
       position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; display: grid;
       width: 172px; background: var(--surface); border: 1px solid var(--line-strong);
@@ -417,6 +417,11 @@
     .volume input { accent-color: var(--accent); width: clamp(64px, 10vw, 104px); margin: 0; min-height: 30px; }
     .control[aria-expanded="true"] { background: var(--accent-light); border-color: var(--line-strong); }
     .control-sm { min-height: 32px; padding: 5px 10px; font-size: .76rem; }
+    .lang-toggle { display: inline-flex; align-items: center; gap: 8px; }
+    .lang-options { display: inline-flex; align-items: center; gap: 5px; }
+    .lang-options [data-active="true"] { color: var(--accent); font-weight: 600; }
+    .lang-options [data-active="false"] { color: var(--muted); font-weight: 400; }
+    .lang-sep { color: var(--line-strong); font-weight: 400; }
 
     .settings-header {
       display: flex; align-items: flex-start; justify-content: space-between;
@@ -740,10 +745,10 @@
 <body>
   <div class="shell">
     <header class="topbar">
-      <div class="brand">Intervalltrainer</div>
+      <div class="brand" data-i18n="brand">Interval Trainer</div>
       <div class="top-actions">
-        <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small>Punkte</small></div>
-        <button class="control" id="settings-toggle" type="button" aria-label="Einstellungen" aria-expanded="false" aria-controls="settings-panel">
+        <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small data-i18n="points">Points</small></div>
+        <button class="control" id="settings-toggle" type="button" aria-label="Settings" data-i18n-aria="settings.title" aria-expanded="false" aria-controls="settings-panel">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M10 2h4l.6 2.6 2 .9L19 4.2l2.8 3-1.5 2.1.8 2.1 2 .6v3l-2.5.5-.9 1.8.9 2-2.6 2-2.1-1.4-2 .6L13 23h-3l-.5-2.6-2-.9-2.1 1-2.5-2.7 1.4-2.3-.7-2L1 13v-3l2.7-.7.8-1.9-1.1-2L6 3.2l2.2 1.5 1.4-.5Z"/><circle cx="12" cy="12" r="3.6"/>
           </svg>
@@ -754,21 +759,21 @@
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
           <div class="stage-meta">
-            <p class="round-label" id="round">Sekunden · Runde 1</p>
+            <p class="round-label" id="round">Seconds · Round 1</p>
             <div class="stage-heading">
-              <h1 id="level-name">Stufe 1</h1>
+              <h1 id="level-name">Stage 1</h1>
             </div>
           </div>
           <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
         </div>
-        <section class="flight-panel" id="flight-panel" aria-label="Audio-Diagnose" hidden>
+        <section class="flight-panel" id="flight-panel" aria-label="Audio diagnostics" data-i18n-aria="flight.panelLabel" hidden>
           <div class="flight-controls">
-            <button type="button" class="control" id="flight-quiet">1 Minute nichts spielen</button>
-            <button type="button" class="control" id="flight-play" disabled>2 Minuten normal spielen</button>
-            <button type="button" class="control" id="flight-save" hidden>Diagnose-Log speichern</button>
+            <button type="button" class="control" id="flight-quiet" data-i18n="flight.quietBtn">Stay quiet for 1 minute</button>
+            <button type="button" class="control" id="flight-play" data-i18n="flight.playBtn" disabled>Play normally for 2 minutes</button>
+            <button type="button" class="control" id="flight-save" data-i18n="flight.saveBtn" hidden>Save diagnostic log</button>
           </div>
           <p>
-            <span id="flight-status" role="status">Starte die Aufnahme und erlaube den Mikrofonzugriff, wenn dein Browser danach fragt.</span>
+            <span id="flight-status" role="status" data-i18n="flight.initialStatus">Start recording and allow microphone access when your browser asks.</span>
             <span class="flight-clock" id="flight-clock" aria-hidden="true" hidden></span>
           </p>
         </section>
@@ -778,9 +783,9 @@
               <div class="sphere-aura" id="sphere-aura" aria-hidden="true"></div>
               <div class="sphere-shadow" aria-hidden="true"></div>
               <canvas id="sphere-canvas" aria-hidden="true"></canvas>
-              <div id="progress" role="progressbar" aria-label="Gesamtfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-              <button type="button" id="stats-open" aria-label="Statistik öffnen"><span><strong id="progress-value">0</strong>&nbsp;%</span></button>
-              <button id="replay" type="button" aria-label="Zielton wiederholen" title="Zielton wiederholen" disabled>
+              <div id="progress" role="progressbar" aria-label="Overall progress" data-i18n-aria="progress.label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+              <button type="button" id="stats-open" aria-label="Open statistics" data-i18n-aria="stats.open"><span><strong id="progress-value">0</strong>&nbsp;%</span></button>
+              <button id="replay" type="button" aria-label="Replay target note" title="Replay target note" data-i18n-aria="replay.label" data-i18n-title="replay.label" disabled>
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 11a8 8 0 1 0-1.5 6M20 4v7h-7"/>
                 </svg>
@@ -789,171 +794,175 @@
                 <span class="session-icon" aria-hidden="true"></span><span id="session-label">Start</span>
               </button>
             </div>
-            <p class="status" id="status" role="status">Bereit</p>
+            <p class="status" id="status" role="status">Ready</p>
             <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
-          <div class="round-slots" role="list" aria-label="Fünf Töne">
-            <span class="slot" role="listitem" aria-label="Ton 1: offen"></span>
-            <span class="slot" role="listitem" aria-label="Ton 2: offen"></span>
-            <span class="slot" role="listitem" aria-label="Ton 3: offen"></span>
-            <span class="slot" role="listitem" aria-label="Ton 4: offen"></span>
-            <span class="slot" role="listitem" aria-label="Ton 5: offen"></span>
+          <div class="round-slots" role="list" aria-label="Five notes" data-i18n-aria="slots.label">
+            <span class="slot" role="listitem" aria-label="Note 1: open"></span>
+            <span class="slot" role="listitem" aria-label="Note 2: open"></span>
+            <span class="slot" role="listitem" aria-label="Note 3: open"></span>
+            <span class="slot" role="listitem" aria-label="Note 4: open"></span>
+            <span class="slot" role="listitem" aria-label="Note 5: open"></span>
           </div>
-          <dialog class="settings-panel" id="settings-panel" aria-label="Einstellungen" hidden>
-            <div class="suite-head"><h2>Einstellungen</h2><button class="control" id="settings-close">Schließen</button></div>
+          <dialog class="settings-panel" id="settings-panel" aria-label="Settings" data-i18n-aria="settings.title" hidden>
+            <div class="suite-head"><h2 data-i18n="settings.title">Settings</h2><button class="control" id="settings-close" data-i18n="common.close">Close</button></div>
             <fieldset class="settings-group">
-              <legend>Tonraum</legend>
+              <legend data-i18n="settings.rangeLegend">Pitch range</legend>
               <div class="range-labels"><output id="range-start"></output><output id="range-end"></output></div>
               <div class="range-slider">
-                <input type="range" id="low" aria-label="Tiefster Ton" min="0">
-                <input type="range" id="high" aria-label="Höchster Ton" min="0">
+                <input type="range" id="low" aria-label="Lowest note" data-i18n-aria="settings.lowAria" min="0">
+                <input type="range" id="high" aria-label="Highest note" data-i18n-aria="settings.highAria" min="0">
               </div>
               <p id="range-summary" role="status"></p>
-              <div class="actions"><button id="range-apply" class="suite-btn primary">Übernehmen</button>
-                <button id="range-reset" class="control">Standard · f bis c‴</button></div>
+              <div class="actions"><button id="range-apply" class="suite-btn primary" data-i18n="settings.apply">Apply</button>
+                <button id="range-reset" class="control" data-i18n="settings.rangeDefault">Default · F3 to C6</button></div>
             </fieldset>
             <div class="actions">
             <label class="select-wrap">
-              <span class="control-label">Klang</span>
-              <select id="timbre" aria-label="Klang">
-                <option value="auto">Automatisch (Sinus)</option>
-                <option value="pure">Klar (Sinus)</option>
-                <option value="felt">Filz (sanft)</option>
-                <option value="bell">Glocke (sanft)</option>
-                <option value="wood">Holz (sanft)</option>
+              <span class="control-label" data-i18n="settings.sound">Sound</span>
+              <select id="timbre" aria-label="Sound" data-i18n-aria="settings.sound">
+                <option value="auto" data-i18n="timbre.auto">Automatic (Sine)</option>
+                <option value="pure" data-i18n="timbre.pure">Pure (Sine)</option>
+                <option value="felt" data-i18n="timbre.felt">Felt (soft)</option>
+                <option value="bell" data-i18n="timbre.bell">Bell (soft)</option>
+                <option value="wood" data-i18n="timbre.wood">Wood (soft)</option>
               </select>
             </label>
-            <label class="volume"><span class="control-label">Lautstärke</span><input id="volume" type="range" min="0" max="100" value="70"></label>
-              <button class="control" id="testsuite-open" type="button">Kalibrierung</button>
-              <button class="control" id="restore-audio" hidden>Vorherige Einstellungen wiederherstellen</button>
+            <label class="volume"><span class="control-label" data-i18n="settings.volume">Volume</span><input id="volume" type="range" min="0" max="100" value="70"></label>
+              <button class="control" id="testsuite-open" type="button" data-i18n="settings.calibration">Calibration</button>
+              <button class="control lang-toggle" id="lang-toggle" type="button" aria-label="Switch language to German">
+                <span class="control-label" data-i18n="settings.language">Language</span>
+                <span class="lang-options"><span data-lang-opt="en" data-active="true">English</span><span class="lang-sep" aria-hidden="true">/</span><span data-lang-opt="de" data-active="false">Deutsch</span></span>
+              </button>
+              <button class="control" id="restore-audio" data-i18n="settings.restoreAudio" hidden>Restore previous settings</button>
             </div>
         <details class="profile" id="profile-menu">
-          <summary>Profil <span aria-hidden="true">⌄</span></summary>
+          <summary><span data-i18n="settings.profile">Profile</span> <span aria-hidden="true">⌄</span></summary>
           <div class="profile-menu">
-            <button type="button" id="export">Exportieren</button>
-            <button type="button" id="import">Importieren</button>
-            <button type="button" class="reset-profile" id="reset">Zurücksetzen</button>
+            <button type="button" id="export" data-i18n="settings.export">Export</button>
+            <button type="button" id="import" data-i18n="settings.import">Import</button>
+            <button type="button" class="reset-profile" id="reset" data-i18n="settings.reset">Reset</button>
           </div>
         </details>
         <input type="file" id="profile-file" accept=".json,application/json" hidden>
-            <details id="advanced"><summary>Erweiterte Audioeinstellungen</summary>
+            <details id="advanced"><summary data-i18n="settings.advanced">Advanced audio settings</summary>
             <div class="settings-header">
               <div>
-                <h2>Wiedergabe und Erkennung</h2>
-                <p class="settings-summary" id="timing-summary">Vorgabe: 200 ms · Sofortiges Zuhören (Sinus + Pilotsignal)</p>
+                <h2 data-i18n="settings.playbackHeading">Playback and detection</h2>
+                <p class="settings-summary" id="timing-summary">Prompt: 200 ms · Immediate listening (Sine + pilot signal)</p>
               </div>
               <div class="settings-actions">
-                <button type="button" class="control control-sm" id="test-tone">Testton</button>
-                <button type="button" class="control control-sm" id="reset-settings">Standard</button>
+                <button type="button" class="control control-sm" id="test-tone" data-i18n="settings.testTone">Test tone</button>
+                <button type="button" class="control control-sm" id="reset-settings" data-i18n="settings.defaults">Defaults</button>
               </div>
             </div>
             <div class="settings-grid">
               <fieldset class="settings-group">
-                <legend>Vorgabeton &amp; Freischaltung</legend>
+                <legend data-i18n="settings.groupCue">Prompt &amp; listening gate</legend>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Tonlänge (Vorgabe)</span><output id="cue-duration-value">200 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.cueDuration">Note length (prompt)</span><output id="cue-duration-value">200 ms</output></span>
                   <input id="cue-duration" type="range" min="80" max="1500" step="10" value="200">
-                  <small>Exakte Dauer in Millisekunden, wie lange der gespielte Ton erklingt.</small>
+                  <small data-i18n="settings.cueDurationDesc">Exact duration in milliseconds that the prompt note sounds.</small>
                 </label>
                 <label class="setting-slider" id="listen-gap-row">
-                  <span class="setting-head"><span>Abstand nach Tonende</span><output id="listen-gap-value">220 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.listenGap">Gap after note end</span><output id="listen-gap-value">220 ms</output></span>
                   <input id="listen-gap" type="range" min="0" max="1200" step="10" value="220">
-                  <small>Nur im Halb-Duplex-Modus: Wartezeit nach dem Vorgabeton (zusätzlich zum Pilotsignal).</small>
+                  <small data-i18n="settings.listenGapDesc">Half-duplex mode only: wait time after the prompt note (in addition to the pilot signal).</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Ausklang (Release)</span><output id="cue-release-value">45 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.cueRelease">Release</span><output id="cue-release-value">45 ms</output></span>
                   <input id="cue-release" type="range" min="10" max="250" step="5" value="45">
-                  <small>Sanftes Ausblenden am Ende der Tonlänge (Teil der Tonlänge).</small>
+                  <small data-i18n="settings.cueReleaseDesc">Gentle fade-out at the end of the note length (part of the note length).</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Pause vor nächster Frage</span><output id="next-delay-value">300 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.nextDelay">Pause before next prompt</span><output id="next-delay-value">300 ms</output></span>
                   <input id="next-delay" type="range" min="0" max="1000" step="20" value="300">
-                  <small>Wartezeit nach einem erkannten Ton, bevor die nächste Vorgabe startet.</small>
+                  <small data-i18n="settings.nextDelayDesc">Wait time after a recognized note before the next prompt starts.</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Lautstärke</span><output id="volume-value">70 %</output></span>
+                  <span class="setting-head"><span data-i18n="settings.volume">Volume</span><output id="volume-value">70%</output></span>
                   <input id="volume-detail" type="range" min="0" max="100" step="1" value="70">
                 </label>
               </fieldset>
               <fieldset class="settings-group">
-                <legend>Klavier-Erkennung</legend>
+                <legend data-i18n="settings.groupDetect">Piano detection</legend>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Mikrofon-Schwelle</span><output id="mic-threshold-value">-80 dB</output></span>
+                  <span class="setting-head"><span data-i18n="settings.micThreshold">Microphone threshold</span><output id="mic-threshold-value">-80 dB</output></span>
                   <input id="mic-threshold" type="range" min="-85" max="-30" step="1" value="-80">
-                  <small>Grundschwelle für das Mikrofon. Bis −80 dB werden auch leisere Anschläge mit klaren Frequenzspitzen geprüft.</small>
+                  <small data-i18n="settings.micThresholdDesc">Base threshold for the microphone. Down to −80 dB, softer keystrokes with clear frequency peaks are still evaluated.</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Stabilität (richtiger Ton)</span><output id="stable-correct-value">50 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.stableCorrect">Stability (correct note)</span><output id="stable-correct-value">50 ms</output></span>
                   <input id="stable-correct" type="range" min="18" max="250" step="5" value="50">
-                  <small>Mindestdauer, wie lange ein richtiger Klavierton stabil anliegen muss.</small>
+                  <small data-i18n="settings.stableCorrectDesc">Minimum duration a correct piano note must stay steady.</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Stabilität (falscher Ton)</span><output id="stable-wrong-value">85 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.stableWrong">Stability (wrong note)</span><output id="stable-wrong-value">85 ms</output></span>
                   <input id="stable-wrong" type="range" min="35" max="350" step="5" value="85">
-                  <small>Mindestdauer, bis ein abweichender Ton als Fehler gewertet wird.</small>
+                  <small data-i18n="settings.stableWrongDesc">Minimum duration before a different note is counted as a mistake.</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Sperrzeit nach Bewertung</span><output id="commit-cooldown-value">200 ms</output></span>
+                  <span class="setting-head"><span data-i18n="settings.commitCooldown">Lockout after rating</span><output id="commit-cooldown-value">200 ms</output></span>
                   <input id="commit-cooldown" type="range" min="50" max="600" step="10" value="200">
-                  <small>Verhindert Doppel-Wertungen desselben Klavieranschlags.</small>
+                  <small data-i18n="settings.commitCooldownDesc">Prevents counting the same piano keystroke twice.</small>
                 </label>
                 <label class="setting-slider">
-                  <span class="setting-head"><span>Stimm-Toleranz</span><output id="tuning-tolerance-value">±36 Cent</output></span>
+                  <span class="setting-head"><span data-i18n="settings.tuningTolerance">Tuning tolerance</span><output id="tuning-tolerance-value">±36 cents</output></span>
                   <input id="tuning-tolerance" type="range" min="15" max="50" step="1" value="36">
-                  <small>Erlaubte Abweichung von der exakten Tonhöhe (50 Cent = Viertelton).</small>
+                  <small data-i18n="settings.tuningToleranceDesc">Allowed deviation from exact pitch (50 cents = quarter tone).</small>
                 </label>
               </fieldset>
               <fieldset class="settings-group">
-                <legend>Zuhör-Modus &amp; Filter</legend>
+                <legend data-i18n="settings.groupListen">Listening mode &amp; filters</legend>
                 <label class="setting-check">
                   <input id="speaker-guard" type="checkbox" checked>
-                  <span><strong>Klavier-Signatur &amp; Stützton-Einmessung</strong><small>Misst beim Start 3 kurze Töne ein und trennt obertonarme Vorgaben über Obertöne und Nachhall vom Klavier.</small></span>
+                  <span><strong data-i18n="settings.speakerGuard">Piano signature &amp; anchor calibration</strong><small data-i18n="settings.speakerGuardDesc">Measures 3 brief tones on startup and separates low-overtone prompts from the piano using harmonics and decay.</small></span>
                 </label>
                 <label class="setting-check">
                   <input id="pilot-signal" type="checkbox" checked>
-                  <span><strong>Ultraschall-Pilotsignal (~20 kHz)</strong><small>Unhörbarer Begleitton außerhalb des menschlichen Hörbereichs zur Echo- und Latenz-Erkennung (deaktiviert sich automatisch, falls der Lautsprecher keinen Ultraschall überträgt).</small></span>
+                  <span><strong data-i18n="settings.pilotSignal">Ultrasonic pilot signal (~20 kHz)</strong><small data-i18n="settings.pilotSignalDesc">Inaudible companion tone outside human hearing for echo and latency detection (disables automatically if the speaker cannot reproduce ultrasound).</small></span>
                 </label>
                 <label class="setting-check">
                   <input id="strict-echo" type="checkbox">
-                  <span><strong>Erst nach Vorgabe zuhören (Halb-Duplex)</strong><small>Wartet mit der Wertung bis nach Tonende und Nachhall; früh gespielte, weiterklingende Töne werden danach trotzdem erkannt.</small></span>
+                  <span><strong data-i18n="settings.strictEcho">Listen only after prompt (half-duplex)</strong><small data-i18n="settings.strictEchoDesc">Waits until the prompt and reverb finish before scoring; notes played early and held are still recognized afterward.</small></span>
                 </label>
                 <label class="setting-check">
                   <input id="ringing-protection" type="checkbox" checked>
-                  <span><strong>Nachklang-Schutz für Klaviertasten</strong><small>Verhindert, dass eine ausklingende vorherige Taste erneut gewertet wird.</small></span>
+                  <span><strong data-i18n="settings.ringingProtection">Sustain ringing protection</strong><small data-i18n="settings.ringingProtectionDesc">Prevents a decaying previous key from being scored again.</small></span>
                 </label>
                 <label class="setting-check">
                   <input id="echo-canceller" type="checkbox">
-                  <span><strong>Raum-Echo-Filter (AEC) zusätzlich</strong><small>Optionaler Faltungsfilter zusätzlich zur Stützton-Einmessung (hilfreich z. B. für Gesang/Flöte).</small></span>
+                  <span><strong data-i18n="settings.echoCanceller">Room echo filter (AEC), additional</strong><small data-i18n="settings.echoCancellerDesc">Optional convolution filter alongside anchor calibration (helpful e.g. for voice or flute).</small></span>
                 </label>
                 <label class="setting-check">
                   <input id="browser-processing" type="checkbox">
-                  <span><strong>Browser-Mikrofonfilter (AEC / AGC / NR)</strong><small>System-Filter des Browsers aktivieren (wirkt ab nächstem Start).</small></span>
+                  <span><strong data-i18n="settings.browserProcessing">Browser microphone filters (AEC / AGC / NR)</strong><small data-i18n="settings.browserProcessingDesc">Enable the browser's system filters (takes effect on next start).</small></span>
                 </label>
                 <div class="setting-inline-actions" id="recalibrate-row">
-                  <button type="button" class="control control-sm" id="recalibrate">Einmessen und starten</button>
+                  <button type="button" class="control control-sm" id="recalibrate" data-i18n="settings.recalibrate">Calibrate and start</button>
                 </div>
               </fieldset>
               <fieldset class="settings-group">
-                <legend>Live-Einblick &amp; Systemwerte</legend>
+                <legend data-i18n="settings.groupDiag">Live telemetry &amp; system values</legend>
                 <div class="live-meter-wrap">
-                  <span class="setting-head"><span>Mikrofonpegel (live)</span><output id="diag-level">— dB</output></span>
+                  <span class="setting-head"><span data-i18n="settings.diagLevel">Microphone level (live)</span><output id="diag-level">— dB</output></span>
                   <div class="live-bar-track" aria-hidden="true">
                     <div class="live-bar-fill" id="diag-level-bar"></div>
-                    <div class="live-bar-mark" id="diag-threshold-mark" title="Mikrofon-Schwelle"></div>
+                    <div class="live-bar-mark" id="diag-threshold-mark" title="Microphone threshold" data-i18n-title="settings.micThreshold"></div>
                   </div>
                 </div>
                 <dl class="diag-list">
-                  <div><dt>Zuhör-Gate</dt><dd id="diag-gate">Inaktiv</dd></div>
-                  <div><dt>Aktuell gehört</dt><dd id="diag-pitch">—</dd></div>
-                  <div><dt>Aktiver Rauschboden</dt><dd id="diag-floor">—</dd></div>
-                  <div><dt>Abtastrate</dt><dd id="diag-rates">—</dd></div>
-                  <div><dt>Erfassungspfad</dt><dd id="diag-path">—</dd></div>
-                  <div><dt>Browser-Latenz</dt><dd id="diag-latency">—</dd></div>
-                  <div><dt>Stützton-Profil</dt><dd id="diag-anchor">Nicht eingemessen</dd></div>
-                  <div><dt>Pilot-Signal</dt><dd id="diag-pilot">—</dd></div>
-                  <div><dt>Raum-Echo-Filter</dt><dd id="diag-room">Aus</dd></div>
-                  <div><dt>Stufen-Tonraum</dt><dd id="diag-stage-range">c′–g′</dd></div>
-                  <div><dt>Analyse-Parameter</dt><dd id="diag-analysis">48–1850 Hz · 18 ms Takt · 1024 Samples</dd></div>
+                  <div><dt data-i18n="settings.diagGate">Listening gate</dt><dd id="diag-gate">Inactive</dd></div>
+                  <div><dt data-i18n="settings.diagPitch">Currently heard</dt><dd id="diag-pitch">—</dd></div>
+                  <div><dt data-i18n="settings.diagFloor">Active noise floor</dt><dd id="diag-floor">—</dd></div>
+                  <div><dt data-i18n="settings.diagRates">Sample rate</dt><dd id="diag-rates">—</dd></div>
+                  <div><dt data-i18n="settings.diagPath">Capture path</dt><dd id="diag-path">—</dd></div>
+                  <div><dt data-i18n="settings.diagLatency">Browser latency</dt><dd id="diag-latency">—</dd></div>
+                  <div><dt data-i18n="settings.diagAnchor">Anchor profile</dt><dd id="diag-anchor">Not calibrated</dd></div>
+                  <div><dt data-i18n="settings.diagPilot">Pilot signal</dt><dd id="diag-pilot">—</dd></div>
+                  <div><dt data-i18n="settings.diagRoom">Room echo filter</dt><dd id="diag-room">Off</dd></div>
+                  <div><dt data-i18n="settings.diagStageRange">Stage pitch range</dt><dd id="diag-stage-range">C4–G4</dd></div>
+                  <div><dt data-i18n="settings.diagAnalysis">Analysis parameters</dt><dd id="diag-analysis" data-i18n="settings.diagAnalysisVal">48–1850 Hz · 18 ms hop · 1024 samples</dd></div>
                 </dl>
               </fieldset>
             </div>
@@ -968,164 +977,164 @@
     </main>
   </div>
   <dialog id="welcome" aria-labelledby="welcome-title">
-    <h2 id="welcome-title">Wie möchtest du starten?</h2>
-    <p>Höre den Ton und spiele ihn in derselben Oktave nach. Für das Training brauchst du dein Mikrofon.</p>
-    <p>Die Kalibrierung prüft, wie gut sich dein Klavier von den Lautsprechern unterscheiden lässt. Du kannst sie später in den Einstellungen aufrufen.</p>
-    <details><summary>Messung auswählen</summary>
-      <label class="suite-field">Kalibrierung oder kurzer Mikrofontest
+    <h2 id="welcome-title" data-i18n="welcome.title">How would you like to start?</h2>
+    <p data-i18n="welcome.p1">Listen to the note and play it back in the same octave. You will need your microphone for training.</p>
+    <p data-i18n="welcome.p2">Calibration checks how cleanly your piano separates from your speakers. You can run it later in Settings.</p>
+    <details><summary data-i18n="welcome.selectMethod">Select measurement</summary>
+      <label class="suite-field"><span data-i18n="welcome.methodLabel">Calibration or quick microphone test</span>
         <select id="first-method"></select>
       </label>
-      <small>Nur die vollständige Messung kann Einstellungen empfehlen.</small>
+      <small data-i18n="welcome.methodHint">Only full calibration can recommend settings.</small>
     </details>
-    <div class="actions"><button class="suite-btn primary" id="direct">Direkt loslegen</button>
-      <button class="control" id="calibrate">Kalibrierung starten</button></div>
+    <div class="actions"><button class="suite-btn primary" id="direct" data-i18n="welcome.direct">Start right away</button>
+      <button class="control" id="calibrate" data-i18n="welcome.calibrate">Start calibration</button></div>
   </dialog>
   <dialog id="stats" aria-labelledby="stats-title">
-    <div class="suite-head"><h2 id="stats-title">Statistik</h2><button id="stats-close" class="control">Schließen</button></div>
+    <div class="suite-head"><h2 id="stats-title" data-i18n="stats.title">Statistics</h2><button id="stats-close" class="control" data-i18n="common.close">Close</button></div>
     <div id="statistics"></div>
   </dialog>
   <div class="suite-modal" id="suite-modal" role="dialog" aria-modal="true" aria-labelledby="suite-title" hidden>
     <div class="suite-sheet">
       <div class="suite-head">
         <div>
-          <h2 id="suite-title">Kalibrierung</h2>
-          <small>Alle Aufnahmen bleiben auf diesem Gerät.</small>
+          <h2 id="suite-title" data-i18n="suite.title">Calibration</h2>
+          <small data-i18n="suite.localNotice">All recordings stay on this device.</small>
         </div>
-        <button type="button" class="suite-btn" id="suite-close">Schließen</button>
+        <button type="button" class="suite-btn" id="suite-close" data-i18n="common.close">Close</button>
       </div>
 
-      <button class="suite-btn" id="suite-training">Training starten</button>
+      <button class="suite-btn" id="suite-training" data-i18n="suite.startTraining">Start training</button>
       <section class="suite-view" id="suite-step-intro">
-        <label class="suite-field">Messung
+        <label class="suite-field"><span data-i18n="suite.measurement">Measurement</span>
           <select id="suite-type">
-            <option value="full">Vollständige Kalibrierung mit Empfehlung</option>
-            <option value="guided">Kurzprüfung · 8 vorgegebene Töne</option>
-            <option value="free">Mikrofon prüfen · 5 bis 8 freie Töne</option>
+            <option value="full" data-i18n="suite.optFull">Full calibration with recommendations</option>
+            <option value="guided" data-i18n="suite.optGuided">Quick check · 8 guided notes</option>
+            <option value="free" data-i18n="suite.optFree">Microphone check · 5 to 8 free notes</option>
           </select>
         </label>
         <p id="method-description"></p>
-        <label><input id="suite-extra" type="checkbox"> Ausführliche Diagnose mit Lautstärkematrix und Parametervergleich</label>
+        <label><input id="suite-extra" type="checkbox"> <span data-i18n="suite.extra">Detailed diagnostics with volume matrix and parameter comparison</span></label>
         <div class="suite-form">
           <label class="suite-field">
-            <span>Gerätename</span>
-            <input id="suite-device" type="text" placeholder="z. B. chromebook">
-            <small>Wird für den Export-Dateinamen genutzt.</small>
+            <span data-i18n="suite.deviceName">Device name</span>
+            <input id="suite-device" type="text" placeholder="e.g. chromebook" data-i18n-placeholder="suite.devicePlaceholder">
+            <small data-i18n="suite.deviceHint">Used for the export filename.</small>
           </label>
           <label class="suite-field">
-            <span>Ausgangs-Lautstärke (<output id="suite-vol-val">70 %</output>)</span>
+            <span><span data-i18n="suite.outputVolume">Output volume</span> (<output id="suite-vol-val">70%</output>)</span>
             <input id="suite-vol" type="range" min="30" max="100" value="70">
-            <small>Für Empfehlungen die Lautstärke des Trainings beibehalten.</small>
+            <small data-i18n="suite.outputVolumeHint">Keep your normal training volume for recommendations.</small>
           </label>
           <label class="suite-field">
-            <span>Zeitlimit für die Analyse</span>
+            <span data-i18n="suite.budgetLabel">Analysis time limit</span>
             <select id="suite-budget">
-              <option value="30">Bis zu 30 Sekunden</option>
-              <option value="60" selected>Bis zu 1 Minute</option>
-              <option value="120">Bis zu 2 Minuten</option>
-              <option value="240">Bis zu 4 Minuten</option>
-              <option value="480">Bis zu 8 Minuten</option>
+              <option value="30" data-i18n="suite.budget30">Up to 30 seconds</option>
+              <option value="60" selected data-i18n="suite.budget60">Up to 1 minute</option>
+              <option value="120" data-i18n="suite.budget120">Up to 2 minutes</option>
+              <option value="240" data-i18n="suite.budget240">Up to 4 minutes</option>
+              <option value="480" data-i18n="suite.budget480">Up to 8 minutes</option>
             </select>
-            <small>Bei einem Abbruch bleiben deine Einstellungen erhalten.</small>
+            <small data-i18n="suite.budgetHint">Canceling preserves your current settings.</small>
           </label>
           <label class="setting-check" style="align-self:center;">
             <input id="suite-browser-proc" type="checkbox">
-            <span><strong>Browser-Mikrofonfilter (AEC/AGC/NR)</strong><small>Standard: aus (wie im Training). Nur aktivieren, um Systemfilter gezielt zu testen.</small></span>
+            <span><strong data-i18n="suite.browserProc">Browser microphone filters (AEC/AGC/NR)</strong><small data-i18n="suite.browserProcHint">Default: off (same as training). Enable only to test system filters.</small></span>
           </label>
         </div>
         <div class="suite-actions">
-          <button type="button" class="suite-btn primary" id="suite-start">Aufnahme starten</button>
-          <button type="button" class="suite-btn" id="suite-rerun-cached" hidden>🔄 Vorhandene Aufnahme erneut analysieren</button>
+          <button type="button" class="suite-btn primary" id="suite-start" data-i18n="suite.startRecording">Start recording</button>
+          <button type="button" class="suite-btn" id="suite-rerun-cached" data-i18n="suite.rerunCached" hidden>🔄 Re-analyze cached recording</button>
         </div>
-        <p id="suite-intro-msg" style="margin:0; font-size:.82rem; color:var(--muted);">Stelle dein Gerät wie beim Üben ans Klavier.</p>
+        <p id="suite-intro-msg" style="margin:0; font-size:.82rem; color:var(--muted);" data-i18n="suite.introMsg">Place your device by the piano just as you practice.</p>
       </section>
 
       <section class="suite-view" id="suite-step-record" hidden>
         <div class="suite-banner" id="suite-rec-banner" data-tone="quiet">
-          <strong id="suite-rec-title">Mikrofon wird gestartet…</strong>
-          <p id="suite-rec-sub">Bitte Mikrofonzugriff erlauben und zunächst still bleiben.</p>
+          <strong id="suite-rec-title" data-i18n="suite.recStarting">Starting microphone…</strong>
+          <p id="suite-rec-sub" data-i18n="suite.recStartingSub">Please allow microphone access and stay quiet at first.</p>
         </div>
         <div class="suite-pills" id="suite-pills" hidden></div>
         <div class="suite-bar-wrap">
           <div class="suite-bar-head">
-            <span id="suite-rec-phase-label">Fortschritt</span>
+            <span id="suite-rec-phase-label" data-i18n="suite.recProgress">Progress</span>
             <span id="suite-rec-clock">0:00</span>
           </div>
           <div class="suite-bar-track"><div class="suite-bar-fill" id="suite-rec-progress"></div></div>
         </div>
         <div class="suite-bar-wrap">
           <div class="suite-bar-head">
-            <span>Mikrofonpegel · <strong id="suite-live-pitch">—</strong></span>
+            <span><span data-i18n="suite.micLevel">Microphone level</span> · <strong id="suite-live-pitch">—</strong></span>
             <span id="suite-live-db">— dB</span>
           </div>
           <div class="suite-bar-track"><div class="suite-bar-fill" id="suite-live-level"></div></div>
         </div>
         <p id="suite-rec-warn" style="margin:0; font-size:.84rem; color:var(--wrong); font-weight:600;" hidden></p>
         <div class="suite-actions">
-          <button type="button" class="suite-btn primary" id="suite-rec-next" hidden>Weiter zu Staccato (Leertaste)</button>
-          <button type="button" class="suite-btn" id="suite-rec-retry-part" hidden>Diesen Teil neu starten</button>
-          <button type="button" class="suite-btn danger" id="suite-rec-cancel">Abbrechen</button>
+          <button type="button" class="suite-btn primary" id="suite-rec-next" data-i18n="suite.recNextStaccato" hidden>Continue to Staccato (Space)</button>
+          <button type="button" class="suite-btn" id="suite-rec-retry-part" data-i18n="suite.recRetryPart" hidden>Restart this part</button>
+          <button type="button" class="suite-btn danger" id="suite-rec-cancel" data-i18n="common.cancel">Cancel</button>
         </div>
       </section>
 
       <section class="suite-view" id="suite-step-analyze" hidden>
         <div class="suite-banner" data-tone="quiet">
-          <strong id="suite-ana-title">Analyse läuft im Hintergrund…</strong>
-          <p id="suite-ana-sub">Segmentiere Legato &amp; Staccato und mische reale Lautsprecher-Echos…</p>
+          <strong id="suite-ana-title" data-i18n="suite.anaRunning">Analysis running in background…</strong>
+          <p id="suite-ana-sub" data-i18n="suite.anaRunningSub">Segmenting legato &amp; staccato and mixing real speaker echoes…</p>
         </div>
         <div class="suite-bar-wrap">
           <div class="suite-bar-head">
-            <span id="suite-ana-meta">0 Konfigurationen geprüft</span>
+            <span id="suite-ana-meta" data-i18n="suite.anaMetaZero">0 configurations tested</span>
             <span id="suite-ana-time">0:00</span>
           </div>
           <div class="suite-bar-track"><div class="suite-bar-fill" id="suite-ana-bar"></div></div>
         </div>
         <div class="suite-cards">
           <div class="suite-card" id="suite-card-seg">
-            <h3>Aufnahme &amp; Segmentierung</h3>
-            <div class="big" id="suite-seg-val">Läuft…</div>
+            <h3 data-i18n="suite.cardSeg">Recording &amp; segmentation</h3>
+            <div class="big" id="suite-seg-val" data-i18n="suite.running">Running…</div>
             <div id="suite-seg-detail" style="color:var(--muted);">—</div>
           </div>
           <div class="suite-card" id="suite-card-base">
-            <h3>Standardwerte</h3>
+            <h3 data-i18n="suite.cardBase">Defaults</h3>
             <div class="big" id="suite-base-val">—</div>
-            <div id="suite-base-detail" style="color:var(--muted);">Wird gemessen…</div>
+            <div id="suite-base-detail" style="color:var(--muted);" data-i18n="suite.measuring">Measuring…</div>
           </div>
           <div class="suite-card" id="suite-card-best">
-            <h3>Bisher bestes Ergebnis</h3>
+            <h3 data-i18n="suite.cardBest">Best result so far</h3>
             <div class="big" id="suite-best-val">—</div>
-            <div id="suite-best-detail" style="color:var(--muted);">Suche läuft…</div>
+            <div id="suite-best-detail" style="color:var(--muted);" data-i18n="suite.searching">Searching…</div>
           </div>
         </div>
         <div class="suite-actions">
-          <button type="button" class="suite-btn" id="suite-ana-stop">Analyse abbrechen</button>
-          <button type="button" class="suite-btn danger" id="suite-ana-rerecord" hidden>🎙 Aufnahme wiederholen</button>
+          <button type="button" class="suite-btn" id="suite-ana-stop" data-i18n="suite.anaStop">Cancel analysis</button>
+          <button type="button" class="suite-btn danger" id="suite-ana-rerecord" data-i18n="suite.anaRerecord" hidden>🎙 Repeat recording</button>
         </div>
       </section>
 
       <section class="suite-view" id="suite-step-results" hidden>
         <div class="suite-cards" id="suite-res-cards"></div>
         <div class="suite-card">
-          <h3>Ergebnis</h3>
+          <h3 data-i18n="suite.resResult">Result</h3>
           <ul class="suite-diag-list" id="suite-res-diag"></ul>
         </div>
         <div class="suite-table-wrap">
           <table class="suite-table" id="suite-res-compare"></table>
         </div>
         <div class="suite-card">
-          <h3>Erkennung bei verschiedenen Lautstärken</h3>
+          <h3 data-i18n="suite.resVolMatrix">Detection across volume levels</h3>
           <div class="suite-table-wrap"><table class="suite-table" id="suite-res-volmatrix"></table></div>
         </div>
         <details class="suite-details">
-          <summary>Erkannte Töne und Lautsprecherprofil</summary>
+          <summary data-i18n="suite.resDetails">Detected notes and speaker profile</summary>
           <div id="suite-res-details" style="margin-top:8px; display:grid; gap:8px;"></div>
         </details>
         <div class="suite-actions">
-          <button type="button" class="suite-btn primary" id="suite-export-json">⬇ Analyse-Report (.json) herunterladen</button>
-          <button type="button" class="suite-btn" id="suite-copy-json">📋 Report kopieren</button>
-          <button type="button" class="suite-btn" id="suite-apply-prefs">Geprüfte Einstellungen übernehmen</button>
-          <button type="button" class="suite-btn" id="suite-rerun">Messung auswählen</button>
-          <button type="button" class="suite-btn" id="suite-export-wav">Rohaufnahme (.wav)</button>
-          <button type="button" class="suite-btn" id="suite-new-rec">🎙 Neu aufnehmen</button>
+          <button type="button" class="suite-btn primary" id="suite-export-json" data-i18n="suite.exportJson">⬇ Download analysis report (.json)</button>
+          <button type="button" class="suite-btn" id="suite-copy-json" data-i18n="suite.copyJson">📋 Copy report</button>
+          <button type="button" class="suite-btn" id="suite-apply-prefs" data-i18n="suite.applyPrefs">Apply verified settings</button>
+          <button type="button" class="suite-btn" id="suite-rerun" data-i18n="suite.selectMethod">Select measurement</button>
+          <button type="button" class="suite-btn" id="suite-export-wav" data-i18n="suite.exportWav">Raw recording (.wav)</button>
+          <button type="button" class="suite-btn" id="suite-new-rec" data-i18n="suite.newRec">🎙 Record again</button>
         </div>
         <p id="suite-res-notice" style="margin:0; font-size:.82rem; color:var(--accent); font-weight:600;"></p>
       </section>
@@ -6707,13 +6716,22 @@
     }
 
     class FlightRecorder {
-      constructor(panel, repeat) {
+      constructor(panel, repeat, translate = null) {
         this.quietButton = panel.querySelector('#flight-quiet');
         this.playButton = panel.querySelector('#flight-play');
         this.saveButton = panel.querySelector('#flight-save');
         this.status = panel.querySelector('#flight-status');
         this.clock = panel.querySelector('#flight-clock');
         this.repeat = repeat;
+        this.translate = translate || ((k) => ({
+          waitMic: 'Waiting for the microphone. Allow access when your browser asks.',
+          waitHint: 'Audio start is waiting. Check microphone access in your browser and system permissions.',
+          stayQuiet: 'Stay quiet. The trainer repeats the prompt several times.',
+          playNormal: 'Play several rounds as usual. The WAV file will download after two minutes.',
+          tapPlay: 'Tap "Play normally for 2 minutes" and play back the prompts.',
+          noSignal: 'No audio signal recorded. Start the diagnostic again.',
+          finished: 'Recording finished. If needed, download the WAV file again.',
+        }[k] || k));
         this.recording = null;
         this.downloadUrl = null;
         panel.hidden = false;
@@ -6731,9 +6749,9 @@
         this.quietButton.disabled = true;
         this.playButton.disabled = true;
         this.saveButton.hidden = true;
-        this.status.textContent = 'Warte auf das Mikrofon. Erlaube den Zugriff, wenn dein Browser danach fragt.';
+        this.status.textContent = this.translate('waitMic');
         this.startHint = setTimeout(() => {
-          this.status.textContent = 'Der Audiostart wartet. Prüfe den Mikrofonzugriff in den Website- und App-Berechtigungen.';
+          this.status.textContent = this.translate('waitHint');
         }, 8000);
       }
 
@@ -6763,7 +6781,7 @@
         rec.deadline = time + FLIGHT_QUIET_SECONDS;
         rec.nextRepeat = time + FLIGHT_REPEAT_SECONDS;
         this.event('stage', time, { stage: rec.stage });
-        this.status.textContent = 'Bleib still. Der Trainer wiederholt die Vorgabe mehrmals.';
+        this.status.textContent = this.translate('stayQuiet');
         navigator.wakeLock?.request('screen').then(lock => {
           if (this.recording !== rec) return lock.release();
           rec.wakeLock = lock;
@@ -6777,7 +6795,7 @@
         rec.deadline = time + FLIGHT_PLAY_SECONDS;
         this.event('stage', time, { stage: rec.stage });
         this.playButton.disabled = true;
-        this.status.textContent = 'Spiele mehrere Runden normal weiter. Die WAV-Datei wird nach zwei Minuten heruntergeladen.';
+        this.status.textContent = this.translate('playNormal');
       }
 
       capture(samples, reference, time, capture, receivedAt) {
@@ -6788,7 +6806,7 @@
           rec.stage = 'waiting';
           rec.deadline = time + FLIGHT_WAIT_SECONDS;
           this.playButton.disabled = false;
-          this.status.textContent = 'Tippe auf „2 Minuten normal spielen“ und spiele die Vorgaben nach.';
+          this.status.textContent = this.translate('tapPlay');
         } else if (time >= rec.deadline || rec.frames.length >= Math.ceil(FLIGHT_MAX_SECONDS / ANALYSIS_INTERVAL)) {
           const completed = rec.stage === 'playing' && time >= rec.deadline;
           this.finish(completed ? 'completed' : 'timeout', time);
@@ -6878,7 +6896,7 @@
         this.playButton.disabled = true;
         this.clock.hidden = true;
         if (!rec.length) {
-          this.status.textContent = 'Kein Audiosignal aufgezeichnet. Starte die Diagnose erneut.';
+          this.status.textContent = this.translate('noSignal');
           return;
         }
 
@@ -6892,7 +6910,7 @@
         const file = encodeFlightWav(rec.wave, rec.length, rec.micWindows, rec.refWindows, meta);
         this.downloadUrl = URL.createObjectURL(file);
         this.filename = 'flight-' + device + rec.startedAt.replace(/[:.]/g, '-') + '.wav';
-        this.status.textContent = 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.';
+        this.status.textContent = this.translate('finished');
         this.download();
       }
 
@@ -8513,14 +8531,14 @@
     }
 
     const SUITE_ARCH_MODES = [
-      { id: 'A_fullDuplex_guard_pilot', label: 'Full-Duplex + Guard + Pilot (Standard)', speakerGuard: true, pilotSignal: true, strictEcho: false, echoCanceller: false },
-      { id: 'B_fullDuplex_guard_noPilot', label: 'Full-Duplex + Guard (ohne Pilot)', speakerGuard: true, pilotSignal: false, strictEcho: false, echoCanceller: false },
-      { id: 'C_halfDuplex_guard_pilot', label: 'Half-Duplex + Guard + Pilot', speakerGuard: true, pilotSignal: true, strictEcho: true, echoCanceller: false },
-      { id: 'D_halfDuplex_guard_noPilot', label: 'Half-Duplex + Guard (ohne Pilot)', speakerGuard: true, pilotSignal: false, strictEcho: true, echoCanceller: false },
-      { id: 'E_fullDuplex_aecOnly', label: 'Full-Duplex + Raum-AEC', speakerGuard: false, pilotSignal: false, strictEcho: false, echoCanceller: true },
-      { id: 'F_fullDuplex_hybrid', label: 'Full-Duplex Hybrid (Guard + Pilot + AEC)', speakerGuard: true, pilotSignal: true, strictEcho: false, echoCanceller: true },
-      { id: 'G_halfDuplex_hybrid', label: 'Half-Duplex Hybrid (Guard + Pilot + AEC)', speakerGuard: true, pilotSignal: true, strictEcho: true, echoCanceller: true },
-      { id: 'H_halfDuplex_pure', label: 'Reines Half-Duplex (nur Pause)', speakerGuard: false, pilotSignal: false, strictEcho: true, echoCanceller: false },
+      { id: 'A_fullDuplex_guard_pilot', label: 'Full-Duplex + Guard + Pilot (Standard)', labelEn: 'Full-Duplex + Guard + Pilot (Default)', speakerGuard: true, pilotSignal: true, strictEcho: false, echoCanceller: false },
+      { id: 'B_fullDuplex_guard_noPilot', label: 'Full-Duplex + Guard (ohne Pilot)', labelEn: 'Full-Duplex + Guard (no pilot)', speakerGuard: true, pilotSignal: false, strictEcho: false, echoCanceller: false },
+      { id: 'C_halfDuplex_guard_pilot', label: 'Half-Duplex + Guard + Pilot', labelEn: 'Half-Duplex + Guard + Pilot', speakerGuard: true, pilotSignal: true, strictEcho: true, echoCanceller: false },
+      { id: 'D_halfDuplex_guard_noPilot', label: 'Half-Duplex + Guard (ohne Pilot)', labelEn: 'Half-Duplex + Guard (no pilot)', speakerGuard: true, pilotSignal: false, strictEcho: true, echoCanceller: false },
+      { id: 'E_fullDuplex_aecOnly', label: 'Full-Duplex + Raum-AEC', labelEn: 'Full-Duplex + Room AEC', speakerGuard: false, pilotSignal: false, strictEcho: false, echoCanceller: true },
+      { id: 'F_fullDuplex_hybrid', label: 'Full-Duplex Hybrid (Guard + Pilot + AEC)', labelEn: 'Full-Duplex Hybrid (Guard + Pilot + AEC)', speakerGuard: true, pilotSignal: true, strictEcho: false, echoCanceller: true },
+      { id: 'G_halfDuplex_hybrid', label: 'Half-Duplex Hybrid (Guard + Pilot + AEC)', labelEn: 'Half-Duplex Hybrid (Guard + Pilot + AEC)', speakerGuard: true, pilotSignal: true, strictEcho: true, echoCanceller: true },
+      { id: 'H_halfDuplex_pure', label: 'Reines Half-Duplex (nur Pause)', labelEn: 'Pure Half-Duplex (gap only)', speakerGuard: false, pilotSignal: false, strictEcho: true, echoCanceller: false },
     ];
 
     function buildParameterSpace(plan) {
@@ -8560,49 +8578,77 @@
       ];
     }
 
-    function generateGermanDiagnosis(acoustics, baselineFull, bestFull, bestFullDuplex, bestHalfDuplex) {
+    function generateDiagnosis(acoustics, baselineFull, bestFull, bestFullDuplex, bestHalfDuplex, lang = 'de') {
+      const en = lang === 'en';
       const notes = [];
       if (acoustics.anchorCalibration.mode === 'headphones') {
-        notes.push('WARNUNG: Bei der Einmessung wurde KEIN Lautsprecher-Echo erkannt (Kopfhörer-Modus oder Lautstärke zu niedrig).');
+        notes.push(en
+          ? 'WARNING: No speaker echo was detected during calibration (headphone mode or volume too low).'
+          : 'WARNUNG: Bei der Einmessung wurde KEIN Lautsprecher-Echo erkannt (Kopfhörer-Modus oder Lautstärke zu niedrig).');
       }
       if (!acoustics.anchorCalibration.pilot) {
-        notes.push('Kein stabiles Pilotsignal gemessen. Die Echoerkennung arbeitet ohne diese zusätzliche Orientierung.');
+        notes.push(en
+          ? 'No stable pilot signal measured. Echo detection operates without this additional reference.'
+          : 'Kein stabiles Pilotsignal gemessen. Die Echoerkennung arbeitet ohne diese zusätzliche Orientierung.');
       } else {
-        notes.push(`Pilot-Signal empfangen (${(acoustics.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz, SNR ${acoustics.anchorCalibration.pilot.snr}×).`);
+        notes.push(en
+          ? `Pilot signal received (${(acoustics.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz, SNR ${acoustics.anchorCalibration.pilot.snr}×).`
+          : `Pilot-Signal empfangen (${(acoustics.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz, SNR ${acoustics.anchorCalibration.pilot.snr}×).`);
       }
       if (acoustics.speakerSummary.cuesWithFalsePianoSig.length) {
-        notes.push(`Einige Vorgabetöne hatten klavierähnliche Obertöne. Das kann zu Eigen-Auslösungen führen (${acoustics.speakerSummary.cuesWithFalsePianoSig.slice(0, 6).join(', ')}).`);
+        notes.push(en
+          ? `Some prompt tones had piano-like overtones, which can cause self-triggers (${acoustics.speakerSummary.cuesWithFalsePianoSig.slice(0, 6).join(', ')}).`
+          : `Einige Vorgabetöne hatten klavierähnliche Obertöne. Das kann zu Eigen-Auslösungen führen (${acoustics.speakerSummary.cuesWithFalsePianoSig.slice(0, 6).join(', ')}).`);
       }
       if (acoustics.pianoSummary.harmonicOverlapRisk) {
-        notes.push(`Lautsprecher-Obertöne (max ${Math.round(acoustics.speakerSummary.maxUpperRatio * 100)} %) überlappen mit Klavier-Obertönen (${Math.round(acoustics.pianoSummary.pianoUpperAttack * 100)} %) – reine Oberton-Trennung allein ist unsicher.`);
+        notes.push(en
+          ? `Speaker overtones (max ${Math.round(acoustics.speakerSummary.maxUpperRatio * 100)}%) overlap with piano overtones (${Math.round(acoustics.pianoSummary.pianoUpperAttack * 100)}%) — harmonic separation alone is unreliable.`
+          : `Lautsprecher-Obertöne (max ${Math.round(acoustics.speakerSummary.maxUpperRatio * 100)} %) überlappen mit Klavier-Obertönen (${Math.round(acoustics.pianoSummary.pianoUpperAttack * 100)} %) – reine Oberton-Trennung allein ist unsicher.`);
       }
       if (Math.abs(acoustics.pianoSummary.tuningCents) >= 12) {
-        notes.push(`Klavierstimmung weicht im Schnitt um ${acoustics.pianoSummary.tuningCents > 0 ? '+' : ''}${acoustics.pianoSummary.tuningCents} Cent von 440 Hz ab.`);
+        notes.push(en
+          ? `Piano tuning deviates by an average of ${acoustics.pianoSummary.tuningCents > 0 ? '+' : ''}${acoustics.pianoSummary.tuningCents} cents from A440.`
+          : `Klavierstimmung weicht im Schnitt um ${acoustics.pianoSummary.tuningCents > 0 ? '+' : ''}${acoustics.pianoSummary.tuningCents} Cent von 440 Hz ab.`);
       }
       if (acoustics.pianoSummary.pianoToSpeakerDb < -3) {
-        notes.push(`Lautstärke-Verhältnis kritisch: Lautsprecher-Echo ist ${Math.abs(acoustics.pianoSummary.pianoToSpeakerDb)} dB lauter als das Klavier. Leisere App-Lautstärke empfohlen.`);
+        notes.push(en
+          ? `Volume ratio critical: speaker echo is ${Math.abs(acoustics.pianoSummary.pianoToSpeakerDb)} dB louder than the piano. Lower app volume recommended.`
+          : `Lautstärke-Verhältnis kritisch: Lautsprecher-Echo ist ${Math.abs(acoustics.pianoSummary.pianoToSpeakerDb)} dB lauter als das Klavier. Leisere App-Lautstärke empfohlen.`);
       }
       if (acoustics.volumeCurve.low && acoustics.volumeCurve.high &&
           acoustics.volumeCurve.high.maxUpperRatio > acoustics.volumeCurve.low.maxUpperRatio * 1.45) {
-        notes.push(`Lautsprecher verzerrt bei ${acoustics.volumeCurve.high.volume} % deutlich stärker (Obertöne ${Math.round(acoustics.volumeCurve.high.maxUpperRatio * 100)} %) als bei ${acoustics.volumeCurve.low.volume} % (${Math.round(acoustics.volumeCurve.low.maxUpperRatio * 100)} %).`);
+        notes.push(en
+          ? `Speaker distorts noticeably more at ${acoustics.volumeCurve.high.volume}% (overtones ${Math.round(acoustics.volumeCurve.high.maxUpperRatio * 100)}%) than at ${acoustics.volumeCurve.low.volume}% (${Math.round(acoustics.volumeCurve.low.maxUpperRatio * 100)}%).`
+          : `Lautsprecher verzerrt bei ${acoustics.volumeCurve.high.volume} % deutlich stärker (Obertöne ${Math.round(acoustics.volumeCurve.high.maxUpperRatio * 100)} %) als bei ${acoustics.volumeCurve.low.volume} % (${Math.round(acoustics.volumeCurve.low.maxUpperRatio * 100)} %).`);
       }
       if (baselineFull.counts.selfTriggers > 0) {
-        notes.push(`Ist-Zustand (Standard): ${baselineFull.counts.selfTriggers} Eigen-Auslösungen bei Stille.`);
+        notes.push(en
+          ? `Baseline (defaults): ${baselineFull.counts.selfTriggers} self-triggers during silence.`
+          : `Ist-Zustand (Standard): ${baselineFull.counts.selfTriggers} Eigen-Auslösungen bei Stille.`);
       }
       if (baselineFull.counts.semitoneFalseCorrect > 0) {
-        notes.push(`Ist-Zustand (Standard): ${baselineFull.counts.semitoneFalseCorrect}/${baselineFull.counts.semitoneTotal} Halbton-Nachbarn wurden fälschlich als RICHTIG gewertet.`);
+        notes.push(en
+          ? `Baseline (defaults): ${baselineFull.counts.semitoneFalseCorrect}/${baselineFull.counts.semitoneTotal} adjacent semitones were falsely scored as CORRECT.`
+          : `Ist-Zustand (Standard): ${baselineFull.counts.semitoneFalseCorrect}/${baselineFull.counts.semitoneTotal} Halbton-Nachbarn wurden fälschlich als RICHTIG gewertet.`);
       }
       if (baselineFull.rates.earlyOverlapHitPct < 85 || baselineFull.rates.legatoHitPct < 85) {
-        notes.push(`Ist-Zustand (Standard): Verpasste Klavier-Antworten – Früh/Überlappung ${baselineFull.rates.earlyOverlapHitPct} %, Legato ${baselineFull.rates.legatoHitPct} %, Staccato ${baselineFull.rates.staccatoHitPct} %.`);
+        notes.push(en
+          ? `Baseline (defaults): missed piano responses — Early/overlap ${baselineFull.rates.earlyOverlapHitPct}%, Legato ${baselineFull.rates.legatoHitPct}%, Staccato ${baselineFull.rates.staccatoHitPct}%.`
+          : `Ist-Zustand (Standard): Verpasste Klavier-Antworten – Früh/Überlappung ${baselineFull.rates.earlyOverlapHitPct} %, Legato ${baselineFull.rates.legatoHitPct} %, Staccato ${baselineFull.rates.staccatoHitPct} %.`);
       }
       if (bestFull) {
-        notes.push(`Ergebnis der angezeigten Einstellungen ${bestFull.full.score}/100 (Eigen-Auslösungen: ${bestFull.full.counts.selfTriggers + bestFull.full.counts.legatoSelf}, Halbton-Fehler: ${bestFull.full.counts.semitoneFalseCorrect}, Legato: ${bestFull.full.rates.legatoHitPct} %, Staccato: ${bestFull.full.rates.staccatoHitPct} %, Früh/Überlappung: ${bestFull.full.rates.earlyOverlapHitPct} %, Latenz: ${bestFull.full.medianLatencyMs} ms).`);
+        notes.push(en
+          ? `Score of displayed settings ${bestFull.full.score}/100 (self-triggers: ${bestFull.full.counts.selfTriggers + bestFull.full.counts.legatoSelf}, semitone errors: ${bestFull.full.counts.semitoneFalseCorrect}, Legato: ${bestFull.full.rates.legatoHitPct}%, Staccato: ${bestFull.full.rates.staccatoHitPct}%, Early/overlap: ${bestFull.full.rates.earlyOverlapHitPct}%, latency: ${bestFull.full.medianLatencyMs} ms).`
+          : `Ergebnis der angezeigten Einstellungen ${bestFull.full.score}/100 (Eigen-Auslösungen: ${bestFull.full.counts.selfTriggers + bestFull.full.counts.legatoSelf}, Halbton-Fehler: ${bestFull.full.counts.semitoneFalseCorrect}, Legato: ${bestFull.full.rates.legatoHitPct} %, Staccato: ${bestFull.full.rates.staccatoHitPct} %, Früh/Überlappung: ${bestFull.full.rates.earlyOverlapHitPct} %, Latenz: ${bestFull.full.medianLatencyMs} ms).`);
       }
       if (bestFullDuplex && bestHalfDuplex) {
-        notes.push(`Architektur-Vergleich: Bestes Full-Duplex = ${bestFullDuplex.full.score}/100 vs. Bestes Half-Duplex = ${bestHalfDuplex.full.score}/100.`);
+        notes.push(en
+          ? `Architecture comparison: Best Full-Duplex = ${bestFullDuplex.full.score}/100 vs. Best Half-Duplex = ${bestHalfDuplex.full.score}/100.`
+          : `Architektur-Vergleich: Bestes Full-Duplex = ${bestFullDuplex.full.score}/100 vs. Bestes Half-Duplex = ${bestHalfDuplex.full.score}/100.`);
       }
-      return notes.map(line=>line.replace(/null (?:%|ms)/g,'noch unbekannt'));
+      return notes.map(line => line.replace(/null (?:%|ms)/g, en ? 'unknown yet' : 'noch unbekannt'));
     }
+    const generateGermanDiagnosis = (ac, b, best, fd, hd) => generateDiagnosis(ac, b, best, fd, hd, 'de');
 
     function safeUpgrade(old,next) {
       return old?.complete && next?.complete && next.perfectSafety && next.score>old.score &&
@@ -8616,6 +8662,8 @@
 
     async function runOptimizationPipeline(recording, options = {}, onProgress = null) {
       const startMs = suiteNowMs();
+      const lang = options.lang === 'en' ? 'en' : 'de';
+      const en = lang === 'en';
       const short=Boolean(recording.plan.sequence);
       const diagnostics=!short && options.diagnostics!==false && recording.diagnostics!==false;
       const budgetMs=Math.max(.001,Number(options.budgetSeconds)||120)*1000;
@@ -8636,9 +8684,10 @@
         if (onProgress) onProgress({ phase, progress: clamp(progress, 0, 1), elapsedSec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)), ...detail });
       };
 
-      if (shouldStop()) throw Error('Analyse abgebrochen. Einstellungen bleiben unverändert.');
+      const cancelMsg = en ? 'Analysis canceled. Settings remain unchanged.' : 'Analyse abgebrochen. Einstellungen bleiben unverändert.';
+      if (shouldStop()) throw Error(cancelMsg);
       const seq=recording.plan.sequence||SUITE_SCALE_SEQ;
-      emit('segment',.02,{message:'Prüfe die gespielten Töne…'});
+      emit('segment',.02,{message:en ? 'Checking recorded notes…' : 'Prüfe die gespielten Töne…'});
       const ambRmsApprox = Math.max(MIN_SIGNAL / 2, suiteRms(
         recording.mic,
         (recording.phase1StartSample || 0) + Math.round(.15 * recording.analysisRate),
@@ -8649,7 +8698,9 @@
       timed('segment');
 
       emit('acoustics', .05, {
-        message: `Segmentierung fertig (Legato ${legatoSeg.validCount}/${seq.length}, Staccato ${staccatoSeg.validCount}/${seq.length}). Analysiere Lautsprecher & Raum…`,
+        message: en
+          ? `Segmentation complete (Legato ${legatoSeg.validCount}/${seq.length}, Staccato ${staccatoSeg.validCount}/${seq.length}). Analyzing speaker & room…`
+          : `Segmentierung fertig (Legato ${legatoSeg.validCount}/${seq.length}, Staccato ${staccatoSeg.validCount}/${seq.length}). Analysiere Lautsprecher & Raum…`,
         legatoFound: legatoSeg.validCount, staccatoFound: staccatoSeg.validCount,
       });
       const acoustics = analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg);
@@ -8659,8 +8710,8 @@
       const plan=recording.plan;
       const current={...DEFAULT_PREFERENCES,...recording.preferences,volume:plan.baseVolume};
       const makeConfig=(name,patch)=>({name,prefs:{...current,...patch,volume:plan.baseVolume},dsp:{...DEFAULT_DSP}});
-      const baselineConfig=makeConfig('Standard',DEFAULT_PREFERENCES);
-      const actual=makeConfig('Aktuell',{});
+      const baselineConfig=makeConfig(en ? 'Defaults' : 'Standard',DEFAULT_PREFERENCES);
+      const actual=makeConfig(en ? 'Current' : 'Aktuell',{});
       const cache=new Map(),history=[],verified=[],bestByArch=new Map();
       let evalCount=0;
       async function evaluate(config,mode,perturb=null,limit=deadline) {
@@ -8669,7 +8720,7 @@
         const steps=evaluationSteps(suite,config,mode,perturb);
         for (;;) {
           await maybeYield();
-          if (shouldStop()) throw Error('Analyse abgebrochen. Einstellungen bleiben unverändert.');
+          if (shouldStop()) throw Error(cancelMsg);
           if (suiteNowMs()>=limit) return null;
           const result=steps.next();
           if (!result.done) continue;
@@ -8683,17 +8734,19 @@
         prefsDiff:diffPrefs(config.prefs),dspDiff:{}});
       const required=async config=>{
         const result=await evaluate(config,'full');
-        if (!result) throw Error('Zeitlimit vor Abschluss der Gegenproben. Einstellungen unverändert. Bitte mehr Prüfzeit wählen.');
+        if (!result) throw Error(en
+          ? 'Time limit reached before verification completed. Settings unchanged. Please allow more analysis time.'
+          : 'Zeitlimit vor Abschluss der Gegenproben. Einstellungen unverändert. Bitte mehr Prüfzeit wählen.');
         const item=entry(config,result);
         verified.push(item);
         return item;
       };
-      emit('baseline',.12,{message:'Prüfe deine Einstellungen mit den Kontrollaufnahmen.',legatoFound:legatoSeg.validCount,staccatoFound:staccatoSeg.validCount});
+      emit('baseline',.12,{message:en ? 'Testing your settings against control recordings.' : 'Prüfe deine Einstellungen mit den Kontrollaufnahmen.',legatoFound:legatoSeg.validCount,staccatoFound:staccatoSeg.validCount});
       const initial=await required(actual);
       const base=configKey(actual)===configKey(baselineConfig)?initial:await required(baselineConfig);
       const baselineFull=base.full,baselineFast=null;
       timed('baseline');
-      emit('baseline_done',.35,{message:'Ausgangswerte geprüft.',baselineScore:baselineFull.score,baselineSafe:baselineFull.perfectSafety,
+      emit('baseline_done',.35,{message:en ? 'Baseline verified.' : 'Ausgangswerte geprüft.',baselineScore:baselineFull.score,baselineSafe:baselineFull.perfectSafety,
         baselineRates:baselineFull.rates,legatoFound:legatoSeg.validCount,staccatoFound:staccatoSeg.validCount});
       const fullMs=Math.max(1,timings.baseline/verified.length);
       const paramSpace=buildParameterSpace(plan);
@@ -8701,18 +8754,18 @@
       const candidates=[];
       const problem=initial.full.counts;
       if (problem.selfTriggers || problem.ringingFalse || !initial.full.perfectSafety) {
-        candidates.push(makeConfig('Nachhall',{strictEcho:true,listenGapMs:120,minStableCorrectMs:75}),
-          makeConfig('Stabilität',{minStableCorrectMs:85,minStableWrongMs:105}));
+        candidates.push(makeConfig(en ? 'Reverb' : 'Nachhall',{strictEcho:true,listenGapMs:120,minStableCorrectMs:75}),
+          makeConfig(en ? 'Stability' : 'Stabilität',{minStableCorrectMs:85,minStableWrongMs:105}));
       }
       if (initial.full.rates.earlyOverlapHitPct<95 || initial.full.rates.staccatoHitPct<95) {
-        candidates.push(makeConfig('Überlappung',{strictEcho:false,speakerGuard:true,minStableCorrectMs:45}),
-          makeConfig('Leise Anschläge',{micThresholdDb:Math.max(-85,current.micThresholdDb-5)}));
+        candidates.push(makeConfig(en ? 'Overlap' : 'Überlappung',{strictEcho:false,speakerGuard:true,minStableCorrectMs:45}),
+          makeConfig(en ? 'Soft attacks' : 'Leise Anschläge',{micThresholdDb:Math.max(-85,current.micThresholdDb-5)}));
       }
       if (!short) for (const a of SUITE_ARCH_MODES) {
-        const {id,label,...patch}=a;
-        if (!patch.echoCanceller || suite.acoustics.roomCalibration.filter) candidates.push(makeConfig(label,patch));
+        const {id,label,labelEn,...patch}=a;
+        if (!patch.echoCanceller || suite.acoustics.roomCalibration.filter) candidates.push(makeConfig(en ? labelEn : label,patch));
       }
-      emit('stage1',.4,{message:'Prüfe passende Alternativen.'});
+      emit('stage1',.4,{message:en ? 'Testing suitable alternatives.' : 'Prüfe passende Alternativen.'});
       const reserve=fullMs*2;
       if (suite.coverage.complete && !(short && initial.full.perfectSafety && initial.full.score>=90)) {
         const screened=[];
@@ -8736,7 +8789,7 @@
         }
       }
       timed('verification');
-      emit('stage3',.74,{message:'Prüfe Sicherheit, Latenz und Robustheit.',evalCount});
+      emit('stage3',.74,{message:en ? 'Checking safety, latency, and robustness.' : 'Prüfe Sicherheit, Latenz und Robustheit.',evalCount});
       let winner=initial;
       const variants=[{delayShiftMs:12},{delayShiftMs:-12},{extraNoiseScale:1},{pianoScale:.5},{pianoScale:1.7}];
       for (const v of verified.slice().sort((a,b)=>b.full.score-a.full.score)) {
@@ -8763,7 +8816,7 @@
       const bestPrefsVerified = verified.find((v) => isDefaultDsp(v.config.dsp)) || null;
 
       // 1D Parameter Sensitivity Curves around #1 Winner (uses micro battery, reuses winner point!)
-      emit('stage3', .88, { message: diagnostics?'Prüfe, wie sich einzelne Einstellungen auswirken…':'Fasse die Ergebnisse zusammen…', evalCount });
+      emit('stage3', .88, { message: diagnostics ? (en ? 'Checking how individual settings affect detection…' : 'Prüfe, wie sich einzelne Einstellungen auswirken…') : (en ? 'Summarizing results…' : 'Fasse die Ergebnisse zusammen…'), evalCount });
       const sensitivity = {};
       if (diagnostics && suiteNowMs()+fullMs*.3<deadline) {
         const winMicro=await evaluate(winner.config,'micro');
@@ -8799,14 +8852,16 @@
           }
           if (pts.length===ax.values.length) sensitivity[axName]=pts;
           emit('stage3', .88 + .06 * ((ai + 1) / keyAxes.length), {
-            message: `Phase 3/3 · Sensitivität ${ai + 1}/${keyAxes.length} (${axName})…`,
+            message: en
+              ? `Phase 3/3 · Sensitivity ${ai + 1}/${keyAxes.length} (${axName})…`
+              : `Phase 3/3 · Sensitivität ${ai + 1}/${keyAxes.length} (${axName})…`,
             evalCount, bestScore: winner.full.score, bestSafe: winner.full.perfectSafety,
           });
         }
       }
 
       // 2D Volume-Ratio Robustness Matrix (Speaker Vol × Piano Gain) for Winner vs Baseline
-      emit('stage3', .94, { message: 'Phase 3/3 · Erstelle 2D-Lautstärke-Kalibrierungsmatrix…', evalCount });
+      emit('stage3', .94, { message: en ? 'Phase 3/3 · Building 2D volume calibration matrix…' : 'Phase 3/3 · Erstelle 2D-Lautstärke-Kalibrierungsmatrix…', evalCount });
       const volumeMatrix = [];
       const speakerVols = [...new Set([plan.lowVolume, plan.baseVolume, plan.highVolume])].sort((a, b) => a - b);
       const pianoGains = [.50, .80, 1.0, 1.60];
@@ -8828,20 +8883,29 @@
           if (row.cells.length!==pianoGains.length) break;
           volumeMatrix.push(row);
           emit('stage3', .94 + .05 * ((vi + 1) / speakerVols.length), {
-            message: `Phase 3/3 · Lautstärke-Matrix ${vi + 1}/${speakerVols.length} (${sv} %)…`,
+            message: en
+              ? `Phase 3/3 · Volume matrix ${vi + 1}/${speakerVols.length} (${sv}%)…`
+              : `Phase 3/3 · Lautstärke-Matrix ${vi + 1}/${speakerVols.length} (${sv} %)…`,
             evalCount, bestScore: winner.full.score, bestSafe: winner.full.perfectSafety,
           });
         }
       }
 
-      const diagnosis = generateGermanDiagnosis(acoustics, baselineFull, winner, bestFullDuplex, bestHalfDuplex);
+      const diagnosis = generateDiagnosis(acoustics, baselineFull, winner, bestFullDuplex, bestHalfDuplex, lang);
 
       timed('diagnostics');
-      diagnosis.unshift(recording.meta?.clippingDetected?'Die Aufnahme ist übersteuert. Spiele etwas leiser und wiederhole die Messung.':
-        !suite.coverage.complete?'Es fehlen gültige Töne. Bitte die Aufnahme wiederholen.':
-        short?'Kurzprüfung zur Orientierung. Für eine Empfehlung bitte die vollständige Messung verwenden.':
-        canApply?'Geprüfte Verbesserung gefunden.':'Keine sicher bessere Einstellung nachgewiesen. Deine Einstellungen bleiben erhalten.');
-      if (diagnostics && volumeMatrix.length<speakerVols.length) diagnosis.push('Zeitlimit erreicht. Zusatzdiagnose unvollständig.');
+      const leadStatus = recording.meta?.clippingDetected
+        ? (en ? 'Recording is clipping. Play slightly softer and repeat the measurement.' : 'Die Aufnahme ist übersteuert. Spiele etwas leiser und wiederhole die Messung.')
+        : !suite.coverage.complete
+        ? (en ? 'Valid notes are missing. Please repeat the recording.' : 'Es fehlen gültige Töne. Bitte die Aufnahme wiederholen.')
+        : short
+        ? (en ? 'Quick check for orientation only. Use full calibration for recommendations.' : 'Kurzprüfung zur Orientierung. Für eine Empfehlung bitte die vollständige Messung verwenden.')
+        : canApply
+        ? (en ? 'Verified improvement found.' : 'Geprüfte Verbesserung gefunden.')
+        : (en ? 'No reliably better setting verified. Your current settings remain unchanged.' : 'Keine sicher bessere Einstellung nachgewiesen. Deine Einstellungen bleiben erhalten.');
+      diagnosis.unshift(leadStatus);
+      const diagnosticsIncomplete = diagnostics && volumeMatrix.length < speakerVols.length;
+      if (diagnosticsIncomplete) diagnosis.push(en ? 'Time limit reached. Additional diagnostics incomplete.' : 'Zeitlimit erreicht. Zusatzdiagnose unvollständig.');
       // Strip bulky raw Float32Arrays/filters before JSON export!
       const stripNote = (n) => {
         const { clip, ...rest } = n;
@@ -8858,7 +8922,7 @@
         version: 1,
         generatedAt: new Date().toISOString(),
         elapsedSec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)),
-        evaluationsTotal: evalCount, timings, canApply, short, coverage:suite.coverage, current:initial,
+        evaluationsTotal: evalCount, timings, canApply, short, diagnosticsIncomplete, coverage:suite.coverage, current:initial,
         device: recording.meta,
         diagnosis,
         acoustics: cleanAcoustics,
@@ -8879,7 +8943,7 @@
           const v = verified.find((x) => x.arch === m.id);
           const f = bestByArch.get(m.id);
           return {
-            id: m.id, label: m.label,
+            id: m.id, label: en ? m.labelEn : m.label,
             fastScore: f?.fast.score ?? null, fastSafe: f?.fast.perfectSafety ?? null,
             fullScore: v?.full.score ?? null, fullSafe: v?.full.perfectSafety ?? null,
             fullRates: v?.full.rates ?? null, latencyMs: v?.full.medianLatencyMs ?? null,
@@ -8891,7 +8955,7 @@
         convergence: history,
       };
 
-      emit('done', 1, { message: 'Testsuite abgeschlossen!', evalCount, bestScore: winner?.full.score ?? baselineFull.score, bestSafe: winner?.full.perfectSafety ?? false, report });
+      emit('done', 1, { message: en ? 'Calibration finished!' : 'Testsuite abgeschlossen!', evalCount, bestScore: winner?.full.score ?? baselineFull.score, bestSafe: winner?.full.perfectSafety ?? false, report });
       return report;
     }
   </script>
@@ -8901,7 +8965,7 @@
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
-      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel',
+      'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
       'timing-summary', 'test-tone', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
       'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-detail', 'volume-value',
       'mic-threshold', 'mic-threshold-value', 'stable-correct', 'stable-correct-value', 'stable-wrong', 'stable-wrong-value',
@@ -8912,8 +8976,458 @@
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
     const bars = [...document.querySelectorAll('.meter i')];
-    const numbers = new Intl.NumberFormat('de-DE');
-    const midiToNoteName = germanNote;
+
+    // ── Internationalization (English default, German switch in Settings) ──
+    const LANG_STORAGE = 'intervalltrainer.lang';
+    const STAGE_NAMES_EN = [
+      'Seconds', 'Seconds, full octave', 'Triad thirds', 'All thirds',
+      'Wider range', 'Full range', 'Fourths', 'Fifths', 'Fourths and fifths',
+      'Alternating fourths and fifths', 'Sixths', 'Sevenths', 'Octave', 'Ninth', 'Tenth', 'All intervals',
+    ];
+    const INTERVAL_FAMILIES_EN = ['Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Octave', 'Ninth', 'Tenth'];
+    const I18N = {
+      en: {
+        brand: 'Interval Trainer',
+        points: 'Points',
+        'common.close': 'Close',
+        'common.cancel': 'Cancel',
+        'progress.label': 'Overall progress',
+        'stats.open': 'Open statistics',
+        'stats.title': 'Statistics',
+        'replay.label': 'Replay target note',
+        'slots.label': 'Five notes',
+        'flight.panelLabel': 'Audio diagnostics',
+        'flight.quietBtn': 'Stay quiet for 1 minute',
+        'flight.playBtn': 'Play normally for 2 minutes',
+        'flight.saveBtn': 'Save diagnostic log',
+        'flight.initialStatus': 'Start recording and allow microphone access when your browser asks.',
+        'flight.waitMic': 'Waiting for the microphone. Allow access when your browser asks.',
+        'flight.waitHint': 'Audio start is waiting. Check microphone access in your browser and system permissions.',
+        'flight.stayQuiet': 'Stay quiet. The trainer repeats the prompt several times.',
+        'flight.playNormal': 'Play several rounds as usual. The WAV file will download after two minutes.',
+        'flight.tapPlay': 'Tap "Play normally for 2 minutes" and play back the prompts.',
+        'flight.noSignal': 'No audio signal recorded. Start the diagnostic again.',
+        'flight.finished': 'Recording finished. If needed, download the WAV file again.',
+        'settings.title': 'Settings',
+        'settings.rangeLegend': 'Pitch range',
+        'settings.lowAria': 'Lowest note',
+        'settings.highAria': 'Highest note',
+        'settings.apply': 'Apply',
+        'settings.rangeDefault': 'Default · F3 to C6',
+        'settings.sound': 'Sound',
+        'settings.volume': 'Volume',
+        'settings.calibration': 'Calibration',
+        'settings.language': 'Language',
+        'settings.langSwitchAria': 'Switch language to German',
+        'settings.restoreAudio': 'Restore previous settings',
+        'settings.profile': 'Profile',
+        'settings.export': 'Export',
+        'settings.import': 'Import',
+        'settings.reset': 'Reset',
+        'settings.advanced': 'Advanced audio settings',
+        'settings.playbackHeading': 'Playback and detection',
+        'settings.testTone': 'Test tone',
+        'settings.defaults': 'Defaults',
+        'settings.groupCue': 'Prompt & listening gate',
+        'settings.cueDuration': 'Note length (prompt)',
+        'settings.cueDurationDesc': 'Exact duration in milliseconds that the prompt note sounds.',
+        'settings.listenGap': 'Gap after note end',
+        'settings.listenGapDesc': 'Half-duplex mode only: wait time after the prompt note (in addition to the pilot signal).',
+        'settings.cueRelease': 'Release',
+        'settings.cueReleaseDesc': 'Gentle fade-out at the end of the note length (part of the note length).',
+        'settings.nextDelay': 'Pause before next prompt',
+        'settings.nextDelayDesc': 'Wait time after a recognized note before the next prompt starts.',
+        'settings.groupDetect': 'Piano detection',
+        'settings.micThreshold': 'Microphone threshold',
+        'settings.micThresholdDesc': 'Base threshold for the microphone. Down to −80 dB, softer keystrokes with clear frequency peaks are still evaluated.',
+        'settings.stableCorrect': 'Stability (correct note)',
+        'settings.stableCorrectDesc': 'Minimum duration a correct piano note must stay steady.',
+        'settings.stableWrong': 'Stability (wrong note)',
+        'settings.stableWrongDesc': 'Minimum duration before a different note is counted as a mistake.',
+        'settings.commitCooldown': 'Lockout after rating',
+        'settings.commitCooldownDesc': 'Prevents counting the same piano keystroke twice.',
+        'settings.tuningTolerance': 'Tuning tolerance',
+        'settings.tuningToleranceDesc': 'Allowed deviation from exact pitch (50 cents = quarter tone).',
+        'settings.groupListen': 'Listening mode & filters',
+        'settings.speakerGuard': 'Piano signature & anchor calibration',
+        'settings.speakerGuardDesc': 'Measures 3 brief tones on startup and separates low-overtone prompts from the piano using harmonics and decay.',
+        'settings.pilotSignal': 'Ultrasonic pilot signal (~20 kHz)',
+        'settings.pilotSignalDesc': 'Inaudible companion tone outside human hearing for echo and latency detection (disables automatically if the speaker cannot reproduce ultrasound).',
+        'settings.strictEcho': 'Listen only after prompt (half-duplex)',
+        'settings.strictEchoDesc': 'Waits until the prompt and reverb finish before scoring; notes played early and held are still recognized afterward.',
+        'settings.ringingProtection': 'Sustain ringing protection',
+        'settings.ringingProtectionDesc': 'Prevents a decaying previous key from being scored again.',
+        'settings.echoCanceller': 'Room echo filter (AEC), additional',
+        'settings.echoCancellerDesc': 'Optional convolution filter alongside anchor calibration (helpful e.g. for voice or flute).',
+        'settings.browserProcessing': 'Browser microphone filters (AEC / AGC / NR)',
+        'settings.browserProcessingDesc': 'Enable the browser\'s system filters (takes effect on next start).',
+        'settings.recalibrate': 'Calibrate and start',
+        'settings.groupDiag': 'Live telemetry & system values',
+        'settings.diagLevel': 'Microphone level (live)',
+        'settings.diagGate': 'Listening gate',
+        'settings.diagPitch': 'Currently heard',
+        'settings.diagFloor': 'Active noise floor',
+        'settings.diagRates': 'Sample rate',
+        'settings.diagPath': 'Capture path',
+        'settings.diagLatency': 'Browser latency',
+        'settings.diagAnchor': 'Anchor profile',
+        'settings.diagPilot': 'Pilot signal',
+        'settings.diagRoom': 'Room echo filter',
+        'settings.diagStageRange': 'Stage pitch range',
+        'settings.diagAnalysis': 'Analysis parameters',
+        'settings.diagAnalysisVal': '48–1850 Hz · 18 ms hop · 1024 samples',
+        'timbre.auto': 'Automatic (Sine)',
+        'timbre.pure': 'Pure (Sine)',
+        'timbre.felt': 'Felt (soft)',
+        'timbre.bell': 'Bell (soft)',
+        'timbre.wood': 'Wood (soft)',
+        'welcome.title': 'How would you like to start?',
+        'welcome.p1': 'Listen to the note and play it back in the same octave. You will need your microphone for training.',
+        'welcome.p2': 'Calibration checks how cleanly your piano separates from your speakers. You can run it later in Settings.',
+        'welcome.selectMethod': 'Select measurement',
+        'welcome.methodLabel': 'Calibration or quick microphone test',
+        'welcome.methodHint': 'Only full calibration can recommend settings.',
+        'welcome.direct': 'Start right away',
+        'welcome.calibrate': 'Start calibration',
+        'suite.title': 'Calibration',
+        'suite.localNotice': 'All recordings stay on this device.',
+        'suite.startTraining': 'Start training',
+        'suite.measurement': 'Measurement',
+        'suite.optFull': 'Full calibration with recommendations',
+        'suite.optGuided': 'Quick check · 8 guided notes',
+        'suite.optFree': 'Microphone check · 5 to 8 free notes',
+        'suite.extra': 'Detailed diagnostics with volume matrix and parameter comparison',
+        'suite.deviceName': 'Device name',
+        'suite.devicePlaceholder': 'e.g. chromebook',
+        'suite.deviceHint': 'Used for the export filename.',
+        'suite.outputVolume': 'Output volume',
+        'suite.outputVolumeHint': 'Keep your normal training volume for recommendations.',
+        'suite.budgetLabel': 'Analysis time limit',
+        'suite.budget30': 'Up to 30 seconds',
+        'suite.budget60': 'Up to 1 minute',
+        'suite.budget120': 'Up to 2 minutes',
+        'suite.budget240': 'Up to 4 minutes',
+        'suite.budget480': 'Up to 8 minutes',
+        'suite.budgetHint': 'Canceling preserves your current settings.',
+        'suite.browserProc': 'Browser microphone filters (AEC/AGC/NR)',
+        'suite.browserProcHint': 'Default: off (same as training). Enable only to test system filters.',
+        'suite.startRecording': 'Start recording',
+        'suite.rerunCached': '🔄 Re-analyze cached recording',
+        'suite.introMsg': 'Place your device by the piano just as you practice.',
+        'suite.recStarting': 'Starting microphone…',
+        'suite.recStartingSub': 'Please allow microphone access and stay quiet at first.',
+        'suite.recProgress': 'Progress',
+        'suite.micLevel': 'Microphone level',
+        'suite.recNextStaccato': 'Continue to Staccato (Space)',
+        'suite.recRetryPart': 'Restart this part',
+        'suite.anaRunning': 'Analysis running in background…',
+        'suite.anaRunningSub': 'Segmenting legato & staccato and mixing real speaker echoes…',
+        'suite.anaMetaZero': '0 configurations tested',
+        'suite.cardSeg': 'Recording & segmentation',
+        'suite.cardBase': 'Defaults',
+        'suite.cardBest': 'Best result so far',
+        'suite.running': 'Running…',
+        'suite.measuring': 'Measuring…',
+        'suite.searching': 'Searching…',
+        'suite.anaStop': 'Cancel analysis',
+        'suite.anaRerecord': '🎙 Repeat recording',
+        'suite.resResult': 'Result',
+        'suite.resVolMatrix': 'Detection across volume levels',
+        'suite.resDetails': 'Detected notes and speaker profile',
+        'suite.exportJson': '⬇ Download analysis report (.json)',
+        'suite.copyJson': '📋 Copy report',
+        'suite.applyPrefs': 'Apply verified settings',
+        'suite.selectMethod': 'Select measurement',
+        'suite.exportWav': 'Raw recording (.wav)',
+        'suite.newRec': '🎙 Record again',
+        'status.ready': 'Ready',
+        'status.paused': 'Paused',
+        'status.mic': 'Microphone',
+        'status.calibrating': 'Calibrating',
+        'status.waitCue': 'Wait for prompt',
+        'status.listen': 'Play back',
+        'status.retry': 'Try again',
+        'status.afterFade': 'Please play again after the note fades',
+        'status.micDisconnected': 'Microphone disconnected',
+        'session.start': 'Start',
+        'session.pause': 'Pause',
+        'session.resume': 'Resume',
+        'session.cancel': 'Cancel',
+        'err.micUnavailableHere': 'Microphone unavailable here',
+        'err.micHttps': 'Microphone requires HTTPS or localhost',
+        'err.micAllow': 'Allow microphone access',
+        'err.micNotFound': 'No microphone found',
+        'err.micUnavailable': 'Microphone unavailable',
+        'err.audioStart': 'Could not start audio',
+        'notice.v3Migrated': 'Your stage is preserved. Positions are now tracked individually. Stage scoring restarts where goals changed.',
+        'notice.profileUnavailable': 'Saved profile unavailable',
+        'notice.saveFailed': 'Unable to save. Export your profile in Settings.',
+        'notice.settingsReset': 'Settings reset',
+        'notice.browserFilterNext': 'Browser microphone filters take effect on next start',
+        'notice.resetConfirm': 'Reset points, learning profile, and settings?',
+        'notice.trainingReset': 'Training reset',
+        'notice.importV3': 'Profile imported. Your stage is preserved. Stage scoring restarts where goals changed.',
+        'notice.importOk': 'Profile imported',
+        'notice.importFail': 'Could not import profile',
+        'notice.profileUpdated': 'Profile updated',
+        'achievement.firstTry': 'First try',
+      },
+      de: {
+        brand: 'Intervalltrainer',
+        points: 'Punkte',
+        'common.close': 'Schließen',
+        'common.cancel': 'Abbrechen',
+        'progress.label': 'Gesamtfortschritt',
+        'stats.open': 'Statistik öffnen',
+        'stats.title': 'Statistik',
+        'replay.label': 'Zielton wiederholen',
+        'slots.label': 'Fünf Töne',
+        'flight.panelLabel': 'Audio-Diagnose',
+        'flight.quietBtn': '1 Minute nichts spielen',
+        'flight.playBtn': '2 Minuten normal spielen',
+        'flight.saveBtn': 'Diagnose-Log speichern',
+        'flight.initialStatus': 'Starte die Aufnahme und erlaube den Mikrofonzugriff, wenn dein Browser danach fragt.',
+        'flight.waitMic': 'Warte auf das Mikrofon. Erlaube den Zugriff, wenn dein Browser danach fragt.',
+        'flight.waitHint': 'Der Audiostart wartet. Prüfe den Mikrofonzugriff in den Website- und App-Berechtigungen.',
+        'flight.stayQuiet': 'Bleib still. Der Trainer wiederholt die Vorgabe mehrmals.',
+        'flight.playNormal': 'Spiele mehrere Runden normal weiter. Die WAV-Datei wird nach zwei Minuten heruntergeladen.',
+        'flight.tapPlay': 'Tippe auf „2 Minuten normal spielen“ und spiele die Vorgaben nach.',
+        'flight.noSignal': 'Kein Audiosignal aufgezeichnet. Starte die Diagnose erneut.',
+        'flight.finished': 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.',
+        'settings.title': 'Einstellungen',
+        'settings.rangeLegend': 'Tonraum',
+        'settings.lowAria': 'Tiefster Ton',
+        'settings.highAria': 'Höchster Ton',
+        'settings.apply': 'Übernehmen',
+        'settings.rangeDefault': 'Standard · f bis c‴',
+        'settings.sound': 'Klang',
+        'settings.volume': 'Lautstärke',
+        'settings.calibration': 'Kalibrierung',
+        'settings.language': 'Sprache',
+        'settings.langSwitchAria': 'Sprache auf Englisch umstellen',
+        'settings.restoreAudio': 'Vorherige Einstellungen wiederherstellen',
+        'settings.profile': 'Profil',
+        'settings.export': 'Exportieren',
+        'settings.import': 'Importieren',
+        'settings.reset': 'Zurücksetzen',
+        'settings.advanced': 'Erweiterte Audioeinstellungen',
+        'settings.playbackHeading': 'Wiedergabe und Erkennung',
+        'settings.testTone': 'Testton',
+        'settings.defaults': 'Standard',
+        'settings.groupCue': 'Vorgabeton & Freischaltung',
+        'settings.cueDuration': 'Tonlänge (Vorgabe)',
+        'settings.cueDurationDesc': 'Exakte Dauer in Millisekunden, wie lange der gespielte Ton erklingt.',
+        'settings.listenGap': 'Abstand nach Tonende',
+        'settings.listenGapDesc': 'Nur im Halb-Duplex-Modus: Wartezeit nach dem Vorgabeton (zusätzlich zum Pilotsignal).',
+        'settings.cueRelease': 'Ausklang (Release)',
+        'settings.cueReleaseDesc': 'Sanftes Ausblenden am Ende der Tonlänge (Teil der Tonlänge).',
+        'settings.nextDelay': 'Pause vor nächster Frage',
+        'settings.nextDelayDesc': 'Wartezeit nach einem erkannten Ton, bevor die nächste Vorgabe startet.',
+        'settings.groupDetect': 'Klavier-Erkennung',
+        'settings.micThreshold': 'Mikrofon-Schwelle',
+        'settings.micThresholdDesc': 'Grundschwelle für das Mikrofon. Bis −80 dB werden auch leisere Anschläge mit klaren Frequenzspitzen geprüft.',
+        'settings.stableCorrect': 'Stabilität (richtiger Ton)',
+        'settings.stableCorrectDesc': 'Mindestdauer, wie lange ein richtiger Klavierton stabil anliegen muss.',
+        'settings.stableWrong': 'Stabilität (falscher Ton)',
+        'settings.stableWrongDesc': 'Mindestdauer, bis ein abweichender Ton als Fehler gewertet wird.',
+        'settings.commitCooldown': 'Sperrzeit nach Bewertung',
+        'settings.commitCooldownDesc': 'Verhindert Doppel-Wertungen desselben Klavieranschlags.',
+        'settings.tuningTolerance': 'Stimm-Toleranz',
+        'settings.tuningToleranceDesc': 'Erlaubte Abweichung von der exakten Tonhöhe (50 Cent = Viertelton).',
+        'settings.groupListen': 'Zuhör-Modus & Filter',
+        'settings.speakerGuard': 'Klavier-Signatur & Stützton-Einmessung',
+        'settings.speakerGuardDesc': 'Misst beim Start 3 kurze Töne ein und trennt obertonarme Vorgaben über Obertöne und Nachhall vom Klavier.',
+        'settings.pilotSignal': 'Ultraschall-Pilotsignal (~20 kHz)',
+        'settings.pilotSignalDesc': 'Unhörbarer Begleitton außerhalb des menschlichen Hörbereichs zur Echo- und Latenz-Erkennung (deaktiviert sich automatisch, falls der Lautsprecher keinen Ultraschall überträgt).',
+        'settings.strictEcho': 'Erst nach Vorgabe zuhören (Halb-Duplex)',
+        'settings.strictEchoDesc': 'Wartet mit der Wertung bis nach Tonende und Nachhall; früh gespielte, weiterklingende Töne werden danach trotzdem erkannt.',
+        'settings.ringingProtection': 'Nachklang-Schutz für Klaviertasten',
+        'settings.ringingProtectionDesc': 'Verhindert, dass eine ausklingende vorherige Taste erneut gewertet wird.',
+        'settings.echoCanceller': 'Raum-Echo-Filter (AEC) zusätzlich',
+        'settings.echoCancellerDesc': 'Optionaler Faltungsfilter zusätzlich zur Stützton-Einmessung (hilfreich z. B. für Gesang/Flöte).',
+        'settings.browserProcessing': 'Browser-Mikrofonfilter (AEC / AGC / NR)',
+        'settings.browserProcessingDesc': 'System-Filter des Browsers aktivieren (wirkt ab nächstem Start).',
+        'settings.recalibrate': 'Einmessen und starten',
+        'settings.groupDiag': 'Live-Einblick & Systemwerte',
+        'settings.diagLevel': 'Mikrofonpegel (live)',
+        'settings.diagGate': 'Zuhör-Gate',
+        'settings.diagPitch': 'Aktuell gehört',
+        'settings.diagFloor': 'Aktiver Rauschboden',
+        'settings.diagRates': 'Abtastrate',
+        'settings.diagPath': 'Erfassungspfad',
+        'settings.diagLatency': 'Browser-Latenz',
+        'settings.diagAnchor': 'Stützton-Profil',
+        'settings.diagPilot': 'Pilot-Signal',
+        'settings.diagRoom': 'Raum-Echo-Filter',
+        'settings.diagStageRange': 'Stufen-Tonraum',
+        'settings.diagAnalysis': 'Analyse-Parameter',
+        'settings.diagAnalysisVal': '48–1850 Hz · 18 ms Takt · 1024 Samples',
+        'timbre.auto': 'Automatisch (Sinus)',
+        'timbre.pure': 'Klar (Sinus)',
+        'timbre.felt': 'Filz (sanft)',
+        'timbre.bell': 'Glocke (sanft)',
+        'timbre.wood': 'Holz (sanft)',
+        'welcome.title': 'Wie möchtest du starten?',
+        'welcome.p1': 'Höre den Ton und spiele ihn in derselben Oktave nach. Für das Training brauchst du dein Mikrofon.',
+        'welcome.p2': 'Die Kalibrierung prüft, wie gut sich dein Klavier von den Lautsprechern unterscheiden lässt. Du kannst sie später in den Einstellungen aufrufen.',
+        'welcome.selectMethod': 'Messung auswählen',
+        'welcome.methodLabel': 'Kalibrierung oder kurzer Mikrofontest',
+        'welcome.methodHint': 'Nur die vollständige Messung kann Einstellungen empfehlen.',
+        'welcome.direct': 'Direkt loslegen',
+        'welcome.calibrate': 'Kalibrierung starten',
+        'suite.title': 'Kalibrierung',
+        'suite.localNotice': 'Alle Aufnahmen bleiben auf diesem Gerät.',
+        'suite.startTraining': 'Training starten',
+        'suite.measurement': 'Messung',
+        'suite.optFull': 'Vollständige Kalibrierung mit Empfehlung',
+        'suite.optGuided': 'Kurzprüfung · 8 vorgegebene Töne',
+        'suite.optFree': 'Mikrofon prüfen · 5 bis 8 freie Töne',
+        'suite.extra': 'Ausführliche Diagnose mit Lautstärkematrix und Parametervergleich',
+        'suite.deviceName': 'Gerätename',
+        'suite.devicePlaceholder': 'z. B. chromebook',
+        'suite.deviceHint': 'Wird für den Export-Dateinamen genutzt.',
+        'suite.outputVolume': 'Ausgangs-Lautstärke',
+        'suite.outputVolumeHint': 'Für Empfehlungen die Lautstärke des Trainings beibehalten.',
+        'suite.budgetLabel': 'Zeitlimit für die Analyse',
+        'suite.budget30': 'Bis zu 30 Sekunden',
+        'suite.budget60': 'Bis zu 1 Minute',
+        'suite.budget120': 'Bis zu 2 Minuten',
+        'suite.budget240': 'Bis zu 4 Minuten',
+        'suite.budget480': 'Bis zu 8 Minuten',
+        'suite.budgetHint': 'Bei einem Abbruch bleiben deine Einstellungen erhalten.',
+        'suite.browserProc': 'Browser-Mikrofonfilter (AEC/AGC/NR)',
+        'suite.browserProcHint': 'Standard: aus (wie im Training). Nur aktivieren, um Systemfilter gezielt zu testen.',
+        'suite.startRecording': 'Aufnahme starten',
+        'suite.rerunCached': '🔄 Vorhandene Aufnahme erneut analysieren',
+        'suite.introMsg': 'Stelle dein Gerät wie beim Üben ans Klavier.',
+        'suite.recStarting': 'Mikrofon wird gestartet…',
+        'suite.recStartingSub': 'Bitte Mikrofonzugriff erlauben und zunächst still bleiben.',
+        'suite.recProgress': 'Fortschritt',
+        'suite.micLevel': 'Mikrofonpegel',
+        'suite.recNextStaccato': 'Weiter zu Staccato (Leertaste)',
+        'suite.recRetryPart': 'Diesen Teil neu starten',
+        'suite.anaRunning': 'Analyse läuft im Hintergrund…',
+        'suite.anaRunningSub': 'Segmentiere Legato & Staccato und mische reale Lautsprecher-Echos…',
+        'suite.anaMetaZero': '0 Konfigurationen geprüft',
+        'suite.cardSeg': 'Aufnahme & Segmentierung',
+        'suite.cardBase': 'Standardwerte',
+        'suite.cardBest': 'Bisher bestes Ergebnis',
+        'suite.running': 'Läuft…',
+        'suite.measuring': 'Wird gemessen…',
+        'suite.searching': 'Suche läuft…',
+        'suite.anaStop': 'Analyse abbrechen',
+        'suite.anaRerecord': '🎙 Aufnahme wiederholen',
+        'suite.resResult': 'Ergebnis',
+        'suite.resVolMatrix': 'Erkennung bei verschiedenen Lautstärken',
+        'suite.resDetails': 'Erkannte Töne und Lautsprecherprofil',
+        'suite.exportJson': '⬇ Analyse-Report (.json) herunterladen',
+        'suite.copyJson': '📋 Report kopieren',
+        'suite.applyPrefs': 'Geprüfte Einstellungen übernehmen',
+        'suite.selectMethod': 'Messung auswählen',
+        'suite.exportWav': 'Rohaufnahme (.wav)',
+        'suite.newRec': '🎙 Neu aufnehmen',
+        'status.ready': 'Bereit',
+        'status.paused': 'Pausiert',
+        'status.mic': 'Mikrofon',
+        'status.calibrating': 'Einmessen',
+        'status.waitCue': 'Vorgabe abwarten',
+        'status.listen': 'Nachspielen',
+        'status.retry': 'Noch einmal',
+        'status.afterFade': 'Bitte nach dem Ausklingen noch einmal spielen',
+        'status.micDisconnected': 'Mikrofon getrennt',
+        'session.start': 'Start',
+        'session.pause': 'Pause',
+        'session.resume': 'Weiter',
+        'session.cancel': 'Abbrechen',
+        'err.micUnavailableHere': 'Mikrofon hier nicht verfügbar',
+        'err.micHttps': 'Mikrofon benötigt HTTPS oder localhost',
+        'err.micAllow': 'Mikrofonzugriff erlauben',
+        'err.micNotFound': 'Kein Mikrofon gefunden',
+        'err.micUnavailable': 'Mikrofon nicht verfügbar',
+        'err.audioStart': 'Audio konnte nicht starten',
+        'notice.v3Migrated': 'Deine Stufe bleibt erhalten. Lagen werden ab jetzt einzeln erfasst. Bei geänderten Lernzielen beginnt die Stufenwertung neu.',
+        'notice.profileUnavailable': 'Gespeichertes Profil nicht verfügbar',
+        'notice.saveFailed': 'Speichern nicht möglich. Exportiere dein Profil in den Einstellungen.',
+        'notice.settingsReset': 'Einstellungen zurückgesetzt',
+        'notice.browserFilterNext': 'Browser-Mikrofonfilter wirkt ab nächstem Start',
+        'notice.resetConfirm': 'Punkte, Lernprofil und Einstellungen zurücksetzen?',
+        'notice.trainingReset': 'Training zurückgesetzt',
+        'notice.importV3': 'Profil importiert. Die Stufe bleibt erhalten. Bei geänderten Lernzielen beginnt die Stufenwertung neu.',
+        'notice.importOk': 'Profil importiert',
+        'notice.importFail': 'Profil konnte nicht importiert werden',
+        'notice.profileUpdated': 'Profil aktualisiert',
+        'achievement.firstTry': 'Ersttreffer',
+      },
+    };
+    const readSavedLang = () => {
+      try { return localStorage.getItem(LANG_STORAGE) === 'de' ? 'de' : 'en'; } catch { return 'en'; }
+    };
+    let lang = readSavedLang();
+    const isDe = () => lang === 'de';
+    const t = (key) => I18N[lang][key] ?? I18N.en[key] ?? key;
+    const numberFormats = { en: new Intl.NumberFormat('en-US'), de: new Intl.NumberFormat('de-DE') };
+    const fmtNum = (n) => numberFormats[lang].format(n);
+    const fmtDec = (n, digits = 1) => isDe() ? n.toFixed(digits).replace('.', ',') : n.toFixed(digits);
+    const fmtPct = (n) => isDe() ? `${n} %` : `${n}%`;
+    function englishNote(midi) {
+      const n = Math.round(midi);
+      const octave = Math.floor(n / 12) - 1;
+      const name = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][mod(n, 12)];
+      return name + octave;
+    }
+    const formatNote = (midi, spoken = false) => isDe() ? germanNote(midi, spoken) : englishNote(midi);
+    const midiToNoteName = formatNote;
+    function formatStageTitle(stageOrTitle) {
+      if (typeof stageOrTitle === 'string') {
+        const idx = stageNames.indexOf(stageOrTitle);
+        return idx >= 0 && !isDe() ? STAGE_NAMES_EN[idx] : stageOrTitle;
+      }
+      return isDe() ? stageOrTitle.title : (STAGE_NAMES_EN[stageOrTitle.number - 1] ?? stageOrTitle.title);
+    }
+    const formatIntervalFamily = (steps) => isDe() ? INTERVAL_FAMILIES[steps - 1] : INTERVAL_FAMILIES_EN[steps - 1];
+    function formatIntervalEn({ steps, span }) {
+      const family = INTERVAL_FAMILIES_EN[steps - 1].toLowerCase();
+      const difference = span - MAJOR_OR_PERFECT_SPANS[steps - 1];
+      if (difference > 0) return `Augmented ${family}`;
+      if ([3, 4, 7].includes(steps)) return difference === 0 ? `Perfect ${family}` : `Diminished ${family}`;
+      if (difference < -1) return `Diminished ${family}`;
+      return `${difference === 0 ? 'Major' : 'Minor'} ${family}`;
+    }
+    const formatInterval = (interval) => isDe() ? intervalName(interval) : formatIntervalEn(interval);
+    const DE_INTERVAL_TO_EN = new Map(ALL_INTERVALS.map((iv) => [intervalName(iv), formatIntervalEn(iv)]));
+    const translateIntervalTitle = (deTitle) => isDe() ? deTitle : (DE_INTERVAL_TO_EN.get(deTitle) ?? deTitle);
+
+    let lastStatusKey = 'status.ready';
+    let lastNoticeKey = null;
+    const langListeners = [];
+    function setNotice(key) {
+      lastNoticeKey = key;
+      ui.notice.textContent = key ? t(key) : '';
+    }
+    function syncStaticTranslations() {
+      document.documentElement.lang = lang;
+      document.title = t('brand');
+      for (const el of document.querySelectorAll('[data-i18n]')) {
+        el.textContent = t(el.dataset.i18n);
+      }
+      for (const el of document.querySelectorAll('[data-i18n-aria]')) {
+        el.setAttribute('aria-label', t(el.dataset.i18nAria));
+      }
+      for (const el of document.querySelectorAll('[data-i18n-title]')) {
+        el.setAttribute('title', t(el.dataset.i18nTitle));
+      }
+      for (const el of document.querySelectorAll('[data-i18n-placeholder]')) {
+        el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder));
+      }
+      const lt = ui['lang-toggle'];
+      if (lt) {
+        lt.setAttribute('aria-label', t('settings.langSwitchAria'));
+        for (const opt of lt.querySelectorAll('[data-lang-opt]')) {
+          opt.dataset.active = String(opt.dataset.langOpt === lang);
+        }
+      }
+    }
+
     const WELCOME = 'intervalltrainer.start';
     let playbackSequence=0, previousAudio=null, existingProfile=false;
     let cachedRecording=null, lastReport=null;
@@ -8929,7 +9443,7 @@
     let bonusTimer = null;
     let lastMeterTime = 0;
     const flight = new URLSearchParams(location.search).get('debug') === '1'
-      ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'))
+      ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'), (k) => t(`flight.${k}`))
       : null;
 
     function ampToDb(amplitude) {
@@ -8937,7 +9451,7 @@
     }
 
     function formatDb(db) {
-      return `${db.toFixed(1).replace('.', ',')} dB`;
+      return `${fmtDec(db, 1)} dB`;
     }
 
     function readProfile() {
@@ -8945,11 +9459,10 @@
         const saved = [PROFILE_STORAGE, ...LEGACY_PROFILE_STORAGES].map((key) => localStorage.getItem(key)).find((value) => value !== null);
         const parsed = saved ? parseProfile(saved) : createProfile();
         existingProfile = Boolean(saved);
-        if (saved && JSON.parse(saved).version===3) ui.notice.textContent =
-          'Deine Stufe bleibt erhalten. Lagen werden ab jetzt einzeln erfasst. Bei geänderten Lernzielen beginnt die Stufenwertung neu.';
+        if (saved && JSON.parse(saved).version===3) setNotice('notice.v3Migrated');
         return parsed;
       } catch (error) {
-        ui.notice.textContent = 'Gespeichertes Profil nicht verfügbar';
+        setNotice('notice.profileUnavailable');
         return createProfile();
       }
     }
@@ -8961,7 +9474,7 @@
         if (localStorage.getItem(PROFILE_STORAGE)!==text) throw Error('Speicherfehler');
         if (discardLegacy) LEGACY_PROFILE_STORAGES.forEach((key) => localStorage.removeItem(key));
       } catch (error) {
-        ui.notice.textContent = 'Speichern nicht möglich. Exportiere dein Profil in den Einstellungen.';
+        setNotice('notice.saveFailed');
       }
     }
 
@@ -8974,7 +9487,7 @@
       ui.timbre.value = p.timbre;
       ui.volume.value = p.volume;
       ui['volume-detail'].value = p.volume;
-      ui['volume-value'].textContent = `${Math.round(p.volume)} %`;
+      ui['volume-value'].textContent = fmtPct(Math.round(p.volume));
       ui['cue-duration'].value = p.cueDurationMs;
       ui['cue-duration-value'].textContent = `${Math.round(p.cueDurationMs)} ms`;
       ui['listen-gap'].value = p.listenGapMs;
@@ -8993,7 +9506,9 @@
       ui['commit-cooldown'].value = p.commitCooldownMs;
       ui['commit-cooldown-value'].textContent = `${Math.round(p.commitCooldownMs)} ms`;
       ui['tuning-tolerance'].value = p.tuningToleranceCents;
-      ui['tuning-tolerance-value'].textContent = `±${Math.round(p.tuningToleranceCents)} Cent`;
+      ui['tuning-tolerance-value'].textContent = isDe()
+        ? `±${Math.round(p.tuningToleranceCents)} Cent`
+        : `±${Math.round(p.tuningToleranceCents)} cents`;
       ui['speaker-guard'].checked = Boolean(p.speakerGuard);
       ui['pilot-signal'].checked = Boolean(p.pilotSignal);
       ui['pilot-signal'].disabled = !p.speakerGuard;
@@ -9003,20 +9518,27 @@
       ui['browser-processing'].checked = Boolean(p.browserProcessing);
       ui['recalibrate-row'].hidden = !p.speakerGuard && !p.echoCanceller;
       const totalMs = Math.round(p.cueDurationMs + p.listenGapMs);
-      const guardLabel = p.speakerGuard ? (p.pilotSignal ? 'Sinus + Pilotsignal' : 'Sinus + Stütztöne') : 'ohne Schutz';
+      const guardLabel = isDe()
+        ? (p.speakerGuard ? (p.pilotSignal ? 'Sinus + Pilotsignal' : 'Sinus + Stütztöne') : 'ohne Schutz')
+        : (p.speakerGuard ? (p.pilotSignal ? 'Sine + pilot signal' : 'Sine + anchor tones') : 'unprotected');
       ui['timing-summary'].textContent = p.strictEcho
-        ? `Vorgabe: ${Math.round(p.cueDurationMs)} ms · Abstand: ${Math.round(p.listenGapMs)} ms · Freischaltung nach ${totalMs} ms`
-        : `Vorgabe: ${Math.round(p.cueDurationMs)} ms · Sofortiges Zuhören (${guardLabel})`;
+        ? (isDe()
+          ? `Vorgabe: ${Math.round(p.cueDurationMs)} ms · Abstand: ${Math.round(p.listenGapMs)} ms · Freischaltung nach ${totalMs} ms`
+          : `Prompt: ${Math.round(p.cueDurationMs)} ms · Gap: ${Math.round(p.listenGapMs)} ms · Listening after ${totalMs} ms`)
+        : (isDe()
+          ? `Vorgabe: ${Math.round(p.cueDurationMs)} ms · Sofortiges Zuhören (${guardLabel})`
+          : `Prompt: ${Math.round(p.cueDurationMs)} ms · Immediate listening (${guardLabel})`);
       const markPct = clamp((p.micThresholdDb + 90) / 90, 0, 1) * 100;
       ui['diag-threshold-mark'].style.left = `${markPct}%`;
       const stage = training.stage;
-      ui['diag-stage-range'].textContent = `Stufe ${stage.number} · ${midiToNoteName(stage.low)}–${midiToNoteName(stage.high)}`;
+      ui['diag-stage-range'].textContent = `${isDe() ? 'Stufe' : 'Stage'} ${stage.number} · ${formatNote(stage.low)}–${formatNote(stage.high)}`;
       updateDiagnostics(null, audio?.context?.currentTime ?? 0);
     }
 
     function updateDiagnostics(observation, time) {
       if (ui['settings-panel'].hidden) return;
       const p = profile.preferences;
+      const de = isDe();
       if (observation) {
         const db = ampToDb(observation.level);
         ui['diag-level'].textContent = formatDb(db);
@@ -9026,8 +9548,8 @@
         }
         if (observation.midi !== undefined) {
           const hz = midiToHz(observation.midi);
-          const clarity = observation.clarity !== undefined ? ` · ${Math.round(observation.clarity * 100)} %` : '';
-          ui['diag-pitch'].textContent = `${midiToNoteName(observation.midi)} · ${hz.toFixed(1).replace('.', ',')} Hz${clarity}`;
+          const clarity = observation.clarity !== undefined ? ` · ${fmtPct(Math.round(observation.clarity * 100))}` : '';
+          ui['diag-pitch'].textContent = `${formatNote(observation.midi)} · ${fmtDec(hz, 1)} Hz${clarity}`;
         } else {
           ui['diag-pitch'].textContent = '—';
         }
@@ -9035,23 +9557,23 @@
         ui['diag-level'].textContent = '— dB';
         ui['diag-level-bar'].style.width = '0%';
         ui['diag-pitch'].textContent = '—';
-        ui['diag-floor'].textContent = `${Math.round(p.micThresholdDb)} dB (Schwelle)`;
+        ui['diag-floor'].textContent = `${Math.round(p.micThresholdDb)} dB (${de ? 'Schwelle' : 'threshold'})`;
       }
 
       if (!audio) {
-        ui['diag-gate'].textContent = 'Inaktiv';
+        ui['diag-gate'].textContent = de ? 'Inaktiv' : 'Inactive';
         ui['diag-rates'].textContent = '—';
         ui['diag-path'].textContent = '—';
         ui['diag-latency'].textContent = '—';
       } else {
         if (phase === 'opening') ui['diag-gate'].textContent = ui.status.textContent;
-        else if (!cue) ui['diag-gate'].textContent = 'Bereit';
-        else if (time < cue.start) ui['diag-gate'].textContent = `Pause vor Ton (${Math.round((cue.start - time) * 1000)} ms)`;
-        else if (cue.strictEcho && time < cue.end) ui['diag-gate'].textContent = `Gesperrt · Ton (${Math.round((cue.end - time) * 1000)} ms)`;
-        else if (cue.strictEcho && time < cue.responseAt) ui['diag-gate'].textContent = `Gesperrt · Abstand (${Math.round((cue.responseAt - time) * 1000)} ms)`;
-        else if (cue.strictEcho && audio.tracker?.pilotState?.active) ui['diag-gate'].textContent = 'Gesperrt · Pilotsignal aktiv';
-        else if (time < cue.end) ui['diag-gate'].textContent = `Offen · Vorgabe aktiv (${Math.round((cue.end - time) * 1000)} ms)`;
-        else ui['diag-gate'].textContent = 'Offen · Klavier wird bewertet';
+        else if (!cue) ui['diag-gate'].textContent = t('status.ready');
+        else if (time < cue.start) ui['diag-gate'].textContent = de ? `Pause vor Ton (${Math.round((cue.start - time) * 1000)} ms)` : `Pause before note (${Math.round((cue.start - time) * 1000)} ms)`;
+        else if (cue.strictEcho && time < cue.end) ui['diag-gate'].textContent = de ? `Gesperrt · Ton (${Math.round((cue.end - time) * 1000)} ms)` : `Locked · Note (${Math.round((cue.end - time) * 1000)} ms)`;
+        else if (cue.strictEcho && time < cue.responseAt) ui['diag-gate'].textContent = de ? `Gesperrt · Abstand (${Math.round((cue.responseAt - time) * 1000)} ms)` : `Locked · Gap (${Math.round((cue.responseAt - time) * 1000)} ms)`;
+        else if (cue.strictEcho && audio.tracker?.pilotState?.active) ui['diag-gate'].textContent = de ? 'Gesperrt · Pilotsignal aktiv' : 'Locked · Pilot signal active';
+        else if (time < cue.end) ui['diag-gate'].textContent = de ? `Offen · Vorgabe aktiv (${Math.round((cue.end - time) * 1000)} ms)` : `Open · Prompt active (${Math.round((cue.end - time) * 1000)} ms)`;
+        else ui['diag-gate'].textContent = de ? 'Offen · Klavier wird bewertet' : 'Open · Evaluating piano';
 
         const ctxRate = audio.context ? Math.round(audio.context.sampleRate) : 0;
         const anRate = Math.round(audio.analysisRate || 0);
@@ -9061,63 +9583,73 @@
       }
 
       if (!p.speakerGuard) {
-        ui['diag-anchor'].textContent = 'Aus';
-        ui['diag-pilot'].textContent = 'Aus';
+        ui['diag-anchor'].textContent = de ? 'Aus' : 'Off';
+        ui['diag-pilot'].textContent = de ? 'Aus' : 'Off';
       } else if (!audio?.tracker) {
-        ui['diag-anchor'].textContent = 'Aktiv (misst 3 Töne bei Start)';
-        ui['diag-pilot'].textContent = p.pilotSignal ? 'Aktiv (~15 kHz)' : 'Aus';
+        ui['diag-anchor'].textContent = de ? 'Aktiv (misst 3 Töne bei Start)' : 'Active (measures 3 tones on start)';
+        ui['diag-pilot'].textContent = p.pilotSignal ? (de ? 'Aktiv (~15 kHz)' : 'Active (~15 kHz)') : (de ? 'Aus' : 'Off');
       } else {
         const sp = audio.tracker.speakerProfile;
         if (sp.mode === 'speaker') {
           const delayMs = Math.round((sp.delay || 0) * 1000);
           const tailMs = Math.round((sp.tailSec || 0) * 1000);
           const maxUp = sp.anchors.length ? Math.round(Math.max(...sp.anchors.map((a) => a.upperRatio)) * 100) : 0;
-          ui['diag-anchor'].textContent = `Lautsprecher · ${delayMs} ms · Hall ${tailMs} ms · Oberton ${maxUp} %`;
+          ui['diag-anchor'].textContent = de
+            ? `Lautsprecher · ${delayMs} ms · Hall ${tailMs} ms · Oberton ${maxUp} %`
+            : `Speaker · ${delayMs} ms · Reverb ${tailMs} ms · Harmonics ${maxUp}%`;
         } else if (sp.mode === 'headphones') {
-          ui['diag-anchor'].textContent = 'Kopfhörer erkannt';
+          ui['diag-anchor'].textContent = de ? 'Kopfhörer erkannt' : 'Headphones detected';
         } else {
-          ui['diag-anchor'].textContent = 'Nicht eingemessen';
+          ui['diag-anchor'].textContent = de ? 'Nicht eingemessen' : 'Not calibrated';
         }
         if (!p.pilotSignal) {
-          ui['diag-pilot'].textContent = 'Aus';
+          ui['diag-pilot'].textContent = de ? 'Aus' : 'Off';
         } else if (sp.mode === 'headphones') {
-          ui['diag-pilot'].textContent = 'Inaktiv (Kopfhörer)';
+          ui['diag-pilot'].textContent = de ? 'Inaktiv (Kopfhörer)' : 'Inactive (headphones)';
         } else if (sp.pilot) {
-          const khz = (sp.pilot.freq / 1000).toFixed(1).replace('.', ',');
-          const live = audio.tracker.pilotState.active ? ' · Echo aktiv' : ' · Ruhe';
-          ui['diag-pilot'].textContent = `${khz} kHz (SNR ${sp.pilot.snr.toFixed(1)}×)${live}`;
+          const khz = fmtDec(sp.pilot.freq / 1000, 1);
+          const live = audio.tracker.pilotState.active ? (de ? ' · Echo aktiv' : ' · Echo active') : (de ? ' · Ruhe' : ' · Quiet');
+          ui['diag-pilot'].textContent = `${khz} kHz (SNR ${fmtDec(sp.pilot.snr, 1)}×)${live}`;
         } else if (sp.mode === 'speaker') {
-          ui['diag-pilot'].textContent = 'Nicht empfangen (Fallback aktiv)';
+          ui['diag-pilot'].textContent = de ? 'Nicht empfangen (Fallback aktiv)' : 'Not received (fallback active)';
         } else {
-          ui['diag-pilot'].textContent = 'Bereit';
+          ui['diag-pilot'].textContent = t('status.ready');
         }
       }
 
       if (!p.echoCanceller) {
-        ui['diag-room'].textContent = 'Aus';
+        ui['diag-room'].textContent = de ? 'Aus' : 'Off';
       } else if (!audio?.tracker) {
-        ui['diag-room'].textContent = 'Aktiv (misst bei Start)';
+        ui['diag-room'].textContent = de ? 'Aktiv (misst bei Start)' : 'Active (measures on start)';
       } else {
         const room = audio.tracker.canceller.room;
         if (room.mode === 'speaker') {
           const delayMs = Math.round((room.delay || 0) / audio.analysisRate * 1000);
           const errPct = Math.round((room.errorRatio || 0) * 100);
-          ui['diag-room'].textContent = `Lautsprecher · ${delayMs} ms · Fehler ${errPct} %`;
+          ui['diag-room'].textContent = de
+            ? `Lautsprecher · ${delayMs} ms · Fehler ${errPct} %`
+            : `Speaker · ${delayMs} ms · Error ${errPct}%`;
         } else if (room.mode === 'headphones') {
-          ui['diag-room'].textContent = 'Kopfhörer erkannt';
+          ui['diag-room'].textContent = de ? 'Kopfhörer erkannt' : 'Headphones detected';
         } else {
-          ui['diag-room'].textContent = 'Unbekannt / Fallback';
+          ui['diag-room'].textContent = de ? 'Unbekannt / Fallback' : 'Unknown / Fallback';
         }
       }
     }
 
-    function showPhase(value, text) {
+    function showPhase(value, keyOrText) {
       phase = value;
       ui.card.dataset.phase = value;
-      ui.status.textContent = text;
+      if (I18N.en[keyOrText] !== undefined) {
+        lastStatusKey = keyOrText;
+        ui.status.textContent = t(keyOrText);
+      } else {
+        lastStatusKey = null;
+        ui.status.textContent = keyOrText;
+      }
       const active = audio !== null;
       ui.session.dataset.running = String(active);
-      ui['session-label'].textContent = value === 'opening' ? 'Abbrechen' : active ? 'Pause' : value === 'paused' ? 'Weiter' : 'Start';
+      ui['session-label'].textContent = value === 'opening' ? t('session.cancel') : active ? t('session.pause') : value === 'paused' ? t('session.resume') : t('session.start');
       ui.replay.disabled = value !== 'listen';
       sphere3d?.setPhase(value, Boolean(ui.card.dataset.calibrating));
     }
@@ -10535,10 +11067,11 @@
     }
 
     function render() {
-      ui.points.textContent = numbers.format(profile.points);
-      ui['level-name'].textContent = `Stufe ${training.stage.number}`;
+      const de = isDe();
+      ui.points.textContent = fmtNum(profile.points);
+      ui['level-name'].textContent = `${de ? 'Stufe' : 'Stage'} ${training.stage.number}`;
       const round = profile.rounds + (training.review ? 0 : 1);
-      ui.round.textContent = `${training.stage.title} · Runde ${numbers.format(round)}`;
+      ui.round.textContent = `${formatStageTitle(training.stage)} · ${de ? 'Runde' : 'Round'} ${fmtNum(round)}`;
       const progress = overallProgress(profile);
       const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
       const percent = Math.floor(fill);
@@ -10555,7 +11088,9 @@
         const active = task && task === training.current;
         slot.dataset.result = result;
         slot.dataset.active = String(Boolean(active));
-        slot.setAttribute('aria-label', `Ton ${i + 1}: ${result === 'hit' ? 'richtig' : result === 'miss' ? 'mit Wiederholung' : active ? 'aktuell' : 'offen'}`);
+        slot.setAttribute('aria-label', de
+          ? `Ton ${i + 1}: ${result === 'hit' ? 'richtig' : result === 'miss' ? 'mit Wiederholung' : active ? 'aktuell' : 'offen'}`
+          : `Note ${i + 1}: ${result === 'hit' ? 'correct' : result === 'miss' ? 'with retry' : active ? 'current' : 'open'}`);
         slot.textContent = result === 'hit' ? '✓' : result === 'miss' ? '↻' : '';
       }
     }
@@ -10593,9 +11128,9 @@
       task.firstStart ??= cue.start;
       Object.assign(cue,{taskId:task.id,playbackId:++playbackSequence,reason});
       if (cue.responseAt > cue.start) {
-        showPhase(retry ? 'wrong' : 'cue', retry ? 'Noch einmal' : 'Vorgabe abwarten');
+        showPhase(retry ? 'wrong' : 'cue', retry ? 'status.retry' : 'status.waitCue');
       } else {
-        showPhase(retry ? 'wrong' : 'listen', retry ? 'Noch einmal' : 'Nachspielen');
+        showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : 'status.listen');
       }
     }
 
@@ -10651,7 +11186,7 @@
         card.style.setProperty('--rate', `${achievement.percent}%`);
         mark.textContent = `${achievement.percent}%`;
         const detail = document.createElement('small');
-        detail.textContent = 'Ersttreffer';
+        detail.textContent = t('achievement.firstTry');
         copy.append(detail);
       } else {
         card.style.setProperty('--rate', '100%');
@@ -10669,13 +11204,13 @@
 
     function showTeacherEvents() {
       for (const event of training.takeEvents()) {
-        if (event.type==='accuracy') announceAchievement(event);
+        if (event.type==='accuracy') announceAchievement({ ...event, title: translateIntervalTitle(event.title) });
         if (event.type==='complete') {
           sphere3d?.pulseComplete();
         }
-        if (event.type === 'intro') announceAchievement({ title: `Neu: ${event.title}` });
+        if (event.type === 'intro') announceAchievement({ title: `${isDe() ? 'Neu' : 'New'}: ${formatStageTitle(event.title)}` });
         if (event.type === 'advance') {
-          announceAchievement({ title: `Stufe ${event.stage}: ${event.title}` });
+          announceAchievement({ title: `${isDe() ? 'Stufe' : 'Stage'} ${event.stage}: ${formatStageTitle(event.title)}` });
           sphere3d?.pulseAdvance();
         }
       }
@@ -10698,9 +11233,10 @@
       const task = training.current;
       if (time-(cue.lastFrame??cue.start)>.12) task.timeInvalid=true;
       cue.lastFrame=time;
-      if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.end)) showPhase('listen','Nachspielen');
+      if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.end)) showPhase('listen','status.listen');
       if (cue.suspect && time>cue.suspect+.45 && phase==='listen') {
-        ui.status.textContent='Bitte nach dem Ausklingen noch einmal spielen';
+        lastStatusKey = 'status.afterFade';
+        ui.status.textContent = t('status.afterFade');
         task.timeInvalid=true;
       }
       if (time - lastMeterTime > .072) {
@@ -10747,7 +11283,7 @@
       saveProfile();
     }
 
-    function stopSession(value = 'paused', text = 'Pausiert') {
+    function stopSession(value = 'paused', keyOrText = 'status.paused') {
       if (training.current?.played) training.current.timeInvalid=true;
       audio?.close();
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
@@ -10756,16 +11292,19 @@
       lastMeterTime = 0;
       meter(0);
       delete ui.card.dataset.calibrating;
-      showPhase(value, text);
+      showPhase(value, keyOrText);
       updateDiagnostics(null, 0);
     }
 
+    function microphoneErrorKey(error) {
+      if (error.message === 'insecure-context') return window.isSecureContext ? 'err.micUnavailableHere' : 'err.micHttps';
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return 'err.micAllow';
+      if (error.name === 'NotFoundError') return 'err.micNotFound';
+      if (error.name === 'NotReadableError') return 'err.micUnavailable';
+      return 'err.audioStart';
+    }
     function microphoneError(error) {
-      if (error.message === 'insecure-context') return window.isSecureContext ? 'Mikrofon hier nicht verfügbar' : 'Mikrofon benötigt HTTPS oder localhost';
-      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return 'Mikrofonzugriff erlauben';
-      if (error.name === 'NotFoundError') return 'Kein Mikrofon gefunden';
-      if (error.name === 'NotReadableError') return 'Mikrofon nicht verfügbar';
-      return 'Audio konnte nicht starten';
+      return t(microphoneErrorKey(error));
     }
 
     async function calibrateActiveSession() {
@@ -10774,7 +11313,7 @@
       const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
       if (!runAnchors && !profile.preferences.echoCanceller) return;
       ui.card.dataset.calibrating = 'true';
-      showPhase('opening', 'Einmessen');
+      showPhase('opening', 'status.calibrating');
       try {
         await session.calibrate({
           anchors: runAnchors,
@@ -10791,16 +11330,16 @@
 
     async function toggleSession() {
       if (audio) {
-        stopSession(phase === 'opening' ? 'idle' : 'paused', phase === 'opening' ? 'Bereit' : 'Pausiert');
+        stopSession(phase === 'opening' ? 'idle' : 'paused', phase === 'opening' ? 'status.ready' : 'status.paused');
         return;
       }
       const session = new PracticeAudio((frame, time, trace) => {
         if (audio === session) handleFrame(frame, time, trace);
       }, () => {
-        if (audio === session) stopSession('error', 'Mikrofon getrennt');
+        if (audio === session) stopSession('error', 'status.micDisconnected');
       }, flight?.active ? flight : null);
       audio = session;
-      showPhase('opening', 'Mikrofon');
+      showPhase('opening', 'status.mic');
       try {
         await session.open({ browserProcessing: profile.preferences.browserProcessing });
         if (audio !== session) return;
@@ -10812,7 +11351,7 @@
           await session.waitForMic();
           if (audio !== session) return;
           ui.card.dataset.calibrating = 'true';
-          showPhase('opening', 'Einmessen');
+          showPhase('opening', 'status.calibrating');
           try {
             await session.calibrate({
               anchors: runAnchors,
@@ -10830,7 +11369,7 @@
         promptNote('start');
         showTeacherEvents();
       } catch (error) {
-        if (audio === session) stopSession('error', microphoneError(error));
+        if (audio === session) stopSession('error', microphoneErrorKey(error));
       }
     }
 
@@ -10859,10 +11398,11 @@
 
     const panel=ui['settings-panel'];
     function rangeDraft() {
+      const de = isDe();
       const low=SCALE[+get('low').value].midi, high=SCALE[+get('high').value].midi;
       for (const [id,label,n] of [['low','range-start',low],['high','range-end',high]]) {
-        get(label).textContent=germanNote(n);
-        get(id).setAttribute('aria-valuetext',germanNote(n,true));
+        get(label).textContent=formatNote(n);
+        get(id).setAttribute('aria-valuetext',formatNote(n,true));
         get(id).parentNode.style.setProperty(id==='low'?'--lo':'--hi',100*get(id).value/(SCALE.length-1)+'%');
       }
       const range={low,high};
@@ -10871,9 +11411,13 @@
       const blocked=valid && course(draft).blocked;
       const stage=valid && activeStage(draft);
       get('range-apply').disabled=!valid;
-      get('range-summary').textContent=!valid?'Bitte mindestens zwei verschiedene Töne wählen.':
-        'Stufe '+stage.number+' · '+germanNote(stage.low)+' bis '+germanNote(stage.high)+
-        (blocked?' · Eingeschränktes Üben. Für „'+blocked.title+'“ fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.':'');
+      get('range-summary').textContent=!valid
+        ? (de ? 'Bitte mindestens zwei verschiedene Töne wählen.' : 'Please choose at least two different notes.')
+        : (de
+          ? 'Stufe '+stage.number+' · '+formatNote(stage.low)+' bis '+formatNote(stage.high)+
+            (blocked?' · Eingeschränktes Üben. Für „'+formatStageTitle(blocked)+'“ fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.':'')
+          : 'Stage '+stage.number+' · '+formatNote(stage.low)+' to '+formatNote(stage.high)+
+            (blocked?' · Restricted practice. "'+formatStageTitle(blocked)+'" lacks positions or variants. Expand the pitch range for the full course.':''));
       return range;
     }
     function showRange(range) {
@@ -10912,8 +11456,8 @@
       if (get('suite-modal').hidden) ui['settings-toggle'].focus();
     };
 
-    function showStatistics() {
-      if (audio) stopSession();
+    function renderStatisticsContent() {
+      const de = isDe();
       const root=get('statistics');
       root.replaceChildren();
       const el=(parent,tag,cls='',text='')=>{
@@ -10931,12 +11475,12 @@
       // Architectural stage telemetry hero (no planetary motto)
       const hero=el(root,'div','stats-hero');
       const heroTop=el(hero,'div','stats-hero-top');
-      el(heroTop,'span','stats-stage-tag',`Stufe ${stage.number} · ${stage.title}`+(profile.completed?' · ✦ Vollendet':''));
-      el(heroTop,'span','stats-range-tag',`${germanNote(stage.low)} – ${germanNote(stage.high)}`);
+      el(heroTop,'span','stats-stage-tag',`${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}`+(profile.completed?(de?' · ✦ Vollendet':' · ✦ Completed'):''));
+      el(heroTop,'span','stats-range-tag',`${formatNote(stage.low)} – ${formatNote(stage.high)}`);
 
       const heroMetric=el(hero,'div','stats-hero-metric');
-      el(heroMetric,'span','stats-percent',`${pctText} %`);
-      el(heroMetric,'span','stats-percent-label',profile.completed?'Alle Stufen vollendet':'Gesamtfortschritt');
+      el(heroMetric,'span','stats-percent',fmtPct(pctText));
+      el(heroMetric,'span','stats-percent-label',profile.completed?(de?'Alle Stufen vollendet':'All stages completed'):(de?'Gesamtfortschritt':'Overall progress'));
 
       const gauge=el(hero,'div','stats-gauge');
       const gaugeFill=el(gauge,'div','stats-gauge-fill');
@@ -10944,22 +11488,26 @@
 
       const key=st.challenge ? st.challenge.missing[0] : st.missingKeys[0] || st.missing[0];
       const example=stage.bySkill.get(key)?.[0];
-      const direction=e=>e.direction==='up'?'aufwärts':'abwärts';
+      const direction=e=>e.direction==='up'?(de?'aufwärts':'ascending'):(de?'abwärts':'descending');
       const dirArrow=e=>e.direction==='up'?'↑':'↓';
-      el(hero,'p','stats-goal',st.restricted?'Für den vollständigen Lehrgang den Tonraum in den Einstellungen erweitern.':
-        st.ready?'Am Rundenende geht es weiter.':
-        st.pending.length?'Eine schwierige Stelle steht noch zur freien Kontrolle an.':
-        st.challenge && example?'Nächste Herausforderung · '+intervalName(example)+' '+direction(example)+'.':
-        st.challenge?'Spiele noch ein paar Aufgaben selbstständig für den schnellen Aufstieg.':
-        example?intervalName(example)+' '+direction(example)+' in verschiedenen Lagen festigen.':
-        st.missingPairs.length?'Noch offene Tonstufenpaare · '+st.missingPairs.length:
-        profile.completed?'Übe weiter und vergleiche deine Antwortzeiten.':
-        stage.final?'Ziel sind mindestens fünf Versuche je Richtung und im Mittel 95 %.' :
-        profile.stageNew < stage.minNew ? 'Neue Aufgaben in dieser Stufe · '+profile.stageNew+' von '+stage.minNew :
-        profile.stageLog.length < MIN_STAGE_ATTEMPTS ? 'Reguläre Aufgaben · '+profile.stageLog.length+' von '+MIN_STAGE_ATTEMPTS :
-        'Stufenwertung · regulär '+Math.floor(st.accuracy*100)+' %, mit Übungen '+Math.floor(st.allAccuracy*100)+
-          ' %. Ziel sind jeweils '+Math.round(ADVANCE_ACCURACY*100)+' %.');
-      el(hero,'p','stats-footnote','Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.');
+      el(hero,'p','stats-goal',st.restricted
+        ? (de?'Für den vollständigen Lehrgang den Tonraum in den Einstellungen erweitern.':'Expand the pitch range in Settings for the full course.')
+        : st.ready ? (de?'Am Rundenende geht es weiter.':'You will advance at the end of this round.')
+        : st.pending.length ? (de?'Eine schwierige Stelle steht noch zur freien Kontrolle an.':'One tricky interval is still pending an unassisted check.')
+        : st.challenge && example ? (de?'Nächste Herausforderung · ':'Next challenge · ')+formatInterval(example)+' '+direction(example)+'.'
+        : st.challenge ? (de?'Spiele noch ein paar Aufgaben selbstständig für den schnellen Aufstieg.':'Play a few more tasks unassisted to fast-track advancement.')
+        : example ? (de?formatInterval(example)+' '+direction(example)+' in verschiedenen Lagen festigen.':'Reinforce '+formatInterval(example)+' '+direction(example)+' across different positions.')
+        : st.missingPairs.length ? (de?'Noch offene Tonstufenpaare · ':'Remaining scale-degree pairs · ')+st.missingPairs.length
+        : profile.completed ? (de?'Übe weiter und vergleiche deine Antwortzeiten.':'Keep practicing and compare your response times.')
+        : stage.final ? (de?'Ziel sind mindestens fünf Versuche je Richtung und im Mittel 95 %.':'Goal: at least five attempts per direction and 95% average accuracy.')
+        : profile.stageNew < stage.minNew ? (de?'Neue Aufgaben in dieser Stufe · '+profile.stageNew+' von '+stage.minNew:'New tasks in this stage · '+profile.stageNew+' of '+stage.minNew)
+        : profile.stageLog.length < MIN_STAGE_ATTEMPTS ? (de?'Reguläre Aufgaben · '+profile.stageLog.length+' von '+MIN_STAGE_ATTEMPTS:'Regular tasks · '+profile.stageLog.length+' of '+MIN_STAGE_ATTEMPTS)
+        : (de
+          ? 'Stufenwertung · regulär '+Math.floor(st.accuracy*100)+' %, mit Übungen '+Math.floor(st.allAccuracy*100)+' %. Ziel sind jeweils '+Math.round(ADVANCE_ACCURACY*100)+' %.'
+          : 'Stage score · regular '+Math.floor(st.accuracy*100)+'%, with drills '+Math.floor(st.allAccuracy*100)+'%. Target is '+Math.round(ADVANCE_ACCURACY*100)+'% each.'));
+      el(hero,'p','stats-footnote',de
+        ? 'Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.'
+        : 'Accuracy counts up to ten regular attempts per direction within the chosen range. Overall progress also accounts for positional variety.');
 
       const mode=timeMode(profile,training.mode.split('-')[1]);
       for (let steps=1; steps<=9; steps++) {
@@ -10978,11 +11526,11 @@
 
         const d=el(root,'details','stats-family');
         const sum=el(d,'summary');
-        el(sum,'span','stats-sum-title',INTERVAL_FAMILIES[steps-1]);
+        el(sum,'span','stats-sum-title',formatIntervalFamily(steps));
         const meta=el(sum,'span','stats-sum-meta');
         if (famTotal>0) {
           const famPct=Math.round((famHits/famTotal)*100);
-          el(meta,'strong','',`${famPct} %`);
+          el(meta,'strong','',fmtPct(famPct));
           const bar=el(meta,'span','stats-mini-bar');
           el(bar,'i').style.width=`${famPct}%`;
         } else {
@@ -10990,19 +11538,19 @@
         }
 
         const body=el(d,'div','stats-family-body');
-        const fmt=t=>t.toFixed(2).replace('.',',')+' s';
+        const fmt=t=>fmtDec(t,2)+' s';
         for (const {e,results,count,locations,times,paused} of rows) {
           const skill=el(body,'div','stats-skill');
           const head=el(skill,'div','stats-skill-head');
-          const nameWrap=el(head,'span','stats-skill-name',`${intervalName(e)} ${direction(e)}`);
+          const nameWrap=el(head,'span','stats-skill-name',`${formatInterval(e)} ${direction(e)}`);
           el(nameWrap,'span','stats-skill-dir',dirArrow(e));
           const pctEl=el(head,'span','stats-skill-pct');
           const rate=results.length ? Math.round((count/results.length)*100) : null;
           if (rate===null) {
             pctEl.dataset.empty='true';
-            pctEl.textContent='Offen';
+            pctEl.textContent=de?'Offen':'Open';
           } else {
-            pctEl.textContent=results.length<5?`${count}/${results.length}`:`${rate} %`;
+            pctEl.textContent=results.length<5?`${count}/${results.length}`:fmtPct(rate);
           }
 
           const bar=el(skill,'div','stats-skill-bar');
@@ -11010,25 +11558,28 @@
 
           const metrics=el(skill,'div','stats-metrics');
           if (results.length) {
-            el(metrics,'span','',`${count}/${results.length} selbstständig`);
+            el(metrics,'span','',`${count}/${results.length} ${de?'selbstständig':'unassisted'}`);
             const assisted=results.filter(v=>v===ASSISTED).length;
-            if (assisted) el(metrics,'span','',`${assisted} mit Hilfe`);
-            el(metrics,'span','',`${locations.length} Lagen`);
+            if (assisted) el(metrics,'span','',`${assisted} ${de?'mit Hilfe':'with replay'}`);
+            el(metrics,'span','',de?`${locations.length} ${locations.length===1?'Lage':'Lagen'}`:`${locations.length} ${locations.length===1?'position':'positions'}`);
           } else {
-            el(metrics,'span','','Noch keine Wertung');
+            el(metrics,'span','',de?'Noch keine Wertung':'Not yet rated');
           }
-          const timing=times.length<8?'Noch zu wenige Zeitmessungen':'Median '+fmt(median(times.slice(-8)))+
-            (times.length>=16?' · zuvor '+fmt(median(times.slice(-16,-8))):'');
+          const timing=times.length<8
+            ? (de?'Noch zu wenige Zeitmessungen':'Too few timings yet')
+            : 'Median '+fmt(median(times.slice(-8)))+(times.length>=16?(de?' · zuvor ':' · prior ')+fmt(median(times.slice(-16,-8))):'');
           el(metrics,'span','',timing);
 
           if (paused.length) {
-            el(skill,'p','stats-warn',`Zeitmessung für ${paused.length} Lagen ausgesetzt (startet nach drei selbstständigen Treffern wieder).`);
+            el(skill,'p','stats-warn',de
+              ? `Zeitmessung für ${paused.length} Lagen ausgesetzt (startet nach drei selbstständigen Treffern wieder).`
+              : `Timing paused for ${paused.length} ${paused.length===1?'position':'positions'} (resumes after three unassisted hits).`);
           }
           if (locations.length) {
             const posWrap=el(skill,'div','stats-positions');
             for (const pos of locations) {
               const x=positions.get(pos);
-              el(posWrap,'span','stats-pos-chip',`${germanNote(x.from.midi)} → ${germanNote(x.to.midi)}`);
+              el(posWrap,'span','stats-pos-chip',`${formatNote(x.from.midi)} → ${formatNote(x.to.midi)}`);
             }
           }
         }
@@ -11036,20 +11587,26 @@
       const drills=profile.attempts.filter(a=>practiceRole(a.role));
       const d=el(root,'details','stats-family');
       const dSum=el(d,'summary');
-      el(dSum,'span','stats-sum-title','Gezielte Übungen und Hinwege');
+      el(dSum,'span','stats-sum-title',de?'Gezielte Übungen und Hinwege':'Targeted drills and lead-ins');
       el(dSum,'span','stats-sum-meta',`${drills.length}`);
       const dBody=el(d,'div','stats-family-body');
-      el(dBody,'p','stats-footnote','Diese Aufgaben zählen nur für die Übungsauswahl. Gespeichert sind die letzten 600 Aufgaben.');
+      el(dBody,'p','stats-footnote',de
+        ? 'Diese Aufgaben zählen nur für die Übungsauswahl. Gespeichert sind die letzten 600 Aufgaben.'
+        : 'These tasks only guide exercise selection. The last 600 tasks are stored.');
       if (drills.length) {
         const list=el(dBody,'div','stats-drill-list');
         for (const a of drills.slice(-30).reverse()) {
           const e=positions.get(a.pos);
           const row=el(list,'div','stats-drill-row');
-          el(row,'span','',`${germanNote(e.from.midi)} → ${germanNote(e.to.midi)} · ${intervalName(e)}`);
-          const tag=el(row,'span','stats-drill-tag',a.value===1?'selbstständig':a.value?'mit Hilfe':'Fehler');
+          el(row,'span','',`${formatNote(e.from.midi)} → ${formatNote(e.to.midi)} · ${formatInterval(e)}`);
+          const tag=el(row,'span','stats-drill-tag',a.value===1?(de?'selbstständig':'unassisted'):a.value?(de?'mit Hilfe':'with replay'):(de?'Fehler':'miss'));
           tag.dataset.kind=a.value===1?'hit':a.value?'help':'miss';
         }
       }
+    }
+    function showStatistics() {
+      if (audio) stopSession();
+      renderStatisticsContent();
       get('stats').showModal();
     }
     get('stats-open').onclick=showStatistics;
@@ -11064,7 +11621,7 @@
       syncTrackerSettings();
       renderSettings();
       saveProfile();
-      ui.notice.textContent = 'Einstellungen zurückgesetzt';
+      setNotice('notice.settingsReset');
     });
 
     ui.recalibrate.addEventListener('click', () => {
@@ -11161,7 +11718,7 @@
       profile.preferences.browserProcessing = ui['browser-processing'].checked;
       renderSettings();
       saveProfile();
-      if (audio) ui.notice.textContent = 'Browser-Mikrofonfilter wirkt ab nächstem Start';
+      if (audio) setNotice('notice.browserFilterNext');
     });
 
     ui.export.addEventListener('click', () => {
@@ -11169,7 +11726,7 @@
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'intervalltrainer-profil.json';
+      link.download = isDe() ? 'intervalltrainer-profil.json' : 'interval-trainer-profile.json';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       ui['profile-menu'].open = false;
@@ -11181,10 +11738,10 @@
     });
 
     ui.reset.addEventListener('click', () => {
-      if (!window.confirm('Punkte, Lernprofil und Einstellungen zurücksetzen?')) return;
+      if (!window.confirm(t('notice.resetConfirm'))) return;
       ui['profile-menu'].open = false;
       replaceProfile(createProfile());
-      ui.notice.textContent = 'Training zurückgesetzt';
+      setNotice('notice.trainingReset');
       saveProfile({ discardLegacy: true });
       ui.session.focus();
     });
@@ -11199,18 +11756,17 @@
         if (input.files[0] !== file) return;
         const imported = parseProfile(content);
         replaceProfile(imported);
-        ui.notice.textContent = JSON.parse(content).version===3?
-          'Profil importiert. Die Stufe bleibt erhalten. Bei geänderten Lernzielen beginnt die Stufenwertung neu.':'Profil importiert';
+        setNotice(JSON.parse(content).version === 3 ? 'notice.importV3' : 'notice.importOk');
         saveProfile();
       } catch (error) {
-        if (input.files[0] === file) ui.notice.textContent = 'Profil konnte nicht importiert werden';
+        if (input.files[0] === file) setNotice('notice.importFail');
       } finally {
         if (input.files[0] === file) input.value = '';
       }
     });
 
     function replaceProfile(replacement) {
-      stopSession('idle', 'Bereit');
+      stopSession('idle', 'status.ready');
       clearTimeout(achievementTimer);
       achievementTimer = null;
       pendingAchievements.length = 0;
@@ -11230,10 +11786,31 @@
       render();
     }
 
+    function setLanguage(nextLang, persist = true) {
+      lang = nextLang === 'de' ? 'de' : 'en';
+      if (persist) {
+        try { localStorage.setItem(LANG_STORAGE, lang); } catch {}
+      }
+      syncStaticTranslations();
+      if (lastStatusKey) ui.status.textContent = t(lastStatusKey);
+      if (lastNoticeKey && ui.notice.textContent) ui.notice.textContent = t(lastNoticeKey);
+      const active = audio !== null;
+      ui['session-label'].textContent = phase === 'opening' ? t('session.cancel') : active ? t('session.pause') : phase === 'paused' ? t('session.resume') : t('session.start');
+      render();
+      if (!panel.hidden) rangeDraft();
+      if (get('stats').open) renderStatisticsContent();
+      for (const fn of langListeners) fn(lang);
+    }
+    ui['lang-toggle']?.addEventListener('click', () => setLanguage(isDe() ? 'en' : 'de'));
+
     window.addEventListener('storage', (event) => {
+      if (event.key === LANG_STORAGE) {
+        setLanguage(readSavedLang(), false);
+        return;
+      }
       if (event.key !== PROFILE_STORAGE || event.newValue !== localStorage.getItem(PROFILE_STORAGE)) return;
       replaceProfile(readProfile());
-      ui.notice.textContent = 'Profil aktualisiert';
+      setNotice('notice.profileUpdated');
     });
     window.addEventListener('pagehide', () => {
       if (audio) stopSession();
@@ -11243,7 +11820,7 @@
     navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
       if (audio && training.current) training.current.timeInvalid=true;
     });
-    render();
+    setLanguage(lang, false);
 
     function chooseStart(calibration) {
       try { localStorage.setItem(WELCOME,'1'); } catch {}
@@ -11299,12 +11876,12 @@
         if (/iPhone|iPad|iOS/i.test(ua)) return 'ios';
         if (/Windows/i.test(ua)) return 'windows';
         if (/Mac/i.test(ua)) return 'mac';
-        return 'geraet';
+        return isDe() ? 'geraet' : 'device';
       };
       sui.device.value = guessDevice();
       sui.vol.value = clamp(Math.round(profile.preferences.volume), 30, 100);
-      sui.volVal.textContent = `${sui.vol.value} %`;
-      sui.vol.addEventListener('input', () => { sui.volVal.textContent = `${sui.vol.value} %`; });
+      sui.volVal.textContent = fmtPct(sui.vol.value);
+      sui.vol.addEventListener('input', () => { sui.volVal.textContent = fmtPct(sui.vol.value); });
 
       let activeSession = null;
       let activeWorker = null;
@@ -11341,17 +11918,37 @@
       };
 
       const type=get('suite-type');
+      const syncFirstMethod=()=>{
+        const fm=get('first-method');
+        const prev=fm.value || type.value;
+        fm.replaceChildren(...Array.from(type.options,o=>o.cloneNode(true)));
+        fm.value=prev;
+      };
       const describe=()=>{
-        get('method-description').textContent=type.value==='full'?
-          'Sei etwa 31 Sekunden still. Spiele danach c′ bis c″ und zurück, zuerst gebunden, dann abgesetzt.':
-          type.value==='guided'?'Nach den Testtönen spielst du vier Töne gebunden und vier kurz. Die Kurzprüfung ändert keine Einstellungen.':
-          'Spiele einige kurze und gehaltene Töne. Diese Prüfung zeigt, ob das Mikrofon sie unterscheiden kann. Sie ändert keine Einstellungen.';
+        const de=isDe();
+        get('method-description').textContent=type.value==='full'
+          ? (de
+            ? 'Sei etwa 31 Sekunden still. Spiele danach c′ bis c″ und zurück, zuerst gebunden, dann abgesetzt.'
+            : 'Stay quiet for about 31 seconds. Then play C4 up to C5 and back down, first legato, then staccato.')
+          : type.value==='guided'
+          ? (de
+            ? 'Nach den Testtönen spielst du vier Töne gebunden und vier kurz. Die Kurzprüfung ändert keine Einstellungen.'
+            : 'After the test tones, play four notes legato and four staccato. The quick check does not change any settings.')
+          : (de
+            ? 'Spiele einige kurze und gehaltene Töne. Diese Prüfung zeigt, ob das Mikrofon sie unterscheiden kann. Sie ändert keine Einstellungen.'
+            : 'Play a few short and held notes. This check shows whether the microphone can tell them apart. It does not change any settings.');
         get('suite-extra').disabled=type.value!=='full';
         sui.budget.disabled=type.value!=='full';
       };
-      get('first-method').replaceChildren(...Array.from(type.options,o=>o.cloneNode(true)));
+      syncFirstMethod();
       type.onchange=describe;
       describe();
+      langListeners.push(() => {
+        syncFirstMethod();
+        describe();
+        sui.volVal.textContent = fmtPct(sui.vol.value);
+        if (lastReport && !sui.stepResults.hidden) renderResults(lastReport);
+      });
       const showStep = (name) => {
         get('suite-training').hidden=!['intro','results'].includes(name);
         sui.stepIntro.hidden = name !== 'intro';
@@ -11365,7 +11962,7 @@
         sui.pills.hidden = false;
         if (!activeIdx) sui.pills.replaceChildren();
         if (!sui.pills.childElementCount) {
-          sequence().map(n=>germanNote(n)).forEach((lbl) => {
+          sequence().map(n=>formatNote(n)).forEach((lbl) => {
             const sp = document.createElement('span');
             sp.className = 'suite-pill';
             sp.textContent = lbl;
@@ -11416,7 +12013,9 @@
             if (activeSession!==this || this.closed) return;
             abortAll();
             showStep('intro');
-            sui.introMsg.textContent='Das Mikrofon wurde getrennt. Bitte verbinde es wieder und starte die Messung erneut.';
+            sui.introMsg.textContent=isDe()
+              ? 'Das Mikrofon wurde getrennt. Bitte verbinde es wieder und starte die Messung erneut.'
+              : 'The microphone was disconnected. Please reconnect it and restart the measurement.';
           },{once:true});
           this.trackSettings = track?.getSettings?.() ?? {};
           this.inputLatency = this.trackSettings.latency || 0;
@@ -11604,9 +12203,9 @@
           return new Promise((resolve, reject) => {
             const start = Date.now();
             const iv = setInterval(() => {
-              if (this.closed) { clearInterval(iv); reject(new Error('Abgebrochen')); return; }
+              if (this.closed) { clearInterval(iv); reject(new Error(isDe() ? 'Abgebrochen' : 'Canceled')); return; }
               if (this.writePos >= CAPTURE_SIZE + this.hopSamples * 2) { clearInterval(iv); resolve(); return; }
-              if (Date.now() - start > timeoutMs) { clearInterval(iv); reject(new Error('Kein Mikrofonsignal erhalten')); }
+              if (Date.now() - start > timeoutMs) { clearInterval(iv); reject(new Error(isDe() ? 'Kein Mikrofonsignal erhalten' : 'No microphone signal received')); }
             }, 35);
           });
         }
@@ -11683,18 +12282,30 @@
       let livePrevLeft = true;
 
       const sequence=()=>recPlan?.sequence ? (recState.includes('staccato')?[...recPlan.sequence].reverse():recPlan.sequence) : SUITE_SCALE_SEQ;
-      const describeSequence=()=>sequence().map(m=>germanNote(m)).join(' – ');
+      const describeSequence=()=>sequence().map(m=>formatNote(m)).join(' – ');
+      const freeNotesHint=(fn)=>{
+        if (isDe()) return fn.hint;
+        const n=fn.notes.length, shorts=fn.notes.filter(a=>a.short).length;
+        if (n<2) return 'Play several single notes with a brief pause between them.';
+        if (shorts<2) return `Play ${2-shorts} more short ${2-shorts===1?'note':'notes'}.`;
+        if (n-shorts<2) return `Hold ${2-n+shorts} more ${2-n+shorts===1?'note':'notes'} for about a second each.`;
+        if (n<5 || unique(fn.notes.map(a=>a.midi)).length<4) return 'Play one more different, slightly lower note.';
+        return '';
+      };
       const finishFree=()=>{
+        const de=isDe();
         const n=freeNotes.notes.length;
-        const text=freeNotes.hint ? 'Die Probe ist noch unvollständig. '+freeNotes.hint :
-          'Das Mikrofon unterscheidet kurze und gehaltene Töne. Für eine Empfehlung ist die geführte Kalibrierung nötig.';
-        sui.recTitle.textContent='Phase 3/3 · Ausklang prüfen';
+        const hint=freeNotesHint(freeNotes);
+        const text=hint
+          ? (de ? 'Die Probe ist noch unvollständig. '+hint : 'The sample is still incomplete. '+hint)
+          : (de ? 'Das Mikrofon unterscheidet kurze und gehaltene Töne. Für eine Empfehlung ist die geführte Kalibrierung nötig.' : 'The microphone distinguishes short and held notes. Run full calibration for setting recommendations.');
+        sui.recTitle.textContent=de ? 'Phase 3/3 · Ausklang prüfen' : 'Phase 3/3 · Checking decay';
         recState='finishing';
         recTimers.push(setTimeout(()=>{
           stopRecordingOnly();
           releaseWakeLock();
           showStep('intro');
-          sui.introMsg.textContent=n+' Töne erkannt · '+freeNotes.notes.map(a=>germanNote(a.midi)).join(', ')+'. '+text;
+          sui.introMsg.textContent=(de ? n+' Töne erkannt · ' : n+' notes detected · ')+freeNotes.notes.map(a=>formatNote(a.midi)).join(', ')+'. '+text;
           type.value='guided';
           describe();
         },450));
@@ -11703,9 +12314,9 @@
         if (recState==='free') {
           freeNotes.add(time,rms>=freeNotes.floor?liveYin.estimate(frame,true):null,rms);
           const n=freeNotes.notes.length;
-          sui.livePitch.textContent=n+' erkannt';
+          sui.livePitch.textContent=isDe() ? n+' erkannt' : n+' detected';
           sui.recProgress.style.width=(45+6*n)+'%';
-          sui.recSub.textContent=freeNotes.hint;
+          sui.recSub.textContent=freeNotesHint(freeNotes);
           if (!freeNotes.hint || n>=8 || Date.now()-recPhaseStartedMs>22000) finishFree();
         }
         const now = performance.now();
@@ -11718,7 +12329,7 @@
         if ((recState === 'legato' || recState === 'staccato') && liveYin && rms > .0012) {
           const est = liveYin.estimate(frame, true);
           if (est && est.clarity >= .85) {
-            sui.livePitch.textContent = `${suiteNoteName(est.midi)} (${midiToHz(est.midi).toFixed(0)} Hz)`;
+            sui.livePitch.textContent = `${formatNote(est.midi)} (${midiToHz(est.midi).toFixed(0)} Hz)`;
             if (livePrevMidi !== null && Math.abs(est.midi - livePrevMidi) >= .65) {
               livePrevLeft = true;
             }
@@ -11753,15 +12364,17 @@
           }
         } else {
           if (rms <= .0016) livePrevLeft = true;
-          sui.livePitch.textContent = recState === 'phase1' ? 'Gerät misst…' : '—';
+          sui.livePitch.textContent = recState === 'phase1' ? (isDe() ? 'Gerät misst…' : 'Device measuring…') : '—';
         }
       };
 
       const enterLegatoPhase = () => {
         if (!activeSession || activeSession.closed) return;
+        const de = isDe();
         if (activeSession.peakMicAbs<1e-5 || activeSession.peakMicAbs>=.97) {
-          sui.introMsg.textContent=activeSession.peakMicAbs<1e-5?'Kein Mikrofonsignal. Bitte prüfe die Eingabe und starte erneut.':
-            'Das Signal übersteuert. Verringere die Lautstärke und wiederhole die Messung.';
+          sui.introMsg.textContent=activeSession.peakMicAbs<1e-5
+            ? (de ? 'Kein Mikrofonsignal. Bitte prüfe die Eingabe und starte erneut.' : 'No microphone signal. Please check your input and try again.')
+            : (de ? 'Das Signal übersteuert. Verringere die Lautstärke und wiederhole die Messung.' : 'The signal is clipping. Lower the volume and repeat the measurement.');
           abortAll();
           showStep('intro');
           return;
@@ -11771,16 +12384,16 @@
           freeNotes=new FreeNotes(suiteRms(activeSession.micBuf,phase1StartSample,phase1StartSample+fs*1.7));
           recState='free';
           recPhaseStartedMs=Date.now();
-          sui.recTitle.textContent='Phase 2/3 · Spiele ein paar kurze und gehaltene Töne.';
-          sui.recPhaseLabel.textContent='Freie Einzeltöne';
+          sui.recTitle.textContent=de ? 'Phase 2/3 · Spiele ein paar kurze und gehaltene Töne.' : 'Phase 2/3 · Play a few short and held notes.';
+          sui.recPhaseLabel.textContent=de ? 'Freie Einzeltöne' : 'Free single notes';
           sui.recClock.textContent='';
           return;
         }
         recState = 'prep_legato';
         sui.recWarn.hidden = true;
         sui.recBanner.dataset.tone = 'prep';
-        sui.recTitle.textContent='Startton '+germanNote(sequence()[0]);
-        sui.recSub.textContent='Höre den ersten Ton der Folge.';
+        sui.recTitle.textContent=(de ? 'Startton ' : 'Starting note ')+formatNote(sequence()[0]);
+        sui.recSub.textContent=de ? 'Höre den ersten Ton der Folge.' : 'Listen to the first note of the sequence.';
         sui.pills.hidden = false;
         renderScalePills(0);
         // Play single reference C4 outside the legato capture window so user knows exact octave!
@@ -11791,9 +12404,12 @@
         let count = recPlan.sequence ? 1 : 3;
         const tickPrep = () => {
           if (!activeSession || activeSession.closed) return;
+          const de = isDe();
           if (count > 0) {
-            sui.recTitle.textContent = `Bereit für LEGATO in ${count}…`;
-            sui.recSub.textContent=describeSequence()+(recState.includes('staccato')?' · kurz mit kleinen Pausen':' · ruhig und gebunden');
+            sui.recTitle.textContent = de ? `Bereit für LEGATO in ${count}…` : `Ready for LEGATO in ${count}…`;
+            sui.recSub.textContent=describeSequence()+(recState.includes('staccato')
+              ? (de ? ' · kurz mit kleinen Pausen' : ' · short with brief pauses')
+              : (de ? ' · ruhig und gebunden' : ' · steady and connected'));
             count--;
             recTimers.push(setTimeout(tickPrep, 850));
           } else {
@@ -11807,11 +12423,11 @@
             recPhaseStartedMs = Date.now();
             recStepReadyAt = Date.now() + 1800;
             sui.recBanner.dataset.tone = 'play';
-            sui.recTitle.textContent = 'Phase 2/3 · Jetzt LEGATO spielen!';
-            sui.recSub.textContent=describeSequence()+(recState.includes('staccato')?' · kurz mit kleinen Pausen':' · ruhig und gebunden');
-            sui.recPhaseLabel.textContent = 'Phase 2/3 · Legato-Aufnahme läuft';
+            sui.recTitle.textContent = de ? 'Phase 2/3 · Jetzt LEGATO spielen!' : 'Phase 2/3 · Play LEGATO now!';
+            sui.recSub.textContent=describeSequence()+(de ? ' · ruhig und gebunden' : ' · steady and connected');
+            sui.recPhaseLabel.textContent = de ? 'Phase 2/3 · Legato-Aufnahme läuft' : 'Phase 2/3 · Recording legato';
             sui.recProgress.style.width = '55%';
-            sui.recNextBtn.textContent = 'Weiter zu Staccato (Leertaste)';
+            sui.recNextBtn.textContent = t('suite.recNextStaccato');
             sui.recNextBtn.hidden = false;
             sui.recRetryBtn.hidden = false;
           }
@@ -11822,6 +12438,7 @@
       // Keep the room measurement and the other part on a failed short take.
       function repeatMissingPart(mode,start,end) {
         if (!recPlan.sequence) return false;
+        const de=isDe();
         const fs=activeSession.analysisRate, mic=activeSession.micBuf;
         const seq=mode==='legato'?recPlan.sequence:[...recPlan.sequence].reverse();
         const noise=suiteRms(mic,phase1StartSample+Math.round(.15*fs),phase1StartSample+Math.round(1.9*fs));
@@ -11829,9 +12446,11 @@
         if (part.validCount===seq.length) return false;
         recState='retry_'+mode;
         sui.recBanner.dataset.tone='prep';
-        const missing=part.notes.filter(n=>!n.valid).map(n=>germanNote(n.midi));
-        sui.recTitle.textContent=missing.length?'Noch unklar · '+missing.join(', '):'Aufnahme zu kurz';
-        sui.recSub.textContent='Wiederhole nur diese vier Töne. Die bisherige Messung bleibt erhalten.';
+        const missing=part.notes.filter(n=>!n.valid).map(n=>formatNote(n.midi));
+        sui.recTitle.textContent=missing.length?(de?'Noch unklar · ':'Still unclear · ')+missing.join(', '):(de?'Aufnahme zu kurz':'Recording too short');
+        sui.recSub.textContent=de
+          ? 'Wiederhole nur diese vier Töne. Die bisherige Messung bleibt erhalten.'
+          : 'Repeat only these four notes. Your previous measurement is kept.';
         sui.recRetryBtn.hidden=false;
         sui.recRetryBtn.focus();
         return true;
@@ -11839,12 +12458,13 @@
 
       const enterStaccatoPhase = () => {
         if (!activeSession || activeSession.closed) return;
+        const de = isDe();
         sui.recNextBtn.hidden = true;
         sui.recRetryBtn.hidden = true;
         recState = 'prep_staccato';
         sui.recBanner.dataset.tone = 'prep';
-        sui.recTitle.textContent = 'Legato fertig! Kurz ausklingen lassen…';
-        sui.recSub.textContent = 'Gleich startet Phase 3: Tonleiter STACCATO (kurz & abgesetzt).';
+        sui.recTitle.textContent = de ? 'Legato fertig! Kurz ausklingen lassen…' : 'Legato done! Let the sound fade briefly…';
+        sui.recSub.textContent = de ? 'Gleich startet Phase 3: Tonleiter STACCATO (kurz & abgesetzt).' : 'Phase 3 starts shortly: scale STACCATO (short & detached).';
         // Capture extra 400ms tail of final Legato C4 cleanly.
         recTimers.push(setTimeout(() => {
           if (!activeSession || activeSession.closed) return;
@@ -11853,9 +12473,10 @@
           let count = recPlan.sequence ? 1 : 3;
           const tickPrep = () => {
             if (!activeSession || activeSession.closed) return;
+            const de = isDe();
             if (count > 0) {
-              sui.recTitle.textContent = `Bereit für STACCATO in ${count}…`;
-              sui.recSub.textContent=describeSequence()+(recState.includes('staccato')?' · kurz mit kleinen Pausen':' · ruhig und gebunden');
+              sui.recTitle.textContent = de ? `Bereit für STACCATO in ${count}…` : `Ready for STACCATO in ${count}…`;
+              sui.recSub.textContent=describeSequence()+(de ? ' · kurz mit kleinen Pausen' : ' · short with brief pauses');
               count--;
               recTimers.push(setTimeout(tickPrep, 800));
             } else {
@@ -11869,11 +12490,11 @@
               recPhaseStartedMs = Date.now();
               recStepReadyAt = Date.now() + 1800;
               sui.recBanner.dataset.tone = 'staccato';
-              sui.recTitle.textContent = 'Phase 3/3 · Jetzt STACCATO spielen!';
-              sui.recSub.textContent=describeSequence()+(recState.includes('staccato')?' · kurz mit kleinen Pausen':' · ruhig und gebunden');
-              sui.recPhaseLabel.textContent = 'Phase 3/3 · Staccato-Aufnahme läuft';
+              sui.recTitle.textContent = de ? 'Phase 3/3 · Jetzt STACCATO spielen!' : 'Phase 3/3 · Play STACCATO now!';
+              sui.recSub.textContent=describeSequence()+(de ? ' · kurz mit kleinen Pausen' : ' · short with brief pauses');
+              sui.recPhaseLabel.textContent = de ? 'Phase 3/3 · Staccato-Aufnahme läuft' : 'Phase 3/3 · Recording staccato';
               sui.recProgress.style.width = '88%';
-              sui.recNextBtn.textContent = '✓ Fertig & Analyse starten (Leertaste)';
+              sui.recNextBtn.textContent = de ? '✓ Fertig & Analyse starten (Leertaste)' : '✓ Finish & start analysis (Space)';
               sui.recNextBtn.hidden = false;
               sui.recRetryBtn.hidden = false;
             }
@@ -11884,11 +12505,12 @@
 
       const finishRecordingAndAnalyze = () => {
         if (!activeSession || activeSession.closed) return;
+        const de = isDe();
         sui.recNextBtn.hidden = true;
         sui.recRetryBtn.hidden = true;
         recState='finishing';
-        sui.recTitle.textContent = 'Phase 3/3 · Aufnahme wird abgeschlossen…';
-        sui.recSub.textContent = 'Letzter Ausklang wird noch gespeichert.';
+        sui.recTitle.textContent = de ? 'Phase 3/3 · Aufnahme wird abgeschlossen…' : 'Phase 3/3 · Finishing recording…';
+        sui.recSub.textContent = de ? 'Letzter Ausklang wird noch gespeichert.' : 'Saving final note decay.';
         recTimers.push(setTimeout(() => {
           if (!activeSession || activeSession.closed) return;
           staccatoEndSample = activeSession.currentSamplePos();
@@ -11912,8 +12534,9 @@
       };
 
       async function startGuidedRecording() {
+        const de = isDe();
         abortAll();
-        if (audio) stopSession('paused', 'Pausiert');
+        if (audio) stopSession('paused', 'status.paused');
         acquireWakeLock();
         showStep('record');
         sui.pills.hidden = true;
@@ -11921,8 +12544,8 @@
         sui.recRetryBtn.hidden = true;
         sui.recWarn.hidden = true;
         sui.recBanner.dataset.tone = 'quiet';
-        sui.recTitle.textContent = 'Mikrofon wird gestartet…';
-        sui.recSub.textContent = 'Bitte Mikrofonzugriff erlauben und zunächst komplett still bleiben.';
+        sui.recTitle.textContent = t('suite.recStarting');
+        sui.recSub.textContent = de ? 'Bitte Mikrofonzugriff erlauben und zunächst komplett still bleiben.' : 'Please allow microphone access and remain completely quiet at first.';
         sui.recProgress.style.width = '0%';
         sui.recClock.textContent = '0:00';
 
@@ -11933,7 +12556,9 @@
         if (type.value==='guided' && !seq) {
           abortAll();
           showStep('intro');
-          sui.introMsg.textContent='Die geführte Kurzprüfung braucht vier verschiedene Töne. Bitte erweitere den Tonraum.';
+          sui.introMsg.textContent=de
+            ? 'Die geführte Kurzprüfung braucht vier verschiedene Töne. Bitte erweitere den Tonraum.'
+            : 'The guided quick check requires four different notes. Please expand the pitch range.';
           return;
         }
         recPlan=buildPhase1Plan(baseVol,type.value==='full'?null:type.value==='free'?[]:seq);
@@ -11950,13 +12575,15 @@
           stopRecordingOnly();
           releaseWakeLock();
           showStep('intro');
-          sui.introMsg.textContent = `Fehler beim Audiostart: ${microphoneError(err)} (${err.message || err.name})`;
+          sui.introMsg.textContent = `${isDe() ? 'Fehler beim Audiostart' : 'Audio startup error'}: ${microphoneError(err)} (${err.message || err.name})`;
           return;
         }
 
         liveYin = new Yin(sess.analysisRate);
         if (sess.context.sampleRate < 32000) {
-          sui.recWarn.textContent = `Hinweis: Niedrige Abtastrate (${sess.context.sampleRate} Hz) – evtl. Bluetooth-Headset aktiv?`;
+          sui.recWarn.textContent = isDe()
+            ? `Hinweis: Niedrige Abtastrate (${sess.context.sampleRate} Hz) – evtl. Bluetooth-Headset aktiv?`
+            : `Note: Low sample rate (${sess.context.sampleRate} Hz) — is a Bluetooth headset active?`;
           sui.recWarn.hidden = false;
         }
 
@@ -11981,25 +12608,32 @@
         recState = 'phase1';
         recPhaseStartedMs = Date.now();
         const totalP1 = recPlan.totalSec;
-        sui.recTitle.textContent = 'Phase 1/3 · Bitte still sein!';
-        sui.recSub.textContent = `Gerät misst Lautsprecher & Raum ein (~${Math.ceil(totalP1)} s)…`;
-        sui.recPhaseLabel.textContent = 'Phase 1/3 · Raumrauschen & Lautsprecher-Einmessung';
+        sui.recTitle.textContent = isDe() ? 'Phase 1/3 · Bitte still sein!' : 'Phase 1/3 · Please stay quiet!';
+        sui.recSub.textContent = isDe()
+          ? `Gerät misst Lautsprecher & Raum ein (~${Math.ceil(totalP1)} s)…`
+          : `Device is calibrating speaker & room (~${Math.ceil(totalP1)} s)…`;
+        sui.recPhaseLabel.textContent = isDe()
+          ? 'Phase 1/3 · Raumrauschen & Lautsprecher-Einmessung'
+          : 'Phase 1/3 · Room noise & speaker calibration';
 
         recClockTimer = setInterval(() => {
           if (!activeSession || activeSession.closed) return;
+          const de = isDe();
           const elapsed = (Date.now() - recPhaseStartedMs) / 1000;
           if (recState === 'phase1') {
             const rem = Math.max(0, Math.ceil(totalP1 - elapsed));
-            sui.recClock.textContent = `noch ${rem} s`;
+            sui.recClock.textContent = de ? `noch ${rem} s` : `${rem} s left`;
             sui.recProgress.style.width = `${clamp((elapsed / totalP1) * 45, 0, 45)}%`;
             const curEv = recPlan.events.find((e) => elapsed >= e.startRel && elapsed <= e.tailEndRel);
-            const what = !curEv ? (elapsed < 2.0 ? 'Raumrauschen' : 'Pause')
-              : curEv.kind === 'sweep' ? 'Raum-Sweep'
-              : curEv.kind === 'anchors' ? '3 Stütztöne + Pilotsignal'
-              : `Testton ${suiteNoteName(curEv.midi)} (${curEv.volume} %, ${Math.round(curEv.duration * 1000)} ms)`;
-            sui.recSub.textContent = `Aktiv: ${what} · Bitte nicht spielen!`;
+            const what = !curEv ? (elapsed < 2.0 ? (de ? 'Raumrauschen' : 'Room noise') : (de ? 'Pause' : 'Pause'))
+              : curEv.kind === 'sweep' ? (de ? 'Raum-Sweep' : 'Room sweep')
+              : curEv.kind === 'anchors' ? (de ? '3 Stütztöne + Pilotsignal' : '3 anchor tones + pilot signal')
+              : `${de ? 'Testton' : 'Test tone'} ${formatNote(curEv.midi)} (${fmtPct(curEv.volume)}, ${Math.round(curEv.duration * 1000)} ms)`;
+            sui.recSub.textContent = de ? `Aktiv: ${what} · Bitte nicht spielen!` : `Active: ${what} · Please do not play!`;
             if (elapsed > 6.5 && activeSession.peakMicAbs < 1e-5) {
-              sui.recWarn.textContent = 'Warnung: Kein Mikrofonsignal messbar! Prüfe ob das Mikrofon stummgeschaltet ist.';
+              sui.recWarn.textContent = de
+                ? 'Warnung: Kein Mikrofonsignal messbar! Prüfe ob das Mikrofon stummgeschaltet ist.'
+                : 'Warning: No microphone signal detected! Check whether the microphone is muted.';
               sui.recWarn.hidden = false;
             }
           } else if (recState === 'legato' || recState === 'staccato') {
@@ -12038,6 +12672,7 @@
                   msg.recording,
                   {
                     budgetSeconds: msg.budgetSeconds,
+                    lang: msg.lang,
                     shouldStop: () => stopRequested,
                     yield: () => new Promise((r) => setTimeout(r, 0)),
                   },
@@ -12057,50 +12692,60 @@
       }
 
       function updateAnalyzeUi(p, budgetSec) {
+        const de = isDe();
         if (p.message) sui.anaSub.textContent = p.message;
         sui.anaBar.style.width = `${Math.round((p.progress || 0) * 100)}%`;
         sui.anaTime.textContent = `${fmtClock(p.elapsedSec || 0)} / ~${fmtClock(budgetSec)}`;
-        if (p.evalCount !== undefined) sui.anaMeta.textContent = `${p.evalCount} Konfigurationen auf realen Misch-Szenarien geprüft`;
+        if (p.evalCount !== undefined) sui.anaMeta.textContent = de
+          ? `${p.evalCount} Konfigurationen auf realen Misch-Szenarien geprüft`
+          : `${p.evalCount} configurations tested on real mixed scenarios`;
         if (p.legatoFound !== undefined) {
           const n=cachedRecording?.plan.sequence?.length||SUITE_SCALE_SEQ.length;
           const okSeg = p.legatoFound===n && p.staccatoFound===n;
           sui.cardSeg.className = `suite-card ${okSeg ? 'good' : 'bad'}`;
           sui.segVal.textContent = `Leg ${p.legatoFound}/${n} · Stac ${p.staccatoFound}/${n}`;
-          const tune = p.tuningCents !== undefined ? `Stimmung ${p.tuningCents > 0 ? '+' : ''}${p.tuningCents} Ct` : '';
-          const ratio = p.pianoToSpeakerDb !== undefined ? ` · Klavier/LS ${p.pianoToSpeakerDb > 0 ? '+' : ''}${p.pianoToSpeakerDb} dB` : '';
-          sui.segDetail.textContent = `${tune}${ratio}${!okSeg ? ' · Töne fehlen. Bitte wiederhole die Aufnahme.' : ''}`;
+          const tune = p.tuningCents !== undefined ? `${de ? 'Stimmung' : 'Tuning'} ${p.tuningCents > 0 ? '+' : ''}${p.tuningCents} ${de ? 'Ct' : 'c'}` : '';
+          const ratio = p.pianoToSpeakerDb !== undefined ? ` · ${de ? 'Klavier/LS' : 'Piano/Spk'} ${p.pianoToSpeakerDb > 0 ? '+' : ''}${p.pianoToSpeakerDb} dB` : '';
+          sui.segDetail.textContent = `${tune}${ratio}${!okSeg ? (de ? ' · Töne fehlen. Bitte wiederhole die Aufnahme.' : ' · Notes missing. Please repeat the recording.') : ''}`;
           sui.anaRerecordBtn.hidden = okSeg;
         }
         if (p.baselineScore !== undefined) {
           sui.cardBase.className = `suite-card ${p.baselineSafe && p.baselineScore >= 85 ? 'good' : 'bad'}`;
           sui.baseVal.textContent = `${p.baselineScore.toFixed(1)} / 100`;
           const r = p.baselineRates;
-          if (r) sui.baseDetail.textContent = `Eigen ${r.selfTriggerPct} % · ½-Ton ${r.semitoneFalseCorrectPct} % · Leg ${r.legatoHitPct} % · Früh ${r.earlyOverlapHitPct} %`;
+          if (r) sui.baseDetail.textContent = de
+            ? `Eigen ${r.selfTriggerPct} % · ½-Ton ${r.semitoneFalseCorrectPct} % · Leg ${r.legatoHitPct} % · Früh ${r.earlyOverlapHitPct} %`
+            : `Self ${r.selfTriggerPct}% · ½-step ${r.semitoneFalseCorrectPct}% · Leg ${r.legatoHitPct}% · Early ${r.earlyOverlapHitPct}%`;
         }
         if (p.bestScore !== undefined) {
           sui.cardBest.className = `suite-card ${p.bestSafe ? 'good' : ''}`;
           sui.bestVal.textContent = `${p.bestScore.toFixed(1)} / 100${p.bestSafe ? ' ✓' : ''}`;
           const r = p.bestRates;
-          if (r) sui.bestDetail.textContent = `Eigen ${r.selfTriggerPct} % · ½-Ton ${r.semitoneFalseCorrectPct} % · Leg ${r.legatoHitPct} % · Früh ${r.earlyOverlapHitPct} %`;
+          if (r) sui.bestDetail.textContent = de
+            ? `Eigen ${r.selfTriggerPct} % · ½-Ton ${r.semitoneFalseCorrectPct} % · Leg ${r.legatoHitPct} % · Früh ${r.earlyOverlapHitPct} %`
+            : `Self ${r.selfTriggerPct}% · ½-step ${r.semitoneFalseCorrectPct}% · Leg ${r.legatoHitPct}% · Early ${r.earlyOverlapHitPct}%`;
         }
       }
 
       async function launchAnalysis(recording) {
+        const de = isDe();
         stopWorkerOnly();
         acquireWakeLock();
         showStep('analyze');
         const budgetSec = recording.plan.sequence ? 12 : clamp(Number(sui.budget.value) || 420,30,1200);
-        sui.anaTitle.textContent='Phase 3/3 · Wir prüfen die Erkennung.';
-        sui.anaSub.textContent = 'Segmentiere Legato & Staccato und bereite reale Misch-Szenarien vor…';
+        sui.anaTitle.textContent = de ? 'Phase 3/3 · Wir prüfen die Erkennung.' : 'Phase 3/3 · Checking detection.';
+        sui.anaSub.textContent = de
+          ? 'Segmentiere Legato & Staccato und bereite reale Misch-Szenarien vor…'
+          : 'Segmenting legato & staccato and preparing real mixed scenarios…';
         sui.anaBar.style.width = '2%';
-        sui.anaMeta.textContent = '0 Konfigurationen geprüft';
+        sui.anaMeta.textContent = t('suite.anaMetaZero');
         sui.anaTime.textContent = `0:00 / ~${fmtClock(budgetSec)}`;
-        sui.segVal.textContent = 'Läuft…'; sui.segDetail.textContent = '—';
-        sui.baseVal.textContent = '—'; sui.baseDetail.textContent = 'Wird gemessen…';
-        sui.bestVal.textContent = '—'; sui.bestDetail.textContent = 'Suche läuft…';
+        sui.segVal.textContent = t('suite.running'); sui.segDetail.textContent = '—';
+        sui.baseVal.textContent = '—'; sui.baseDetail.textContent = t('suite.measuring');
+        sui.bestVal.textContent = '—'; sui.bestDetail.textContent = t('suite.searching');
         sui.cardSeg.className = 'suite-card'; sui.cardBase.className = 'suite-card'; sui.cardBest.className = 'suite-card';
         sui.anaStopBtn.disabled = false;
-        sui.anaStopBtn.textContent='Analyse abbrechen';
+        sui.anaStopBtn.textContent = t('suite.anaStop');
         sui.anaRerecordBtn.hidden = true;
         fallbackStop = false;
 
@@ -12125,7 +12770,7 @@
               activeWorker = null;
               worker.terminate();
               releaseWakeLock();
-              sui.anaTitle.textContent = 'Analyse fehlgeschlagen';
+              sui.anaTitle.textContent = isDe() ? 'Analyse fehlgeschlagen' : 'Analysis failed';
               sui.anaSub.textContent = msg.message;
               sui.anaRerecordBtn.hidden = false;
             }
@@ -12137,7 +12782,7 @@
             // Fallback to main-thread chunked execution
             runMainThreadFallback(recording, budgetSec);
           };
-          worker.postMessage({ type: 'run', recording, budgetSeconds: budgetSec });
+          worker.postMessage({ type: 'run', recording, budgetSeconds: budgetSec, lang });
         } catch (_) {
           runMainThreadFallback(recording, budgetSec);
         }
@@ -12150,6 +12795,7 @@
             recording,
             {
               budgetSeconds: budgetSec,
+              lang,
               shouldStop: () => fallbackStop || id!==analysisId,
               yield: () => new Promise((r) => setTimeout(r, 12)),
             },
@@ -12162,23 +12808,27 @@
         } catch (err) {
           if (id!==analysisId) return;
           releaseWakeLock();
-          sui.anaTitle.textContent = 'Analyse fehlgeschlagen';
+          sui.anaTitle.textContent = isDe() ? 'Analyse fehlgeschlagen' : 'Analysis failed';
           sui.anaSub.textContent = err?.message || String(err);
           sui.anaRerecordBtn.hidden = false;
         }
       }
 
       function renderResults(rep) {
+        const de = isDe();
         showStep('results');
         const duration=(cachedRecording?.recordingSeconds||0)+rep.elapsedSec;
-        sui.resNotice.textContent='Aufnahme und Prüfung · '+Math.ceil(duration)+' s'+
-          (rep.short && duration>30?' · Zeitwunsch überschritten. Aufnahme und Gegenproben brauchten länger.':'');
+        sui.resNotice.textContent=(de ? 'Aufnahme und Prüfung · ' : 'Recording and analysis · ')+Math.ceil(duration)+' s'+
+          (rep.short && duration>30
+            ? (de ? ' · Zeitwunsch überschritten. Aufnahme und Gegenproben brauchten länger.' : ' · Time target exceeded. Recording and verification took longer.')
+            : '');
         sui.applyPrefsBtn.disabled=!rep.canApply;
         sui.resVolMatrix.closest('.suite-card').hidden=!rep.volumeMatrix.length;
         const base = rep.current.full;
         const win = rep.winner?.full || base;
         const winCfg = rep.winner?.config || rep.baseline.config;
-        const winArch = SUITE_ARCH_MODES.find((m) => m.id === rep.winner?.arch)?.label || 'Optimiert';
+        const archObj = SUITE_ARCH_MODES.find((m) => m.id === rep.winner?.arch);
+        const winArch = (de ? archObj?.label : archObj?.labelEn) || (de ? 'Optimiert' : 'Optimized');
 
         const makeCard = (title, big, sub, cls = '') => {
           const d = document.createElement('div');
@@ -12190,20 +12840,55 @@
           return d;
         };
         sui.resCards.replaceChildren(
-          makeCard('Ausgangsmessung', `${base.score.toFixed(1)} / 100`, `Eigen: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-Ton-Fehler: ${base.counts.semitoneFalseCorrect}`, base.perfectSafety && base.score >= 85 ? 'good' : 'bad'),
-          makeCard(rep.canApply?'Geprüfte Empfehlung':'Unverändert', `${win.score.toFixed(1)} / 100`, `${win.perfectSafety ? '✓ 0 Eigen-Auslösungen & 0 ½-Ton-Fehler' : '⚠ Restfehler vorhanden'} · ${win.medianLatencyMs===null?'Latenz unbekannt':win.medianLatencyMs+' ms'}`, win.perfectSafety ? 'good' : ''),
-          makeCard('Geprüfter Modus', winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex', `${winArch} · Getestet bei ${winCfg.prefs.volume} % · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`, ''),
+          makeCard(
+            de ? 'Ausgangsmessung' : 'Baseline',
+            `${base.score.toFixed(1)} / 100`,
+            de
+              ? `Eigen: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-Ton-Fehler: ${base.counts.semitoneFalseCorrect}`
+              : `Self: ${base.counts.selfTriggers + base.counts.legatoSelf} · ½-step errors: ${base.counts.semitoneFalseCorrect}`,
+            base.perfectSafety && base.score >= 85 ? 'good' : 'bad',
+          ),
+          makeCard(
+            rep.canApply ? (de ? 'Geprüfte Empfehlung' : 'Verified recommendation') : (de ? 'Unverändert' : 'Unchanged'),
+            `${win.score.toFixed(1)} / 100`,
+            `${win.perfectSafety
+              ? (de ? '✓ 0 Eigen-Auslösungen & 0 ½-Ton-Fehler' : '✓ 0 self-triggers & 0 semitone errors')
+              : (de ? '⚠ Restfehler vorhanden' : '⚠ Residual errors present')} · ${win.medianLatencyMs===null?(de?'Latenz unbekannt':'Latency unknown'):win.medianLatencyMs+' ms'}`,
+            win.perfectSafety ? 'good' : '',
+          ),
+          makeCard(
+            de ? 'Geprüfter Modus' : 'Verified mode',
+            winCfg.prefs.strictEcho ? 'Half-Duplex' : 'Full-Duplex',
+            de
+              ? `${winArch} · Getestet bei ${winCfg.prefs.volume} % · ${rep.evaluationsTotal} Tests in ${Math.round(rep.elapsedSec)} s`
+              : `${winArch} · Tested at ${winCfg.prefs.volume}% · ${rep.evaluationsTotal} tests in ${Math.round(rep.elapsedSec)} s`,
+            '',
+          ),
         );
 
-        const diagnosis=[...rep.diagnosis];
+        const diagnosis = generateDiagnosis(rep.acoustics, rep.baseline.full, rep.winner, rep.bestFullDuplex, rep.bestHalfDuplex, lang);
+        diagnosis.unshift(rep.device?.clippingDetected
+          ? (de ? 'Die Aufnahme ist übersteuert. Spiele etwas leiser und wiederhole die Messung.' : 'Recording is clipping. Play slightly softer and repeat the measurement.')
+          : !rep.coverage?.complete
+          ? (de ? 'Es fehlen gültige Töne. Bitte die Aufnahme wiederholen.' : 'Valid notes are missing. Please repeat the recording.')
+          : rep.short
+          ? (de ? 'Kurzprüfung zur Orientierung. Für eine Empfehlung bitte die vollständige Messung verwenden.' : 'Quick check for orientation only. Use full calibration for recommendations.')
+          : rep.canApply
+          ? (de ? 'Geprüfte Verbesserung gefunden.' : 'Verified improvement found.')
+          : (de ? 'Keine sicher bessere Einstellung nachgewiesen. Deine Einstellungen bleiben erhalten.' : 'No reliably better setting verified. Your current settings remain unchanged.'));
+        if (rep.diagnosticsIncomplete) diagnosis.push(de ? 'Zeitlimit erreicht. Zusatzdiagnose unvollständig.' : 'Time limit reached. Additional diagnostics incomplete.');
         if (rep.canApply) {
-          const labels={speakerGuard:'Lautsprecherschutz',pilotSignal:'Pilotsignal',strictEcho:'Erst nach Vorgabe zuhören',
-            echoCanceller:'Raum-Echofilter',listenGapMs:'Wartezeit (ms)',minStableCorrectMs:'Bestätigung richtiger Töne (ms)',
-            minStableWrongMs:'Bestätigung falscher Töne (ms)',micThresholdDb:'Mikrofonschwelle (dB)'};
-          const fmt=v=>typeof v==='boolean'?(v?'ein':'aus'):String(v);
+          const labels = de
+            ? {speakerGuard:'Lautsprecherschutz',pilotSignal:'Pilotsignal',strictEcho:'Erst nach Vorgabe zuhören',
+              echoCanceller:'Raum-Echofilter',listenGapMs:'Wartezeit (ms)',minStableCorrectMs:'Bestätigung richtiger Töne (ms)',
+              minStableWrongMs:'Bestätigung falscher Töne (ms)',micThresholdDb:'Mikrofonschwelle (dB)'}
+            : {speakerGuard:'Speaker guard',pilotSignal:'Pilot signal',strictEcho:'Listen only after prompt',
+              echoCanceller:'Room echo filter',listenGapMs:'Gap after note end (ms)',minStableCorrectMs:'Correct-note stability (ms)',
+              minStableWrongMs:'Wrong-note stability (ms)',micThresholdDb:'Microphone threshold (dB)'};
+          const fmt=v=>typeof v==='boolean'?(v?(de?'ein':'on'):(de?'aus':'off')):String(v);
           const before=rep.current.config.prefs;
           const changes=Object.keys(winCfg.prefs).filter(k=>before[k]!==winCfg.prefs[k])
-            .map(k=>(labels[k]||k)+' von '+fmt(before[k])+' auf '+fmt(winCfg.prefs[k]));
+            .map(k=>de ? (labels[k]||k)+' von '+fmt(before[k])+' auf '+fmt(winCfg.prefs[k]) : (labels[k]||k)+' from '+fmt(before[k])+' to '+fmt(winCfg.prefs[k]));
           diagnosis.splice(1,0,...changes);
         }
         sui.resDiag.replaceChildren(...diagnosis.map((line) => {
@@ -12214,28 +12899,30 @@
 
         // Comparison table
         const rows = [
-          ['Gesamt-Score', `${base.score.toFixed(1)} / 100`, `${win.score.toFixed(1)} / 100`],
-          ['Eigen-Auslösungen (Stille)', `${base.counts.selfTriggers + base.counts.legatoSelf} (${base.rates.selfTriggerPct} %)`, `${win.counts.selfTriggers + win.counts.legatoSelf} (${win.rates.selfTriggerPct} %)`],
-          ['Halbton-Nachbarn fälschlich RICHTIG', `${base.counts.semitoneFalseCorrect}/${base.counts.semitoneTotal}`, `${win.counts.semitoneFalseCorrect}/${win.counts.semitoneTotal}`],
-          ['Staccato-Erkennung (1. Anschlag)', `${base.rates.staccatoHitPct} %`, `${win.rates.staccatoHitPct} %`],
-          ['Legato-Kette (1. Anschlag)', `${base.rates.legatoHitPct} %`, `${win.rates.legatoHitPct} %`],
-          ['Früh / während Vorgabe (1. Anschlag)', `${base.rates.earlyOverlapHitPct} %`, `${win.rates.earlyOverlapHitPct} %`],
-          ['Falsche Töne korrekt erkannt', `${base.rates.wrongCaughtPct} %`, `${win.rates.wrongCaughtPct} %`],
-          ['Doppelwertungen',base.counts.duplicates,win.counts.duplicates],
-          ['Nachhall als Antwort gewertet',base.counts.ringingFalse,win.counts.ringingFalse],
-          ['Weitere falsche Töne als richtig gewertet',base.counts.otherWrongFalseCorrect,win.counts.otherWrongFalseCorrect],
-          ['Erkennungslatenz (Median / P95)', `${base.medianLatencyMs} / ${base.p95LatencyMs} ms`, `${win.medianLatencyMs} / ${win.p95LatencyMs} ms`],
-          ['App-Lautstärke / Toleranz', `${rep.current.config.prefs.volume} % / ±${rep.current.config.prefs.tuningToleranceCents} Ct`, `${winCfg.prefs.volume} % / ±${winCfg.prefs.tuningToleranceCents} Ct`],
+          [de ? 'Gesamt-Score' : 'Overall score', `${base.score.toFixed(1)} / 100`, `${win.score.toFixed(1)} / 100`],
+          [de ? 'Eigen-Auslösungen (Stille)' : 'Self-triggers (silence)', `${base.counts.selfTriggers + base.counts.legatoSelf} (${fmtPct(base.rates.selfTriggerPct)})`, `${win.counts.selfTriggers + win.counts.legatoSelf} (${fmtPct(win.rates.selfTriggerPct)})`],
+          [de ? 'Halbton-Nachbarn fälschlich RICHTIG' : 'Adjacent semitones falsely CORRECT', `${base.counts.semitoneFalseCorrect}/${base.counts.semitoneTotal}`, `${win.counts.semitoneFalseCorrect}/${win.counts.semitoneTotal}`],
+          [de ? 'Staccato-Erkennung (1. Anschlag)' : 'Staccato detection (1st attack)', fmtPct(base.rates.staccatoHitPct), fmtPct(win.rates.staccatoHitPct)],
+          [de ? 'Legato-Kette (1. Anschlag)' : 'Legato chain (1st attack)', fmtPct(base.rates.legatoHitPct), fmtPct(win.rates.legatoHitPct)],
+          [de ? 'Früh / während Vorgabe (1. Anschlag)' : 'Early / during prompt (1st attack)', fmtPct(base.rates.earlyOverlapHitPct), fmtPct(win.rates.earlyOverlapHitPct)],
+          [de ? 'Falsche Töne korrekt erkannt' : 'Wrong notes caught accurately', fmtPct(base.rates.wrongCaughtPct), fmtPct(win.rates.wrongCaughtPct)],
+          [de ? 'Doppelwertungen' : 'Duplicate ratings', base.counts.duplicates, win.counts.duplicates],
+          [de ? 'Nachhall als Antwort gewertet' : 'Ringing scored as answer', base.counts.ringingFalse, win.counts.ringingFalse],
+          [de ? 'Weitere falsche Töne als richtig gewertet' : 'Other wrong notes scored correct', base.counts.otherWrongFalseCorrect, win.counts.otherWrongFalseCorrect],
+          [de ? 'Erkennungslatenz (Median / P95)' : 'Detection latency (Median / P95)', `${base.medianLatencyMs} / ${base.p95LatencyMs} ms`, `${win.medianLatencyMs} / ${win.p95LatencyMs} ms`],
+          [de ? 'App-Lautstärke / Toleranz' : 'App volume / tolerance', `${fmtPct(rep.current.config.prefs.volume)} / ±${rep.current.config.prefs.tuningToleranceCents} ${de ? 'Ct' : 'c'}`, `${fmtPct(winCfg.prefs.volume)} / ±${winCfg.prefs.tuningToleranceCents} ${de ? 'Ct' : 'c'}`],
         ];
         sui.resCompare.replaceChildren();
         const thead = document.createElement('thead');
-        thead.innerHTML = '<tr><th>Kriterium</th><th>Bisher</th><th>Ergebnis</th></tr>';
+        thead.innerHTML = de
+          ? '<tr><th>Kriterium</th><th>Bisher</th><th>Ergebnis</th></tr>'
+          : '<tr><th>Criterion</th><th>Current</th><th>Result</th></tr>';
         const tbody = document.createElement('tbody');
         for (const [k, bVal, wVal] of rows) {
           const tr = document.createElement('tr');
           for (const txt of [k, bVal, wVal]) {
             const td = document.createElement('td');
-            td.textContent=String(txt).includes('null')?'Unbekannt':txt;
+            td.textContent=String(txt).includes('null')?(de?'Unbekannt':'Unknown'):txt;
             tr.append(td);
           }
           tbody.append(tr);
@@ -12248,11 +12935,11 @@
           const vHead = document.createElement('thead');
           const hRow = document.createElement('tr');
           const th0 = document.createElement('th');
-          th0.textContent = 'App-Lautstärke \\ Klavier';
+          th0.textContent = de ? 'App-Lautstärke \\ Klavier' : 'App volume \\ Piano';
           hRow.append(th0);
           for (const c of rep.volumeMatrix[0].cells) {
             const th = document.createElement('th');
-            th.textContent = `${Math.round(c.pianoGain * 100)} %`;
+            th.textContent = fmtPct(Math.round(c.pianoGain * 100));
             hRow.append(th);
           }
           vHead.append(hRow);
@@ -12260,7 +12947,7 @@
           for (const r of rep.volumeMatrix) {
             const tr = document.createElement('tr');
             const td0 = document.createElement('td');
-            td0.textContent = `${r.speakerVolume} %`;
+            td0.textContent = fmtPct(r.speakerVolume);
             tr.append(td0);
             for (const c of r.cells) {
               const td = document.createElement('td');
@@ -12277,13 +12964,20 @@
 
         // Details
         const ac = rep.acoustics;
-        const detLines = [
+        const detLines = de ? [
           `Gerät: ${rep.device.deviceLabel} · ${rep.device.capturePath} · ${rep.device.contextSampleRate}→${Math.round(rep.device.analysisRate)} Hz · Gemeldete Latenz ${Math.round(rep.device.reportedLatency * 1000)} ms`,
           `Anker-Einmessung: ${ac.anchorCalibration.mode} · Delay ${ac.anchorCalibration.delayMs} ms (Jitter ${ac.speakerSummary.delaySpreadMs} ms) · Hall ${ac.anchorCalibration.tailMs} ms (echt -20dB: ${ac.speakerSummary.maxTail20Ms} ms)`,
           `Raum-Sweep (AEC): ${ac.roomCalibration.mode} · Delay ${ac.roomCalibration.delayMs} ms · Fehler ${Math.round(ac.roomCalibration.errorRatio * 100)} % · Kompression: ${ac.roomCalibration.compressionObserved ? 'Ja' : 'Nein'}`,
           `Pilot-Signal: ${ac.anchorCalibration.pilot ? `${(ac.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz (SNR ${ac.anchorCalibration.pilot.snr}×)` : 'Nicht empfangen'}`,
           `Klavier: Legato ${ac.pianoSummary.legatoFound}, Staccato ${ac.pianoSummary.staccatoFound} · Stimmung ${ac.pianoSummary.tuningCents > 0 ? '+' : ''}${ac.pianoSummary.tuningCents} Ct · Verhältnis Klavier/LS ${ac.pianoSummary.pianoToSpeakerDb > 0 ? '+' : ''}${ac.pianoSummary.pianoToSpeakerDb} dB`,
           `Gegenproben mit aufgenommenen Klängen · ${rep.coverage.recorded} unverändert, ${rep.coverage.shifted} in der Tonhöhe verschoben`,
+        ] : [
+          `Device: ${rep.device.deviceLabel} · ${rep.device.capturePath} · ${rep.device.contextSampleRate}→${Math.round(rep.device.analysisRate)} Hz · Reported latency ${Math.round(rep.device.reportedLatency * 1000)} ms`,
+          `Anchor calibration: ${ac.anchorCalibration.mode} · Delay ${ac.anchorCalibration.delayMs} ms (jitter ${ac.speakerSummary.delaySpreadMs} ms) · Reverb ${ac.anchorCalibration.tailMs} ms (actual -20 dB: ${ac.speakerSummary.maxTail20Ms} ms)`,
+          `Room sweep (AEC): ${ac.roomCalibration.mode} · Delay ${ac.roomCalibration.delayMs} ms · Error ${Math.round(ac.roomCalibration.errorRatio * 100)}% · Compression: ${ac.roomCalibration.compressionObserved ? 'Yes' : 'No'}`,
+          `Pilot signal: ${ac.anchorCalibration.pilot ? `${(ac.anchorCalibration.pilot.freq / 1000).toFixed(1)} kHz (SNR ${ac.anchorCalibration.pilot.snr}×)` : 'Not received'}`,
+          `Piano: Legato ${ac.pianoSummary.legatoFound}, Staccato ${ac.pianoSummary.staccatoFound} · Tuning ${ac.pianoSummary.tuningCents > 0 ? '+' : ''}${ac.pianoSummary.tuningCents} c · Piano/speaker ratio ${ac.pianoSummary.pianoToSpeakerDb > 0 ? '+' : ''}${ac.pianoSummary.pianoToSpeakerDb} dB`,
+          `Verification with recorded sounds · ${rep.coverage.recorded} original, ${rep.coverage.shifted} pitch-shifted`,
         ];
         sui.resDetails.replaceChildren(...detLines.map((t) => {
           const p = document.createElement('div');
@@ -12333,15 +13027,16 @@
 
       // Event bindings
       sui.openBtn.addEventListener('click', () => {
-        if (audio) stopSession('paused', 'Pausiert');
+        if (audio) stopSession('paused', 'status.paused');
         sui.vol.value = clamp(Math.round(profile.preferences.volume), 30, 100);
         sui.browserProc.checked=profile.preferences.browserProcessing;
-        sui.volVal.textContent = `${sui.vol.value} %`;
+        sui.volVal.textContent = fmtPct(sui.vol.value);
         if (panel.open) panel.close();
         document.querySelector('.shell').inert=true;
         sui.modal.hidden = false;
         sui.closeBtn.focus();
         showStep(lastReport ? 'results' : 'intro');
+        if (lastReport) renderResults(lastReport);
       });
       sui.closeBtn.addEventListener('click', () => {
         abortAll();
@@ -12367,9 +13062,10 @@
       });
       sui.recRetryBtn.addEventListener('click', () => {
         if (!activeSession || activeSession.closed) return;
+        const de = isDe();
         recState=recState.replace(/^retry_/,'');
         const legato=recState==='legato';
-        sui.recTitle.textContent=legato?'Phase 2/3 · Gebunden spielen':'Phase 3/3 · Kurz spielen';
+        sui.recTitle.textContent=legato?(de?'Phase 2/3 · Gebunden spielen':'Phase 2/3 · Play legato'):(de?'Phase 3/3 · Kurz spielen':'Phase 3/3 · Play staccato');
         sui.recSub.textContent=describeSequence();
         sui.recBanner.dataset.tone=legato?'play':'staccato';
         sui.recNextBtn.hidden=false;
@@ -12386,7 +13082,9 @@
       sui.anaStopBtn.addEventListener('click', () => {
         abortAll();
         showStep('intro');
-        sui.introMsg.textContent='Analyse abgebrochen. Deine Einstellungen bleiben erhalten.';
+        sui.introMsg.textContent=isDe()
+          ? 'Analyse abgebrochen. Deine Einstellungen bleiben erhalten.'
+          : 'Analysis canceled. Your settings remain unchanged.';
       });
       sui.anaRerecordBtn.addEventListener('click', () => {
         stopWorkerOnly();
@@ -12396,7 +13094,7 @@
       sui.exportJsonBtn.addEventListener('click', () => {
         if (!lastReport) return;
         const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-        const dev = (lastReport.device?.deviceLabel || 'geraet').replace(/[^a-z0-9_-]/gi, '');
+        const dev = (lastReport.device?.deviceLabel || (isDe() ? 'geraet' : 'device')).replace(/[^a-z0-9_-]/gi, '');
         const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -12404,20 +13102,28 @@
         a.download = `intervalltrainer-testsuite-${dev}-${stamp}.json`;
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        sui.resNotice.textContent = 'Analyse-Report (.json) heruntergeladen – diese Datei kannst du jetzt weitergeben!';
+        sui.resNotice.textContent = isDe()
+          ? 'Analyse-Report (.json) heruntergeladen – diese Datei kannst du jetzt weitergeben!'
+          : 'Analysis report (.json) downloaded — you can now share this file.';
       });
       sui.copyJsonBtn.addEventListener('click', async () => {
         if (!lastReport) return;
         try {
           await navigator.clipboard.writeText(JSON.stringify(lastReport));
-          sui.resNotice.textContent = 'Kompakter Analyse-Report in Zwischenablage kopiert!';
+          sui.resNotice.textContent = isDe()
+            ? 'Kompakter Analyse-Report in Zwischenablage kopiert!'
+            : 'Compact analysis report copied to clipboard!';
         } catch (_) {
-          sui.resNotice.textContent = 'Zwischenablage blockiert – bitte „Analyse-Report (.json) herunterladen“ nutzen.';
+          sui.resNotice.textContent = isDe()
+            ? 'Zwischenablage blockiert – bitte „Analyse-Report (.json) herunterladen“ nutzen.'
+            : 'Clipboard blocked — please use "Download analysis report (.json)".';
         }
       });
       sui.applyPrefsBtn.addEventListener('click', () => {
         if (!lastReport?.canApply || !cachedRecording || JSON.stringify(profile.preferences)!==JSON.stringify(cachedRecording.preferences)) {
-          sui.resNotice.textContent='Die Einstellungen haben sich geändert. Bitte neu messen.';
+          sui.resNotice.textContent=isDe()
+            ? 'Die Einstellungen haben sich geändert. Bitte neu messen.'
+            : 'Settings have changed. Please run a new measurement.';
           return;
         }
         previousAudio={...profile.preferences};
@@ -12428,7 +13134,9 @@
         saveProfile();
         render();
         sui.applyPrefsBtn.disabled=true;
-        sui.resNotice.textContent='Empfehlung übernommen. In den Einstellungen kannst du die bisherigen Werte wiederherstellen.';
+        sui.resNotice.textContent=isDe()
+          ? 'Empfehlung übernommen. In den Einstellungen kannst du die bisherigen Werte wiederherstellen.'
+          : 'Recommendation applied. You can restore your previous values in Settings.';
       });
       get('restore-audio').onclick=()=>{
         if (!previousAudio) return;
@@ -12443,15 +13151,15 @@
       sui.exportWavBtn.addEventListener('click', () => {
         if (!cachedRecording) return;
         const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-        const dev = (cachedRecording.meta?.deviceLabel || 'geraet').replace(/[^a-z0-9_-]/gi, '');
+        const dev = (cachedRecording.meta?.deviceLabel || (isDe() ? 'geraet' : 'device')).replace(/[^a-z0-9_-]/gi, '');
         const blob = encodeSuiteWav(cachedRecording);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `intervalltrainer-rohaufnahme-${dev}-${stamp}.wav`;
+        a.download = `${isDe() ? 'intervalltrainer-rohaufnahme' : 'interval-trainer-raw'}-${dev}-${stamp}.wav`;
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        sui.resNotice.textContent = 'Rohaufnahme (.wav) heruntergeladen.';
+        sui.resNotice.textContent = isDe() ? 'Rohaufnahme (.wav) heruntergeladen.' : 'Raw recording (.wav) downloaded.';
       });
 
       document.addEventListener('keydown', (e) => {
