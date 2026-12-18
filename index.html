@@ -438,11 +438,13 @@
       box-shadow: none;
     }
 
-    /* End-of-round blueprint cascade: completed 5-slot row locks in, slides cleanly downward 3x box height & fades out */
+    /* End-of-round blueprint drop: unified 5-slot row glides smoothly down 3x box height & fades out */
     .round-slots-ghost {
       position: absolute; inset: 0; z-index: 1;
       display: flex; justify-content: center; gap: inherit;
       pointer-events: none; overflow: visible;
+      will-change: transform, opacity;
+      animation: round-row-drop .76s cubic-bezier(.32, 0, .55, 1) forwards;
     }
     .round-slots > .slot { z-index: 2; }
     .ghost-slot {
@@ -453,8 +455,6 @@
       border: 1px solid color-mix(in srgb, var(--metal) 52%, var(--line));
       background: var(--paper);
       font-family: var(--font-mono); font-size: .88rem; font-weight: 600;
-      will-change: transform, opacity;
-      animation: round-slot-drop .92s cubic-bezier(.34, .02, .62, 1) var(--stagger, 0ms) both;
     }
     .ghost-slot[data-result="hit"] {
       color: #fffdf6; background: var(--accent); border-color: var(--accent);
@@ -464,30 +464,16 @@
       color: var(--wrong); background: var(--wrong-light); border-color: #d99b8a;
       box-shadow: none;
     }
-    .ghost-slot[data-final="true"] { animation-name: round-slot-drop-final; }
-    .round-slots-ghost[data-perfect="true"] .ghost-slot[data-result="hit"] {
-      box-shadow: 0 2px 12px color-mix(in srgb, var(--glow) 34%, transparent), 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent);
-    }
     .round-slots[data-fresh-round="true"] > .slot {
-      animation: round-fresh-slot .64s cubic-bezier(.22, .8, .3, 1) var(--enter-delay, 0ms) both;
+      animation: round-fresh-slot .44s ease-out .10s both;
     }
-    @keyframes round-slot-drop {
-      0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
-      12% { transform: translate3d(0, -1px, 0) scale(1.03); opacity: 1; }
-      22% { transform: translate3d(0, 8px, 0) scale(1); opacity: .96; }
-      58% { transform: translate3d(0, 160%, 0) scale(.92); opacity: .52; }
-      100% { transform: translate3d(0, 300%, 0) scale(.84); opacity: 0; }
-    }
-    @keyframes round-slot-drop-final {
-      0% { transform: translate3d(0, 0, 0) scale(.90); opacity: 1; }
-      11% { transform: translate3d(0, -2px, 0) scale(1.12); opacity: 1; }
-      22% { transform: translate3d(0, 8px, 0) scale(1.01); opacity: .98; }
-      58% { transform: translate3d(0, 160%, 0) scale(.92); opacity: .54; }
-      100% { transform: translate3d(0, 300%, 0) scale(.84); opacity: 0; }
+    @keyframes round-row-drop {
+      0% { transform: translate3d(0, 0, 0); opacity: 1; }
+      100% { transform: translate3d(0, 300%, 0); opacity: 0; }
     }
     @keyframes round-fresh-slot {
-      0%, 40% { transform: translate3d(0, -6px, 0) scale(.94); opacity: 0; }
-      100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+      0% { opacity: 0; }
+      100% { opacity: 1; }
     }
 
     /* Feedback & Architectural Progress Pop-Ins (Einblendungen) */
@@ -9731,6 +9717,20 @@
       const deadline = startMs + budgetMs;
       const timings = {};
       let mark = startMs;
+          ? `Verified score: ${w.score}/100 (self-triggers: ${w.counts.selfTriggers + w.counts.legatoSelf}, semitone errors: ${w.counts.semitoneFalseCorrect}, Legato: ${w.rates.legatoHitPct}%, Staccato: ${w.rates.staccatoHitPct}%, Early: ${w.rates.earlyOverlapHitPct}%, latency: ${w.medianLatencyMs} ms).`
+          : `Geprüftes Ergebnis: ${w.score}/100 (Eigen-Auslösungen: ${w.counts.selfTriggers + w.counts.legatoSelf}, Halbton-Fehler: ${w.counts.semitoneFalseCorrect}, Legato: ${w.rates.legatoHitPct} %, Staccato: ${w.rates.staccatoHitPct} %, Früh: ${w.rates.earlyOverlapHitPct} %, Latenz: ${w.medianLatencyMs} ms).`);
+      }
+      return notes.map((line) => line.replace(/null (?:%|ms)/g, en ? 'unknown' : 'unbekannt'));
+    }
+
+    async function runOptimizationPipeline(recording, options = {}, onProgress = null) {
+      const startMs = suiteNowMs();
+      const lang = options.lang === 'en' ? 'en' : 'de';
+      const en = lang === 'en';
+      const budgetMs = Math.max(.001, Number(options.budgetSeconds) || 25) * 1000;
+      const deadline = startMs + budgetMs;
+      const timings = {};
+      let mark = startMs;
       const timed = (key) => { const now = suiteNowMs(); timings[key] = Math.round(now - mark); mark = now; };
       const shouldStop = options.shouldStop || (() => false);
       const yieldFn = options.yield || null;
@@ -10066,39 +10066,34 @@
       if (!roundSlotsEl) return;
       roundSlotsEl.querySelectorAll('.round-slots-ghost').forEach((el) => el.remove());
       delete roundSlotsEl.dataset.freshRound;
-      for (const slot of slots) slot.style.removeProperty('--enter-delay');
     }
     function spawnRoundDrop(results) {
       if (!roundSlotsEl || !Array.isArray(results) || !results.length) return;
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+      const hadFresh = Boolean(roundSlotsEl.dataset.freshRound);
       clearRoundDrop();
       const ghost = document.createElement('div');
       ghost.className = 'round-slots-ghost';
       ghost.setAttribute('aria-hidden', 'true');
-      if (results.every((r) => r === 'hit')) ghost.dataset.perfect = 'true';
       for (let i = 0; i < results.length; i++) {
         const res = results[i] === 'miss' ? 'miss' : 'hit';
         const box = document.createElement('span');
         box.className = 'ghost-slot';
         box.dataset.result = res;
-        if (i === results.length - 1) box.dataset.final = 'true';
-        box.style.setProperty('--stagger', `${i * 34}ms`);
         box.textContent = res === 'hit' ? '✓' : '↻';
         ghost.appendChild(box);
       }
       roundSlotsEl.appendChild(ghost);
-      for (let i = 0; i < slots.length; i++) slots[i].style.setProperty('--enter-delay', `${i * 34}ms`);
-      void roundSlotsEl.offsetWidth;
+      if (hadFresh) void roundSlotsEl.offsetWidth;
       roundSlotsEl.dataset.freshRound = 'true';
       roundFreshTimer = setTimeout(() => {
         roundFreshTimer = 0;
         delete roundSlotsEl.dataset.freshRound;
-        for (const slot of slots) slot.style.removeProperty('--enter-delay');
-      }, 860);
+      }, 600);
       roundDropTimer = setTimeout(() => {
         roundDropTimer = 0;
         ghost.remove();
-      }, 1220);
+      }, 860);
     }
 
     // ── Internationalization (English default, German switch in Settings) ──
