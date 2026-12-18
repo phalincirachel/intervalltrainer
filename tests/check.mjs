@@ -521,6 +521,7 @@ test('chromatic 12-stage curriculum progresses cleanly to 100%, diagnoses errors
     if (chromaticProgress(profile) >= 1) fullRound = round;
   }
   assert.ok(fullRound !== null, 'Chromatic mode did not reach 100%');
+  assert.ok(entered[2] >= 4, `Chromatic Stage 1 (seconds) ended too fast at round ${entered[2]}`);
   assert.ok(fullRound - entered[12] <= 22, `Chromatic final stage took ${fullRound - entered[12]} rounds`);
   assert.equal(profile.chromatic.completed, true);
   assert.ok(chromaticComplete, 'Expected chromatic complete event');
