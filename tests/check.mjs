@@ -11,13 +11,13 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
   if (id !== 'application') script.runInContext(context);
 }
 const {
-  STAGES, SCALE, makeInterval, createProfile, parseProfile, overallProgress, checkAnswer, Training,
-  recordAccuracyMilestone,
+  STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress,
+  diatonicProgress, chromaticProgress, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse,
-} = runInContext(`({ STAGES, SCALE, makeInterval, createProfile, parseProfile,
-  overallProgress, checkAnswer, Training, recordAccuracyMilestone,
+} = runInContext(`({ STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile,
+  overallProgress, diatonicProgress, chromaticProgress, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse })`, context);
@@ -162,15 +162,15 @@ test('a flawless learner reaches fourths quickly without skipping stages', () =>
       entered[profile.stage] ??= round + 1;
       if (overallProgress(profile) === 1) full = round;
     }
-    assert.ok(entered[7] <= 20, `Fourths after ${entered[7]} rounds`);
-    assert.ok(entered[16] <= 45, `Mixed stage after ${entered[16]} rounds`);
-    assert.ok(full !== null && full - entered[16] <= 30);
+    assert.ok(entered[7] <= 24, `Fourths after ${entered[7]} rounds`);
+    assert.ok(entered[16] <= 52, `Mixed stage after ${entered[16]} rounds`);
+    assert.ok(full !== null && full - entered[16] <= 20, `Stage 16 took ${full - entered[16]} rounds`);
     assert.equal(JSON.stringify(parseProfile(JSON.stringify(profile))), JSON.stringify(profile));
   }
 });
 
 test('occasional slips do not stall strong learners on seconds and thirds', () => {
-  for (const [period, limit] of [[20, 22], [10, 32]]) {
+  for (const [period, limit] of [[20, 28], [10, 56]]) {
     for (const seed of [34, 91, 432]) {
       const profile = createProfile();
       const game = new Training(profile, randomSource(seed));
@@ -294,7 +294,7 @@ test('older profiles keep points, settings and observations but restart the curr
     firstTries: { '1:2': [1, 1, 0] }, accuracyMilestones: ['1:2'],
   };
   const profile = parseProfile(JSON.stringify(previous));
-  assert.equal(profile.version, 4);
+  assert.equal(profile.version, 5);
   assert.equal(profile.stage, 1);
   assert.equal(profile.points, 760);
   assert.equal(profile.rounds, 40);
@@ -440,6 +440,104 @@ test('timing excludes pauses, isolates modes, limits influence and validates imp
   assert.equal(validTimes(p,timeMode(p),key).length,0);
   for (const patch of [{range:{low:60,high:61}},{focus:[{pos:'bad'}]},{attempts:[null]},{timing:{[m]:{[key]:[{pos:a.position,sec:61}]}}}])
     assert.throws(()=>parseProfile(JSON.stringify({...p,...patch})));
+});
+
+test('calibrated accelerator takes at least two rounds per stage and final stage avoids 98% stall', () => {
+  for (const errPeriod of [0, 25, 20]) {
+    const profile = createProfile();
+    const game = new Training(profile, randomSource(42 + errPeriod));
+    const entered = { 1: 0 };
+    let count = 0;
+    let completeEvent = null;
+    let fullRound = null;
+    for (let round = 1; round <= 120 && fullRound === null; round++) {
+      const events = playRound(game, (task) => errPeriod > 0 && task.interval && ++count % errPeriod === 0);
+      completeEvent ||= events.find((e) => e.type === 'complete');
+      entered[profile.stage] ??= round;
+      if (diatonicProgress(profile) >= 1) fullRound = round;
+    }
+    // No stage should be bypassed in a single round of 5 notes
+    for (let s = 2; s <= 16; s++) {
+      assert.ok(entered[s] - entered[s - 1] >= 2, `Stage ${s - 1} -> ${s} advanced in ${entered[s] - entered[s - 1]} round(s)`);
+    }
+    assert.ok(fullRound !== null, `Did not reach 100% (errPeriod=${errPeriod})`);
+    assert.ok(fullRound - entered[16] <= 22, `Stage 16 took ${fullRound - entered[16]} rounds (errPeriod=${errPeriod})`);
+    assert.equal(profile.completed, true);
+    assert.equal(profile.chromaticUnlocked, true);
+    assert.equal(completeEvent?.mode, 'diatonic');
+    assert.equal(completeEvent?.unlockedChromatic, true);
+  }
+});
+
+test('chromatic tonal context tracks perceived key, hysteresis, floating entropy and error causes', () => {
+  const tc = new TonalContext();
+  tc.reset(60);
+  // Single note does not establish a key -> floating
+  assert.equal(tc.classifyRegime(60, 67), 'floating');
+
+  // C major phrase anchors key on C major
+  for (const n of [62, 64, 67, 65, 64, 60]) tc.observe(n);
+  assert.equal(tc.state.tonic, 0);
+  assert.equal(tc.state.mode, 'maj');
+  assert.ok(tc.state.clarity >= 0.5, `Expected clear C major, got ${tc.state.clarity}`);
+  assert.equal(tc.classifyRegime(60, 67), 'anchored');   // C -> G in C major
+  assert.equal(tc.classifyRegime(67, 66), 'inflected');  // G -> F# in C major
+  assert.equal(tc.classifyRegime(61, 68), 'alien');      // Db -> Ab while C major still holds!
+
+  // Error attribution: playing A or G instead of Ab in C major is tonal_pull; wrong octave is register_error
+  assert.equal(diagnoseChromaticError(68, 69, tc.state), 'tonal_pull');
+  assert.equal(diagnoseChromaticError(68, 67, tc.state), 'tonal_pull');
+  assert.equal(diagnoseChromaticError(68, 56, tc.state), 'register_error');
+
+  // Sustained Db major phrase modulates the perceived key so Db -> Ab becomes anchored
+  for (const n of [61, 63, 65, 68, 66, 65, 61]) tc.observe(n);
+  assert.equal(tc.state.tonic, 1);
+  assert.equal(tc.state.mode, 'maj');
+  assert.equal(tc.classifyRegime(61, 68), 'anchored');
+
+  // Highly chromatic / symmetric chain dissolves the tonic into floating tonality
+  const floating = new TonalContext();
+  for (const n of [60, 66, 62, 68, 71, 65, 63, 69, 61, 67]) floating.observe(n);
+  assert.ok(floating.state.clarity < 0.35, `Expected floating clarity < 0.35, got ${floating.state.clarity}`);
+  assert.equal(floating.classifyRegime(60, 67), 'floating');
+  assert.equal(diagnoseChromaticError(68, 69, floating.state), 'interval_confusion');
+});
+
+test('chromatic 12-stage curriculum progresses cleanly to 100%, diagnoses errors and round-trips profile v5', () => {
+  const profile = createProfile();
+  profile.mode = 'chromatic';
+  assert.equal(CHROMATIC_STAGES.length, 12);
+  const game = new Training(profile, randomSource(77));
+  let count = 0;
+  let fullRound = null;
+  let chromaticComplete = null;
+  const entered = { 1: 0 };
+  for (let round = 1; round <= 120 && fullRound === null; round++) {
+    const events = playRound(game, (task) => task.interval && ++count % 25 === 0);
+    chromaticComplete ||= events.find((e) => e.type === 'complete' && e.mode === 'chromatic');
+    entered[profile.chromatic.stage] ??= round;
+    if (chromaticProgress(profile) >= 1) fullRound = round;
+  }
+  assert.ok(fullRound !== null, 'Chromatic mode did not reach 100%');
+  assert.ok(fullRound - entered[12] <= 22, `Chromatic final stage took ${fullRound - entered[12]} rounds`);
+  assert.equal(profile.chromatic.completed, true);
+  assert.ok(chromaticComplete, 'Expected chromatic complete event');
+  assert.equal(diatonicProgress(profile), 0, 'Chromatic progress must not alter diatonic progress');
+  // Multiple tonal regimes and error diagnostics recorded
+  const regimeTotals = Object.values(profile.chromatic.regimeStats).map(([, total]) => total);
+  assert.ok(regimeTotals.filter((n) => n > 0).length >= 3, `Expected >= 3 regimes tested, got ${JSON.stringify(profile.chromatic.regimeStats)}`);
+  assert.ok(Object.values(profile.chromatic.errorStats).reduce((a, b) => a + b, 0) > 0);
+  // Profile v5 round-trip & v4 migration
+  const json = JSON.stringify(profile);
+  assert.equal(JSON.stringify(parseProfile(json)), json);
+  const v4 = { ...createProfile(), version: 4, completed: true };
+  delete v4.mode; delete v4.chromaticUnlocked; delete v4.chromatic;
+  const migrated = parseProfile(JSON.stringify(v4));
+  assert.equal(migrated.version, 5);
+  assert.equal(migrated.chromaticUnlocked, true);
+  assert.equal(migrated.mode, 'diatonic');
+  assert.throws(() => parseProfile(JSON.stringify({ ...profile, mode: 'unknown' })));
+  assert.throws(() => parseProfile(JSON.stringify({ ...profile, chromatic: { ...profile.chromatic, stage: 13 } })));
 });
 
 const rate = 12000;

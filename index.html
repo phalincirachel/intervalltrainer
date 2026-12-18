@@ -134,6 +134,48 @@
       letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
     }
     .stage-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+    .mode-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px;
+      border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--line));
+      border-radius: 1px;
+      background: color-mix(in srgb, var(--accent-light) 60%, var(--surface) 40%);
+      color: var(--accent);
+      font-family: var(--font-display); font-size: .64rem; font-weight: 600;
+      letter-spacing: .2em; text-transform: uppercase;
+      vertical-align: middle;
+    }
+    .mode-badge[hidden] { display: none; }
+    .mode-banner {
+      position: absolute; left: 50%; top: -54px; z-index: 12;
+      transform: translateX(-50%);
+      display: grid; justify-items: center; gap: 2px; text-align: center;
+      min-width: min(82vw, 270px); max-width: min(90vw, 420px);
+      padding: 9px 20px 10px;
+      border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line-strong));
+      border-top: 2px solid var(--accent); border-radius: 2px;
+      background: color-mix(in srgb, var(--surface) 96%, var(--paper) 4%);
+      box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 14%, transparent), 0 0 24px color-mix(in srgb, var(--glow) 18%, transparent);
+      pointer-events: none;
+      animation: mode-banner-reveal var(--banner-duration, 4200ms) cubic-bezier(.2,.75,.25,1) both;
+    }
+    .mode-banner[hidden] { display: none; }
+    .mode-banner-kicker {
+      font-family: var(--font-mono); font-size: .66rem; font-weight: 600;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+    }
+    .mode-banner strong {
+      font-family: var(--font-display); font-size: .96rem; font-weight: 500;
+      letter-spacing: .18em; text-transform: uppercase; color: var(--ink);
+    }
+    .mode-banner small {
+      font-size: .76rem; color: var(--muted); letter-spacing: .04em;
+    }
+    @keyframes mode-banner-reveal {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(.97); }
+      11%, 86% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -4px) scale(.99); }
+    }
     h1 {
       margin: 0;
       font-family: var(--font-display); font-weight: 400;
@@ -439,6 +481,59 @@
     .settings-group legend {
       padding: 0 6px; font-family: var(--font-display); font-size: .7rem; font-weight: 600;
       color: var(--muted); letter-spacing: .14em; text-transform: uppercase;
+    }
+    .mode-fieldset { margin-top: 12px; }
+    .mode-switch {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    }
+    .mode-option {
+      display: grid; justify-items: start; gap: 2px; width: 100%;
+      padding: 9px 12px; text-align: left;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); color: var(--ink);
+      transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+    }
+    .mode-option:hover { border-color: var(--line-strong); background: color-mix(in srgb, var(--accent-light) 34%, var(--surface)); }
+    .mode-option[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent-light) 58%, var(--surface));
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+    .mode-option-title {
+      font-family: var(--font-display); font-size: .78rem; font-weight: 600;
+      letter-spacing: .12em; text-transform: uppercase; color: var(--ink);
+    }
+    .mode-option[aria-pressed="true"] .mode-option-title { color: var(--accent); }
+    .mode-option-meta {
+      font-family: var(--font-mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .mode-hint { margin: 2px 0 0; font-size: .76rem; color: var(--muted); line-height: 1.4; }
+    .stats-context-card {
+      padding: 12px 14px;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: color-mix(in srgb, var(--surface) 84%, var(--paper) 16%);
+      display: grid; gap: 8px;
+    }
+    .stats-context-title {
+      font-family: var(--font-display); font-size: .72rem; font-weight: 600;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+    }
+    .stats-context-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    }
+    .stats-regime-cell {
+      padding: 7px 10px; border: 1px solid var(--line); border-radius: 1px;
+      background: var(--surface); display: grid; gap: 2px;
+    }
+    .stats-regime-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+      font-size: .76rem; color: var(--ink); font-weight: 500;
+    }
+    .stats-regime-head strong {
+      font-family: var(--font-mono); color: var(--accent); font-variant-numeric: tabular-nums;
+    }
+    .stats-regime-sub {
+      font-family: var(--font-mono); font-size: .69rem; color: var(--muted);
     }
     .setting-slider { display: grid; gap: 3px; }
     .setting-slider.is-dimmed { opacity: .52; }
@@ -762,6 +857,7 @@
             <p class="round-label" id="round">Seconds · Round 1</p>
             <div class="stage-heading">
               <h1 id="level-name">Stage 1</h1>
+              <span class="mode-badge" id="mode-badge" hidden></span>
             </div>
           </div>
           <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
@@ -778,6 +874,11 @@
           </p>
         </section>
         <div class="training-stage" id="card" data-phase="idle">
+          <div class="mode-banner" id="mode-banner" role="status" aria-live="polite" hidden>
+            <span class="mode-banner-kicker" id="mode-banner-kicker"></span>
+            <strong id="mode-banner-title"></strong>
+            <small id="mode-banner-sub"></small>
+          </div>
           <div class="station">
             <div class="dial" id="dial">
               <div class="sphere-aura" id="sphere-aura" aria-hidden="true"></div>
@@ -806,6 +907,20 @@
           </div>
           <dialog class="settings-panel" id="settings-panel" aria-label="Settings" data-i18n-aria="settings.title" hidden>
             <div class="suite-head"><h2 data-i18n="settings.title">Settings</h2><button class="control" id="settings-close" data-i18n="common.close">Close</button></div>
+            <fieldset class="settings-group mode-fieldset">
+              <legend data-i18n="settings.modeLegend">Training mode</legend>
+              <div class="mode-switch" role="group" aria-label="Training mode" data-i18n-aria="settings.modeLegend">
+                <button type="button" class="mode-option" id="mode-diatonic" aria-pressed="true">
+                  <span class="mode-option-title" data-i18n="mode.diatonic">Diatonic</span>
+                  <small class="mode-option-meta" id="mode-diatonic-meta">0%</small>
+                </button>
+                <button type="button" class="mode-option" id="mode-chromatic" aria-pressed="false">
+                  <span class="mode-option-title" data-i18n="mode.chromatic">Chromatic</span>
+                  <small class="mode-option-meta" id="mode-chromatic-meta">0%</small>
+                </button>
+              </div>
+              <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Unlocks automatically at 100% Diatonic, or switch directly anytime.</p>
+            </fieldset>
             <fieldset class="settings-group">
               <legend data-i18n="settings.rangeLegend">Pitch range</legend>
               <div class="range-labels"><output id="range-start"></output><output id="range-end"></output></div>
@@ -1161,10 +1276,21 @@
     const INTERVAL_FAMILIES = ['Sekunde', 'Terz', 'Quarte', 'Quinte', 'Sexte', 'Septime', 'Oktave', 'None', 'Dezime'];
     const MAJOR_OR_PERFECT_SPANS = [2, 4, 5, 7, 9, 11, 12, 14, 16];
     const MEMORY_TYPES = ['intervals', 'directions', 'degrees', 'contexts'];
+    const CHROMATIC_MEMORY_TYPES = ['intervals', 'directions', 'regimes', 'relDegrees', 'surface'];
+    const CHROMATIC_REGIMES = ['anchored', 'inflected', 'alien', 'floating'];
+    const CHROMATIC_ERROR_TYPES = ['tonal_pull', 'interval_confusion', 'register_error'];
+    const CHROMATIC_SURFACES = ['ww', 'wb', 'bw', 'bb'];
+    const CHROMATIC_INTERVAL_NAMES_DE = [
+      'Kleine Sekunde', 'Große Sekunde', 'Kleine Terz', 'Große Terz',
+      'Reine Quarte', 'Tritonus', 'Reine Quinte', 'Kleine Sexte',
+      'Große Sexte', 'Kleine Septime', 'Große Septime', 'Oktave',
+      'Kleine None', 'Große None', 'Kleine Dezime', 'Große Dezime',
+    ];
+    const NATURAL_PCS = new Set([0, 2, 4, 5, 7, 9, 11]);
     const AUTO_TIMBRE = 'auto';
     const TIMBRES = ['pure', 'felt', 'bell', 'wood'];
-    const PROFILE_STORAGE = 'intervalltrainer.profile.v4';
-    const LEGACY_PROFILE_STORAGES = ['intervalltrainer.profile.v3', 'intervalltrainer.profile.v2', 'intervalltrainer.profile.v1'];
+    const PROFILE_STORAGE = 'intervalltrainer.profile.v5';
+    const LEGACY_PROFILE_STORAGES = ['intervalltrainer.profile.v4', 'intervalltrainer.profile.v3', 'intervalltrainer.profile.v2', 'intervalltrainer.profile.v1'];
 
     // The teacher judges every interval quality separately for each direction.
     const SKILL_HISTORY = 10;
@@ -1228,6 +1354,242 @@
     const INTERVAL_KEYS = [...new Set(ALL_INTERVALS.map((interval) => interval.keys.intervals))];
     const SKILL_KEYS = [...new Set(ALL_INTERVALS.map((interval) => interval.keys.directions))];
 
+    // ── Chromatic 12-TET Scale, Intervals & Dynamic Tonal Context Model ──
+    const CHROMATIC_SCALE = [];
+    for (let midi = LIMITS.low; midi <= LIMITS.high; midi++) {
+      const pc = mod(midi, 12);
+      CHROMATIC_SCALE.push({ midi, pc, degree: pc, index: CHROMATIC_SCALE.length, natural: NATURAL_PCS.has(pc) });
+    }
+    const CHROMATIC_BY_MIDI = new Map(CHROMATIC_SCALE.map((n) => [n.midi, n]));
+    const DIATONIC_BY_MIDI = new Map(SCALE.map((n) => [n.midi, n]));
+
+    // Krumhansl & Kessler (1982) perceptual key profiles (standardized zero-mean unit-norm)
+    const KK_RAW = {
+      maj: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88],
+      min: [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
+    };
+    const KEY_DIATONIC_SETS = {
+      maj: [true, false, true, false, true, true, false, true, false, true, false, true],
+      min: [true, false, true, true, false, true, false, true, true, false, true, false],
+    };
+    const FIFTH_POS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]; // C=0, G=1, ..., F=11
+    const TONAL_KEYS = [];
+    for (const mode of ['maj', 'min']) {
+      const raw = KK_RAW[mode];
+      const avg = mean(raw);
+      const norm = Math.hypot(...raw.map((x) => x - avg)) || 1;
+      const std = raw.map((x) => (x - avg) / norm);
+      for (let tonic = 0; tonic < 12; tonic++) {
+        const profileVec = new Float64Array(12);
+        for (let pc = 0; pc < 12; pc++) profileVec[pc] = std[mod(pc - tonic, 12)];
+        const sigPos = FIFTH_POS[mode === 'maj' ? tonic : mod(tonic + 3, 12)];
+        TONAL_KEYS.push({ id: TONAL_KEYS.length, tonic, mode, profileVec, sigPos, raw });
+      }
+    }
+    const KEY_DISTANCE = TONAL_KEYS.map((a) => TONAL_KEYS.map((b) => {
+      if (a.id === b.id) return 0;
+      if (a.tonic === b.tonic && a.mode !== b.mode) return 0.8; // parallel major/minor
+      const sd = Math.abs(a.sigPos - b.sigPos);
+      const sigDist = Math.min(sd, 12 - sd);
+      if (sigDist === 0 && a.mode !== b.mode) return 0.6; // relative major/minor
+      return sigDist + (a.mode !== b.mode ? 0.5 : 0);
+    }));
+    const TONAL_CLARITY_THRESHOLD = 0.35;
+    const LN_24 = Math.log(24);
+
+    function isDiatonicInKey(pc, tonic, mode) {
+      return KEY_DIATONIC_SETS[mode][mod(pc - tonic, 12)];
+    }
+    function keyToneStability(pc, tonic, mode) {
+      return KK_RAW[mode][mod(pc - tonic, 12)];
+    }
+
+    // Two-timescale decaying pitch-class memory + Bayesian circle-of-fifths key hysteresis
+    class TonalContext {
+      constructor() {
+        this.short = new Float64Array(12);
+        this.long = new Float64Array(12);
+        this.lastMidi = null;
+        this.currentKeyId = -1;
+        this.mass = 0;
+        this.state = { tonic: 0, mode: 'maj', keyId: 0, clarity: 0, confidence: 0 };
+      }
+
+      clone() {
+        const copy = new TonalContext();
+        copy.short.set(this.short);
+        copy.long.set(this.long);
+        copy.lastMidi = this.lastMidi;
+        copy.currentKeyId = this.currentKeyId;
+        copy.mass = this.mass;
+        copy.state = { ...this.state };
+        return copy;
+      }
+
+      reset(seedMidi = null) {
+        this.short.fill(0);
+        this.long.fill(0);
+        this.lastMidi = null;
+        this.currentKeyId = -1;
+        this.mass = 0;
+        this.state = { tonic: 0, mode: 'maj', keyId: 0, clarity: 0, confidence: 0 };
+        if (seedMidi !== null) this.observe(seedMidi, 1.0);
+        return this.state;
+      }
+
+      observe(midi, weight = 1.0) {
+        if (!Number.isFinite(midi) || weight <= 0) return this.state;
+        const n = Math.round(midi);
+        const pc = mod(n, 12);
+        const decayS = Math.pow(0.72, weight);
+        const decayL = Math.pow(0.90, weight);
+        for (let i = 0; i < 12; i++) {
+          this.short[i] *= decayS;
+          this.long[i] *= decayL;
+        }
+        this.short[pc] += weight;
+        this.long[pc] += weight;
+        if (this.lastMidi !== null) {
+          const delta = n - this.lastMidi;
+          const stepMod = mod(delta, 12);
+          // Cadential V->I (up P4 / down P5) and leading-tone (+1) subtly reinforce destination as tonic
+          if (stepMod === 5) this.short[pc] += 0.22 * weight;
+          else if (delta === 1) this.short[pc] += 0.14 * weight;
+        }
+        if (weight >= 0.6) this.lastMidi = n;
+        this.mass = this.mass * decayS + weight;
+        return this.evaluate();
+      }
+
+      evaluate() {
+        let sum = 0;
+        const vec = new Float64Array(12);
+        for (let i = 0; i < 12; i++) {
+          vec[i] = 0.75 * this.short[i] + 0.25 * this.long[i];
+          sum += vec[i];
+        }
+        if (sum <= 1e-6) {
+          this.state = { tonic: 0, mode: 'maj', keyId: 0, clarity: 0, confidence: 0 };
+          return this.state;
+        }
+        const avg = sum / 12;
+        let normSq = 0;
+        for (let i = 0; i < 12; i++) {
+          vec[i] -= avg;
+          normSq += vec[i] * vec[i];
+        }
+        const invNorm = normSq > 1e-12 ? 1 / Math.sqrt(normSq) : 0;
+        // Require at least ~2-3 distinct notes before claiming strong key clarity
+        const evidenceScale = clamp((this.mass - 0.75) / 2.25, 0.22, 1.0);
+        const beta = 5.2 * evidenceScale;
+        const gamma = this.currentKeyId >= 0 ? 0.28 * evidenceScale : 0;
+        const logits = new Float64Array(24);
+        let maxLogit = -Infinity;
+        for (let k = 0; k < 24; k++) {
+          const prof = TONAL_KEYS[k].profileVec;
+          let dot = 0;
+          for (let i = 0; i < 12; i++) dot += vec[i] * prof[i];
+          const corr = dot * invNorm;
+          const pen = this.currentKeyId >= 0 ? gamma * KEY_DISTANCE[this.currentKeyId][k] : 0;
+          const l = beta * corr - pen;
+          logits[k] = l;
+          if (l > maxLogit) maxLogit = l;
+        }
+        let expSum = 0;
+        const probs = new Float64Array(24);
+        for (let k = 0; k < 24; k++) {
+          const e = Math.exp(logits[k] - maxLogit);
+          probs[k] = e;
+          expSum += e;
+        }
+        let entropy = 0;
+        let bestK = 0;
+        let bestP = -1;
+        for (let k = 0; k < 24; k++) {
+          const p = probs[k] / expSum;
+          if (p > 1e-12) entropy -= p * Math.log(p);
+          if (p > bestP) { bestP = p; bestK = k; }
+        }
+        const rawClarity = clamp(1 - entropy / LN_24, 0, 1);
+        // Scale clarity mildly so 1-note starts stay clearly floating and multi-note diatonic phrases exceed 0.5
+        const clarity = clamp(rawClarity * (0.45 + 0.55 * evidenceScale) * 1.45, 0, 1);
+        if (clarity >= 0.26) this.currentKeyId = bestK;
+        else if (clarity < 0.16) this.currentKeyId = -1;
+        const key = TONAL_KEYS[bestK];
+        this.state = { tonic: key.tonic, mode: key.mode, keyId: bestK, clarity, confidence: bestP };
+        return this.state;
+      }
+
+      classifyRegime(fromMidi, toMidi) {
+        const st = this.state;
+        if (st.clarity < TONAL_CLARITY_THRESHOLD) return 'floating';
+        const fromIn = isDiatonicInKey(mod(fromMidi, 12), st.tonic, st.mode);
+        const toIn = isDiatonicInKey(mod(toMidi, 12), st.tonic, st.mode);
+        if (fromIn && toIn) return 'anchored';
+        if (fromIn || toIn) return 'inflected';
+        return 'alien';
+      }
+
+      peekNextClarity(midi) {
+        const sim = this.clone();
+        return sim.observe(midi, 1.0).clarity;
+      }
+    }
+
+    function diagnoseChromaticError(targetMidi, playedMidi, tonalState) {
+      if (!Number.isFinite(playedMidi)) return 'interval_confusion';
+      const played = Math.round(playedMidi);
+      const diff = played - targetMidi;
+      if (diff !== 0 && mod(diff, 12) === 0) return 'register_error';
+      if (tonalState && tonalState.clarity >= TONAL_CLARITY_THRESHOLD && Math.abs(diff) <= 2) {
+        const tPc = mod(targetMidi, 12);
+        const pPc = mod(played, 12);
+        const tIn = isDiatonicInKey(tPc, tonalState.tonic, tonalState.mode);
+        const pIn = isDiatonicInKey(pPc, tonalState.tonic, tonalState.mode);
+        const tStab = keyToneStability(tPc, tonalState.tonic, tonalState.mode);
+        const pStab = keyToneStability(pPc, tonalState.tonic, tonalState.mode);
+        if ((!tIn && pIn) || (pStab > tStab + 0.65)) return 'tonal_pull';
+      }
+      return 'interval_confusion';
+    }
+
+    function makeChromaticInterval(from, to, previous = null, tonalState = null) {
+      const delta = to.midi - from.midi;
+      const span = Math.abs(delta);
+      const direction = delta > 0 ? 'up' : 'down';
+      const surface = (from.natural ? 'w' : 'b') + (to.natural ? 'w' : 'b');
+      let regime = 'floating';
+      let relDegrees = null;
+      if (tonalState && tonalState.clarity >= TONAL_CLARITY_THRESHOLD) {
+        const fromIn = isDiatonicInKey(from.pc, tonalState.tonic, tonalState.mode);
+        const toIn = isDiatonicInKey(to.pc, tonalState.tonic, tonalState.mode);
+        regime = fromIn && toIn ? 'anchored' : (fromIn || toIn) ? 'inflected' : 'alien';
+        relDegrees = `${tonalState.mode}:${mod(from.pc - tonalState.tonic, 12)}>${mod(to.pc - tonalState.tonic, 12)}:${direction}:${span}`;
+      }
+      return {
+        chromatic: true,
+        from, to, previous, span, steps: span, direction, surface, regime,
+        position: 'chromatic:' + from.midi + '>' + to.midi,
+        pair: span + ':' + from.pc,
+        keys: {
+          intervals: String(span),
+          directions: `${span}:${direction}`,
+          regimes: `${span}:${direction}:${regime}`,
+          relDegrees,
+          surface: `${span}:${direction}:${surface}`,
+        },
+      };
+    }
+
+    const CHROMATIC_INTERVALS_FROM_NOTE = new Map(CHROMATIC_SCALE.map((from) => [from,
+      CHROMATIC_SCALE.filter((to) => to !== from && Math.abs(to.midi - from.midi) <= 16)
+        .map((to) => makeChromaticInterval(from, to)),
+    ]));
+    const ALL_CHROMATIC_INTERVALS = [...CHROMATIC_INTERVALS_FROM_NOTE.values()].flat();
+    const CHROMATIC_INTERVAL_KEYS = Array.from({ length: 16 }, (_, i) => String(i + 1));
+    const CHROMATIC_SKILL_KEYS = CHROMATIC_INTERVAL_KEYS.flatMap((k) => [`${k}:up`, `${k}:down`]);
+    const chromaticPositions = new Map(ALL_CHROMATIC_INTERVALS.map((e) => [e.position, e]));
+
     // Curriculum: each stage adds one small idea and keeps everything learned before.
     const TRIAD_DEGREES = [0, 2, 4];
     const triadThird = (edge) => edge.steps === 2 && TRIAD_DEGREES.includes(edge.from.degree) && TRIAD_DEGREES.includes(edge.to.degree);
@@ -1237,8 +1599,91 @@
       'Weiter Tonraum','Gesamter Tonraum','Quarten','Quinten','Quarten und Quinten',
       'Quarten und Quinten im Wechsel','Sexten','Septimen','Oktave','None','Dezime','Alle Intervalle'];
     const validRange = r => r && r.low < r.high && [r.low,r.high].every(m => SCALE.some(n => n.midi === m));
+    const validChromaticRange = r => r && Number.isInteger(r.low) && Number.isInteger(r.high) &&
+      r.low < r.high && r.low >= LIMITS.low && r.high <= LIMITS.high;
+    function diatonicBounds(range) {
+      const notes = SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
+      if (notes.length >= 2) return { low: notes[0].midi, high: notes.at(-1).midi };
+      return { ...TARGET_RANGE };
+    }
+
+    const chromaticStageNames = [
+      'Chromatische Schritte',
+      'Chromatische Terzen',
+      'Freie Tonarten',
+      'Quarte, Tritonus & Quinte',
+      'Fremde Quarten & Quinten',
+      'Chromatische Sexten',
+      'Chromatische Septimen',
+      'Oktave im Tonartwechsel',
+      'Chromatische Nonen',
+      'Chromatische Dezimen',
+      'Schwebende Tonalität',
+      'Vollkommene Chromatik',
+    ];
+
+    function chromaticCurriculum(range) {
+      if (!validChromaticRange(range)) throw Error('Ungültiger Tonraum');
+      const notes = CHROMATIC_SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
+      const win = (low, high) => {
+        if (!low) return notes;
+        const choices = [0, 12, -12, 24, -24].map(offset =>
+          notes.filter(n => n.midi >= low + offset && n.midi <= high + offset));
+        const best = choices.sort((a, b) => b.length - a.length)[0];
+        return best.length >= 2 ? best : notes;
+      };
+      const oct = win(60, 72);
+      const mid15 = win(57, 75);
+      const mid45 = win(55, 76);
+      const windows = [oct, mid15, notes, mid45, notes, notes, notes, notes, notes, notes, notes, notes];
+      const outside = set => e => !set.includes(e.from) || !set.includes(e.to);
+      const maxSpans = [2, 4, 4, 7, 7, 9, 11, 12, 14, 16, 16, 16];
+      const contextPrefs = ['gentle', 'gentle', 'modulating', 'gentle', 'alien', 'modulating', 'modulating', 'modulating', 'modulating', 'modulating', 'floating', 'balanced'];
+      const tests = [
+        () => true,
+        e => e.span >= 3 && e.span <= 4,
+        e => outside(mid15)(e) || !e.from.natural || !e.to.natural,
+        e => e.span >= 5 && e.span <= 7,
+        e => e.span >= 5 && e.span <= 7 && (outside(mid45)(e) || !e.from.natural || !e.to.natural),
+        e => e.span >= 8 && e.span <= 9,
+        e => e.span >= 10 && e.span <= 11,
+        e => e.span === 12,
+        e => e.span >= 13 && e.span <= 14,
+        e => e.span >= 15 && e.span <= 16,
+        e => [6, 8, 10, 11].includes(e.span),
+        () => false,
+      ];
+      return chromaticStageNames.map((title, i) => {
+        const subset = windows[i] ?? notes;
+        const maxSpan = maxSpans[i];
+        const allowed = e => e.span <= maxSpan;
+        const contains = n => subset.includes(n);
+        const first = subset.find(n => n.midi === 60) ?? subset[Math.floor(subset.length / 2)];
+        const moves = new Map(subset.map(n => [n, CHROMATIC_INTERVALS_FROM_NOTE.get(n).filter(e => contains(e.to) && allowed(e))]));
+        const edges = [...moves.values()].flat();
+        const final = i === 11;
+        const isNew = tests[i];
+        const goals = edges.filter(e => final || isNew(e));
+        const keys = list => unique(list.map(e => e.keys.directions));
+        const skills = keys(goals);
+        const bySkill = new Map(skills.map(k => [k, goals.filter(e => e.keys.directions === k)]));
+        const low = subset[0].midi, high = subset.at(-1).midi;
+        return {
+          chromatic: true, title, number: i + 1,
+          minNew: [10, 10, 10, 12, 12, 12, 12, 8, 12, 12, 12, 0][i],
+          contextPref: contextPrefs[i],
+          first, low, high, range: [low, high], contains, allowed, isNew, final,
+          moves, edges, goals, skills, bySkill,
+          pool: keys(edges),
+          goalPositions: new Set(goals.map(e => e.position)),
+          pairs: unique(goals.map(e => e.pair)),
+        };
+      });
+    }
+    const CHROMATIC_STAGES = chromaticCurriculum(TARGET_RANGE);
 
     function curriculum(range, tonality = TONALITY, mode = 'diatonic') {
+      if (mode === 'chromatic') return chromaticCurriculum(range);
       if (!validRange(range) || mode !== 'diatonic' || tonality.id !== TONALITY.id) throw Error('Ungültiger Tonraum');
       const notes = SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
       const window = (low, high) => {
@@ -1278,19 +1723,36 @@
     }
     const STAGES = curriculum(TARGET_RANGE);
     const courses = new WeakMap();
-    function course(profile) {
-      const { low, high } = profile.range;
+    const chromaticCourses = new WeakMap();
+    const isChromaticMode = (profile) => profile?.mode === 'chromatic';
+    function modeState(profile, mode = profile?.mode || 'diatonic') {
+      return mode === 'chromatic' ? profile.chromatic : profile;
+    }
+    function course(profile, mode = profile?.mode || 'diatonic') {
+      if (mode === 'chromatic') {
+        const { low, high } = profile.range;
+        let cached = chromaticCourses.get(profile);
+        if (cached?.low === low && cached.high === high) return cached;
+        const stages = chromaticCurriculum(profile.range);
+        const blocked = stages.find((stage, i) => !stage.goals.length || CHROMATIC_STAGES[i].skills.some(k => !stage.skills.includes(k)));
+        cached = { low, high, stages, blocked, chromatic: true };
+        chromaticCourses.set(profile, cached);
+        return cached;
+      }
+      const bounds = validRange(profile.range) ? profile.range : diatonicBounds(profile.range);
+      const { low, high } = bounds;
       let cached = courses.get(profile);
       if (cached?.low === low && cached.high === high) return cached;
-      const stages = curriculum(profile.range);
+      const stages = curriculum(bounds);
       const blocked = stages.find((stage,i) => !stage.goals.length || STAGES[i].skills.some(k => !stage.skills.includes(k)));
-      cached = {low,high,stages,blocked};
+      cached = {low,high,stages,blocked,chromatic:false};
       courses.set(profile,cached);
       return cached;
     }
-    function activeStage(profile) {
-      const { stages, blocked } = course(profile);
-      return stages[Math.min(profile.stage, blocked?.number ?? 16)-1];
+    function activeStage(profile, mode = profile?.mode || 'diatonic') {
+      const { stages, blocked } = course(profile, mode);
+      const st = modeState(profile, mode);
+      return stages[Math.min(st.stage, blocked?.number ?? stages.length) - 1];
     }
 
     const DEFAULT_PREFERENCES = {
@@ -1326,9 +1788,23 @@
       tuningToleranceCents: [15, 50],
     };
 
+    function createChromaticState() {
+      return {
+        stage: 1, completed: false, rounds: 0,
+        stageNew: 0, stageLog: [], newLog: [],
+        attempts: [], evidence: {}, regimeEvidence: {}, focus: [], timing: {}, pausedTimes: {},
+        skills: Object.create(null), skillPositions: Object.create(null),
+        memory: Object.fromEntries(CHROMATIC_MEMORY_TYPES.map((type) => [type, Object.create(null)])),
+        accuracyMilestones: [],
+        regimeStats: Object.fromEntries(CHROMATIC_REGIMES.map((r) => [r, [0, 0]])),
+        errorStats: Object.fromEntries(CHROMATIC_ERROR_TYPES.map((e) => [e, 0])),
+      };
+    }
+
     function createProfile() {
       return {
-        format: 'intervalltrainer', version: 4,
+        format: 'intervalltrainer', version: 5,
+        mode: 'diatonic', chromaticUnlocked: false,
         range: {...TARGET_RANGE}, completed:false,
         attempts: [], evidence: {}, focus: [], timing: {}, pausedTimes: {},
         stage: 1, points: 0, rounds: 0,
@@ -1337,6 +1813,7 @@
         skills: Object.create(null), skillPositions: Object.create(null),
         memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
         accuracyMilestones: [],
+        chromatic: createChromaticState(),
       };
     }
 
@@ -1346,7 +1823,7 @@
 
     function parseProfile(text) {
       const data = JSON.parse(text);
-      if (data?.format !== 'intervalltrainer' || ![1, 2, 3, 4].includes(data.version) || !data.memory || !data.preferences) {
+      if (data?.format !== 'intervalltrainer' || ![1, 2, 3, 4, 5].includes(data.version) || !data.memory || !data.preferences) {
         throw new Error('Unbekanntes Profilformat');
       }
       const profile = createProfile();
@@ -1412,13 +1889,140 @@
         return profile;
       }
       validateHistory(data, profile);
+      if (profile.completed) profile.chromaticUnlocked = true;
+      if (data.version >= 5) {
+        if (data.mode !== 'diatonic' && data.mode !== 'chromatic') throw new Error('Ungültiger Modus');
+        if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
+        profile.mode = data.mode;
+        profile.chromaticUnlocked = data.chromaticUnlocked || profile.completed;
+        if (data.chromatic !== undefined) validateChromaticState(data.chromatic, profile.chromatic);
+      }
       return profile;
     }
 
-    function resetStageLogs(profile) {
-      profile.stageLog = [];
-      profile.newLog = [];
-      profile.stageNew = 0;
+    function resetStageLogs(profile, mode = profile?.mode || 'diatonic') {
+      const st = modeState(profile, mode);
+      st.stageLog = [];
+      st.newLog = [];
+      st.stageNew = 0;
+    }
+
+    function validateChromaticState(d, c) {
+      const check = valid => { if (!valid) throw Error('Ungültige Chromatik-Historie'); };
+      const count = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+      const list = (a, max) => Array.isArray(a) && a.length <= max;
+      const object = o => o && typeof o === 'object' && !Array.isArray(o);
+      const lead = n => n === null || CHROMATIC_BY_MIDI.has(n);
+      check(object(d) && Number.isInteger(d.stage) && d.stage >= 1 && d.stage <= CHROMATIC_STAGES.length &&
+        typeof d.completed === 'boolean' && Number.isInteger(d.rounds) && d.rounds >= 0 &&
+        count(d.stageNew, 999) && validResults(d.stageLog, STAGE_WINDOW) && validResults(d.newLog, NEW_WINDOW) &&
+        list(d.attempts, 600) && list(d.focus, 4) && object(d.skills) && object(d.memory) &&
+        object(d.evidence) && object(d.timing) && object(d.pausedTimes));
+      c.stage = d.stage;
+      c.completed = d.completed;
+      c.rounds = Math.min(Number.MAX_SAFE_INTEGER, d.rounds);
+      c.stageNew = d.stageNew;
+      c.stageLog = [...d.stageLog];
+      c.newLog = [...d.newLog];
+      for (const [key, results] of Object.entries(d.skills)) {
+        check(CHROMATIC_SKILL_KEYS.includes(key) && validResults(results, SKILL_HISTORY));
+        c.skills[key] = [...results];
+      }
+      if (d.skillPositions !== undefined) {
+        check(object(d.skillPositions));
+        for (const [k, locs] of Object.entries(d.skillPositions)) {
+          check(CHROMATIC_SKILL_KEYS.includes(k) && list(locs, SKILL_HISTORY) && locs.length === (c.skills[k]?.length ?? 0) &&
+            locs.every(pos => pos === null || chromaticPositions.get(pos)?.keys.directions === k));
+          c.skillPositions[k] = [...locs];
+        }
+      }
+      for (const type of CHROMATIC_MEMORY_TYPES) {
+        const entries = Object.entries(d.memory[type] || {});
+        check(entries.length <= 2500);
+        for (const [key, stat] of entries) {
+          check(/^[\w:>-]{1,70}$/.test(key) && Number.isFinite(stat?.weight) && Number.isFinite(stat.score) &&
+            stat.weight > 0 && stat.weight <= 45 && stat.score >= 0 && stat.score <= stat.weight);
+          c.memory[type][key] = { score: stat.score, weight: stat.weight };
+        }
+      }
+      if (d.accuracyMilestones !== undefined) {
+        check(Array.isArray(d.accuracyMilestones) && d.accuracyMilestones.length <= CHROMATIC_INTERVAL_KEYS.length &&
+          d.accuracyMilestones.every(k => CHROMATIC_INTERVAL_KEYS.includes(k)));
+        c.accuracyMilestones = [...new Set(d.accuracyMilestones)];
+      }
+      const roles = ['new', 'review', 'control', 'transfer', 'relief', 'route', 'correction', 'return'];
+      for (const a of d.attempts) {
+        check(chromaticPositions.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value], 1) &&
+          count(a.stage, CHROMATIC_STAGES.length) && a.stage >= 1 && typeof a.help === 'boolean' &&
+          (a.regime === undefined || CHROMATIC_REGIMES.includes(a.regime)) &&
+          (a.errorType === undefined || a.errorType === null || CHROMATIC_ERROR_TYPES.includes(a.errorType)) &&
+          (a.played === undefined || a.played === null || (Number.isInteger(a.played) && a.played >= 0 && a.played <= 127)));
+        c.attempts.push({
+          pos: a.pos, lead: a.lead, role: a.role, value: a.value, stage: a.stage, help: a.help,
+          regime: a.regime ?? 'floating', errorType: a.errorType ?? null, played: a.played ?? null,
+        });
+      }
+      for (const [k, v] of Object.entries(d.evidence)) {
+        check(/^(?:[1-9]|1[0-2]|all)$/.test(k) && object(v));
+        const entries = c.evidence[k] = {};
+        for (const [pos, leads] of Object.entries(v)) {
+          check(chromaticPositions.has(pos) && list(leads, 24) && leads.length && leads.every(lead));
+          entries[pos] = unique(leads);
+        }
+      }
+      if (d.regimeEvidence !== undefined) {
+        check(object(d.regimeEvidence));
+        for (const [spanKey, regimes] of Object.entries(d.regimeEvidence)) {
+          check(CHROMATIC_INTERVAL_KEYS.includes(spanKey) && list(regimes, 4) && regimes.every(r => CHROMATIC_REGIMES.includes(r)));
+          c.regimeEvidence[spanKey] = unique(regimes);
+        }
+      }
+      for (const f of d.focus) {
+        check(chromaticPositions.has(f?.pos) && count(f.wait, 12) && count(f.misses, 99) && count(f.tries, 2) &&
+          list(f.hits, 3) && f.hits.every(n => n === false || lead(n)) && typeof f.control === 'boolean' &&
+          (f.errorType === undefined || f.errorType === null || CHROMATIC_ERROR_TYPES.includes(f.errorType)));
+        c.focus.push({
+          pos: f.pos, wait: f.wait, misses: f.misses, tries: f.tries, hits: [...f.hits],
+          control: f.control, errorType: f.errorType ?? null,
+        });
+      }
+      for (const [pos, n] of Object.entries(d.pausedTimes)) {
+        check(chromaticPositions.has(pos) && count(n, 3));
+        c.pausedTimes[pos] = n;
+      }
+      check(Object.keys(d.timing).length <= 6);
+      for (const [mode, series] of Object.entries(d.timing)) {
+        check(/^[01]{4}-(?:speaker|headphones|unknown)$/.test(mode) && object(series));
+        const group = c.timing[mode] = {};
+        for (const [key, samples] of Object.entries(series)) {
+          check(CHROMATIC_SKILL_KEYS.includes(key) && list(samples, 20));
+          group[key] = samples.map(t => {
+            check(Number.isFinite(t?.sec) && t.sec > 0 && t.sec <= 15 && chromaticPositions.get(t.pos)?.keys.directions === key);
+            return { pos: t.pos, sec: t.sec };
+          });
+        }
+      }
+      if (d.regimeStats !== undefined) {
+        check(object(d.regimeStats));
+        for (const r of CHROMATIC_REGIMES) {
+          const pair = d.regimeStats[r];
+          if (pair !== undefined) {
+            check(Array.isArray(pair) && pair.length === 2 && Number.isInteger(pair[0]) && Number.isInteger(pair[1]) &&
+              pair[0] >= 0 && pair[1] >= pair[0]);
+            c.regimeStats[r] = [pair[0], pair[1]];
+          }
+        }
+      }
+      if (d.errorStats !== undefined) {
+        check(object(d.errorStats));
+        for (const e of CHROMATIC_ERROR_TYPES) {
+          const n = d.errorStats[e];
+          if (n !== undefined) {
+            check(Number.isInteger(n) && n >= 0);
+            c.errorStats[e] = n;
+          }
+        }
+      }
     }
 
     function validateHistory(d,p) {
@@ -1427,7 +2031,8 @@
       const list = (a,max) => Array.isArray(a) && a.length <= max;
       const object = o => o && typeof o === 'object' && !Array.isArray(o);
       const lead = n => n === null || SCALE.some(note => note.midi === n);
-      check(validRange(d.range) && typeof d.completed === 'boolean' && list(d.attempts,600) && list(d.focus,4));
+      check((d.version >= 5 && d.mode === 'chromatic' ? validChromaticRange(d.range) : validRange(d.range)) &&
+        typeof d.completed === 'boolean' && list(d.attempts,600) && list(d.focus,4));
       p.range = { low:d.range.low, high:d.range.high };
       p.completed = d.completed;
       const roles = ['new','review','control','transfer','relief','route','correction','return'];
@@ -1481,54 +2086,63 @@
       if (list.length > length) list.shift();
     }
 
-    function recordAttempt(profile, interval, value, regular = true) {
+    function edgeByPosition(pos, mode = 'diatonic') {
+      return mode === 'chromatic' ? chromaticPositions.get(pos) : positions.get(pos);
+    }
+
+    function recordAttempt(profile, interval, value, regular = true, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic')) {
+      const st = modeState(profile, mode);
+      const memTypes = mode === 'chromatic' ? CHROMATIC_MEMORY_TYPES : MEMORY_TYPES;
       if (regular) {
-        const k=interval.keys.directions;
-        const values=profile.skills[k] ||= [];
-        const locs=profile.skillPositions[k] ||= Array(values.length).fill(null);
-        pushLimited(locs,interval.position,SKILL_HISTORY);
-        pushLimited(values,value,SKILL_HISTORY);
+        const k = interval.keys.directions;
+        const values = st.skills[k] ||= [];
+        const locs = st.skillPositions[k] ||= Array(values.length).fill(null);
+        pushLimited(locs, interval.position, SKILL_HISTORY);
+        pushLimited(values, value, SKILL_HISTORY);
       }
       const score = value === 0 ? .22 : value === 1 ? 1 : .84;
       const weight = value === 0 ? .72 : 1;
-      for (const type of MEMORY_TYPES) {
+      for (const type of memTypes) {
         const key = interval.keys[type];
         if (!key) continue;
-        const stat = profile.memory[type][key] ||= { score: 0, weight: 0 };
+        const stat = st.memory[type][key] ||= { score: 0, weight: 0 };
         const retention = stat.weight >= 40 ? .965 : 1;
         stat.score = stat.score * retention + score * weight;
         stat.weight = stat.weight * retention + weight;
       }
     }
 
-    function inRange(p,pos) {
+    function inRange(p, pos, mode = p?.mode || 'diatonic') {
       // Older profiles only know quality and direction. Keep their results
       // without crediting any specific position towards coverage.
-      if (pos==null) return true;
-      const e=positions.get(pos);
-      return e && Math.min(e.from.midi,e.to.midi)>=p.range.low && Math.max(e.from.midi,e.to.midi)<=p.range.high;
+      if (pos == null) return true;
+      const e = edgeByPosition(pos, mode);
+      return e && Math.min(e.from.midi, e.to.midi) >= p.range.low && Math.max(e.from.midi, e.to.midi) <= p.range.high;
     }
-    function skillResults(profile, key) {
-      const locs=profile.skillPositions[key];
-      const values=profile.skills[key] || [];
-      return locs ? values.filter((_,i)=>inRange(profile,locs[i])) : values;
+    function skillResults(profile, key, mode = profile?.mode || 'diatonic') {
+      const st = modeState(profile, mode);
+      const locs = st.skillPositions[key];
+      const values = st.skills[key] || [];
+      return locs ? values.filter((_, i) => inRange(profile, locs[i], mode)) : values;
     }
 
-    function skillReadiness(profile, key) {
-      const results = skillResults(profile, key);
+    function skillReadiness(profile, key, mode = profile?.mode || 'diatonic') {
+      const results = skillResults(profile, key, mode);
       const recent = mean(results.slice(-SKILL_READY.recent));
       return Math.min(1, results.length / SKILL_READY.attempts) * Math.min(1, recent / SKILL_READY.accuracy);
     }
 
-    const skillReady = (profile, key) => skillReadiness(profile, key) >= 1 - 1e-9;
+    const skillReady = (profile, key, mode = profile?.mode || 'diatonic') => skillReadiness(profile, key, mode) >= 1 - 1e-9;
 
     // Unseen skills start in the middle; each result pulls the estimate towards the learner.
-    function skillStrength(profile, key) {
-      const results = skillResults(profile, key).slice(-SKILL_READY.recent);
+    function skillStrength(profile, key, mode = profile?.mode || 'diatonic') {
+      const results = skillResults(profile, key, mode).slice(-SKILL_READY.recent);
       return (results.reduce((total, value) => total + value, 0) + 1) / (results.length + 2);
     }
 
-    function intervalName({ steps, span }) {
+    function intervalName(interval) {
+      if (interval?.chromatic) return CHROMATIC_INTERVAL_NAMES_DE[interval.span - 1] ?? `Intervall (${interval.span})`;
+      const { steps, span } = interval;
       const family = INTERVAL_FAMILIES[steps - 1];
       const difference = span - MAJOR_OR_PERFECT_SPANS[steps - 1];
       if (difference > 0) return `Übermäßige ${family}`;
@@ -1537,35 +2151,39 @@
       return `${difference === 0 ? 'Große' : 'Kleine'} ${family}`;
     }
 
-    function recordAccuracyMilestone(profile, interval) {
+    function recordAccuracyMilestone(profile, interval, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic')) {
       if (!interval) return null;
+      const st = modeState(profile, mode);
       const key = interval.keys.intervals;
-      if (profile.accuracyMilestones.includes(key)) return null;
-      const results = [...skillResults(profile, `${key}:up`), ...skillResults(profile, `${key}:down`)];
-      if (results.length < MILESTONE_ATTEMPTS || !skillResults(profile, key+':up').length || !skillResults(profile, key+':down').length) return null;
+      if (st.accuracyMilestones.includes(key)) return null;
+      const up = skillResults(profile, `${key}:up`, mode);
+      const down = skillResults(profile, `${key}:down`, mode);
+      const results = [...up, ...down];
+      if (results.length < MILESTONE_ATTEMPTS || !up.length || !down.length) return null;
       const rate = results.filter(v => v === 1).length / results.length;
       if (rate < ACCURACY_MILESTONE) return null;
-      profile.accuracyMilestones.push(key);
-      return { title: intervalName(interval), percent: Math.round(rate * 100) };
+      st.accuracyMilestones.push(key);
+      return { title: intervalName(interval), percent: Math.round(rate * 100), chromatic: mode === 'chromatic' };
     }
 
     const practiceRole = role => ['relief','route','correction','return'].includes(role);
-    function coverage(profile,stage) {
+    function coverage(profile, stage) {
+      if (stage.chromatic) return chromaticCoverage(profile, stage);
       const known = profile.evidence[stage.final ? 'all' : stage.number] || {};
       const pairs = new Set(), missingPositions = new Set(), missingKeys = [];
-      const satisfied = e => known[e.position]?.some(m => m === null || stage.moves.has(SCALE.find(n => n.midi === m)) &&
-        (stage.number !== 10 || stage.isNew({...e,previous:SCALE.find(n => n.midi === m)})));
-      for (const [key,edges] of stage.bySkill) {
+      const satisfied = e => known[e.position]?.some(m => m === null || stage.moves.has(DIATONIC_BY_MIDI.get(m)) &&
+        (stage.number !== 10 || stage.isNew({...e, previous: DIATONIC_BY_MIDI.get(m)})));
+      for (const [key, edges] of stage.bySkill) {
         const solved = edges.filter(satisfied);
         solved.forEach(e => pairs.add(e.pair));
-        if (solved.length < Math.min(3,edges.length)) {
+        if (solved.length < Math.min(3, edges.length)) {
           missingKeys.push(key);
           for (const e of edges) if (!satisfied(e)) missingPositions.add(e.position);
         } else if (edges.length < 3) {
           const possible = edges.flatMap(e => stage.moves.get(e.from).filter(a => stage.number !== 10 ||
-            stage.isNew({...e,previous:a.to})).map(a => a.to.midi));
+            stage.isNew({...e, previous: a.to})).map(a => a.to.midi));
           const used = unique(solved.flatMap(e => known[e.position])).filter(n => possible.includes(n));
-          if (used.length < Math.min(2,unique(possible).length)) {
+          if (used.length < Math.min(2, unique(possible).length)) {
             missingKeys.push(key);
             for (const e of edges) missingPositions.add(e.position);
           }
@@ -1575,129 +2193,211 @@
       for (const e of stage.goals) if (!pairs.has(e.pair)) missingPositions.add(e.position);
       const pending = profile.focus.filter(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
       const total = stage.skills.length + stage.pairs.length;
-      const fraction = total ? Math.max(0,1-(missingKeys.length+missingPairs.length+pending.length)/total) : 0;
-      return { missingPairs,missingPositions,missingKeys,pending,fraction };
+      const fraction = total ? Math.max(0, 1 - (missingKeys.length + missingPairs.length + pending.length) / total) : 0;
+      return { missingPairs, missingPositions, missingKeys, pending, fraction, missingRegimeSpans: [] };
+    }
+
+    function chromaticCoverage(profile, stage) {
+      const c = profile.chromatic;
+      const known = c.evidence[stage.final ? 'all' : stage.number] || {};
+      const missingPositions = new Set(), missingKeys = [], missingPairs = [];
+      const satisfied = e => known[e.position]?.length > 0;
+      for (const [key, edges] of stage.bySkill) {
+        const solved = edges.filter(satisfied);
+        const allPcs = unique(edges.map(e => e.from.pc));
+        const solvedPcs = unique(solved.map(e => e.from.pc));
+        const hasAcc = edges.some(e => !e.from.natural);
+        const solvedAcc = solved.some(e => !e.from.natural);
+        const hasNat = edges.some(e => e.from.natural);
+        const solvedNat = solved.some(e => e.from.natural);
+        const neededPcs = Math.min(3, allPcs.length);
+        const needsAcc = hasAcc && !solvedAcc;
+        const needsNat = stage.final && hasNat && !solvedNat;
+        if (solvedPcs.length < neededPcs || needsAcc || needsNat) {
+          missingKeys.push(key);
+          for (const e of edges) {
+            if (needsAcc && !e.from.natural && !satisfied(e)) missingPositions.add(e.position);
+            else if (needsNat && e.from.natural && !satisfied(e)) missingPositions.add(e.position);
+            else if (!solvedPcs.includes(e.from.pc)) missingPositions.add(e.position);
+          }
+        }
+      }
+      // On Stage 12, also require tonal-friction regime breadth per interval span (not only anchored!)
+      const missingRegimeSpans = [];
+      if (stage.final) {
+        for (const spanKey of CHROMATIC_INTERVAL_KEYS) {
+          if (!stage.pool.includes(`${spanKey}:up`) && !stage.pool.includes(`${spanKey}:down`)) continue;
+          const regs = c.regimeEvidence[spanKey] || [];
+          const hasFriction = regs.some(r => r !== 'anchored');
+          if (!hasFriction || regs.length < 2) missingRegimeSpans.push(spanKey);
+        }
+      }
+      const pending = c.focus.filter(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
+      const total = stage.skills.length + (stage.final ? CHROMATIC_INTERVAL_KEYS.length : 0);
+      const fraction = total ? Math.max(0, 1 - (missingKeys.length + missingRegimeSpans.length + pending.length) / total) : 0;
+      return { missingPairs, missingPositions, missingKeys, missingRegimeSpans, pending, fraction };
     }
 
     // Reassess on every task. Recent form follows the learner across stages,
-    // but only independent answers from this stage demonstrate the new material.
+    // calibrated to ~2-3 solid rounds per stage (never a 1-round fluke).
     function challengeStatus(profile, stage) {
-      if (stage.final || stage === course(profile).blocked) return null;
-      const recent = [], regular = [], tested = new Set(), pairs = new Set();
-      let freshHits = 0;
-      for (let i = profile.attempts.length - 1; i >= 0 && regular.length < 10; i--) {
-        const a = profile.attempts[i];
-        if (!inRange(profile,a.pos)) continue;
+      const mode = stage.chromatic ? 'chromatic' : 'diatonic';
+      if (stage.final || stage === course(profile, mode).blocked) return null;
+      const st = modeState(profile, mode);
+      const recent = [], regular = [], testedCounts = new Map(), pairs = new Set();
+      let freshHits = 0, stageRegular = 0, stageFrictionHits = 0;
+      for (let i = st.attempts.length - 1; i >= 0 && regular.length < 10; i--) {
+        const a = st.attempts[i];
+        if (!inRange(profile, a.pos, mode)) continue;
         if (recent.length < 10) recent.push(a.value);
         if (practiceRole(a.role)) continue;
         regular.push(a.value);
       }
       if (regular.length && (mean(regular) < .9 || mean(recent) < .9)) return null;
-      for (let i = profile.attempts.length - 1, left = profile.stageLog.length; i >= 0 && left; i--) {
-        const a = profile.attempts[i];
+      for (let i = st.attempts.length - 1, left = st.stageLog.length; i >= 0 && left; i--) {
+        const a = st.attempts[i];
         if (a.stage !== stage.number) break;
         if (practiceRole(a.role)) continue;
         left--;
-        const edge = positions.get(a.pos);
-        if (a.value !== 1 || !stage.goalPositions.has(a.pos) ||
-            !stage.isNew({...edge, previous:SCALE.find(n => n.midi === a.lead)})) continue;
+        stageRegular++;
+        const edge = edgeByPosition(a.pos, mode);
+        if (!edge || a.value !== 1 || !stage.goalPositions.has(a.pos)) continue;
+        if (!stage.chromatic && !stage.isNew({ ...edge, previous: DIATONIC_BY_MIDI.get(a.lead) })) continue;
         freshHits++;
-        tested.add(edge.keys.directions);
-        pairs.add(edge.pair);
+        const dk = edge.keys.directions;
+        testedCounts.set(dk, (testedCounts.get(dk) || 0) + 1);
+        pairs.add(stage.chromatic ? edge.from.pc : edge.pair);
+        if (stage.chromatic && a.regime && a.regime !== 'anchored') stageFrictionHits++;
       }
+      const perSkillTarget = 1;
+      const minFresh = Math.min(Math.max(stage.minNew, 8), Math.max(8, stage.skills.length));
+      const minStageRegular = 8;
+      const minPairs = stage.chromatic ? Math.min(4, unique(stage.goals.map(e => e.from.pc)).length) : Math.min(3, stage.pairs.length);
+      const needFriction = stage.chromatic && stage.number === 11 ? 5 : 0;
       const missing = stage.skills.filter(key => {
-        const last = skillResults(profile,key).slice(-5);
-        return !tested.has(key) || last.at(-1) !== 1 ||
+        const last = skillResults(profile, key, mode).slice(-5);
+        return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
           (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
       });
-      const ready = regular.length >= 6 && freshHits >= 4 && pairs.size >= 2 &&
-        !missing.length && !profile.focus.some(f => stage.edges.some(e => e.position === f.pos));
-      const progress = Math.min(1, regular.length/6, freshHits/4, pairs.size/2,
-        1 - missing.length/stage.skills.length);
-      return {missing,ready,progress};
+      const ready = regular.length >= 8 && stageRegular >= minStageRegular && freshHits >= minFresh &&
+        pairs.size >= minPairs && stageFrictionHits >= needFriction &&
+        !missing.length && !st.focus.some(f => stage.edges.some(e => e.position === f.pos));
+      const skillProg = stage.skills.length
+        ? mean(stage.skills.map(k => Math.min(1, (testedCounts.get(k) || 0) / perSkillTarget)))
+        : 1;
+      const progress = Math.min(1,
+        stageRegular / minStageRegular,
+        freshHits / minFresh,
+        minPairs ? pairs.size / minPairs : 1,
+        needFriction ? stageFrictionHits / needFriction : 1,
+        skillProg,
+        1 - missing.length / Math.max(1, stage.skills.length));
+      return { missing, ready, progress };
     }
 
-    function stageStatus(profile) {
-      const stage = activeStage(profile);
-      const accuracy = mean(profile.stageLog);
-      const exposure = stage.final ? 1 : Math.min(1, profile.stageNew / stage.minNew);
+    function stageStatus(profile, mode = profile?.mode || 'diatonic') {
+      const stage = activeStage(profile, mode);
+      const st = modeState(profile, mode);
+      const accuracy = mean(st.stageLog);
+      const exposure = stage.final ? 1 : Math.min(1, st.stageNew / stage.minNew);
       // Stop at the first scored task since a stage or range reset.
       const recent = [];
-      let remaining = profile.stageLog.length;
-      for (let i = profile.attempts.length - 1; i >= 0 && remaining && recent.length < STAGE_WINDOW; i--) {
-        const a = profile.attempts[i];
+      let remaining = st.stageLog.length;
+      for (let i = st.attempts.length - 1; i >= 0 && remaining && recent.length < STAGE_WINDOW; i--) {
+        const a = st.attempts[i];
         if (a.stage !== stage.number) break;
         recent.push(a.value);
         if (!practiceRole(a.role)) remaining--;
       }
       const allAccuracy = recent.length ? mean(recent) : accuracy;
-      const steadiness = Math.min(1, profile.stageLog.length / MIN_STAGE_ATTEMPTS,
+      const steadiness = Math.min(1, st.stageLog.length / MIN_STAGE_ATTEMPTS,
         Math.min(accuracy, allAccuracy) / ADVANCE_ACCURACY);
-      const missing = stage.skills.filter(k => !skillReady(profile,k));
-      const skills = mean(stage.skills.map(k => skillReadiness(profile,k)));
-      const variety = coverage(profile,stage);
-      const restricted = stage === course(profile).blocked;
-      const challenge = challengeStatus(profile,stage);
+      const missing = stage.skills.filter(k => !skillReady(profile, k, mode));
+      const skills = mean(stage.skills.map(k => skillReadiness(profile, k, mode)));
+      const variety = coverage(profile, stage);
+      const restricted = stage === course(profile, mode).blocked;
+      const challenge = challengeStatus(profile, stage);
       const ready = challenge?.ready || (!restricted && !stage.final && exposure >= 1 && steadiness >= 1 - 1e-9 &&
         !missing.length && variety.fraction === 1);
-      return {stage,accuracy,allAccuracy,exposure,steadiness,skills,ready,missing,restricted,challenge,...variety};
+      return { stage, accuracy, allAccuracy, exposure, steadiness, skills, ready, missing, restricted, challenge, ...variety };
     }
 
-    function finalMastery(profile) {
-      const stage = course(profile).stages.at(-1);
-      const samples = stage.pool.map(k => skillResults(profile,k));
-      const enough = mean(samples.map(s => Math.min(1,s.length/FULL_ATTEMPTS)));
+    function finalMastery(profile, mode = profile?.mode || 'diatonic') {
+      const c = course(profile, mode);
+      const stage = c.stages.at(-1);
+      const samples = stage.pool.map(k => skillResults(profile, k, mode));
+      const enough = mean(samples.map(s => Math.min(1, s.length / FULL_ATTEMPTS)));
       const accuracy = mean(samples.map(mean));
-      return Math.min(enough,accuracy >= FULL_ACCURACY-1e-10 ? 1 : accuracy/FULL_ACCURACY,
-        coverage(profile,stage).fraction,course(profile).blocked ? .98 : 1);
+      return Math.min(enough, accuracy >= FULL_ACCURACY - 1e-10 ? 1 : accuracy / FULL_ACCURACY,
+        coverage(profile, stage).fraction, c.blocked ? .98 : 1);
     }
 
-    function overallProgress(profile) {
-      const status = stageStatus(profile);
-      const local = status.stage.final ? finalMastery(profile) :
+    function overallProgress(profile, mode = profile?.mode || 'diatonic') {
+      const status = stageStatus(profile, mode);
+      const totalStages = course(profile, mode).stages.length;
+      const local = status.stage.final ? finalMastery(profile, mode) :
         Math.min(.98, Math.max(status.challenge?.progress ?? 0,
-          .3*status.exposure+.25*status.steadiness+.25*status.skills+.2*status.fraction));
-      return (status.stage.number-1+local)/STAGES.length;
+          .3 * status.exposure + .25 * status.steadiness + .25 * status.skills + .2 * status.fraction));
+      return (status.stage.number - 1 + local) / totalStages;
     }
+    const diatonicProgress = (profile) => overallProgress(profile, 'diatonic');
+    const chromaticProgress = (profile) => overallProgress(profile, 'chromatic');
 
-    function timeMode(profile,device = 'unknown') {
+    function timeMode(profile, device = 'unknown') {
       const p = profile.preferences;
-      return [p.strictEcho,p.speakerGuard,p.echoCanceller,p.browserProcessing].map(Number).join('') + '-' +
-        (['speaker','headphones'].includes(device) ? device : 'unknown');
+      return [p.strictEcho, p.speakerGuard, p.echoCanceller, p.browserProcessing].map(Number).join('') + '-' +
+        (['speaker', 'headphones'].includes(device) ? device : 'unknown');
     }
     function median(values) {
-      const a = [...values].sort((a,b)=>a-b);
-      return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;
+      const a = [...values].sort((a, b) => a - b);
+      return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
     }
-    function validTimes(p,mode,key) {
-      return (p.timing[mode]?.[key] || []).filter(t => !p.pausedTimes[t.pos] && inRange(p,t.pos)).map(t=>t.sec);
+    function validTimes(p, tMode, key, mode = p?.mode || 'diatonic') {
+      const st = modeState(p, mode);
+      return (st.timing[tMode]?.[key] || []).filter(t => !st.pausedTimes[t.pos] && inRange(p, t.pos, mode)).map(t => t.sec);
     }
-    function recordTime(p,task,sec,mode) {
+    function recordTime(p, task, sec, tMode, mode = p?.mode || 'diatonic') {
+      const st = modeState(p, mode);
       const e = task.interval, key = e.keys.directions;
-      if (task.timeInvalid || p.pausedTimes[e.position] || !Number.isFinite(sec) || sec <= 0 || sec > 15) return;
-      const values = validTimes(p,mode,key);
+      if (task.timeInvalid || st.pausedTimes[e.position] || !Number.isFinite(sec) || sec <= 0 || sec > 15) return;
+      const values = validTimes(p, tMode, key, mode);
       const mid = median(values);
-      if (values.length >= 8 && sec > mid + Math.max(3,6*median(values.map(v=>Math.abs(mid-v))))) return;
-      const series = p.timing[mode] ||= {};
-      if (Object.keys(p.timing).length > 6) delete p.timing[Object.keys(p.timing)[0]];
-      pushLimited(series[key] ||= [],{pos:e.position,sec},20);
+      if (values.length >= 8 && sec > mid + Math.max(3, 6 * median(values.map(v => Math.abs(mid - v))))) return;
+      const series = st.timing[tMode] ||= {};
+      if (Object.keys(st.timing).length > 6) delete st.timing[Object.keys(st.timing)[0]];
+      pushLimited(series[key] ||= [], { pos: e.position, sec }, 20);
       task.elapsed = sec;
     }
-    function tempoWeight(p,mode,key) {
-      const values = validTimes(p,mode,key);
-      if (!skillReady(p,key) || values.length < 8) return 1;
-      const comparison = Object.keys(p.timing[mode]).filter(k=>k!==key && Math.abs(+k.split(':')[0]- +key.split(':')[0])<=1)
-        .flatMap(k=>validTimes(p,mode,k));
+    function tempoWeight(p, tMode, key, mode = p?.mode || 'diatonic') {
+      const st = modeState(p, mode);
+      const values = validTimes(p, tMode, key, mode);
+      if (!skillReady(p, key, mode) || values.length < 8) return 1;
+      const span = +key.split(':')[0];
+      const comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key && Math.abs(+k.split(':')[0] - span) <= 1)
+        .flatMap(k => validTimes(p, tMode, k, mode));
       if (comparison.length < 8) return 1;
-      const limit = 1.25*median(comparison);
-      return values.slice(-6).filter(t=>t>limit).length >= 4 ? (p.completed ? 1.2 : 1.05) : 1;
+      const limit = 1.25 * median(comparison);
+      return values.slice(-6).filter(t => t > limit).length >= 4 ? (st.completed ? 1.2 : 1.05) : 1;
     }
 
-    function estimateSuccess(profile, interval) {
+    function estimateSuccess(profile, interval, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic')) {
+      const st = modeState(profile, mode);
+      if (mode === 'chromatic') {
+        const regimePenalty = { anchored: 0, inflected: .06, floating: .09, alien: .13 }[interval.regime || 'floating'] ?? .08;
+        const surfPenalty = interval.surface === 'ww' ? 0 : interval.surface === 'bb' ? .04 : .02;
+        let probability = clamp(.91 - .018 * Math.max(1, interval.span - 1) - regimePenalty - surfPenalty, .25, .96);
+        const priors = { intervals: 3, directions: 6, regimes: 8, surface: 10, relDegrees: 14 };
+        for (const type of CHROMATIC_MEMORY_TYPES) {
+          const key = interval.keys[type];
+          const stat = key && st.memory[type][key];
+          if (stat) probability = (probability * priors[type] + stat.score) / (priors[type] + stat.weight);
+        }
+        return probability;
+      }
       let probability = .92 - .022 * Math.max(1, interval.span - 1);
       const priors = { intervals: 3, directions: 6, degrees: 10, contexts: 18 };
       for (const type of MEMORY_TYPES) {
-        const stat = profile.memory[type][interval.keys[type]];
+        const stat = st.memory[type][interval.keys[type]];
         if (stat) probability = (probability * priors[type] + stat.score) / (priors[type] + stat.weight);
       }
       return probability;
@@ -1743,41 +2443,71 @@
     class Training {
       constructor(profile, random = Math.random) {
         this.profile = profile;
+        this.trainingMode = isChromaticMode(profile) ? 'chromatic' : 'diatonic';
+        this.chromatic = this.trainingMode === 'chromatic';
         this.random = random;
         this.history = [];
         this.review = null;
         this.round = [];
         this.lastTask = null;
-        this.mode = Object.keys(profile.timing).at(-1) || timeMode(profile);
+        const st = modeState(profile, this.trainingMode);
+        this.mode = Object.keys(st.timing).at(-1) || timeMode(profile);
         this.goal = null;
         this.introduced = new Set();
         this.events = [];
-        this.addTask(this.stage.first);
+        this.tonal = new TonalContext();
+        let startNote = this.stage.first;
+        if (this.chromatic && this.stage.number >= 3) {
+          // Vary starting pitch center in higher chromatic stages so C does not remain a permanent anchor.
+          const midNotes = [...this.stage.moves.keys()].filter(n => n.midi >= 57 && n.midi <= 72);
+          if (midNotes.length) startNote = midNotes[Math.floor(this.random() * midNotes.length)];
+        }
+        if (this.chromatic) this.tonal.reset(startNote.midi);
+        this.addTask(startNote);
       }
 
-      get stage() { return activeStage(this.profile); }
+      get state() { return modeState(this.profile, this.trainingMode); }
+
+      get stage() { return activeStage(this.profile, this.trainingMode); }
 
       get current() { return this.review ? null : this.round.at(-1); }
 
+      get tonalState() { return this.tonal.state; }
+
       takeEvents() { return this.events.splice(0); }
+
+      buildEdge(from, to, previous) {
+        return this.chromatic
+          ? makeChromaticInterval(from, to, previous, this.tonal.state)
+          : makeInterval(from, to, previous);
+      }
 
       addTask(note, interval = null, role = 'start') {
         const stage = this.stage;
         const fresh = Boolean(interval) && !stage.final && stage.isNew(interval);
-        this.round.push({ id: ++taskSequence, stage:stage.number, note, interval, role, fresh, status: 'open', replays: 0 });
+        this.round.push({ id: ++taskSequence, stage: stage.number, note, interval, role, fresh, status: 'open', replays: 0 });
         this.history.push(note);
         if (this.history.length > 6) this.history.shift();
         if (!interval) return;
+        if (this.chromatic) {
+          const span = interval.span;
+          const spanKey = String(span);
+          if (span > 2 && !this.introduced.has(span) && !Object.keys(this.state.skills).some(k => k.startsWith(spanKey + ':'))) {
+            this.introduced.add(span);
+            this.events.push({ type: 'intro', chromatic: true, title: CHROMATIC_INTERVAL_NAMES_DE[span - 1] });
+          }
+          return;
+        }
         const family = interval.steps;
-        if (family > 1 && !this.introduced.has(family) && !Object.keys(this.profile.skills).some(k=>k.startsWith(family+':'))) {
+        if (family > 1 && !this.introduced.has(family) && !Object.keys(this.profile.skills).some(k => k.startsWith(family + ':'))) {
           this.introduced.add(family);
-          this.events.push({ type:'intro', title:stageNames[[0,0,3,6,7,10,11,12,13,14][family]] });
+          this.events.push({ type: 'intro', title: stageNames[[0, 0, 3, 6, 7, 10, 11, 12, 13, 14][family]] });
         }
       }
 
       // Share of new material: generous while it goes well, small while the learner struggles.
       newShare() {
-        const recent = this.profile.newLog.slice(-6);
+        const recent = this.state.newLog.slice(-6);
         if (recent.length < 3) return .55;
         const accuracy = mean(recent);
         return accuracy >= .85 ? .72 : accuracy >= .70 ? .62 : accuracy >= .55 ? .42 : .22;
@@ -1785,222 +2515,340 @@
 
       // Goals persist across round boundaries. A lead-in is an actual edge, never a jump.
       plan(from) {
-        const p = this.profile, s = this.stage, status = stageStatus(p);
-        const guided = p.attempts.slice(-10);
-        const sinceRegular = guided.findLastIndex(a=>!practiceRole(a.role));
-        const recentDrills = guided.slice(sinceRegular+1).filter(a=>a.role==='correction').length;
-        const focus = recentDrills>=2 || guided.length-sinceRegular>9 ? null : p.focus.find(f => s.edges.some(e => e.position === f.pos));
-        const original = positions.get(focus?.pos);
+        const p = this.profile, st = this.state, s = this.stage;
+        const mode = this.trainingMode;
+        const status = stageStatus(p, mode);
+        const guided = st.attempts.slice(-10);
+        const sinceRegular = guided.findLastIndex(a => !practiceRole(a.role));
+        const recentDrills = guided.slice(sinceRegular + 1).filter(a => a.role === 'correction').length;
+        const focus = recentDrills >= 2 || guided.length - sinceRegular > 9 ? null : st.focus.find(f => s.edges.some(e => e.position === f.pos));
+        const original = focus ? edgeByPosition(focus.pos, mode) : null;
         const last = this.lastTask;
-        const choose = list => list[Math.floor(this.random()*list.length)];
+        const choose = list => list[Math.floor(this.random() * list.length)];
         if (focus && !focus.wait && focus.tries < 2) {
           const leads = s.moves.get(original.from).map(a => a.to);
-          const alternate = leads.filter(n => !focus.hits.includes(n.midi) && Math.abs(n.index-original.from.index)<=2);
+          const maxLeadStep = this.chromatic ? 3 : 2;
+          const alternate = leads.filter(n => !focus.hits.includes(n.midi) && Math.abs(n.index - original.from.index) <= maxLeadStep);
           const lead = !focus.control && focus.hits.some(Boolean) && alternate.length ? choose(alternate) : null;
-          return { edge:original, role:focus.control?'control':'correction', lead };
+          return { edge: original, role: focus.control ? 'control' : 'correction', lead };
         }
         const direct = s.moves.get(from);
         if (focus && (focus.tries >= 2 || last?.status === 'miss')) {
-          const easy = direct.filter(e => e.steps<=2 && e.position!==focus.pos);
-          return {edge:(easy.length?easy:direct).slice().sort((a,b)=>estimateSuccess(p,b)-estimateSuccess(p,a))[0],role:'review'};
+          const easy = direct.filter(e => (this.chromatic ? e.span <= 3 : e.steps <= 2) && e.position !== focus.pos);
+          const scored = (easy.length ? easy : direct).map(e => {
+            const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, this.history.at(-2), this.tonal.state) : e;
+            return { e, est: estimateSuccess(p, ctxEdge, mode) };
+          }).sort((a, b) => b.est - a.est);
+          return { edge: scored[0].e, role: 'review' };
         }
-        if (focus?.control && [5,3].includes(focus.wait) && last?.role!=='transfer') {
-          const others = s.edges.filter(e=>e.keys.directions===original.keys.directions && e.position!==focus.pos);
-          const dist = e => Math.abs(e.from.midi-original.from.midi);
-          const near = focus.wait===5;
-          const edge = others.sort((a,b)=>(near?1:-1)*(dist(a)-dist(b)))[0] ??
-            s.edges.find(e=>e.keys.intervals===original.keys.intervals && e.direction!==original.direction);
-          if (edge) return {edge,role:'transfer'};
+        if (focus?.control && [5, 3].includes(focus.wait) && last?.role !== 'transfer') {
+          const others = s.edges.filter(e => e.keys.directions === original.keys.directions && e.position !== focus.pos);
+          let edge = null;
+          if (this.chromatic && others.length) {
+            if (focus.errorType === 'tonal_pull') {
+              // Wait 5: reinforce cleanly anchored in current key; Wait 3: re-test against tonal friction (inflected/alien).
+              const wantAnchored = focus.wait === 5;
+              const matches = others.filter(e => {
+                const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+                return wantAnchored ? reg === 'anchored' : (reg === 'inflected' || reg === 'alien');
+              });
+              edge = (matches.length ? matches : others).sort((a, b) => Math.abs(a.from.midi - from.midi) - Math.abs(b.from.midi - from.midi))[0];
+            } else if (focus.errorType === 'interval_confusion') {
+              // Transpose 3-6 semitones away to enforce pure relative interval size over memorized keys.
+              const transposed = others.filter(e => {
+                const dPc = mod(e.from.pc - original.from.pc, 12);
+                return dPc >= 3 && dPc <= 9;
+              });
+              edge = (transposed.length ? transposed : others).sort((a, b) => Math.abs(a.from.midi - from.midi) - Math.abs(b.from.midi - from.midi))[0];
+            }
+          }
+          if (!edge) {
+            const dist = e => Math.abs(e.from.midi - original.from.midi);
+            const near = focus.wait === 5;
+            edge = others.sort((a, b) => (near ? 1 : -1) * (dist(a) - dist(b)))[0] ??
+              s.edges.find(e => e.keys.intervals === original.keys.intervals && e.direction !== original.direction);
+          }
+          if (edge) return { edge, role: 'transfer' };
         }
 
-        const missingQuality = s.goals.find(e=>!p.attempts.some(a=>a.stage===s.number &&
-          positions.get(a.pos).keys.intervals===e.keys.intervals && !practiceRole(a.role)));
-        const introduce = !s.final && [1,3,7,8,11,12,13,14,15].includes(s.number) && missingQuality;
+        const missingQuality = s.goals.find(e => !st.attempts.some(a => a.stage === s.number &&
+          edgeByPosition(a.pos, mode)?.keys.intervals === e.keys.intervals && !practiceRole(a.role)));
+        const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
+        const introduce = !s.final && introStages.includes(s.number) && missingQuality;
         const oldSkills = s.pool.filter(k => !s.skills.includes(k));
-        const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k));
+        const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k, mode));
         const baseShare = this.newShare();
         const focusBoost = !s.final && oldReady && baseShare >= .6 &&
-          (status.missing.length > 0 || status.missingKeys.length > 0 || p.stageNew < s.minNew) ? .16 : 0;
+          (status.missing.length > 0 || status.missingKeys.length > 0 || st.stageNew < s.minNew) ? .16 : 0;
         const probe = status.challenge?.missing.length > 0;
-        const preferNew = introduce || probe || this.random() < Math.min(.88, baseShare + focusBoost) || s.number===1 || s.final;
-        let choices = preferNew ? s.goals : direct.filter(e=>!s.isNew(e));
-        if (introduce) choices = choices.filter(e=>e.keys.intervals===missingQuality.keys.intervals);
+        const preferNew = introduce || probe || this.random() < Math.min(.88, baseShare + focusBoost) || s.number === 1 || s.final;
+        let choices = preferNew ? s.goals : direct.filter(e => !s.isNew(e));
+        if (introduce) choices = choices.filter(e => e.keys.intervals === missingQuality.keys.intervals);
         if (probe) {
-          const untested = choices.filter(e=>status.challenge.missing.includes(e.keys.directions));
+          const untested = choices.filter(e => status.challenge.missing.includes(e.keys.directions));
           if (untested.length) choices = untested;
-          const immediate = choices.filter(e=>e.from===from && s.isNew({...e,previous:this.history.at(-2)}));
+          const immediate = choices.filter(e => e.from === from && (this.chromatic || s.isNew({ ...e, previous: this.history.at(-2) })));
           if (immediate.length) choices = immediate;
         }
         if (!choices.length) choices = direct;
-        if (focus?.control && focus.wait>0) {
-          const others=choices.filter(e=>e.position!==focus.pos);
-          if (others.length) choices=others;
+        if (focus?.control && focus.wait > 0) {
+          const others = choices.filter(e => e.position !== focus.pos);
+          if (others.length) choices = others;
         }
-        const recent = p.attempts.slice(-80).filter(a=>!practiceRole(a.role));
-        const used = p.evidence[s.final?'all':s.number] || {};
+        const recent = st.attempts.slice(-80).filter(a => !practiceRole(a.role));
+        const used = st.evidence[s.final ? 'all' : s.number] || {};
+        const finalAccMean = s.final ? mean(s.pool.map(k => mean(skillResults(p, k, mode)))) : 1;
+        const missingRegimeSet = new Set(status.missingRegimeSpans || []);
         const rank = new Map();
         for (const key of s.pool) {
-          const results = skillResults(p,key);
-          const ready = !s.final && skillReady(p,key);
-          const weakness = s.final ? 1-mean(results) : 1-skillReadiness(p,key);
-          rank.set(key,{
-            weight:tempoWeight(p,this.mode,key),
-            need:(ready || s.final ? 0 : 2.2) + weakness*4.5 + Math.max(0,(s.final ? FULL_ATTEMPTS : SKILL_READY.attempts)-results.length)*.4,
-          });
+          const results = skillResults(p, key, mode);
+          const ready = !s.final && skillReady(p, key, mode);
+          const acc = results.length ? mean(results) : 0;
+          const weakness = s.final ? 1 - acc : 1 - skillReadiness(p, key, mode);
+          const deficit = Math.max(0, (s.final ? FULL_ATTEMPTS : SKILL_READY.attempts) - results.length);
+          let need = (ready || s.final ? 0 : 2.2) + weakness * 4.5 + deficit * .4;
+          let urgent = false;
+          // Final-stage stall prevention: decisively prioritize under-sampled or sub-95% skills over convenient moves.
+          if (s.final) {
+            if (deficit > 0) {
+              need += 3.4 + deficit * .65;
+              urgent = true;
+            } else if (finalAccMean < FULL_ACCURACY - 1e-10 && acc < FULL_ACCURACY) {
+              need += 3.2 + (1 - acc) * 5.0;
+              urgent = true;
+            }
+          }
+          rank.set(key, { weight: tempoWeight(p, this.mode, key, mode), need, urgent });
         }
         const previous = this.history.at(-2);
         const score = e => {
-          const {weight,need} = rank.get(e.keys.directions);
+          const { weight, need, urgent } = rank.get(e.keys.directions);
           const open = status.missingPositions.has(e.position);
-          const c = makeInterval(e.from,e.to,e.from===from?previous:null).keys.contexts;
-          const matching = c ? recent.filter(a=>a.lead!==null && positions.get(a.pos).keys.degrees===e.keys.degrees &&
-            SCALE.find(n=>n.midi===a.lead).degree===previous.degree).slice(-6) : [];
-          const pattern = matching.length>=4 && matching.filter(a=>a.value===0).length>=2;
-          const repetitions = this.history.slice(-4).filter(n=>n===e.to).length;
-          return (1 + need + (open?3:0) + (status.missingPairs.includes(e.pair)?1:0) +
-            (e.from===from ? 1.4 : 0) + (pattern?.6:0) - .18*repetitions + this.random()*.65)*weight
-            - Math.min(2, .25*Math.abs(e.from.index-from.index));
+          const repetitions = this.history.slice(-4).filter(n => n === e.to).length;
+          let contextBonus = 0;
+          let regimeUrgent = false;
+          if (this.chromatic) {
+            const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+            const pref = s.contextPref;
+            if (pref === 'gentle') {
+              contextBonus += reg === 'anchored' ? .9 : reg === 'inflected' ? .55 : reg === 'floating' ? .1 : -.45;
+            } else if (pref === 'modulating') {
+              contextBonus += reg === 'inflected' ? .85 : reg === 'alien' ? .65 : reg === 'floating' ? .45 : .15;
+              if (!e.from.natural || !e.to.natural) contextBonus += .35;
+            } else if (pref === 'alien') {
+              const stT = this.tonal.state;
+              const toOut = stT.clarity >= TONAL_CLARITY_THRESHOLD && !isDiatonicInKey(e.to.pc, stT.tonic, stT.mode);
+              contextBonus += reg === 'alien' ? 2.4 : (reg === 'inflected' && toOut ? 1.35 : reg === 'inflected' ? .7 : reg === 'floating' ? .3 : -.3);
+            } else if (pref === 'floating') {
+              const nextClar = this.tonal.peekNextClarity(e.to.midi);
+              contextBonus += (reg === 'floating' ? 1.9 : reg === 'alien' ? 1.4 : reg === 'inflected' ? .6 : -.35) +
+                clamp(.52 - nextClar, -.4, .52) * 1.6;
+            } else if (pref === 'balanced') {
+              if (missingRegimeSet.has(e.keys.intervals)) {
+                const regs = st.regimeEvidence[e.keys.intervals] || [];
+                const needsFriction = !regs.some(r => r !== 'anchored');
+                const needsNovel = !regs.includes(reg);
+                if ((needsFriction && reg !== 'anchored') || (!needsFriction && needsNovel)) {
+                  contextBonus += 3.2;
+                  regimeUrgent = true;
+                }
+              }
+              if (!e.from.natural) contextBonus += .2;
+            }
+            // Prefer drilling weak tonal-context regimes for this skill
+            const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
+            if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) contextBonus += .9;
+          } else {
+            const c = makeInterval(e.from, e.to, e.from === from ? previous : null).keys.contexts;
+            const matching = c ? recent.filter(a => a.lead !== null && positions.get(a.pos).keys.degrees === e.keys.degrees &&
+              DIATONIC_BY_MIDI.get(a.lead)?.degree === previous.degree).slice(-6) : [];
+            if (matching.length >= 4 && matching.filter(a => a.value === 0).length >= 2) contextBonus += .6;
+          }
+          const isTargetGap = open || urgent || regimeUrgent || status.missingPairs.includes(e.pair);
+          const stepDist = Math.abs(e.from.index - from.index);
+          const distPenalty = isTargetGap && s.final
+            ? Math.min(.65, .06 * stepDist)
+            : Math.min(2, (this.chromatic ? .16 : .25) * stepDist);
+          return (1 + need + (open ? 3 : 0) + (status.missingPairs.includes(e.pair) ? 1 : 0) +
+            (e.from === from ? 1.4 : 0) + contextBonus - .18 * repetitions + this.random() * .65) * weight - distPenalty;
         };
-        let edge = choices.map(edge=>({edge,n:score(edge)})).sort((a,b)=>b.n-a.n)[0].edge;
-        const role = preferNew && !s.final?'new':'review';
+        let edge = choices.map(edge => ({ edge, n: score(edge) })).sort((a, b) => b.n - a.n)[0].edge;
+        const role = preferNew && !s.final ? 'new' : 'review';
         let lead = null;
-        if (preferNew && s.goalPositions.has(edge.position)) {
-          const leads = s.moves.get(edge.from).map(a=>a.to).filter(n=>s.number!==10 || s.isNew({...edge,previous:n}));
-          const unused = leads.filter(n=>!used[edge.position]?.includes(n.midi));
+        if (!this.chromatic && preferNew && s.goalPositions.has(edge.position)) {
+          const leads = s.moves.get(edge.from).map(a => a.to).filter(n => s.number !== 10 || s.isNew({ ...edge, previous: n }));
+          const unused = leads.filter(n => !used[edge.position]?.includes(n.midi));
           const needsLead = !probe && status.missingKeys.includes(edge.keys.directions) &&
-            s.bySkill.get(edge.keys.directions).length<3 && used[edge.position] && unused.length;
-          if (s.number===10 || needsLead) {
+            s.bySkill.get(edge.keys.directions).length < 3 && used[edge.position] && unused.length;
+          if (s.number === 10 || needsLead) {
             const pool = unused.length ? unused : leads;
-            lead = edge.from===from && pool.includes(previous) ? previous : pool.includes(from) ? from : choose(pool);
+            lead = edge.from === from && pool.includes(previous) ? previous : pool.includes(from) ? from : choose(pool);
           }
         }
-        return {edge,role,lead};
+        return { edge, role, lead };
       }
 
       addNextTask() {
         const s = this.stage, from = this.history.at(-1), previous = this.history.at(-2);
+        const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
         if (!s.contains(from)) {
-          const gap = n => Math.max(s.low-n.midi,n.midi-s.high,0);
-          const route = INTERVALS_FROM_NOTE.get(from).filter(e=>s.allowed(e) && e.steps<=2 && gap(e.to)<gap(from))
-            .sort((a,b)=>gap(a.to)-gap(b.to))[0];
-          this.addTask(route.to,makeInterval(from,route.to,previous),'return');
+          const gap = n => Math.max(s.low - n.midi, n.midi - s.high, 0);
+          const maxRet = this.chromatic ? 4 : 2;
+          const route = allFrom.get(from).filter(e => s.allowed(e) && (this.chromatic ? e.span <= maxRet : e.steps <= maxRet) && gap(e.to) < gap(from))
+            .sort((a, b) => gap(a.to) - gap(b.to))[0];
+          this.addTask(route.to, this.buildEdge(from, route.to, previous), 'return');
           return;
         }
         this.goal ||= this.plan(from);
-        const {edge,role,lead} = this.goal;
-        if (from===edge.from && (!lead || lead===previous)) {
+        const { edge, role, lead } = this.goal;
+        if (from === edge.from && (!lead || lead === previous)) {
           this.goal = null;
-          this.addTask(edge.to,makeInterval(from,edge.to,previous),role);
+          this.addTask(edge.to, this.buildEdge(from, edge.to, previous), role);
           return;
         }
         const target = lead || edge.from;
         let next;
-        if (from===lead) next = edge.from;
+        if (from === lead) next = edge.from;
         else {
-          const easy = {moves:new Map([...s.moves].map(([n,edges])=>[n,edges.filter(e=>e.steps<=(role==='correction' && edge.steps===2 ? 1 : 2))]))};
-          const wanted = e=>e.from===target;
-          let distance = movesUntil(easy,wanted);
-          const useEasy = role==='correction' ? distance.get(from)<=3 : distance.get(from)<=1;
-          if (!useEasy) distance = movesUntil(s,wanted);
-          const routes = (useEasy?easy:s).moves.get(from).filter(e=>distance.get(e.to)<distance.get(from));
-          const rank = e=>estimateSuccess(this.profile,e) + (useEasy && !s.isNew(e)?.3:0) + this.random()*.12;
-          next = routes.map(e=>({e,n:rank(e)})).sort((a,b)=>b.n-a.n)[0].e.to;
+          const easyLimit = this.chromatic
+            ? (role === 'correction' && edge.span <= 4 ? 2 : 4)
+            : (role === 'correction' && edge.steps === 2 ? 1 : 2);
+          const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e => (this.chromatic ? e.span : e.steps) <= easyLimit)])) };
+          const wanted = e => e.from === target;
+          let distance = movesUntil(easy, wanted);
+          const useEasy = role === 'correction' ? distance.get(from) <= 3 : distance.get(from) <= 1;
+          if (!useEasy) distance = movesUntil(s, wanted);
+          const routes = (useEasy ? easy : s).moves.get(from).filter(e => distance.get(e.to) < distance.get(from));
+          const rank = e => {
+            const ctxE = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
+            return estimateSuccess(this.profile, ctxE, this.trainingMode) + (useEasy && !s.isNew(e) ? .3 : 0) + this.random() * .12;
+          };
+          next = routes.map(e => ({ e, n: rank(e) })).sort((a, b) => b.n - a.n)[0].e.to;
         }
-        this.addTask(next,makeInterval(from,next,previous),role==='correction'?'relief':'route');
+        this.addTask(next, this.buildEdge(from, next, previous), role === 'correction' ? 'relief' : 'route');
       }
 
-      updateFocus(task,value) {
-        const p = this.profile, pos = task.interval.position;
-        for (const f of p.focus) {
-          if (f.wait && f.pos!==pos) f.wait--;
-          if (!practiceRole(task.role)) f.tries=0;
+      updateFocus(task, value, errorType = null) {
+        const st = this.state, pos = task.interval.position;
+        for (const f of st.focus) {
+          if (f.wait && f.pos !== pos) f.wait--;
+          if (!practiceRole(task.role)) f.tries = 0;
         }
-        let f = p.focus.find(f=>f.pos===pos);
-        const recent = p.attempts.filter(a=>a.pos===pos).slice(-4);
-        if (f?.control && f.wait && task.role!=='control' && value!==1) f.wait=5;
-        const repeated = recent.filter(a=>a.value===0).length>=2;
-        if (value===0) {
-          this.goal=null;
+        let f = st.focus.find(f => f.pos === pos);
+        const recent = st.attempts.filter(a => a.pos === pos).slice(-4);
+        if (f?.control && f.wait && task.role !== 'control' && value !== 1) f.wait = 5;
+        const repeated = recent.filter(a => a.value === 0).length >= 2;
+        if (value === 0) {
+          this.goal = null;
           if (!f) {
-            f={pos,wait:0,misses:0,tries:0,hits:[],control:false};
-            p.focus.push(f);
+            f = this.chromatic
+              ? { pos, wait: 0, misses: 0, tries: 0, hits: [], control: false, errorType }
+              : { pos, wait: 0, misses: 0, tries: 0, hits: [], control: false };
+            st.focus.push(f);
+          } else if (this.chromatic && errorType) {
+            f.errorType = errorType;
           }
-          f.misses = repeated || f.misses>=2 ? Math.max(2,Math.min(99,f.misses+1)) : 1;
-          f.control=false;
-          if (repeated) p.pausedTimes[pos]=3;
-          if (task.role==='control') f.hits=[];
-          if (p.focus.length>4) p.focus.sort((a,b)=>b.misses-a.misses || a.wait-b.wait);
-          p.focus.length=Math.min(4,p.focus.length);
+          f.misses = repeated || f.misses >= 2 ? Math.max(2, Math.min(99, f.misses + 1)) : 1;
+          f.control = false;
+          if (repeated) st.pausedTimes[pos] = 3;
+          if (task.role === 'control') f.hits = [];
+          if (st.focus.length > 4) st.focus.sort((a, b) => b.misses - a.misses || a.wait - b.wait);
+          st.focus.length = Math.min(4, st.focus.length);
         }
         if (!f) return;
-        if (task.role==='correction') {
+        if (task.role === 'correction') {
           // A single slip gets one retry. Reserve the transfer sequence for recurring errors.
-          if (value===1 && f.misses===1) {
-            p.focus.splice(p.focus.indexOf(f),1);
+          if (value === 1 && f.misses === 1) {
+            st.focus.splice(st.focus.indexOf(f), 1);
             return;
           }
           f.tries++;
-          pushLimited(f.hits,value===1 ? task.interval.previous?.midi ?? null : false,3);
-          const hits=f.hits.filter(v=>v!==false);
-          if (value===1 && hits.length>=2 &&
-              unique(hits).length>=Math.min(2,this.stage.moves.get(task.interval.from).length)) {
-            f.wait=5; f.control=true; f.tries=0;
-          } else if (f.tries>=2) f.wait=6;
-        } else if (task.role==='control' && value===1) p.focus.splice(p.focus.indexOf(f),1);
-        else if (f.control && value===ASSISTED) f.wait=5;
-
+          pushLimited(f.hits, value === 1 ? task.interval.previous?.midi ?? null : false, 3);
+          const hits = f.hits.filter(v => v !== false);
+          if (value === 1 && hits.length >= 2 &&
+              unique(hits).length >= Math.min(2, this.stage.moves.get(task.interval.from).length)) {
+            f.wait = 5; f.control = true; f.tries = 0;
+          } else if (f.tries >= 2) f.wait = 6;
+        } else if (task.role === 'control' && value === 1) st.focus.splice(st.focus.indexOf(f), 1);
+        else if (f.control && value === ASSISTED) f.wait = 5;
       }
 
-      record(task,value,elapsed) {
+      record(task, value, elapsed, playedMidi = null) {
         const e = task.interval;
         if (!e) return;
-        const p = this.profile, regular = !practiceRole(task.role);
-        recordAttempt(p,e,value,regular);
-        const lead=e.previous?.midi ?? null;
-        pushLimited(p.attempts,{pos:e.position,lead,role:task.role,value,stage:task.stage,help:task.replays>0},600);
-        this.updateFocus(task,value);
-        if (!regular) return;
-        pushLimited(p.stageLog,value,STAGE_WINDOW);
-        if (task.fresh) {
-          pushLimited(p.newLog,value,NEW_WINDOW);
-          p.stageNew=Math.min(999,p.stageNew+1);
+        const p = this.profile, st = this.state, mode = this.trainingMode;
+        const regular = !practiceRole(task.role);
+        let errorType = null;
+        if (this.chromatic && value === 0) {
+          errorType = diagnoseChromaticError(task.note.midi, playedMidi, this.tonal.state);
+          st.errorStats[errorType] = (st.errorStats[errorType] || 0) + 1;
         }
-        if (value===1) {
-          for (const k of task.fresh ? ['all',task.stage] : ['all']) {
-            const leads = (p.evidence[k] ||= {})[e.position] ||= [];
+        recordAttempt(p, e, value, regular, mode);
+        const lead = e.previous?.midi ?? null;
+        const attempt = this.chromatic
+          ? { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0, regime: e.regime || 'floating', errorType, played: playedMidi }
+          : { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0 };
+        pushLimited(st.attempts, attempt, 600);
+        this.updateFocus(task, value, errorType);
+        if (!regular) return;
+        if (this.chromatic && e.regime && st.regimeStats[e.regime]) {
+          if (value === 1) st.regimeStats[e.regime][0]++;
+          st.regimeStats[e.regime][1]++;
+        }
+        pushLimited(st.stageLog, value, STAGE_WINDOW);
+        if (task.fresh) {
+          pushLimited(st.newLog, value, NEW_WINDOW);
+          st.stageNew = Math.min(999, st.stageNew + 1);
+        }
+        if (value === 1) {
+          for (const k of task.fresh ? ['all', task.stage] : ['all']) {
+            const leads = (st.evidence[k] ||= {})[e.position] ||= [];
             if (!leads.includes(lead)) leads.push(lead);
           }
-          if (p.pausedTimes[e.position]) p.pausedTimes[e.position]--;
-          else recordTime(p,task,elapsed,this.mode);
+          if (this.chromatic && e.regime) {
+            const regs = st.regimeEvidence[e.keys.intervals] ||= [];
+            if (!regs.includes(e.regime)) regs.push(e.regime);
+          }
+          if (st.pausedTimes[e.position]) st.pausedTimes[e.position]--;
+          else recordTime(p, task, elapsed, this.mode, mode);
         }
-        const milestone = recordAccuracyMilestone(p,e);
-        if (milestone) this.events.push({type:'accuracy',...milestone});
-        if (!p.completed && this.stage.final && finalMastery(p)===1) {
-          p.completed=true;
-          this.events.push({type:'complete'});
+        const milestone = recordAccuracyMilestone(p, e, mode);
+        if (milestone) this.events.push({ type: 'accuracy', ...milestone });
+        if (!st.completed && this.stage.final && finalMastery(p, mode) === 1) {
+          st.completed = true;
+          if (!this.chromatic) {
+            const newlyUnlocked = !p.chromaticUnlocked;
+            p.chromaticUnlocked = true;
+            this.events.push({ type: 'complete', mode: 'diatonic', unlockedChromatic: newlyUnlocked });
+          } else {
+            this.events.push({ type: 'complete', mode: 'chromatic' });
+          }
         }
       }
 
       submit(midi, stableFor, elapsed, strongAttack = false) {
         const task = this.current;
         if (!task) return null;
-        const answer = responseDecision(task.note.midi,midi,stableFor,strongAttack,this.profile.preferences);
+        const answer = responseDecision(task.note.midi, midi, stableFor, strongAttack, this.profile.preferences);
         if (answer !== 'correct' && answer !== 'wrong') return null;
-        if (answer==='wrong') {
-          if (task.status!=='miss') this.record(task,0);
-          else if (task.interval) this.profile.pausedTimes[task.interval.position]=3;
-          task.status='miss';
-          task.timeInvalid=true;
+        if (answer === 'wrong') {
+          const playedMidi = Math.round(midi);
+          if (task.status !== 'miss') this.record(task, 0, null, playedMidi);
+          else if (task.interval) this.state.pausedTimes[task.interval.position] = 3;
+          if (this.chromatic) this.tonal.observe(playedMidi, 0.30);
+          task.status = 'miss';
+          task.timeInvalid = true;
           return 'wrong';
         }
-        const missed = task.status==='miss';
+        const missed = task.status === 'miss';
         if (!missed) {
-          task.status='hit';
-          this.record(task,task.replays ? ASSISTED : 1,elapsed);
+          task.status = 'hit';
+          this.record(task, task.replays ? ASSISTED : 1, elapsed);
         }
-        this.lastTask=task;
-        this.addPoints(missed?8:20);
-        if (this.round.length<ROUND_SIZE) this.addNextTask();
+        if (this.chromatic) this.tonal.observe(task.note.midi, 1.0);
+        this.lastTask = task;
+        this.addPoints(missed ? 8 : 20);
+        if (this.round.length < ROUND_SIZE) this.addNextTask();
         else this.finishRound();
         return 'correct';
       }
@@ -2010,32 +2858,33 @@
       }
 
       struggling() {
-        const profile = this.profile;
-        const recent = profile.stageLog.slice(-RETREAT.attempts);
+        const st = this.state;
+        const recent = st.stageLog.slice(-RETREAT.attempts);
         if (recent.length >= RETREAT.attempts && mean(recent) < RETREAT.accuracy) return true;
-        const fresh = profile.newLog.slice(-RETREAT.newAttempts);
+        const fresh = st.newLog.slice(-RETREAT.newAttempts);
         return fresh.length >= RETREAT.newAttempts && mean(fresh) < RETREAT.newAccuracy;
       }
 
       changeStage(stage, type) {
-        const profile = this.profile;
-        profile.stage = stage;
-        profile.stageLog = [];
-        profile.newLog = [];
+        const st = this.state;
+        const stageList = this.chromatic ? CHROMATIC_STAGES : STAGES;
+        st.stage = stage;
+        st.stageLog = [];
+        st.newLog = [];
         // On the way back, earlier evidence lets the learner return sooner after a steady phase.
-        profile.stageNew = type === 'retreat' ? Math.floor(STAGES[stage - 1].minNew / 2) : 0;
-        const nextStage = course(profile).stages[stage - 1];
-        if (nextStage) profile.focus = profile.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
+        st.stageNew = type === 'retreat' ? Math.floor(stageList[stage - 1].minNew / 2) : 0;
+        const nextStage = course(this.profile, this.trainingMode).stages[stage - 1];
+        if (nextStage) st.focus = st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
         this.goal = null;
-        this.events.push({ type, stage, title: STAGES[stage - 1].title });
+        this.events.push({ type, stage, chromatic: this.chromatic, title: stageList[stage - 1].title });
       }
 
       finishRound() {
-        const profile = this.profile;
+        const st = this.state, mode = this.trainingMode;
         const hits = this.round.filter((task) => task.status === 'hit').length;
-        if (stageStatus(profile).ready) this.changeStage(profile.stage + 1, 'advance');
-        else if (profile.stage > 1 && !stageStatus(profile).restricted && this.struggling()) this.changeStage(profile.stage - 1, 'retreat');
-        profile.rounds = Math.min(Number.MAX_SAFE_INTEGER, profile.rounds + 1);
+        if (stageStatus(this.profile, mode).ready) this.changeStage(st.stage + 1, 'advance');
+        else if (st.stage > 1 && !stageStatus(this.profile, mode).restricted && this.struggling()) this.changeStage(st.stage - 1, 'retreat');
+        st.rounds = Math.min(Number.MAX_SAFE_INTEGER, st.rounds + 1);
         const bonus = 20 + hits * 4 + (hits === ROUND_SIZE ? 15 : 0);
         this.addPoints(bonus);
         this.review = { bonus };
@@ -2045,7 +2894,6 @@
         if (!this.review) return;
         this.review = null;
         this.round = [];
-
         this.addNextTask();
       }
     }
@@ -8973,6 +9821,8 @@
       'strict-echo', 'ringing-protection', 'echo-canceller', 'browser-processing', 'recalibrate-row', 'recalibrate', 'diag-level',
       'diag-level-bar', 'diag-threshold-mark', 'diag-gate', 'diag-pitch', 'diag-floor', 'diag-rates', 'diag-path',
       'diag-latency', 'diag-anchor', 'diag-pilot', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
+      'mode-badge', 'mode-banner', 'mode-banner-kicker', 'mode-banner-title', 'mode-banner-sub',
+      'mode-diatonic', 'mode-chromatic', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-hint',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
     const bars = [...document.querySelectorAll('.meter i')];
@@ -8983,6 +9833,17 @@
       'Seconds', 'Seconds, full octave', 'Triad thirds', 'All thirds',
       'Wider range', 'Full range', 'Fourths', 'Fifths', 'Fourths and fifths',
       'Alternating fourths and fifths', 'Sixths', 'Sevenths', 'Octave', 'Ninth', 'Tenth', 'All intervals',
+    ];
+    const CHROMATIC_STAGE_NAMES_EN = [
+      'Chromatic steps', 'Chromatic thirds', 'Shifting keys', 'Fourth, tritone & fifth',
+      'Distant fourths & fifths', 'Chromatic sixths', 'Chromatic sevenths', 'Modulating octaves',
+      'Chromatic ninths', 'Chromatic tenths', 'Floating tonality', 'Full chromatic mastery',
+    ];
+    const CHROMATIC_INTERVAL_NAMES_EN = [
+      'Minor second', 'Major second', 'Minor third', 'Major third',
+      'Perfect fourth', 'Tritone', 'Perfect fifth', 'Minor sixth',
+      'Major sixth', 'Minor seventh', 'Major seventh', 'Octave',
+      'Minor ninth', 'Major ninth', 'Minor tenth', 'Major tenth',
     ];
     const INTERVAL_FAMILIES_EN = ['Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Octave', 'Ninth', 'Tenth'];
     const I18N = {
@@ -9009,6 +9870,21 @@
         'flight.noSignal': 'No audio signal recorded. Start the diagnostic again.',
         'flight.finished': 'Recording finished. If needed, download the WAV file again.',
         'settings.title': 'Settings',
+        'settings.modeLegend': 'Training mode',
+        'settings.modeHint': 'Unlocks automatically at 100% Diatonic, or switch directly anytime.',
+        'mode.diatonic': 'Diatonic',
+        'mode.chromatic': 'Chromatic',
+        'mode.badgeChromatic': '✦ Chromatic',
+        'mode.bannerChromaticTitle': 'Chromatic Mode',
+        'mode.bannerDiatonicTitle': 'Diatonic Mode',
+        'mode.bannerUnlockKicker': '✦ 100% Diatonic Complete',
+        'mode.bannerUnlockSub': '12 chromatic stages · dynamic tonal context',
+        'mode.bannerSwitchKicker': 'Mode switched',
+        'mode.bannerChromaticSub': 'All 12 semitones · shifting tonal centers',
+        'mode.bannerDiatonicSub': 'C major · 16 progressive stages',
+        'mode.bannerChromaticDoneKicker': '✦ 100% Chromatic Complete',
+        'mode.bannerChromaticDoneTitle': 'Full Chromatic Mastery',
+        'mode.bannerChromaticDoneSub': 'All 32 chromatic directions mastered across tonal contexts',
         'settings.rangeLegend': 'Pitch range',
         'settings.lowAria': 'Lowest note',
         'settings.highAria': 'Highest note',
@@ -9195,6 +10071,21 @@
         'flight.noSignal': 'Kein Audiosignal aufgezeichnet. Starte die Diagnose erneut.',
         'flight.finished': 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.',
         'settings.title': 'Einstellungen',
+        'settings.modeLegend': 'Trainingsmodus',
+        'settings.modeHint': 'Wird bei 100 % Diatonik automatisch freigeschaltet oder kann hier direkt gewählt werden.',
+        'mode.diatonic': 'Diatonisch',
+        'mode.chromatic': 'Chromatisch',
+        'mode.badgeChromatic': '✦ Chromatisch',
+        'mode.bannerChromaticTitle': 'Chromatischer Modus',
+        'mode.bannerDiatonicTitle': 'Diatonischer Modus',
+        'mode.bannerUnlockKicker': '✦ 100 % Diatonik vollendet',
+        'mode.bannerUnlockSub': '12 chromatische Stufen · dynamischer Grundton',
+        'mode.bannerSwitchKicker': 'Modus gewechselt',
+        'mode.bannerChromaticSub': 'Alle 12 Halbtöne · wechselnde Tonarten',
+        'mode.bannerDiatonicSub': 'C-Dur · 16 aufbauende Stufen',
+        'mode.bannerChromaticDoneKicker': '✦ 100 % Chromatik vollendet',
+        'mode.bannerChromaticDoneTitle': 'Vollkommene Chromatik',
+        'mode.bannerChromaticDoneSub': 'Alle 32 chromatischen Richtungen in wechselnden Kontexten gemeistert',
         'settings.rangeLegend': 'Tonraum',
         'settings.lowAria': 'Tiefster Ton',
         'settings.highAria': 'Höchster Ton',
@@ -9379,13 +10270,20 @@
     const midiToNoteName = formatNote;
     function formatStageTitle(stageOrTitle) {
       if (typeof stageOrTitle === 'string') {
+        const cIdx = chromaticStageNames.indexOf(stageOrTitle);
+        if (cIdx >= 0) return isDe() ? stageOrTitle : CHROMATIC_STAGE_NAMES_EN[cIdx];
         const idx = stageNames.indexOf(stageOrTitle);
         return idx >= 0 && !isDe() ? STAGE_NAMES_EN[idx] : stageOrTitle;
+      }
+      if (stageOrTitle?.chromatic) {
+        return isDe() ? stageOrTitle.title : (CHROMATIC_STAGE_NAMES_EN[stageOrTitle.number - 1] ?? stageOrTitle.title);
       }
       return isDe() ? stageOrTitle.title : (STAGE_NAMES_EN[stageOrTitle.number - 1] ?? stageOrTitle.title);
     }
     const formatIntervalFamily = (steps) => isDe() ? INTERVAL_FAMILIES[steps - 1] : INTERVAL_FAMILIES_EN[steps - 1];
-    function formatIntervalEn({ steps, span }) {
+    function formatIntervalEn(interval) {
+      if (interval?.chromatic) return CHROMATIC_INTERVAL_NAMES_EN[interval.span - 1] ?? `Interval (${interval.span})`;
+      const { steps, span } = interval;
       const family = INTERVAL_FAMILIES_EN[steps - 1].toLowerCase();
       const difference = span - MAJOR_OR_PERFECT_SPANS[steps - 1];
       if (difference > 0) return `Augmented ${family}`;
@@ -9394,8 +10292,15 @@
       return `${difference === 0 ? 'Major' : 'Minor'} ${family}`;
     }
     const formatInterval = (interval) => isDe() ? intervalName(interval) : formatIntervalEn(interval);
-    const DE_INTERVAL_TO_EN = new Map(ALL_INTERVALS.map((iv) => [intervalName(iv), formatIntervalEn(iv)]));
+    const DE_INTERVAL_TO_EN = new Map([
+      ...ALL_INTERVALS.map((iv) => [intervalName(iv), formatIntervalEn(iv)]),
+      ...CHROMATIC_INTERVAL_NAMES_DE.map((name, i) => [name, CHROMATIC_INTERVAL_NAMES_EN[i]]),
+    ]);
     const translateIntervalTitle = (deTitle) => isDe() ? deTitle : (DE_INTERVAL_TO_EN.get(deTitle) ?? deTitle);
+    function formatRegimeLabel(regime) {
+      if (isDe()) return { anchored: 'Im Grundton', inflected: 'Farbton / Leitton', alien: 'Fremdtonart', floating: 'Schwebend' }[regime] ?? regime;
+      return { anchored: 'In-key anchor', inflected: 'Chromatic color', alien: 'Out-of-key', floating: 'Floating / atonal' }[regime] ?? regime;
+    }
 
     let lastStatusKey = 'status.ready';
     let lastNoticeKey = null;
@@ -9441,6 +10346,7 @@
     let cue = null;
     let achievementTimer = null;
     let bonusTimer = null;
+    let bannerTimer = null;
     let lastMeterTime = 0;
     const flight = new URLSearchParams(location.search).get('debug') === '1'
       ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'), (k) => t(`flight.${k}`))
@@ -9484,6 +10390,13 @@
 
     function renderSettings() {
       const p = profile.preferences;
+      const isChrom = isChromaticMode(profile);
+      const dPct = Math.floor(diatonicProgress(profile) >= 1 ? 100 : Math.min(99, diatonicProgress(profile) * 100));
+      const cPct = Math.floor(chromaticProgress(profile) >= 1 ? 100 : Math.min(99, chromaticProgress(profile) * 100));
+      if (ui['mode-diatonic']) ui['mode-diatonic'].setAttribute('aria-pressed', String(!isChrom));
+      if (ui['mode-chromatic']) ui['mode-chromatic'].setAttribute('aria-pressed', String(isChrom));
+      if (ui['mode-diatonic-meta']) ui['mode-diatonic-meta'].textContent = profile.completed ? `${fmtPct(100)} ✦` : fmtPct(dPct);
+      if (ui['mode-chromatic-meta']) ui['mode-chromatic-meta'].textContent = profile.chromatic.completed ? `${fmtPct(100)} ✦` : fmtPct(cPct);
       ui.timbre.value = p.timbre;
       ui.volume.value = p.volume;
       ui['volume-detail'].value = p.volume;
@@ -9673,12 +10586,27 @@
       { paper: '#f8f1de', accent: '#684b1b', glow: '#ebab1c', metalA: '#c9b78a', metalB: '#d4a648', motto: 'Acht Stimmen' },
     ];
 
+    const SPHERES_CHROMATIC = [
+      { paper: '#edf3ef', accent: '#1d5e4c', glow: '#14d48c', metalA: '#a7b5b0', metalB: '#b9a068', motto: 'Chromatische Schritte' },
+      { paper: '#e9f2f3', accent: '#1b5a69', glow: '#10c6de', metalA: '#a3b3b8', metalB: '#b39e72', motto: 'Chromatische Terzen' },
+      { paper: '#e9eff8', accent: '#2c4f86', glow: '#3b82f6', metalA: '#a6b1c4', metalB: '#ad9c7b', motto: 'Freie Tonarten' },
+      { paper: '#eeecfa', accent: '#4d418c', glow: '#7b61ff', metalA: '#aeaec7', metalB: '#b49e7c', motto: 'Quarte, Tritonus & Quinte' },
+      { paper: '#f4ebf8', accent: '#6d3c80', glow: '#c452ea', metalA: '#b9adc2', metalB: '#bc9b7b', motto: 'Fremde Quarten & Quinten' },
+      { paper: '#f7e9f1', accent: '#83355c', glow: '#e84591', metalA: '#beaab5', metalB: '#c29778', motto: 'Chromatische Sexten' },
+      { paper: '#f8eae7', accent: '#8b3a34', glow: '#eb523b', metalA: '#c0aeaa', metalB: '#c6956c', motto: 'Chromatische Septimen' },
+      { paper: '#f9efe0', accent: '#824d1e', glow: '#ef8f1c', metalA: '#c2b49d', metalB: '#cc9c58', motto: 'Oktave im Tonartwechsel' },
+      { paper: '#faf2da', accent: '#755013', glow: '#f0b018', metalA: '#c5b899', metalB: '#d1a450', motto: 'Chromatische Nonen' },
+      { paper: '#f0f2dc', accent: '#4d611d', glow: '#8cc71a', metalA: '#b4b89f', metalB: '#bca25e', motto: 'Chromatische Dezimen' },
+      { paper: '#e5f2ee', accent: '#186258', glow: '#0fd4a8', metalA: '#a6b8b5', metalB: '#b8a576', motto: 'Schwebende Tonalität' },
+      { paper: '#f7f1e0', accent: '#634818', glow: '#f2b724', metalA: '#ccc09d', metalB: '#dab052', motto: 'Vollkommene Chromatik' },
+    ];
+
     function hexRgb(hex) {
       const n = parseInt(hex.slice(1), 16);
       return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
 
-    /* ── Real 3D WebGL Armillary Sphere Engine (Kubrick / Alchemical-Futurist) ── */
+    /* ── Real 3D WebGL Armillary Sphere & Chromatic Dodecahedral Orrery Engine ── */
     function createArmillary3D(canvas, dialEl) {
       const replayBtn = get('replay');
       const auraEl = get('sphere-aura');
@@ -9695,6 +10623,14 @@
         hover: 0, targetHover: 0,
         px: 0, py: 0, tpx: 0, tpy: 0,
         calibrating: false,
+        chromatic: false,
+        tonalClarity: 0.72, targetTonalClarity: 0.72,
+        morphFlash: 0,
+        morph: {
+          active: false, elapsed: 0, duration: 3.4, celebration: false,
+          targetChromatic: false, swapped: false, scale: 1, spinBoost: 0,
+          auraBoost: 0, auraScale: 1, onSwap: null, onDone: null,
+        },
         stageIdx: 0,
         paper: hexRgb(SPHERES[0].paper), tPaper: hexRgb(SPHERES[0].paper),
         accent: hexRgb(SPHERES[0].accent), tAccent: hexRgb(SPHERES[0].accent),
@@ -9958,6 +10894,204 @@
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
+      // Precision 12-faceted architectural dodecagonal outer progress crown (Chromatic Body 0)
+      function buildPolyRingGeometry(rApothem, sides, profile, subSegs = 4) {
+        const verts = [], idx = [];
+        const pCount = profile.length;
+        const invCos = 1 / Math.cos(Math.PI / sides);
+        const Rc = rApothem * invCos;
+        const corners = [];
+        const miters = [];
+        for (let k = 0; k <= sides; k++) {
+          const th = (k / sides) * Math.PI * 2;
+          const s = Math.sin(th), c = Math.cos(th);
+          corners.push([Rc * s, Rc * c]);
+          miters.push([s * invCos, c * invCos]);
+        }
+        for (let side = 0; side < sides; side++) {
+          const thMid = ((side + 0.5) / sides) * Math.PI * 2;
+          const sx = Math.sin(thMid), sy = Math.cos(thMid);
+          const [cx0, cy0] = corners[side], [cx1, cy1] = corners[side + 1];
+          const [mx0, my0] = miters[side], [mx1, my1] = miters[side + 1];
+          for (let p = 0; p < pCount; p++) {
+            const [r0, z0, tag] = profile[p];
+            const [r1, z1] = profile[(p + 1) % pCount];
+            const dr = r1 - r0, dz = z1 - z0;
+            const len = Math.hypot(dr, dz) || 1;
+            const nr = dz / len, nz = -dr / len;
+            const nx = nr * sx, ny = nr * sy;
+            const base = verts.length / 8;
+            for (let j = 0; j <= subSegs; j++) {
+              const f = j / subSegs;
+              const u = (side + f) / sides;
+              const px = cx0 + (cx1 - cx0) * f;
+              const py = cy0 + (cy1 - cy0) * f;
+              const mx = mx0 + (mx1 - mx0) * f;
+              const my = my0 + (my1 - my0) * f;
+              verts.push(px + r0 * mx, py + r0 * my, z0, nx, ny, nz, u, tag);
+              verts.push(px + r1 * mx, py + r1 * my, z1, nx, ny, nz, u, tag);
+            }
+            for (let j = 0; j < subSegs; j++) {
+              const a0 = base + j * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+              idx.push(a0, b0, a1, a1, b0, b1);
+            }
+          }
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      // Machined 3D skeletal Platonic polyhedron builder (chamfered 6-sided struts + faceted vertex hubs)
+      function buildStrutPolyhedron(points, edges, strutR, hubR, innerTag = 2.0, outerTag = 0.0) {
+        const verts = [], idx = [];
+        const norm3 = (v) => {
+          const l = Math.hypot(v[0], v[1], v[2]) || 1;
+          return [v[0] / l, v[1] / l, v[2] / l];
+        };
+        const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const sides = 6;
+        for (let ei = 0; ei < edges.length; ei++) {
+          const A = points[edges[ei][0]], B = points[edges[ei][1]];
+          const dir = norm3([B[0] - A[0], B[1] - A[1], B[2] - A[2]]);
+          const mid = norm3([A[0] + B[0], A[1] + B[1], A[2] + B[2]]);
+          const proj = dot3(mid, dir);
+          let uVec = [mid[0] - dir[0] * proj, mid[1] - dir[1] * proj, mid[2] - dir[2] * proj];
+          if (Math.hypot(uVec[0], uVec[1], uVec[2]) < 1e-4) uVec = Math.abs(dir[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+          uVec = norm3(uVec);
+          const vVec = norm3(cross3(dir, uVec));
+          const uCoord = ei / edges.length;
+          for (let k = 0; k < sides; k++) {
+            const a0 = (k / sides) * Math.PI * 2;
+            const a1 = ((k + 1) / sides) * Math.PI * 2;
+            const am = (a0 + a1) * 0.5;
+            const c0 = [Math.cos(a0) * uVec[0] + Math.sin(a0) * vVec[0], Math.cos(a0) * uVec[1] + Math.sin(a0) * vVec[1], Math.cos(a0) * uVec[2] + Math.sin(a0) * vVec[2]];
+            const c1 = [Math.cos(a1) * uVec[0] + Math.sin(a1) * vVec[0], Math.cos(a1) * uVec[1] + Math.sin(a1) * vVec[1], Math.cos(a1) * uVec[2] + Math.sin(a1) * vVec[2]];
+            const n = norm3([c0[0] + c1[0], c0[1] + c1[1], c0[2] + c1[2]]);
+            const tag = Math.cos(am) < -0.35 ? innerTag : outerTag;
+            const base = verts.length / 8;
+            verts.push(A[0] + c0[0] * strutR, A[1] + c0[1] * strutR, A[2] + c0[2] * strutR, n[0], n[1], n[2], uCoord, tag);
+            verts.push(A[0] + c1[0] * strutR, A[1] + c1[1] * strutR, A[2] + c1[2] * strutR, n[0], n[1], n[2], uCoord, tag);
+            verts.push(B[0] + c0[0] * strutR, B[1] + c0[1] * strutR, B[2] + c0[2] * strutR, n[0], n[1], n[2], uCoord, tag);
+            verts.push(B[0] + c1[0] * strutR, B[1] + c1[1] * strutR, B[2] + c1[2] * strutR, n[0], n[1], n[2], uCoord, tag);
+            idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+          }
+        }
+        // Machined octahedral vertex caps fusing the 3 struts seamlessly at each corner
+        const octV = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+        const octF = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]];
+        for (let vi = 0; vi < points.length; vi++) {
+          const P = points[vi];
+          const uCoord = vi / points.length;
+          for (const [f0, f1, f2] of octF) {
+            const p0 = octV[f0], p1 = octV[f1], p2 = octV[f2];
+            const n = norm3([p0[0] + p1[0] + p2[0], p0[1] + p1[1] + p2[1], p0[2] + p1[2] + p2[2]]);
+            const base = verts.length / 8;
+            for (const q of [p0, p1, p2]) {
+              verts.push(P[0] + q[0] * hubR, P[1] + q[1] * hubR, P[2] + q[2] * hubR, n[0], n[1], n[2], uCoord, outerTag);
+            }
+            idx.push(base, base + 1, base + 2);
+          }
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      // Regular Dodecahedron (20 vertices, 30 edges) oriented so vertex 0 sits at exact (0, -R, 0) for the Replay Orb
+      function makeDodecahedronData(R) {
+        const phi = (1 + Math.sqrt(5)) * 0.5;
+        const invPhi = 1 / phi;
+        const raw = [];
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) raw.push([sx, sy, sz]);
+        for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) {
+          raw.push([0, s1 * invPhi, s2 * phi]);
+          raw.push([s1 * invPhi, s2 * phi, 0]);
+          raw.push([s2 * phi, 0, s1 * invPhi]);
+        }
+        const invSqrt3 = 1 / Math.sqrt(3);
+        const cosT = invPhi * invSqrt3;
+        const sinT = phi * invSqrt3;
+        const points = raw.map(([x, y, z]) => {
+          const ry = y * cosT - z * sinT;
+          const rz = y * sinT + z * cosT;
+          return [x * invSqrt3 * R, ry * invSqrt3 * R, rz * invSqrt3 * R];
+        });
+        const targetLen = (2 * invPhi) * invSqrt3 * R;
+        const edges = [];
+        for (let i = 0; i < points.length; i++) {
+          for (let j = i + 1; j < points.length; j++) {
+            const d = Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1], points[i][2] - points[j][2]);
+            if (Math.abs(d - targetLen) < targetLen * 0.08) edges.push([i, j]);
+          }
+        }
+        return { points, edges };
+      }
+
+      // Regular Octahedron (6 vertices, 12 edges) inscribed cleanly inside the dodecahedron around the core sphere
+      function makeOctahedronData(R) {
+        const points = [[R, 0, 0], [-R, 0, 0], [0, R, 0], [0, -R, 0], [0, 0, R], [0, 0, -R]];
+        const edges = [];
+        for (let i = 0; i < 6; i++) {
+          for (let j = i + 1; j < 6; j++) {
+            if (Math.floor(i / 2) !== Math.floor(j / 2)) edges.push([i, j]);
+          }
+        }
+        return { points, edges };
+      }
+
+      // Geodesic crystalline-obsidian core sphere (subdivided icosahedron with facet-edge proximity in aAngle)
+      function buildGeodesicCore(R, tag = 4.0) {
+        const t = (1 + Math.sqrt(5)) * 0.5;
+        const norm = (v) => {
+          const l = Math.hypot(v[0], v[1], v[2]) || 1;
+          return [v[0] / l, v[1] / l, v[2] / l];
+        };
+        const baseV = [
+          [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
+          [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
+          [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
+        ].map(norm);
+        let faces = [
+          [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+          [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+          [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+          [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+        ].map(([a, b, c]) => [baseV[a], baseV[b], baseV[c]]);
+        for (let sub = 0; sub < 2; sub++) {
+          const next = [];
+          for (const [a, b, c] of faces) {
+            const ab = norm([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5]);
+            const bc = norm([(b[0] + c[0]) * 0.5, (b[1] + c[1]) * 0.5, (b[2] + c[2]) * 0.5]);
+            const ca = norm([(c[0] + a[0]) * 0.5, (c[1] + a[1]) * 0.5, (c[2] + a[2]) * 0.5]);
+            next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+          }
+          faces = next;
+        }
+        const verts = [], idx = [];
+        for (const [a, b, c] of faces) {
+          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+          const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+          let fn = norm([uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]);
+          const cent = norm([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]);
+          const flip = fn[0] * cent[0] + fn[1] * cent[1] + fn[2] * cent[2] < 0;
+          const p0 = a, p1 = flip ? c : b, p2 = flip ? b : c;
+          if (flip) fn = [-fn[0], -fn[1], -fn[2]];
+          const n0 = norm([p0[0] * 0.74 + fn[0] * 0.26, p0[1] * 0.74 + fn[1] * 0.26, p0[2] * 0.74 + fn[2] * 0.26]);
+          const n1 = norm([p1[0] * 0.74 + fn[0] * 0.26, p1[1] * 0.74 + fn[1] * 0.26, p1[2] * 0.74 + fn[2] * 0.26]);
+          const n2 = norm([p2[0] * 0.74 + fn[0] * 0.26, p2[1] * 0.74 + fn[1] * 0.26, p2[2] * 0.74 + fn[2] * 0.26]);
+          const nc = norm([cent[0] * 0.65 + fn[0] * 0.35, cent[1] * 0.65 + fn[1] * 0.35, cent[2] * 0.65 + fn[2] * 0.35]);
+          const base = verts.length / 8;
+          // 3 sub-triangles meeting at centroid: aAngle = 0 on facet edges, 1 at facet center
+          verts.push(p0[0] * R, p0[1] * R, p0[2] * R, n0[0], n0[1], n0[2], 0.0, tag);
+          verts.push(p1[0] * R, p1[1] * R, p1[2] * R, n1[0], n1[1], n1[2], 0.0, tag);
+          verts.push(p2[0] * R, p2[1] * R, p2[2] * R, n2[0], n2[1], n2[2], 0.0, tag);
+          verts.push(cent[0] * R, cent[1] * R, cent[2] * R, nc[0], nc[1], nc[2], 1.0, tag);
+          idx.push(base, base + 1, base + 3, base + 1, base + 2, base + 3, base + 2, base, base + 3);
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      const dodecData = makeDodecahedronData(0.78);
+      const octaData = makeOctahedronData(0.57);
+
       const gl = canvas.getContext('webgl', {
         alpha: true, antialias: true, depth: true,
         premultipliedAlpha: true, powerPreference: 'default',
@@ -10006,31 +11140,34 @@
         mBase[12] = vibX;
         mBase[13] = vibY;
 
-        // Ring 1 (Outer): dignified slow 3D spatial tilt/precession + interactive 3D spin
+        const mScale = state.morph.active ? state.morph.scale : 1.0;
+        const mSpinBoost = state.morph.active ? state.morph.spinBoost : 0.0;
+
+        // Ring 1 (Outer) / Chromatic 12-Gon Crown: dignified slow 3D spatial tilt/precession + interactive 3D spin
         const oRx = -0.14 + 0.20 * Math.sin(t * 0.21) + 0.05 * Math.cos(t * 0.09);
-        const oRy = 0.12 + 0.24 * Math.cos(t * 0.16) + state.impulse * 0.32;
+        const oRy = 0.12 + 0.24 * Math.cos(t * 0.16) + state.impulse * 0.32 + mSpinBoost * 0.85;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
         matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
-        scaleMat3(mOuter, 1 + 0.024 * hitEnv - 0.072 * missContract);
+        scaleMat3(mOuter, (1 + 0.024 * hitEnv - 0.072 * missContract) * mScale);
 
-        // Ring 2 (Middle + rigidly mounted Replay Orb):
-        // Gyroscopic 3D tilted plane precession + continuous slow orbital spin + interactive 3D spin.
+        // Ring 2 (Middle) / Chromatic 3D Dodecahedron + rigidly mounted Replay Orb:
         const prec = t * 0.14;
         const tilt = 0.385 + 0.040 * Math.sin(t * 0.15);
         matRotZ(mTmp, prec);
         matRotX(mTmp2, tilt);
         matMul(mTmp3, mTmp, mTmp2);
-        matRotZ(mTmp, state.midSpin - prec + state.impulse * 0.35);
+        matRotZ(mTmp, state.midSpin - prec + state.impulse * 0.35 + mSpinBoost * 1.25);
         matMul(mTmp2, mTmp3, mTmp);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[1].q));
         matMul(mMid, mBaseSpin, mTmp2);
-        scaleMat3(mMid, 1 + 0.028 * hitEnv - 0.092 * missContract);
+        scaleMat3(mMid, (1 + 0.028 * hitEnv - 0.092 * missContract) * mScale);
 
-        // Rigidly mount 3D Replay Orb directly at Ring 2's local point (0, -0.76, 0)
+        // Rigidly mount 3D Replay Orb at Ring 2's (0,-0.76,0) or Dodecahedron vertex 0 at (0,-0.78,0)
+        const orbDist = state.chromatic ? 0.78 : 0.76;
         mReplay.set(mMid);
-        mReplay[12] = mMid[12] - 0.76 * mMid[4];
-        mReplay[13] = mMid[13] - 0.76 * mMid[5];
-        mReplay[14] = mMid[14] - 0.76 * mMid[6];
+        mReplay[12] = mMid[12] - orbDist * mMid[4];
+        mReplay[13] = mMid[13] - orbDist * mMid[5];
+        mReplay[14] = mMid[14] - orbDist * mMid[6];
 
         // Project Replay Orb center into .dial normalized coordinates + smooth occlusion behind core sphere
         const owx = mReplay[12], owy = mReplay[13], owz = mReplay[14];
@@ -10039,24 +11176,25 @@
         const ndcY = (vp[5] * owy) / cw;
         orbScreenX = 0.5 + 0.64 * ndcX;
         orbScreenY = 0.5 - 0.64 * ndcY;
-        orbScreenScale = clamp((CAM_Z / cw) * (1 + 0.028 * hitEnv - 0.092 * missContract), 0.80, 1.22);
+        orbScreenScale = clamp((CAM_Z / cw) * (1 + 0.028 * hitEnv - 0.092 * missContract) * mScale, 0.50, 1.22);
         const orbCenterDist = Math.hypot(orbScreenX - 0.5, orbScreenY - 0.5);
         orbScreenVis = (owz < -0.05 && orbCenterDist < 0.235)
           ? clamp((orbCenterDist - 0.165) / 0.07, 0, 1)
-          : 1;
+          : (state.morph.active ? clamp((mScale - 0.55) / 0.35, 0, 1) : 1);
 
-        // Ring 3 (Inner): opposing bold diagonal 3D stabilizer orbiting closely around the sphere
-        const iRx = -0.84 - t * 0.29 - state.impulse * 0.72;
+        // Ring 3 (Inner) / Chromatic Inscribed Octahedron Stabilizer: opposing bold diagonal 3D rotation
+        const iRx = -0.84 - t * 0.29 - state.impulse * 0.72 - mSpinBoost * 1.8;
         const iRy = -0.44 - t * 0.22 + 0.18 * Math.cos(t * 0.13);
         const iRz = -0.74 + 0.22 * Math.cos(t * 0.12);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
         matMul(mInner, mBaseSpin, matEuler(mTmp, iRx, iRy, iRz));
-        scaleMat3(mInner, 1 + 0.030 * hitEnv - 0.115 * missContract);
+        scaleMat3(mInner, (1 + 0.030 * hitEnv - 0.115 * missContract) * mScale);
 
-        // Central Sphere: serene slow axial drift + heavy coupled core turn
+        // Central Sphere / Geodesic Crystalline Core: serene slow axial drift + subtle morph breath
+        const coreMorphScale = state.morph.active ? (0.86 + 0.14 * mScale) : 1.0;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[3].q));
-        matMul(mSphere, mBaseSpin, matEuler(mTmp, 0.14 * Math.sin(t * 0.12), t * 0.09, 0));
-        scaleMat3(mSphere, 1 + 0.034 * hitEnv - 0.088 * missContract);
+        matMul(mSphere, mBaseSpin, matEuler(mTmp, 0.14 * Math.sin(t * 0.12), t * 0.09 + mSpinBoost * 0.5, 0));
+        scaleMat3(mSphere, (1 + 0.034 * hitEnv - 0.088 * missContract) * coreMorphScale);
       }
 
       function syncReplayOverlay() {
@@ -10155,6 +11293,9 @@
           uniform float uWrong;
           uniform float uSweep;
           uniform float uTime;
+          uniform float uChromatic;
+          uniform float uTonalClarity;
+          uniform float uMorphFlash;
 
           // Kubrick 2001 architectural studio environment reflection
           vec3 sampleStudioEnv(vec3 R) {
@@ -10233,25 +11374,38 @@
                   + mix(uMetal, vec3(1.0), 0.35) * spec2
                   + rimGlow + hitWash + wrongRim;
             } else if (vTag > 3.5) {
-              // ── Central 3D Dark Satin-Obsidian Alien Core Sphere ──
+              // ── Central 3D Core Sphere (Diatonic Satin-Obsidian ↔ Chromatic Geodesic Crystalline Obsidian) ──
               float fresnel = pow(1.0 - NdotV, 2.7);
               float deepRim = pow(1.0 - NdotV, 4.2);
               float mineral = 0.5 + 0.5 * sin(vLocalPos.x * 15.0 + uTime * 0.32) * cos(vLocalPos.y * 13.0 - vLocalPos.z * 11.0 - uTime * 0.2);
               vec3 darkCore = mix(vec3(0.024, 0.032, 0.035), uAccent * 0.36, 0.54);
               darkCore += uAccent * 0.042 * mineral;
 
+              // Chromatic geodesic crystal lattice veins & prismatic tonal-clarity shimmer
+              float lattice = uChromatic * (1.0 - smoothstep(0.0, 0.16, vAngle));
+              float crystalGlint = uChromatic * (0.5 + 0.5 * sin(vLocalPos.x * 34.0 + vLocalPos.y * 28.0 - vLocalPos.z * 31.0));
+              float floatingFactor = uChromatic * clamp(1.0 - uTonalClarity, 0.0, 1.0);
+              vec3 prismTint = vec3(
+                0.55 + 0.45 * sin(uTime * 0.9 + vLocalPos.x * 9.0),
+                0.55 + 0.45 * sin(uTime * 0.9 + vLocalPos.y * 9.0 + 2.09),
+                0.55 + 0.45 * sin(uTime * 0.9 + vLocalPos.z * 9.0 + 4.18)
+              );
+              darkCore += uGlow * lattice * (0.09 + 0.14 * uActive + 0.22 * uHit + 0.10 * fresnel);
+              darkCore += mix(uAccent, prismTint, 0.42 * floatingFactor) * 0.05 * crystalGlint * uChromatic;
+
               float skyStrip = smoothstep(0.76, 0.94, R.y) * smoothstep(-0.4, 0.3, -R.x);
               float horizonLine = exp(-pow(R.y - 0.14, 2.0) * 80.0) * 0.24;
               vec3 envRefl = envCol * (0.022 + 0.36 * fresnel) + vec3(0.95, 0.96, 0.93) * (skyStrip * 0.28 + horizonLine * (0.2 + 0.8 * fresnel));
-              float spec1 = pow(max(dot(N, H1), 0.0), 140.0) * 0.28;
-              float spec2 = pow(max(dot(N, H2), 0.0), 40.0) * 0.16;
+              float spec1 = pow(max(dot(N, H1), 0.0), mix(140.0, 185.0, uChromatic)) * (0.28 + 0.14 * uChromatic);
+              float spec2 = pow(max(dot(N, H2), 0.0), 40.0) * (0.16 + 0.08 * uChromatic);
 
               float arcN = max(dot(N, uArcLightDir), 0.0);
               vec3 arcBounce = uGlow * (arcN * 0.26 + pow(max(dot(N, normalize(uArcLightDir + V)), 0.0), 22.0) * 0.40) * uArcLightPower;
 
-              float rimBoost = 0.30 + 0.34 * uActive + 0.40 * uEnergy + 0.30 * uHover + 0.62 * uHit;
-              vec3 rimGlow = uGlow * fresnel * rimBoost + glowCore * deepRim * (0.18 + 0.28 * uActive + 0.22 * uHover + 0.40 * uHit);
-              vec3 hitCore = uGlow * (0.16 + 0.14 * mineral) * uHit;
+              float rimBoost = 0.30 + 0.34 * uActive + 0.40 * uEnergy + 0.30 * uHover + 0.62 * uHit + 0.85 * uMorphFlash;
+              vec3 rimTint = mix(uGlow, mix(uGlow, prismTint, 0.48), floatingFactor * 0.65);
+              vec3 rimGlow = rimTint * fresnel * rimBoost + glowCore * deepRim * (0.18 + 0.28 * uActive + 0.22 * uHover + 0.40 * uHit + 0.65 * uMorphFlash);
+              vec3 hitCore = uGlow * (0.16 + 0.14 * mineral + 0.24 * lattice) * uHit + glowCore * (0.35 + 0.35 * lattice) * uMorphFlash;
               vec3 wrongRim = vec3(0.95, 0.26, 0.20) * fresnel * uWrong * 0.85;
 
               col = darkCore * (0.44 + 0.54 * diff1 + 0.18 * diff2)
@@ -10281,21 +11435,24 @@
               metalCol += vec3(0.88, 0.28, 0.22) * fresnel * uWrong * 0.42;
 
               if (vTag > 0.8 && vTag < 1.25) {
-                // Outer ring recessed progress filament channel
+                // Outer ring / 12-gon recessed progress filament channel
                 vec3 darkChannel = baseMetal * 0.14 + envCol * 0.07;
-                float hitFil = 0.38 * uHit + 0.12 * uStatsHover;
+                float hitFil = 0.38 * uHit + 0.12 * uStatsHover + 0.55 * uMorphFlash;
                 float dimMiss = 1.0 - 0.28 * uWrong;
-                vec3 emissive = uGlow * ((1.38 * lit + 1.05 * tipFlare + 1.15 * sweepPulse) * dimMiss + hitFil * 1.25)
-                              + glowCore * ((0.48 * lit + 0.92 * tipFlare + 0.72 * sweepPulse) * dimMiss + hitFil * 0.36);
-                col = mix(darkChannel, emissive, clamp(lit + tipFlare + sweepPulse + hitFil, 0.0, 1.0));
+                // Subtle luminous node pulses at the 12 chromatic corners along the active progress arc
+                float vMod = fract(vAngle * 12.0 + 0.5) - 0.5;
+                float nodeBoost = uChromatic * exp(-vMod * vMod * 42.0) * (0.28 * lit + 0.12);
+                vec3 emissive = uGlow * ((1.38 * lit + 1.05 * tipFlare + 1.15 * sweepPulse) * dimMiss + hitFil * 1.25 + nodeBoost)
+                              + glowCore * ((0.48 * lit + 0.92 * tipFlare + 0.72 * sweepPulse) * dimMiss + hitFil * 0.36 + nodeBoost * 0.45);
+                col = mix(darkChannel, emissive, clamp(lit + tipFlare + sweepPulse + hitFil + nodeBoost * 0.6, 0.0, 1.0));
               } else if (vTag > 1.3 && vTag < 1.75) {
                 // Chamfered metallic lips catching intense colored spill glow
-                float lipHit = 0.34 * uHit + 0.10 * uStatsHover;
+                float lipHit = 0.34 * uHit + 0.10 * uStatsHover + 0.45 * uMorphFlash;
                 col = metalCol + uGlow * (0.72 * lit + 0.90 * tipFlare + 0.65 * sweepPulse + lipHit)
-                               + glowCore * (0.14 * lit + 0.32 * tipFlare + 0.12 * uHit);
+                               + glowCore * (0.14 * lit + 0.32 * tipFlare + 0.12 * uHit + 0.25 * uMorphFlash);
               } else if (vTag > 2.8 && vTag < 3.25) {
-                // Inner stabilizer ring subtle alchemical core seam
-                float seamPower = 0.28 + 0.42 * uActive + 0.44 * uEnergy + 0.45 * uHit;
+                // Inner stabilizer ring / octahedron subtle alchemical core seam
+                float seamPower = 0.28 + 0.42 * uActive + 0.44 * uEnergy + 0.45 * uHit + 0.55 * uMorphFlash;
                 col = mix(metalCol, uGlow * 1.2 + glowCore * 0.32, clamp(seamPower, 0.0, 0.94));
               } else {
                 col = metalCol;
@@ -10330,8 +11487,11 @@
           uniform float uActive;
           uniform float uHit;
           uniform float uStatsHover;
+          uniform float uPolyBlend;
+          uniform float uMorphFlash;
 
           const float R_MAJ = 0.99;
+          const float R_APOTHEM = 0.965;
           const float R_TUBE = 0.225;
           const float R_TUBE2 = 0.225 * 0.225;
           const float HALF_W2 = 0.215 * 0.215;
@@ -10340,6 +11500,16 @@
           const float INV_WT = 6.690;   // 1 / (0.215 * sqrt(pi / 6.5))
           const float EDGE_A = 0.00337; // exp(-(0.225 / 0.215)^2 * 5.2)
           const float EDGE_T = 0.00081; // exp(-(0.225 / 0.215)^2 * 6.5)
+
+          // Exact radial distance to either circular ring (uPolyBlend=0) or 12-gon crown (uPolyBlend=1)
+          float effRingRadius(vec2 xy) {
+            if (uPolyBlend < 0.001) return R_MAJ;
+            float th = atan(xy.x, xy.y);
+            if (th < 0.0) th += 6.2831853;
+            float sec = abs(mod(th, 0.52359878) - 0.26179939);
+            float rPoly = R_APOTHEM / max(cos(sec), 0.90);
+            return mix(R_MAJ, rPoly, uPolyBlend);
+          }
 
           float sdOuterRing(vec2 q) {
             vec2 aq = abs(q);
@@ -10418,7 +11588,7 @@
 
             float tau = 0.0;
             float hotAccum = 0.0;
-            float prevSdM = sdOuterRing(vec2(length(ro.xy) - R_MAJ, ro.z));
+            float prevSdM = sdOuterRing(vec2(length(ro.xy) - effRingRadius(ro.xy), ro.z));
             float prevDf = torusDf(ro, rd);
             bool entered = false;
 
@@ -10428,7 +11598,7 @@
               float dt = min(ds, tMax - tPrev);
               float tEnd = tPrev + dt;
               vec3 pEnd = ro + rd * tEnd;
-              vec2 qEnd = vec2(length(pEnd.xy) - R_MAJ, pEnd.z);
+              vec2 qEnd = vec2(length(pEnd.xy) - effRingRadius(pEnd.xy), pEnd.z);
               float d2End = dot(qEnd, qEnd);
               float endDf = torusDf(pEnd, rd);
 
@@ -10451,7 +11621,7 @@
               // Sample at the midpoint of the unoccluded sub-segment [tPrev, tPrev + w * dt]
               float tMid = tPrev + 0.5 * w * dt;
               vec3 p = ro + rd * tMid;
-              vec2 q = vec2(length(p.xy) - R_MAJ, p.z);
+              vec2 q = vec2(length(p.xy) - effRingRadius(p.xy), p.z);
               float d2 = dot(q, q);
               if (d2 >= R_TUBE2) {
                 if (hitMetal) break;
@@ -10463,7 +11633,8 @@
               float lit = fullLit ? 1.0 : 0.0;
               float tipFlare = 0.0;
               float sweepPulse = 0.0;
-              if (needAngle) {
+              float nodeFlare = 0.0;
+              if (needAngle || uPolyBlend > 0.01) {
                 float ang = atan(p.x, p.y) * 0.15915494;
                 if (ang < 0.0) ang += 1.0;
                 if (uProgress > 0.001 && !fullLit) {
@@ -10479,6 +11650,10 @@
                   dSw = min(dSw, 1.0 - dSw);
                   sweepPulse = exp(-dSw * dSw * 90.0) * swEnv;
                 }
+                if (uPolyBlend > 0.01) {
+                  float vMod = fract(ang * 12.0 + 0.5) - 0.5;
+                  nodeFlare = uPolyBlend * exp(-vMod * vMod * 48.0) * (0.28 * lit + 0.06);
+                }
               }
 
               float u2 = d2 / HALF_W2;
@@ -10490,8 +11665,8 @@
               float cDens = core * INV_WC;
               float dens = (aDens * 0.56 + cDens * 0.42) * lit * (1.0 + 0.28 * uHit + 0.15 * uStatsHover)
                          + tipRad * INV_WT * tipFlare * (0.82 + 0.25 * uHit)
-                         + aDens * sweepPulse * 0.72
-                         + (aDens * 0.34 + cDens * 0.24) * uHit
+                         + aDens * (sweepPulse * 0.72 + nodeFlare * 0.42)
+                         + (aDens * 0.34 + cDens * 0.24) * (uHit + 0.95 * uMorphFlash)
                          + aDens * 0.14 * uStatsHover;
 
               float stepTau = dens * (dt * w) * gain;
@@ -10520,7 +11695,7 @@
           return { vb, ib, count: geo.idx.length };
         };
 
-        const meshOuter = uploadMesh(buildRingGeometry(0.99, [
+        const outerProfile = [
           [ 0.056, -0.044, 0.0],
           [ 0.056,  0.044, 0.0],
           [ 0.036,  0.064, 1.5],
@@ -10533,7 +11708,9 @@
           [-0.022, -0.048, 1.0],
           [ 0.022, -0.048, 1.5],
           [ 0.036, -0.064, 0.0],
-        ], 128));
+        ];
+        const meshOuter = uploadMesh(buildRingGeometry(0.99, outerProfile, 128));
+        const meshOuterPoly = uploadMesh(buildPolyRingGeometry(0.965, 12, outerProfile, 4));
 
         const meshMid = uploadMesh(buildRingGeometry(0.76, [
           [ 0.038, -0.032, 0.0],
@@ -10553,6 +11730,7 @@
           [ 0.011, -0.048, 0.0],
           [ 0.020, -0.048, 0.0],
         ], 112));
+        const meshDodec = uploadMesh(buildStrutPolyhedron(dodecData.points, dodecData.edges, 0.021, 0.031, 2.0, 0.0));
 
         const meshInner = uploadMesh(buildRingGeometry(0.56, [
           [ 0.026, -0.018, 0.0],
@@ -10564,8 +11742,10 @@
           [-0.014, -0.024, 0.0],
           [ 0.006, -0.034, 0.0],
         ], 96));
+        const meshOcta = uploadMesh(buildStrutPolyhedron(octaData.points, octaData.edges, 0.014, 0.022, 3.0, 0.0));
 
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
+        const meshSphereChromatic = uploadMesh(buildGeodesicCore(0.378, 4.0));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 24, 32, 5.0));
         const meshCorona = uploadMesh(buildGlowTorus(0.99, 0.225, 112, 28));
 
@@ -10594,6 +11774,9 @@
           wrg: gl.getUniformLocation(mainProg, 'uWrong'),
           swp: gl.getUniformLocation(mainProg, 'uSweep'),
           time: gl.getUniformLocation(mainProg, 'uTime'),
+          chrom: gl.getUniformLocation(mainProg, 'uChromatic'),
+          clarity: gl.getUniformLocation(mainProg, 'uTonalClarity'),
+          mflash: gl.getUniformLocation(mainProg, 'uMorphFlash'),
         };
         const gloc = {
           pos: gl.getAttribLocation(glowProg, 'aPos'),
@@ -10605,6 +11788,8 @@
           act: gl.getUniformLocation(glowProg, 'uActive'),
           hit: gl.getUniformLocation(glowProg, 'uHit'),
           shov: gl.getUniformLocation(glowProg, 'uStatsHover'),
+          poly: gl.getUniformLocation(glowProg, 'uPolyBlend'),
+          mflash: gl.getUniformLocation(glowProg, 'uMorphFlash'),
         };
 
         const drawSolid = (mesh, modelMat, metalRgb) => {
@@ -10669,20 +11854,23 @@
           gl.uniform1f(loc.wrg, state.wrongFlash);
           gl.uniform1f(loc.swp, state.sweep);
           gl.uniform1f(loc.time, state.t);
+          gl.uniform1f(loc.chrom, state.chromatic ? 1.0 : 0.0);
+          gl.uniform1f(loc.clarity, state.tonalClarity);
+          gl.uniform1f(loc.mflash, state.morphFlash);
 
-          drawSolid(meshSphere, mSphere, state.metalA);
-          drawSolid(meshInner, mInner, metalC);
-          drawSolid(meshMid, mMid, state.metalB);
+          drawSolid(state.chromatic ? meshSphereChromatic : meshSphere, mSphere, state.metalA);
+          drawSolid(state.chromatic ? meshOcta : meshInner, mInner, metalC);
+          drawSolid(state.chromatic ? meshDodec : meshMid, mMid, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
-          drawSolid(meshOuter, mOuter, state.metalA);
+          drawSolid(state.chromatic ? meshOuterPoly : meshOuter, mOuter, state.metalA);
 
           gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
           gl.disableVertexAttribArray(loc.ang);
           gl.disableVertexAttribArray(loc.tag);
 
-          // Soft volumetric 3D torus progress & hit glow corona (exact premultiplied alpha)
-          if (state.progress > 0.001 || state.sweep > 0.001 || hitEnv > 0.005 || state.statsHover > 0.01) {
+          // Soft volumetric 3D torus / 12-gon progress & hit glow corona (exact premultiplied alpha)
+          if (state.progress > 0.001 || state.sweep > 0.001 || hitEnv > 0.005 || state.statsHover > 0.01 || state.morphFlash > 0.008 || state.chromatic) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
@@ -10704,6 +11892,8 @@
             gl.uniform1f(gloc.act, state.active);
             gl.uniform1f(gloc.hit, hitEnv);
             gl.uniform1f(gloc.shov, state.statsHover);
+            gl.uniform1f(gloc.poly, state.chromatic ? 1.0 : 0.0);
+            gl.uniform1f(gloc.mflash, state.morphFlash);
 
             gl.bindBuffer(gl.ARRAY_BUFFER, meshCorona.vb);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCorona.ib);
@@ -10745,9 +11935,48 @@
             });
           }
         };
-        pushRing(0.99, mOuter, 15, state.metalA, true);
-        pushRing(0.76, mMid, 10, state.metalB, false);
-        pushRing(0.56, mInner, 7, state.metalB, false);
+        const pushPoly = (data, mat, thickness, rgb) => {
+          for (const [ia, ib] of data.edges) {
+            const a = data.points[ia], b = data.points[ib];
+            const wx0 = mat[0] * a[0] + mat[4] * a[1] + mat[8] * a[2] + mat[12];
+            const wy0 = mat[1] * a[0] + mat[5] * a[1] + mat[9] * a[2] + mat[13];
+            const wz0 = mat[2] * a[0] + mat[6] * a[1] + mat[10] * a[2] + mat[14];
+            const wx1 = mat[0] * b[0] + mat[4] * b[1] + mat[8] * b[2] + mat[12];
+            const wy1 = mat[1] * b[0] + mat[5] * b[1] + mat[9] * b[2] + mat[13];
+            const wz1 = mat[2] * b[0] + mat[6] * b[1] + mat[10] * b[2] + mat[14];
+            const p0 = CAM_Z / (CAM_Z - wz0), p1 = CAM_Z / (CAM_Z - wz1);
+            segs.push({
+              z: (wz0 + wz1) * 0.5, kind: 'seg',
+              x0: cx + wx0 * p0 * scale, y0: cy - wy0 * p0 * scale,
+              x1: cx + wx1 * p1 * scale, y1: cy - wy1 * p1 * scale,
+              w: thickness * ((p0 + p1) * 0.5) * (w / 460),
+              rgb, lit: false,
+            });
+          }
+        };
+        if (state.chromatic) {
+          const N = 12, Rc = 0.965 / Math.cos(Math.PI / N);
+          for (let i = 0; i < N; i++) {
+            const u0 = i / N, a0 = u0 * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+            const x0 = Rc * Math.sin(a0), y0 = Rc * Math.cos(a0), x1 = Rc * Math.sin(a1), y1 = Rc * Math.cos(a1);
+            const wx0 = mOuter[0] * x0 + mOuter[4] * y0 + mOuter[12], wy0 = mOuter[1] * x0 + mOuter[5] * y0 + mOuter[13], wz0 = mOuter[2] * x0 + mOuter[6] * y0 + mOuter[14];
+            const wx1 = mOuter[0] * x1 + mOuter[4] * y1 + mOuter[12], wy1 = mOuter[1] * x1 + mOuter[5] * y1 + mOuter[13], wz1 = mOuter[2] * x1 + mOuter[6] * y1 + mOuter[14];
+            const p0 = CAM_Z / (CAM_Z - wz0), p1 = CAM_Z / (CAM_Z - wz1);
+            segs.push({
+              z: (wz0 + wz1) * 0.5, kind: 'seg',
+              x0: cx + wx0 * p0 * scale, y0: cy - wy0 * p0 * scale,
+              x1: cx + wx1 * p1 * scale, y1: cy - wy1 * p1 * scale,
+              w: 15 * ((p0 + p1) * 0.5) * (w / 460),
+              rgb: state.metalA, lit: state.progress > 0.001 && u0 <= state.progress,
+            });
+          }
+          pushPoly(dodecData, mMid, 8.5, state.metalB);
+          pushPoly(octaData, mInner, 6.5, state.metalB);
+        } else {
+          pushRing(0.99, mOuter, 15, state.metalA, true);
+          pushRing(0.76, mMid, 10, state.metalB, false);
+          pushRing(0.56, mInner, 7, state.metalB, false);
+        }
         segs.push({ z: mSphere[14], kind: 'sphere' });
         segs.push({ z: mReplay[14] + 0.06, kind: 'replay' });
         segs.sort((a, b) => a.z - b.z);
@@ -10944,6 +12173,97 @@
           state.sweep += dt * 0.62;
           if (state.sweep >= 1) state.sweep = 0;
         }
+        state.tonalClarity = lerp(state.tonalClarity, state.targetTonalClarity, Math.min(1, dt * 3.5));
+        state.morphFlash *= Math.exp(-dt * 3.8);
+
+        // Celebration & mode metamorphosis timeline: radiant hold -> contraction -> swap -> elastic expansion
+        const m = state.morph;
+        if (m.active) {
+          m.elapsed += dt;
+          const easeInOut = (u) => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+          const minScale = calm ? 0.68 : (m.celebration ? 0.46 : 0.54);
+          const spinMul = calm ? 0.38 : 1.0;
+          const overMul = calm ? 0.0 : 1.0;
+          if (m.celebration) {
+            const tHold = 0.85, tSwap = 1.72, tEnd = m.duration;
+            if (m.elapsed < tHold) {
+              const u = m.elapsed / tHold;
+              m.scale = 1 + 0.036 * Math.sin(u * Math.PI);
+              m.spinBoost = 0.35 * u * spinMul;
+              m.auraBoost = 0.36 * Math.sin(u * Math.PI);
+              m.auraScale = 1.0 + 0.14 * Math.sin(u * Math.PI);
+            } else if (m.elapsed < tSwap) {
+              const u = (m.elapsed - tHold) / (tSwap - tHold);
+              const e = easeInOut(u);
+              m.scale = lerp(1.0, minScale, e);
+              m.spinBoost = (0.35 + 2.65 * Math.sin(u * Math.PI * 0.5)) * spinMul;
+              m.auraBoost = 0.22 + 0.42 * e;
+              m.auraScale = lerp(1.06, 0.56, e);
+            } else {
+              if (!m.swapped) {
+                m.swapped = true;
+                state.chromatic = m.targetChromatic;
+                state.morphFlash = 1.0;
+                state.sweep = 0.01;
+                m.onSwap?.();
+              }
+              const u = clamp((m.elapsed - tSwap) / (tEnd - tSwap), 0, 1);
+              const easeOut = 1 - Math.pow(1 - u, 3);
+              const overshoot = Math.sin(u * Math.PI * 1.45) * Math.exp(-3.4 * u) * 0.095 * overMul;
+              m.scale = lerp(minScale, 1.0, easeOut) + overshoot;
+              m.spinBoost = 3.0 * (1 - easeOut) * spinMul;
+              m.auraBoost = 0.52 * (1 - u) * (1 - u);
+              m.auraScale = lerp(0.58, 1.24, easeOut);
+              if (u >= 1) {
+                m.active = false;
+                m.scale = 1;
+                m.spinBoost = 0;
+                m.auraBoost = 0;
+                m.auraScale = 1;
+                const done = m.onDone;
+                m.onSwap = null;
+                m.onDone = null;
+                done?.();
+              }
+            }
+          } else {
+            // Crisp Settings mode-switch morph (~1.15s)
+            const tSwap = m.duration * 0.45;
+            if (m.elapsed < tSwap) {
+              const u = m.elapsed / tSwap;
+              const e = easeInOut(u);
+              m.scale = lerp(1.0, minScale, e);
+              m.spinBoost = 1.6 * e * spinMul;
+              m.auraBoost = 0.32 * e;
+              m.auraScale = lerp(1.0, 0.62, e);
+            } else {
+              if (!m.swapped) {
+                m.swapped = true;
+                state.chromatic = m.targetChromatic;
+                state.morphFlash = 0.85;
+                m.onSwap?.();
+              }
+              const u = clamp((m.elapsed - tSwap) / (m.duration - tSwap), 0, 1);
+              const easeOut = 1 - Math.pow(1 - u, 3);
+              const overshoot = Math.sin(u * Math.PI * 1.35) * Math.exp(-3.8 * u) * 0.06 * overMul;
+              m.scale = lerp(minScale, 1.0, easeOut) + overshoot;
+              m.spinBoost = 1.6 * (1 - easeOut) * spinMul;
+              m.auraBoost = 0.36 * (1 - u);
+              m.auraScale = lerp(0.62, 1.14, easeOut);
+              if (u >= 1) {
+                m.active = false;
+                m.scale = 1;
+                m.spinBoost = 0;
+                m.auraBoost = 0;
+                m.auraScale = 1;
+                const done = m.onDone;
+                m.onSwap = null;
+                m.onDone = null;
+                done?.();
+              }
+            }
+          }
+        }
         lerp3(state.paper, state.tPaper, k);
         lerp3(state.accent, state.tAccent, k);
         lerp3(state.glow, state.tGlow, k);
@@ -10953,9 +12273,14 @@
         computeTransforms();
         syncReplayOverlay();
         if (auraEl) {
-          const ao = hitEnv > 0.004 ? Math.min(0.42, hitEnv * 0.30) : 0;
+          const hitAo = hitEnv > 0.004 ? Math.min(0.42, hitEnv * 0.30) : 0;
+          const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
+          const ao = Math.min(0.68, Math.max(hitAo, morphAo));
           auraEl.style.opacity = ao > 0 ? ao.toFixed(3) : '0';
-          if (ao > 0) auraEl.style.transform = `scale(${(0.94 + hitEnv * 0.14).toFixed(3)})`;
+          if (ao > 0) {
+            const sc = m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash) * 0.16);
+            auraEl.style.transform = `scale(${sc.toFixed(3)})`;
+          }
         }
         if (drawWebGL) drawWebGL();
         else drawFallback2D();
@@ -11128,7 +12453,8 @@
       canvas.addEventListener('webglcontextrestored', () => kick());
 
       function syncPalette() {
-        const sp = SPHERES[state.stageIdx];
+        const pal = state.chromatic ? SPHERES_CHROMATIC : SPHERES;
+        const sp = pal[clamp(state.stageIdx, 0, pal.length - 1)];
         state.tPaper = hexRgb(sp.paper);
         if (state.calibrating) {
           state.tAccent = hexRgb('#c46212');
@@ -11147,8 +12473,51 @@
       kick();
       return {
         setStage(idx) {
-          state.stageIdx = clamp(idx, 0, SPHERES.length - 1);
+          const pal = state.chromatic ? SPHERES_CHROMATIC : SPHERES;
+          state.stageIdx = clamp(idx, 0, pal.length - 1);
           syncPalette();
+        },
+        setMode(chromatic, { instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
+          const next = Boolean(chromatic);
+          if (instant) {
+            state.morph.active = false;
+            state.morph.scale = 1;
+            state.morph.spinBoost = 0;
+            state.morph.auraBoost = 0;
+            state.chromatic = next;
+            onSwap?.();
+            syncPalette();
+            onDone?.();
+            kick();
+            return;
+          }
+          if (!celebration && state.chromatic === next && !state.morph.active) {
+            onSwap?.();
+            onDone?.();
+            return;
+          }
+          state.morph.active = true;
+          state.morph.elapsed = 0;
+          state.morph.duration = celebration ? 3.4 : 1.15;
+          state.morph.celebration = Boolean(celebration);
+          state.morph.targetChromatic = next;
+          state.morph.swapped = false;
+          state.morph.scale = 1;
+          state.morph.spinBoost = 0;
+          state.morph.auraBoost = 0;
+          state.morph.auraScale = 1;
+          state.morph.onSwap = onSwap;
+          state.morph.onDone = onDone;
+          if (celebration) {
+            state.sweep = 0.01;
+            state.hit = 0.001;
+            state.hitIntensity = 1.45;
+          }
+          kick();
+        },
+        setTonalClarity(c) {
+          state.targetTonalClarity = clamp(Number(c) || 0, 0, 1);
+          kick();
         },
         setProgress(p) {
           state.targetProgress = clamp(p, 0, 1);
@@ -11180,12 +12549,21 @@
           state.progress = state.targetProgress;
           state.active = state.targetActive;
           state.replayActive = state.targetReplayActive;
+          state.tonalClarity = state.targetTonalClarity;
           state.paper = [...state.tPaper];
           state.accent = [...state.tAccent];
           state.glow = [...state.tGlow];
           state.metalA = [...state.tMetalA];
           state.metalB = [...state.tMetalB];
           renderFrame(performance.now());
+        },
+        getModeState() {
+          return {
+            chromatic: state.chromatic,
+            morphActive: state.morph.active,
+            morphScale: state.morph.scale,
+            tonalClarity: state.tonalClarity,
+          };
         },
         getSpinState() {
           return {
@@ -11205,13 +12583,15 @@
       if (c) sphere3d = createArmillary3D(c, get('dial'));
     } catch {}
 
-    let renderedStage = -1;
-    function applySphereTheme(stageNumber) {
+    let renderedStageKey = '';
+    function applySphereTheme(stageNumber, chromatic = isChromaticMode(profile)) {
       try {
-        const idx = clamp((Number(stageNumber) || 1) - 1, 0, SPHERES.length - 1);
-        if (idx === renderedStage) return;
-        renderedStage = idx;
-        const sphere = SPHERES[idx];
+        const pal = chromatic ? SPHERES_CHROMATIC : SPHERES;
+        const idx = clamp((Number(stageNumber) || 1) - 1, 0, pal.length - 1);
+        const key = `${chromatic ? 'c' : 'd'}:${idx}`;
+        if (key === renderedStageKey) return;
+        renderedStageKey = key;
+        const sphere = pal[idx];
         const root = document.documentElement;
         root.style.setProperty('--paper', sphere.paper);
         root.style.setProperty('--accent', sphere.accent);
@@ -11222,19 +12602,73 @@
       } catch {}
     }
 
+    function showModeBanner({ kicker, title, sub, durationMs = 4200 }) {
+      const el = ui['mode-banner'];
+      if (!el) return;
+      clearTimeout(bannerTimer);
+      ui['mode-banner-kicker'].textContent = kicker || '';
+      ui['mode-banner-title'].textContent = title || '';
+      ui['mode-banner-sub'].textContent = sub || '';
+      el.style.setProperty('--banner-duration', `${durationMs}ms`);
+      el.hidden = true;
+      void el.offsetWidth;
+      el.hidden = false;
+      bannerTimer = setTimeout(() => { el.hidden = true; bannerTimer = null; }, durationMs);
+    }
+
+    function switchTrainingMode(nextMode, { celebration = false, instant = false, announce = true } = {}) {
+      const target = nextMode === 'chromatic' ? 'chromatic' : 'diatonic';
+      const applySwap = () => {
+        profile.mode = target;
+        training = new Training(profile);
+        renderedStageKey = '';
+        saveProfile();
+        render();
+        if (announce) {
+          if (celebration && target === 'chromatic') {
+            showModeBanner({
+              kicker: t('mode.bannerUnlockKicker'),
+              title: t('mode.bannerChromaticTitle'),
+              sub: t('mode.bannerUnlockSub'),
+              durationMs: 4600,
+            });
+          } else {
+            showModeBanner({
+              kicker: t('mode.bannerSwitchKicker'),
+              title: t(target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'),
+              sub: t(target === 'chromatic' ? 'mode.bannerChromaticSub' : 'mode.bannerDiatonicSub'),
+              durationMs: 2800,
+            });
+          }
+        }
+      };
+      if (sphere3d) {
+        sphere3d.setMode(target === 'chromatic', { instant, celebration, onSwap: applySwap });
+      } else {
+        applySwap();
+      }
+    }
+
     function render() {
       const de = isDe();
+      const isChrom = isChromaticMode(profile);
+      document.body.dataset.mode = isChrom ? 'chromatic' : 'diatonic';
       ui.points.textContent = fmtNum(profile.points);
       ui['level-name'].textContent = `${de ? 'Stufe' : 'Stage'} ${training.stage.number}`;
-      const round = profile.rounds + (training.review ? 0 : 1);
+      if (ui['mode-badge']) {
+        ui['mode-badge'].hidden = !isChrom;
+        if (isChrom) ui['mode-badge'].textContent = t('mode.badgeChromatic');
+      }
+      const round = training.state.rounds + (training.review ? 0 : 1);
       ui.round.textContent = `${formatStageTitle(training.stage)} · ${de ? 'Runde' : 'Round'} ${fmtNum(round)}`;
       const progress = overallProgress(profile);
       const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
       const percent = Math.floor(fill);
       ui['progress-value'].textContent = percent;
       ui.progress.setAttribute('aria-valuenow', percent);
-      applySphereTheme(training.stage.number);
+      applySphereTheme(training.stage.number, isChrom);
       sphere3d?.setProgress(fill / 100);
+      sphere3d?.setTonalClarity(isChrom ? training.tonalState.clarity : 0.72);
       renderSettings();
 
       for (let i = 0; i < slots.length; i++) {
@@ -11358,18 +12792,37 @@
       if (achievementTimer === null) showNextAchievement();
     }
 
-    function showTeacherEvents() {
-      for (const event of training.takeEvents()) {
-        if (event.type==='accuracy') announceAchievement({ ...event, title: translateIntervalTitle(event.title) });
-        if (event.type==='complete') {
-          sphere3d?.pulseComplete();
+    function showTeacherEvents(events = training.takeEvents()) {
+      let triggeredUnlock = false;
+      for (const event of events) {
+        if (event.type === 'accuracy') announceAchievement({ ...event, title: translateIntervalTitle(event.title) });
+        if (event.type === 'complete') {
+          if (event.mode === 'diatonic' && event.unlockedChromatic) {
+            triggeredUnlock = true;
+            if (audio) stopSession('idle', 'status.ready');
+            switchTrainingMode('chromatic', { celebration: true, announce: true });
+          } else if (event.mode === 'chromatic') {
+            sphere3d?.pulseComplete();
+            showModeBanner({
+              kicker: t('mode.bannerChromaticDoneKicker'),
+              title: t('mode.bannerChromaticDoneTitle'),
+              sub: t('mode.bannerChromaticDoneSub'),
+              durationMs: 4600,
+            });
+          } else {
+            sphere3d?.pulseComplete();
+          }
         }
-        if (event.type === 'intro') announceAchievement({ title: `${isDe() ? 'Neu' : 'New'}: ${formatStageTitle(event.title)}` });
+        if (event.type === 'intro') {
+          const introLabel = event.chromatic ? translateIntervalTitle(event.title) : formatStageTitle(event.title);
+          announceAchievement({ title: `${isDe() ? 'Neu' : 'New'}: ${introLabel}` });
+        }
         if (event.type === 'advance') {
           announceAchievement({ title: `${isDe() ? 'Stufe' : 'Stage'} ${event.stage}: ${formatStageTitle(event.title)}` });
           sphere3d?.pulseAdvance();
         }
       }
+      return triggeredUnlock;
     }
 
     function handleFrame(observation, time, trace) {
@@ -11430,11 +12883,18 @@
         render();
       } else {
         const review = training.review;
+        const events = training.takeEvents();
+        const unlocksChromatic = events.some((e) => e.type === 'complete' && e.mode === 'diatonic' && e.unlockedChromatic);
         sphere3d?.pulseHit(Boolean(review));
-        if (review) training.nextRound();
-        promptNote();
-        render();
-        showTeacherEvents();
+        if (unlocksChromatic) {
+          render();
+          showTeacherEvents(events);
+        } else {
+          if (review) training.nextRound();
+          promptNote();
+          render();
+          showTeacherEvents(events);
+        }
       }
       saveProfile();
     }
@@ -11553,50 +13013,69 @@
     ui.replay.addEventListener('click', () => repeatPrompt());
 
     const panel=ui['settings-panel'];
+    function activeRangeScale() {
+      return isChromaticMode(profile) ? CHROMATIC_SCALE : SCALE;
+    }
     function rangeDraft() {
       const de = isDe();
-      const low=SCALE[+get('low').value].midi, high=SCALE[+get('high').value].midi;
-      for (const [id,label,n] of [['low','range-start',low],['high','range-end',high]]) {
-        get(label).textContent=formatNote(n);
-        get(id).setAttribute('aria-valuetext',formatNote(n,true));
-        get(id).parentNode.style.setProperty(id==='low'?'--lo':'--hi',100*get(id).value/(SCALE.length-1)+'%');
+      const isChrom = isChromaticMode(profile);
+      const scale = activeRangeScale();
+      const low = scale[clamp(+get('low').value, 0, scale.length - 1)].midi;
+      const high = scale[clamp(+get('high').value, 0, scale.length - 1)].midi;
+      for (const [id, label, n] of [['low', 'range-start', low], ['high', 'range-end', high]]) {
+        get(label).textContent = formatNote(n);
+        get(id).setAttribute('aria-valuetext', formatNote(n, true));
+        get(id).parentNode.style.setProperty(id === 'low' ? '--lo' : '--hi', 100 * get(id).value / (scale.length - 1) + '%');
       }
-      const range={low,high};
-      const valid=validRange(range);
-      const draft=valid && {...profile,range};
-      const blocked=valid && course(draft).blocked;
-      const stage=valid && activeStage(draft);
-      get('range-apply').disabled=!valid;
-      get('range-summary').textContent=!valid
+      const range = { low, high };
+      const valid = isChrom ? validChromaticRange(range) : validRange(range);
+      const draft = valid && { ...profile, range };
+      const blocked = valid && course(draft, profile.mode).blocked;
+      const stage = valid && activeStage(draft, profile.mode);
+      get('range-apply').disabled = !valid;
+      get('range-summary').textContent = !valid
         ? (de ? 'Bitte mindestens zwei verschiedene Töne wählen.' : 'Please choose at least two different notes.')
         : (de
-          ? 'Stufe '+stage.number+' · '+formatNote(stage.low)+' bis '+formatNote(stage.high)+
-            (blocked?' · Eingeschränktes Üben. Für „'+formatStageTitle(blocked)+'“ fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.':'')
-          : 'Stage '+stage.number+' · '+formatNote(stage.low)+' to '+formatNote(stage.high)+
-            (blocked?' · Restricted practice. "'+formatStageTitle(blocked)+'" lacks positions or variants. Expand the pitch range for the full course.':''));
+          ? 'Stufe ' + stage.number + ' · ' + formatNote(stage.low) + ' bis ' + formatNote(stage.high) +
+            (blocked ? ' · Eingeschränktes Üben. Für „' + formatStageTitle(blocked) + '“ fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.' : '')
+          : 'Stage ' + stage.number + ' · ' + formatNote(stage.low) + ' to ' + formatNote(stage.high) +
+            (blocked ? ' · Restricted practice. "' + formatStageTitle(blocked) + '" lacks positions or variants. Expand the pitch range for the full course.' : ''));
       return range;
     }
     function showRange(range) {
-      for (const id of ['low','high']) {
-        get(id).max=SCALE.length-1;
-        get(id).value=SCALE.findIndex(n=>n.midi===range[id]);
+      const scale = activeRangeScale();
+      const effective = isChromaticMode(profile) ? range : (validRange(range) ? range : diatonicBounds(range));
+      for (const id of ['low', 'high']) {
+        get(id).max = scale.length - 1;
+        let idx = scale.findIndex(n => n.midi === effective[id]);
+        if (idx < 0) idx = id === 'low' ? 0 : scale.length - 1;
+        get(id).value = idx;
       }
       rangeDraft();
     }
-    for (const id of ['low','high']) get(id).oninput=rangeDraft;
-    get('range-reset').onclick=()=>showRange(TARGET_RANGE);
-    get('range-apply').onclick=()=>{
-      const range=rangeDraft();
-      if (!validRange(range)) return;
-      if (range.low!==profile.range.low || range.high!==profile.range.high) {
-        profile.range=range;
-        resetStageLogs(profile);
-        training=new Training(profile);
+    for (const id of ['low', 'high']) get(id).oninput = rangeDraft;
+    get('range-reset').onclick = () => showRange(TARGET_RANGE);
+    get('range-apply').onclick = () => {
+      const range = rangeDraft();
+      const valid = isChromaticMode(profile) ? validChromaticRange(range) : validRange(range);
+      if (!valid) return;
+      if (range.low !== profile.range.low || range.high !== profile.range.high) {
+        profile.range = range;
+        resetStageLogs(profile, 'diatonic');
+        resetStageLogs(profile, 'chromatic');
+        training = new Training(profile);
         saveProfile();
         render();
       }
       panel.close();
     };
+    const onModeSelect = (nextMode) => {
+      if (profile.mode === nextMode) return;
+      panel.close();
+      switchTrainingMode(nextMode, { celebration: false, announce: true });
+    };
+    ui['mode-diatonic']?.addEventListener('click', () => onModeSelect('diatonic'));
+    ui['mode-chromatic']?.addEventListener('click', () => onModeSelect('chromatic'));
     ui['settings-toggle'].onclick=()=>{
       if (audio) stopSession();
       panel.hidden=false;
@@ -11614,149 +13093,208 @@
 
     function renderStatisticsContent() {
       const de = isDe();
-      const root=get('statistics');
+      const isChrom = isChromaticMode(profile);
+      const mState = modeState(profile, profile.mode);
+      const root = get('statistics');
       root.replaceChildren();
-      const el=(parent,tag,cls='',text='')=>{
-        const child=document.createElement(tag);
-        if (cls) child.className=cls;
-        if (text!=='') child.textContent=text;
+      const el = (parent, tag, cls = '', text = '') => {
+        const child = document.createElement(tag);
+        if (cls) child.className = cls;
+        if (text !== '') child.textContent = text;
         parent.append(child);
         return child;
       };
-      const st=stageStatus(profile);
-      const stage=st.stage;
-      const pctText=ui['progress-value'].textContent;
-      const pctNum=clamp(Number(pctText)||0,0,100);
+      const st = stageStatus(profile);
+      const stage = st.stage;
+      const pctText = ui['progress-value'].textContent;
+      const pctNum = clamp(Number(pctText) || 0, 0, 100);
+      const modePrefix = isChrom ? (de ? 'Chromatisch · ' : 'Chromatic · ') : '';
 
-      // Architectural stage telemetry hero (no planetary motto)
-      const hero=el(root,'div','stats-hero');
-      const heroTop=el(hero,'div','stats-hero-top');
-      el(heroTop,'span','stats-stage-tag',`${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}`+(profile.completed?(de?' · ✦ Vollendet':' · ✦ Completed'):''));
-      el(heroTop,'span','stats-range-tag',`${formatNote(stage.low)} – ${formatNote(stage.high)}`);
+      // Architectural stage telemetry hero
+      const hero = el(root, 'div', 'stats-hero');
+      const heroTop = el(hero, 'div', 'stats-hero-top');
+      el(heroTop, 'span', 'stats-stage-tag', `${modePrefix}${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? (de ? ' · ✦ Vollendet' : ' · ✦ Completed') : ''));
+      el(heroTop, 'span', 'stats-range-tag', `${formatNote(stage.low)} – ${formatNote(stage.high)}`);
 
-      const heroMetric=el(hero,'div','stats-hero-metric');
-      el(heroMetric,'span','stats-percent',fmtPct(pctText));
-      el(heroMetric,'span','stats-percent-label',profile.completed?(de?'Alle Stufen vollendet':'All stages completed'):(de?'Gesamtfortschritt':'Overall progress'));
+      const heroMetric = el(hero, 'div', 'stats-hero-metric');
+      el(heroMetric, 'span', 'stats-percent', fmtPct(pctText));
+      el(heroMetric, 'span', 'stats-percent-label', mState.completed
+        ? (isChrom ? (de ? 'Alle 12 chromatischen Stufen vollendet' : 'All 12 chromatic stages completed') : (de ? 'Alle Stufen vollendet' : 'All stages completed'))
+        : (de ? 'Gesamtfortschritt' : 'Overall progress'));
 
-      const gauge=el(hero,'div','stats-gauge');
-      const gaugeFill=el(gauge,'div','stats-gauge-fill');
-      gaugeFill.style.width=`${pctNum}%`;
+      const gauge = el(hero, 'div', 'stats-gauge');
+      const gaugeFill = el(gauge, 'div', 'stats-gauge-fill');
+      gaugeFill.style.width = `${pctNum}%`;
 
-      const key=st.challenge ? st.challenge.missing[0] : st.missingKeys[0] || st.missing[0];
-      const example=stage.bySkill.get(key)?.[0];
-      const direction=e=>e.direction==='up'?(de?'aufwärts':'ascending'):(de?'abwärts':'descending');
-      const dirArrow=e=>e.direction==='up'?'↑':'↓';
-      el(hero,'p','stats-goal',st.restricted
-        ? (de?'Für den vollständigen Lehrgang den Tonraum in den Einstellungen erweitern.':'Expand the pitch range in Settings for the full course.')
-        : st.ready ? (de?'Am Rundenende geht es weiter.':'You will advance at the end of this round.')
-        : st.pending.length ? (de?'Eine schwierige Stelle steht noch zur freien Kontrolle an.':'One tricky interval is still pending an unassisted check.')
-        : st.challenge && example ? (de?'Nächste Herausforderung · ':'Next challenge · ')+formatInterval(example)+' '+direction(example)+'.'
-        : st.challenge ? (de?'Spiele noch ein paar Aufgaben selbstständig für den schnellen Aufstieg.':'Play a few more tasks unassisted to fast-track advancement.')
-        : example ? (de?formatInterval(example)+' '+direction(example)+' in verschiedenen Lagen festigen.':'Reinforce '+formatInterval(example)+' '+direction(example)+' across different positions.')
-        : st.missingPairs.length ? (de?'Noch offene Tonstufenpaare · ':'Remaining scale-degree pairs · ')+st.missingPairs.length
-        : profile.completed ? (de?'Übe weiter und vergleiche deine Antwortzeiten.':'Keep practicing and compare your response times.')
-        : stage.final ? (de?'Ziel sind mindestens fünf Versuche je Richtung und im Mittel 95 %.':'Goal: at least five attempts per direction and 95% average accuracy.')
-        : profile.stageNew < stage.minNew ? (de?'Neue Aufgaben in dieser Stufe · '+profile.stageNew+' von '+stage.minNew:'New tasks in this stage · '+profile.stageNew+' of '+stage.minNew)
-        : profile.stageLog.length < MIN_STAGE_ATTEMPTS ? (de?'Reguläre Aufgaben · '+profile.stageLog.length+' von '+MIN_STAGE_ATTEMPTS:'Regular tasks · '+profile.stageLog.length+' of '+MIN_STAGE_ATTEMPTS)
+      const underSampledKey = stage.final ? stage.pool.find(k => skillResults(profile, k).length < FULL_ATTEMPTS) : null;
+      const lowestFinalKey = stage.final
+        ? stage.pool.slice().sort((a, b) => mean(skillResults(profile, a)) - mean(skillResults(profile, b)))[0]
+        : null;
+      const key = st.challenge ? st.challenge.missing[0] : (st.missingKeys[0] || st.missing[0] || underSampledKey || (stage.final && !mState.completed ? lowestFinalKey : null));
+      const example = stage.bySkill.get(key)?.[0] ?? stage.edges.find(e => e.keys.directions === key);
+      const direction = e => e.direction === 'up' ? (de ? 'aufwärts' : 'ascending') : (de ? 'abwärts' : 'descending');
+      const dirArrow = e => e.direction === 'up' ? '↑' : '↓';
+      el(hero, 'p', 'stats-goal', st.restricted
+        ? (de ? 'Für den vollständigen Lehrgang den Tonraum in den Einstellungen erweitern.' : 'Expand the pitch range in Settings for the full course.')
+        : st.ready ? (de ? 'Am Rundenende geht es weiter.' : 'You will advance at the end of this round.')
+        : st.pending.length ? (de ? 'Eine schwierige Stelle steht noch zur freien Kontrolle an.' : 'One tricky interval is still pending an unassisted check.')
+        : st.challenge && example ? (de ? 'Nächste Herausforderung · ' : 'Next challenge · ') + formatInterval(example) + ' ' + direction(example) + '.'
+        : st.challenge ? (de ? 'Spiele noch ein paar Aufgaben selbstständig für den schnellen Aufstieg.' : 'Play a few more tasks unassisted to fast-track advancement.')
+        : (stage.final && !mState.completed && underSampledKey && example)
+          ? (de ? `Noch zu wenige Stichproben für 100 % · ${formatInterval(example)} ${direction(example)} (${skillResults(profile, underSampledKey).length}/${FULL_ATTEMPTS}).`
+                : `Remaining samples for 100% · ${formatInterval(example)} ${direction(example)} (${skillResults(profile, underSampledKey).length}/${FULL_ATTEMPTS}).`)
+        : (stage.final && !mState.completed && st.missingRegimeSpans?.length)
+          ? (de ? `Noch offene tonale Kontexte · ${CHROMATIC_INTERVAL_NAMES_DE[Number(st.missingRegimeSpans[0]) - 1]} außerhalb des Grundtons festigen.`
+                : `Remaining tonal contexts · reinforce ${CHROMATIC_INTERVAL_NAMES_EN[Number(st.missingRegimeSpans[0]) - 1]} outside the home key.`)
+        : example && (st.missingKeys.length || st.missing.length)
+          ? (de ? formatInterval(example) + ' ' + direction(example) + (isChrom ? ' in verschiedenen Tonlagen festigen.' : ' in verschiedenen Lagen festigen.')
+                : 'Reinforce ' + formatInterval(example) + ' ' + direction(example) + (isChrom ? ' across transpositions.' : ' across different positions.'))
+        : st.missingPairs.length ? (de ? 'Noch offene Tonstufenpaare · ' : 'Remaining scale-degree pairs · ') + st.missingPairs.length
+        : mState.completed ? (de ? 'Übe weiter und vergleiche deine Antwortzeiten.' : 'Keep practicing and compare your response times.')
+        : stage.final && example ? (de ? `Endspurt für 95 % Gesamtschnitt · Fokus auf ${formatInterval(example)} ${direction(example)}.` : `Final push for 95% average · focus on ${formatInterval(example)} ${direction(example)}.`)
+        : mState.stageNew < stage.minNew ? (de ? 'Neue Aufgaben in dieser Stufe · ' + mState.stageNew + ' von ' + stage.minNew : 'New tasks in this stage · ' + mState.stageNew + ' of ' + stage.minNew)
+        : mState.stageLog.length < MIN_STAGE_ATTEMPTS ? (de ? 'Reguläre Aufgaben · ' + mState.stageLog.length + ' von ' + MIN_STAGE_ATTEMPTS : 'Regular tasks · ' + mState.stageLog.length + ' of ' + MIN_STAGE_ATTEMPTS)
         : (de
-          ? 'Stufenwertung · regulär '+Math.floor(st.accuracy*100)+' %, mit Übungen '+Math.floor(st.allAccuracy*100)+' %. Ziel sind jeweils '+Math.round(ADVANCE_ACCURACY*100)+' %.'
-          : 'Stage score · regular '+Math.floor(st.accuracy*100)+'%, with drills '+Math.floor(st.allAccuracy*100)+'%. Target is '+Math.round(ADVANCE_ACCURACY*100)+'% each.'));
-      el(hero,'p','stats-footnote',de
-        ? 'Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.'
-        : 'Accuracy counts up to ten regular attempts per direction within the chosen range. Overall progress also accounts for positional variety.');
+          ? 'Stufenwertung · regulär ' + Math.floor(st.accuracy * 100) + ' %, mit Übungen ' + Math.floor(st.allAccuracy * 100) + ' %. Ziel sind jeweils ' + Math.round(ADVANCE_ACCURACY * 100) + ' %.'
+          : 'Stage score · regular ' + Math.floor(st.accuracy * 100) + '%, with drills ' + Math.floor(st.allAccuracy * 100) + '%. Target is ' + Math.round(ADVANCE_ACCURACY * 100) + '% each.'));
+      el(hero, 'p', 'stats-footnote', isChrom
+        ? (de
+          ? 'Bewertet werden Trefferquote, Transpositionsvielfalt (Stamm- & alterierte Töne) sowie Sicherheit in wechselnden tonalen Kontexten.'
+          : 'Tracks accuracy, transposition breadth (natural & accidental keys), and stability across shifting tonal contexts.')
+        : (de
+          ? 'Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.'
+          : 'Accuracy counts up to ten regular attempts per direction within the chosen range. Overall progress also accounts for positional variety.'));
 
-      const mode=timeMode(profile,training.mode.split('-')[1]);
-      for (let steps=1; steps<=9; steps++) {
-        const keys=SKILL_KEYS.filter(k=>k.startsWith(steps+':'));
-        let famHits=0, famTotal=0;
-        const rows=keys.map(k=>{
-          const e=ALL_INTERVALS.find(e=>e.keys.directions===k);
-          const results=skillResults(profile,k);
-          const count=results.filter(v=>v===1).length;
-          famHits+=count; famTotal+=results.length;
-          const locations=Object.keys(profile.evidence.all||{}).filter(pos=>inRange(profile,pos) && positions.get(pos).keys.directions===k);
-          const times=validTimes(profile,mode,k);
-          const paused=Object.keys(profile.pausedTimes).filter(pos=>profile.pausedTimes[pos] && inRange(profile,pos) && positions.get(pos).keys.directions===k);
-          return {e,results,count,locations,times,paused};
+      // Chromatic Tonal Context & Error Diagnosis Telemetry Card
+      if (isChrom) {
+        const ctxCard = el(root, 'div', 'stats-context-card');
+        el(ctxCard, 'div', 'stats-context-title', de ? 'Tonales Hören nach Kontext' : 'Listening by tonal context');
+        const grid = el(ctxCard, 'div', 'stats-context-grid');
+        for (const regime of CHROMATIC_REGIMES) {
+          const [hits, total] = mState.regimeStats[regime] || [0, 0];
+          const cell = el(grid, 'div', 'stats-regime-cell');
+          const head = el(cell, 'div', 'stats-regime-head');
+          el(head, 'span', '', formatRegimeLabel(regime));
+          el(head, 'strong', '', total ? fmtPct(Math.round((hits / total) * 100)) : '—');
+          el(cell, 'span', 'stats-regime-sub', total ? `${hits}/${total} ${de ? 'Ersttreffer' : 'first try'}` : (de ? 'Noch offen' : 'Not yet tested'));
+        }
+        const ePull = mState.errorStats.tonal_pull || 0;
+        const eConf = mState.errorStats.interval_confusion || 0;
+        const eReg = mState.errorStats.register_error || 0;
+        if (ePull + eConf + eReg > 0) {
+          el(ctxCard, 'p', 'stats-footnote', de
+            ? `Erkannte Fehlermuster · Tonaler Sog: ${ePull} · Intervallverwechslung: ${eConf} · Oktave/Register: ${eReg}`
+            : `Diagnosed error patterns · Tonal pull: ${ePull} · Interval confusion: ${eConf} · Octave/register: ${eReg}`);
+        }
+      }
+
+      const tMode = timeMode(profile, training.mode.split('-')[1]);
+      const fmt = t => fmtDec(t, 2) + ' s';
+      const posMap = isChrom ? chromaticPositions : positions;
+      const groups = isChrom
+        ? CHROMATIC_INTERVAL_KEYS.map((spanKey, idx) => ({
+            title: isDe() ? CHROMATIC_INTERVAL_NAMES_DE[idx] : CHROMATIC_INTERVAL_NAMES_EN[idx],
+            keys: [`${spanKey}:up`, `${spanKey}:down`],
+          }))
+        : Array.from({ length: 9 }, (_, idx) => ({
+            title: formatIntervalFamily(idx + 1),
+            keys: SKILL_KEYS.filter(k => k.startsWith((idx + 1) + ':')),
+          }));
+      const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
+
+      for (const group of groups) {
+        let famHits = 0, famTotal = 0;
+        const rows = group.keys.map(k => {
+          const e = poolAll.find(iv => iv.keys.directions === k);
+          const results = skillResults(profile, k);
+          const count = results.filter(v => v === 1).length;
+          famHits += count; famTotal += results.length;
+          const locations = Object.keys(mState.evidence.all || {}).filter(pos => inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
+          const times = validTimes(profile, tMode, k);
+          const paused = Object.keys(mState.pausedTimes).filter(pos => mState.pausedTimes[pos] && inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
+          return { e, results, count, locations, times, paused };
         });
 
-        const d=el(root,'details','stats-family');
-        const sum=el(d,'summary');
-        el(sum,'span','stats-sum-title',formatIntervalFamily(steps));
-        const meta=el(sum,'span','stats-sum-meta');
-        if (famTotal>0) {
-          const famPct=Math.round((famHits/famTotal)*100);
-          el(meta,'strong','',fmtPct(famPct));
-          const bar=el(meta,'span','stats-mini-bar');
-          el(bar,'i').style.width=`${famPct}%`;
+        const d = el(root, 'details', 'stats-family');
+        const sum = el(d, 'summary');
+        el(sum, 'span', 'stats-sum-title', group.title);
+        const meta = el(sum, 'span', 'stats-sum-meta');
+        if (famTotal > 0) {
+          const famPct = Math.round((famHits / famTotal) * 100);
+          el(meta, 'strong', '', fmtPct(famPct));
+          const bar = el(meta, 'span', 'stats-mini-bar');
+          el(bar, 'i').style.width = `${famPct}%`;
         } else {
-          el(meta,'span','','—');
+          el(meta, 'span', '', '—');
         }
 
-        const body=el(d,'div','stats-family-body');
-        const fmt=t=>fmtDec(t,2)+' s';
-        for (const {e,results,count,locations,times,paused} of rows) {
-          const skill=el(body,'div','stats-skill');
-          const head=el(skill,'div','stats-skill-head');
-          const nameWrap=el(head,'span','stats-skill-name',`${formatInterval(e)} ${direction(e)}`);
-          el(nameWrap,'span','stats-skill-dir',dirArrow(e));
-          const pctEl=el(head,'span','stats-skill-pct');
-          const rate=results.length ? Math.round((count/results.length)*100) : null;
-          if (rate===null) {
-            pctEl.dataset.empty='true';
-            pctEl.textContent=de?'Offen':'Open';
+        const body = el(d, 'div', 'stats-family-body');
+        for (const { e, results, count, locations, times, paused } of rows) {
+          const skill = el(body, 'div', 'stats-skill');
+          const head = el(skill, 'div', 'stats-skill-head');
+          const nameWrap = el(head, 'span', 'stats-skill-name', `${formatInterval(e)} ${direction(e)}`);
+          el(nameWrap, 'span', 'stats-skill-dir', dirArrow(e));
+          const pctEl = el(head, 'span', 'stats-skill-pct');
+          const rate = results.length ? Math.round((count / results.length) * 100) : null;
+          if (rate === null) {
+            pctEl.dataset.empty = 'true';
+            pctEl.textContent = de ? 'Offen' : 'Open';
           } else {
-            pctEl.textContent=results.length<5?`${count}/${results.length}`:fmtPct(rate);
+            pctEl.textContent = results.length < 5 ? `${count}/${results.length}` : fmtPct(rate);
           }
 
-          const bar=el(skill,'div','stats-skill-bar');
-          el(bar,'i').style.width=rate===null?'0%':`${rate}%`;
+          const bar = el(skill, 'div', 'stats-skill-bar');
+          el(bar, 'i').style.width = rate === null ? '0%' : `${rate}%`;
 
-          const metrics=el(skill,'div','stats-metrics');
+          const metrics = el(skill, 'div', 'stats-metrics');
           if (results.length) {
-            el(metrics,'span','',`${count}/${results.length} ${de?'selbstständig':'unassisted'}`);
-            const assisted=results.filter(v=>v===ASSISTED).length;
-            if (assisted) el(metrics,'span','',`${assisted} ${de?'mit Hilfe':'with replay'}`);
-            el(metrics,'span','',de?`${locations.length} ${locations.length===1?'Lage':'Lagen'}`:`${locations.length} ${locations.length===1?'position':'positions'}`);
+            el(metrics, 'span', '', `${count}/${results.length} ${de ? 'selbstständig' : 'unassisted'}`);
+            const assisted = results.filter(v => v === ASSISTED).length;
+            if (assisted) el(metrics, 'span', '', `${assisted} ${de ? 'mit Hilfe' : 'with replay'}`);
+            const locUnit = isChrom
+              ? (de ? (locations.length === 1 ? 'Tonlage' : 'Tonlagen') : (locations.length === 1 ? 'transposition' : 'transpositions'))
+              : (de ? (locations.length === 1 ? 'Lage' : 'Lagen') : (locations.length === 1 ? 'position' : 'positions'));
+            el(metrics, 'span', '', `${locations.length} ${locUnit}`);
           } else {
-            el(metrics,'span','',de?'Noch keine Wertung':'Not yet rated');
+            el(metrics, 'span', '', de ? 'Noch keine Wertung' : 'Not yet rated');
           }
-          const timing=times.length<8
-            ? (de?'Noch zu wenige Zeitmessungen':'Too few timings yet')
-            : 'Median '+fmt(median(times.slice(-8)))+(times.length>=16?(de?' · zuvor ':' · prior ')+fmt(median(times.slice(-16,-8))):'');
-          el(metrics,'span','',timing);
+          const timing = times.length < 8
+            ? (de ? 'Noch zu wenige Zeitmessungen' : 'Too few timings yet')
+            : 'Median ' + fmt(median(times.slice(-8))) + (times.length >= 16 ? (de ? ' · zuvor ' : ' · prior ') + fmt(median(times.slice(-16, -8))) : '');
+          el(metrics, 'span', '', timing);
 
           if (paused.length) {
-            el(skill,'p','stats-warn',de
+            el(skill, 'p', 'stats-warn', de
               ? `Zeitmessung für ${paused.length} Lagen ausgesetzt (startet nach drei selbstständigen Treffern wieder).`
-              : `Timing paused for ${paused.length} ${paused.length===1?'position':'positions'} (resumes after three unassisted hits).`);
+              : `Timing paused for ${paused.length} ${paused.length === 1 ? 'position' : 'positions'} (resumes after three unassisted hits).`);
           }
           if (locations.length) {
-            const posWrap=el(skill,'div','stats-positions');
-            for (const pos of locations) {
-              const x=positions.get(pos);
-              el(posWrap,'span','stats-pos-chip',`${formatNote(x.from.midi)} → ${formatNote(x.to.midi)}`);
+            const posWrap = el(skill, 'div', 'stats-positions');
+            for (const pos of locations.slice(-12)) {
+              const x = posMap.get(pos);
+              if (x) el(posWrap, 'span', 'stats-pos-chip', `${formatNote(x.from.midi)} → ${formatNote(x.to.midi)}`);
             }
           }
         }
       }
-      const drills=profile.attempts.filter(a=>practiceRole(a.role));
-      const d=el(root,'details','stats-family');
-      const dSum=el(d,'summary');
-      el(dSum,'span','stats-sum-title',de?'Gezielte Übungen und Hinwege':'Targeted drills and lead-ins');
-      el(dSum,'span','stats-sum-meta',`${drills.length}`);
-      const dBody=el(d,'div','stats-family-body');
-      el(dBody,'p','stats-footnote',de
+      const drills = mState.attempts.filter(a => practiceRole(a.role));
+      const d = el(root, 'details', 'stats-family');
+      const dSum = el(d, 'summary');
+      el(dSum, 'span', 'stats-sum-title', de ? 'Gezielte Übungen und Hinwege' : 'Targeted drills and lead-ins');
+      el(dSum, 'span', 'stats-sum-meta', `${drills.length}`);
+      const dBody = el(d, 'div', 'stats-family-body');
+      el(dBody, 'p', 'stats-footnote', de
         ? 'Diese Aufgaben zählen nur für die Übungsauswahl. Gespeichert sind die letzten 600 Aufgaben.'
         : 'These tasks only guide exercise selection. The last 600 tasks are stored.');
       if (drills.length) {
-        const list=el(dBody,'div','stats-drill-list');
+        const list = el(dBody, 'div', 'stats-drill-list');
         for (const a of drills.slice(-30).reverse()) {
-          const e=positions.get(a.pos);
-          const row=el(list,'div','stats-drill-row');
-          el(row,'span','',`${formatNote(e.from.midi)} → ${formatNote(e.to.midi)} · ${formatInterval(e)}`);
-          const tag=el(row,'span','stats-drill-tag',a.value===1?(de?'selbstständig':'unassisted'):a.value?(de?'mit Hilfe':'with replay'):(de?'Fehler':'miss'));
-          tag.dataset.kind=a.value===1?'hit':a.value?'help':'miss';
+          const e = posMap.get(a.pos);
+          if (!e) continue;
+          const row = el(list, 'div', 'stats-drill-row');
+          el(row, 'span', '', `${formatNote(e.from.midi)} → ${formatNote(e.to.midi)} · ${formatInterval(e)}`);
+          const tag = el(row, 'span', 'stats-drill-tag', a.value === 1 ? (de ? 'selbstständig' : 'unassisted') : a.value ? (de ? 'mit Hilfe' : 'with replay') : (de ? 'Fehler' : 'miss'));
+          tag.dataset.kind = a.value === 1 ? 'hit' : a.value ? 'help' : 'miss';
         }
       }
     }
@@ -11928,6 +13466,9 @@
       pendingAchievements.length = 0;
       ui['achievement-feed'].replaceChildren();
       clearTimeout(bonusTimer);
+      clearTimeout(bannerTimer);
+      bannerTimer = null;
+      if (ui['mode-banner']) ui['mode-banner'].hidden = true;
       ui.bonus.textContent = '';
       ui['profile-file'].value = '';
       if (panel.open) panel.close();
@@ -11939,6 +13480,8 @@
       get('restore-audio').hidden=true;
       profile = replacement;
       training = new Training(profile);
+      renderedStageKey = '';
+      sphere3d?.setMode(isChromaticMode(profile), { instant: true });
       render();
     }
 
@@ -11976,6 +13519,7 @@
     navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
       if (audio && training.current) training.current.timeInvalid=true;
     });
+    sphere3d?.setMode(isChromaticMode(profile), { instant: true });
     setLanguage(lang, false);
 
     function chooseStart(calibration) {
