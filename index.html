@@ -48,7 +48,7 @@
       width: 100%;
       transition: background-color .5s ease, color .4s ease;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0; width: 100%; min-width: 280px; min-height: 100dvh;
       background:
@@ -60,9 +60,17 @@
     }
     button, select, summary, input { font: inherit; }
     button, select, summary { color: inherit; }
+    input, select { accent-color: var(--accent); }
     button, select, summary, input[type="range"] { cursor: pointer; }
+    button, summary, label, select, a,
+    .topbar, .stage-heading, .mode-badge, .boost-badge, .dots, .review,
+    .sheet-head, .stats-row, .stats-head, .stats-boost-bar, .suite-pill {
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
     button:disabled { cursor: default; opacity: .44; }
+    :focus:not(:focus-visible) { outline: none; }
     :focus-visible { outline: 1.5px solid var(--accent); outline-offset: 4px; }
+    ::selection { background: color-mix(in srgb, var(--accent) 18%, transparent); color: inherit; }
 
     /* ── Architectural Shell & Header ── */
     .shell {
@@ -1866,7 +1874,7 @@
         const low = subset[0].midi, high = subset.at(-1).midi;
         return {
           chromatic: true, title, number: i + 1,
-          minNew: [10, 10, 10, 12, 12, 12, 12, 8, 12, 12, 12, 0][i],
+          minNew: [18, 12, 12, 14, 14, 14, 14, 10, 14, 14, 14, 0][i],
           contextPref: contextPrefs[i],
           first, low, high, range: [low, high], contains, allowed, isNew, final,
           moves, edges, goals, skills, bySkill,
@@ -2512,17 +2520,17 @@
     }
 
     // Reassess on every task. Recent form follows the learner across stages,
-    // calibrated to ~2-3 solid rounds per stage (never a 1-round fluke).
+    // calibrated to ~3 solid rounds per stage (~4 rounds for chromatic Stage 1 seconds).
     function challengeStatus(profile, stage) {
       const mode = stage.chromatic ? 'chromatic' : 'diatonic';
       if (stage.final || stage === course(profile, mode).blocked || hasActiveBoosts(profile, mode)) return null;
       const st = modeState(profile, mode);
       const recent = [], regular = [], testedCounts = new Map(), pairs = new Set();
       let freshHits = 0, stageRegular = 0, stageFrictionHits = 0;
-      for (let i = st.attempts.length - 1; i >= 0 && regular.length < 10; i--) {
+      for (let i = st.attempts.length - 1; i >= 0 && regular.length < 12; i--) {
         const a = st.attempts[i];
         if (!inRange(profile, a.pos, mode) || a.role === 'boost') continue;
-        if (recent.length < 10) recent.push(a.value);
+        if (recent.length < 12) recent.push(a.value);
         if (practiceRole(a.role)) continue;
         regular.push(a.value);
       }
@@ -2542,17 +2550,25 @@
         pairs.add(stage.chromatic ? edge.from.pc : edge.pair);
         if (stage.chromatic && a.regime && a.regime !== 'anchored') stageFrictionHits++;
       }
-      const perSkillTarget = 1;
-      const minFresh = Math.min(Math.max(stage.minNew, 8), Math.max(8, stage.skills.length));
-      const minStageRegular = 8;
-      const minPairs = stage.chromatic ? Math.min(4, unique(stage.goals.map(e => e.from.pc)).length) : Math.min(3, stage.pairs.length);
+      const chromIntro = stage.chromatic && stage.number === 1;
+      const perSkillTarget = chromIntro ? 4
+        : stage.chromatic ? (stage.skills.length <= 6 ? 2 : 1)
+        : (stage.skills.length <= 4 ? 2 : 1);
+      const minFresh = chromIntro ? 18
+        : stage.chromatic ? Math.min(Math.max(stage.minNew, 12), Math.max(12, stage.skills.length * 2))
+        : Math.min(Math.max(stage.minNew, 10), Math.max(10, stage.skills.length * 2));
+      const minStageRegular = chromIntro ? 18 : stage.chromatic ? 14 : 11;
+      const minPairs = chromIntro
+        ? Math.min(6, unique(stage.goals.map(e => e.from.pc)).length)
+        : stage.chromatic ? Math.min(5, unique(stage.goals.map(e => e.from.pc)).length)
+        : Math.min(3, stage.pairs.length);
       const needFriction = stage.chromatic && stage.number === 11 ? 5 : 0;
       const missing = stage.skills.filter(key => {
         const last = skillResults(profile, key, mode).slice(-5);
         return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
           (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
       });
-      const ready = regular.length >= 8 && stageRegular >= minStageRegular && freshHits >= minFresh &&
+      const ready = regular.length >= 10 && stageRegular >= minStageRegular && freshHits >= minFresh &&
         pairs.size >= minPairs && stageFrictionHits >= needFriction &&
         !missing.length && !st.focus.some(f => stage.edges.some(e => e.position === f.pos));
       const skillProg = stage.skills.length
@@ -2795,6 +2811,19 @@
         return accuracy >= .85 ? .72 : accuracy >= .70 ? .62 : accuracy >= .55 ? .42 : .22;
       }
 
+      // Direct minor-second recovery picker for Chromatic Mode after an error.
+      pickChromaticSemitone(from, excludePos = null) {
+        const direct = this.stage.moves.get(from) || [];
+        let semis = direct.filter(e => e.span === 1 && e.position !== excludePos);
+        if (!semis.length) semis = direct.filter(e => e.span === 1);
+        if (!semis.length) return null;
+        const previous = this.history.at(-2);
+        return semis.map(e => {
+          const ctxEdge = makeChromaticInterval(e.from, e.to, previous, this.tonal.state);
+          return { e, n: estimateSuccess(this.profile, ctxEdge, 'chromatic') - (e.to === previous ? .14 : 0) + this.random() * .08 };
+        }).sort((a, b) => b.n - a.n)[0].e;
+      }
+
       // Goals persist across round boundaries. A lead-in is an actual edge, never a jump.
       plan(from) {
         const p = this.profile, st = this.state, s = this.stage;
@@ -2806,6 +2835,9 @@
         const focus = recentDrills >= 2 || guided.length - sinceRegular > 9 ? null : st.focus.find(f => s.edges.some(e => e.position === f.pos));
         const original = focus ? edgeByPosition(focus.pos, mode) : null;
         const last = this.lastTask;
+        const roundMissTasks = this.round.filter(t => t.status === 'miss');
+        const roundMisses = roundMissTasks.length;
+        const justMissed = last?.status === 'miss';
         const choose = list => list[Math.floor(this.random() * list.length)];
         if (focus && !focus.wait && focus.tries < 2) {
           const leads = s.moves.get(original.from).map(a => a.to);
@@ -2815,13 +2847,23 @@
           return { edge: original, role: focus.control ? 'control' : 'correction', lead };
         }
         const direct = s.moves.get(from);
-        if (focus && (focus.tries >= 2 || last?.status === 'miss')) {
-          const easy = direct.filter(e => (this.chromatic ? e.span <= 3 : e.steps <= 2) && e.position !== focus.pos);
-          const scored = (easy.length ? easy : direct).map(e => {
+        if (focus && (focus.tries >= 2 || justMissed)) {
+          if (this.chromatic && this.random() < .82) {
+            const semi = this.pickChromaticSemitone(from, focus.pos);
+            if (semi) return { edge: semi, role: 'review' };
+          }
+          const easy = direct.filter(e => (this.chromatic ? e.span <= 2 : e.steps <= 2) && e.position !== focus.pos);
+          const fallback = this.chromatic ? direct.filter(e => e.span <= 3 && e.position !== focus.pos) : [];
+          const pool = easy.length ? easy : fallback.length ? fallback : direct;
+          const scored = pool.map(e => {
             const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, this.history.at(-2), this.tonal.state) : e;
             return { e, est: estimateSuccess(p, ctxEdge, mode) };
           }).sort((a, b) => b.est - a.est);
           return { edge: scored[0].e, role: 'review' };
+        }
+        if (this.chromatic && justMissed && this.random() < .82) {
+          const semi = this.pickChromaticSemitone(from, focus?.pos ?? null);
+          if (semi) return { edge: semi, role: last?.role === 'boost' ? 'relief' : 'review', lead: null };
         }
         if (focus?.control && [5, 3].includes(focus.wait) && last?.role !== 'transfer') {
           const others = s.edges.filter(e => e.keys.directions === original.keys.directions && e.position !== focus.pos);
@@ -2858,42 +2900,59 @@
         const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
         const introduce = !s.final && introStages.includes(s.number) && missingQuality;
         const activeBoosts = activeBoostKeys(p, mode);
+        // Chromatic post-error cushion: once a 5-note round has a miss, strongly elevate minor seconds to protect the <=1-miss flow.
+        if (this.chromatic && roundMisses > 0 && !introduce) {
+          const cushionProb = roundMisses >= 2 ? .88 : (activeBoosts.length ? .45 : .68);
+          if (this.random() < cushionProb) {
+            const exclude = focus?.control && focus.wait > 0 ? focus.pos : null;
+            const semi = this.pickChromaticSemitone(from, exclude);
+            if (semi) {
+              const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
+              return { edge: semi, role: boostOnlyMiss ? 'relief' : 'review', lead: null };
+            }
+          }
+        }
+        let boostStarts = null;
         if (!introduce && activeBoosts.length) {
+          let boostChoices = s.edges.filter(e => edgeMatchesBoost(e, st.boosts));
+          if (focus?.control && focus.wait > 0) {
+            const nonFocus = boostChoices.filter(e => e.position !== focus.pos);
+            if (nonFocus.length) boostChoices = nonFocus;
+          }
+          if (boostChoices.length) boostStarts = new Set(boostChoices.map(e => e.from));
           const tail = st.attempts.slice(-2);
           const consecutiveBoosts = tail.length === 2 && tail.every(a => a.role === 'boost');
-          if (!consecutiveBoosts) {
+          if (!consecutiveBoosts && boostChoices.length) {
             const boostedIvs = unique(activeBoosts.map(([k]) => (k.endsWith(':up') || k.endsWith(':down')) ? k.slice(0, k.lastIndexOf(':')) : k));
-            const boostProb = boostedIvs.length >= 3 ? .78 : boostedIvs.length === 2 ? .68 : .55;
-            if (this.random() < boostProb) {
-              let boostChoices = s.edges.filter(e => edgeMatchesBoost(e, st.boosts));
-              if (focus?.control && focus.wait > 0) {
-                const nonFocus = boostChoices.filter(e => e.position !== focus.pos);
-                if (nonFocus.length) boostChoices = nonFocus;
-              }
-              if (boostChoices.length) {
-                const recentBoosts = st.attempts.slice(-8).filter(a => a.role === 'boost');
-                const lastBoost = recentBoosts.at(-1);
-                const lastBoostEdge = lastBoost ? edgeByPosition(lastBoost.pos, mode) : null;
-                const boostScore = e => {
-                  const weak = 1 - skillStrength(p, e.keys.directions, mode);
-                  const stepDist = Math.abs(e.from.index - from.index);
-                  const directBonus = e.from === from ? 1.8 : -Math.min(1.6, (this.chromatic ? .16 : .24) * stepDist);
-                  const samePosCount = recentBoosts.slice(-6).filter(a => a.pos === e.position).length;
-                  const sameLastPos = lastBoost?.pos === e.position ? 1.3 : 0;
-                  const sameLastIv = boostedIvs.length > 1 && lastBoostEdge?.keys.intervals === e.keys.intervals ? .85 : 0;
-                  const recentTarget = this.history.slice(-3).filter(n => n === e.to).length;
-                  let chromBonus = 0;
-                  if (this.chromatic) {
-                    const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
-                    const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
-                    if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) chromBonus += .5;
-                    if (!e.from.natural) chromBonus += .25;
-                  }
-                  return weak * 2.2 + directBonus + chromBonus - sameLastPos - .7 * samePosCount - sameLastIv - .35 * recentTarget + this.random() * .75;
-                };
-                const edge = boostChoices.map(edge => ({ edge, n: boostScore(edge) })).sort((a, b) => b.n - a.n)[0].edge;
-                return { edge, role: 'boost', lead: null };
-              }
+            const roundBoosts = this.round.filter(t => t.role === 'boost').length;
+            const slotsLeft = Math.max(1, ROUND_SIZE - this.round.length);
+            const minTarget = boostedIvs.length === 1 ? 2 : 3;
+            const maxTarget = boostedIvs.length === 1 ? 3 : 4;
+            let boostProb = boostedIvs.length >= 3 ? .88 : boostedIvs.length === 2 ? .80 : .68;
+            if (roundBoosts < minTarget && slotsLeft <= (minTarget - roundBoosts) + 1) boostProb = Math.max(boostProb, .92);
+            else if (roundBoosts >= maxTarget) boostProb = .12;
+            const directBoosts = boostChoices.filter(e => e.from === from);
+            if (directBoosts.length && this.random() < boostProb) {
+              const recentBoosts = st.attempts.slice(-8).filter(a => a.role === 'boost');
+              const lastBoost = recentBoosts.at(-1);
+              const lastBoostEdge = lastBoost ? edgeByPosition(lastBoost.pos, mode) : null;
+              const boostScore = e => {
+                const weak = 1 - skillStrength(p, e.keys.directions, mode);
+                const samePosCount = recentBoosts.slice(-6).filter(a => a.pos === e.position).length;
+                const sameLastPos = lastBoost?.pos === e.position ? 1.1 : 0;
+                const sameLastIv = boostedIvs.length > 1 && lastBoostEdge?.keys.intervals === e.keys.intervals ? .9 : 0;
+                const recentTarget = this.history.slice(-3).filter(n => n === e.to).length;
+                let chromBonus = 0;
+                if (this.chromatic) {
+                  const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+                  const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
+                  if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) chromBonus += .5;
+                  if (!e.from.natural) chromBonus += .25;
+                }
+                return weak * 2.2 + chromBonus - sameLastPos - .65 * samePosCount - sameLastIv - .35 * recentTarget + this.random() * .75;
+              };
+              const edge = directBoosts.map(edge => ({ edge, n: boostScore(edge) })).sort((a, b) => b.n - a.n)[0].edge;
+              return { edge, role: 'boost', lead: null };
             }
           }
         }
@@ -2913,6 +2972,11 @@
           if (immediate.length) choices = immediate;
         }
         if (!choices.length) choices = direct;
+        // During Focus-Boost, prefer direct interleaving moves so routing steps never steal boost slots from the 5-note round.
+        if (boostStarts) {
+          const directChoices = choices.filter(e => e.from === from);
+          choices = directChoices.length ? directChoices : direct;
+        }
         if (focus?.control && focus.wait > 0) {
           const others = choices.filter(e => e.position !== focus.pos);
           if (others.length) choices = others;
@@ -2943,6 +3007,7 @@
           rank.set(key, { weight: tempoWeight(p, this.mode, key, mode), need, urgent });
         }
         const previous = this.history.at(-2);
+        const boostStartList = boostStarts ? [...boostStarts] : null;
         const score = e => {
           const { weight, need, urgent } = rank.get(e.keys.directions);
           const open = status.missingPositions.has(e.position);
@@ -2991,8 +3056,11 @@
           const distPenalty = isTargetGap && s.final
             ? Math.min(.65, .06 * stepDist)
             : Math.min(2, (this.chromatic ? .16 : .25) * stepDist);
+          const boostLeadBonus = boostStarts
+            ? (boostStarts.has(e.to) ? 1.6 : -.25 * Math.min(...boostStartList.map(n => Math.abs(n.index - e.to.index))))
+            : 0;
           return (1 + need + (open ? 3 : 0) + (status.missingPairs.includes(e.pair) ? 1 : 0) +
-            (e.from === from ? 1.4 : 0) + contextBonus - .18 * repetitions + this.random() * .65) * weight - distPenalty;
+            (e.from === from ? 1.4 : 0) + contextBonus + boostLeadBonus - .18 * repetitions + this.random() * .65) * weight - distPenalty;
         };
         let edge = choices.map(edge => ({ edge, n: score(edge) })).sort((a, b) => b.n - a.n)[0].edge;
         const role = preferNew && !s.final ? 'new' : 'review';
@@ -3032,20 +3100,30 @@
         let next;
         if (from === lead) next = edge.from;
         else {
-          const easyLimit = this.chromatic
-            ? (role === 'correction' && edge.span <= 4 ? 2 : 4)
-            : (role === 'correction' && edge.steps === 2 ? 1 : 2);
-          const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e => (this.chromatic ? e.span : e.steps) <= easyLimit)])) };
-          const wanted = e => e.from === target;
-          let distance = movesUntil(easy, wanted);
-          const useEasy = role === 'correction' ? distance.get(from) <= 3 : distance.get(from) <= 1;
-          if (!useEasy) distance = movesUntil(s, wanted);
-          const routes = (useEasy ? easy : s).moves.get(from).filter(e => distance.get(e.to) < distance.get(from));
-          const rank = e => {
-            const ctxE = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
-            return estimateSuccess(this.profile, ctxE, this.trainingMode) + (useEasy && !s.isNew(e) ? .3 : 0) + this.random() * .12;
-          };
-          next = routes.map(e => ({ e, n: rank(e) })).sort((a, b) => b.n - a.n)[0].e.to;
+          const roundMisses = this.round.filter(t => t.status === 'miss').length;
+          const justMissed = this.lastTask?.status === 'miss';
+          if (this.chromatic && role === 'correction' && (justMissed || roundMisses > 0)) {
+            const toward = s.moves.get(from).filter(e => e.span === 1 &&
+              Math.abs(e.to.midi - target.midi) < Math.abs(from.midi - target.midi));
+            const semiProb = justMissed ? .82 : roundMisses >= 2 ? .88 : .65;
+            if (toward.length && this.random() < semiProb) next = toward[0].to;
+          }
+          if (!next) {
+            const easyLimit = this.chromatic
+              ? (role === 'correction' ? ((justMissed || roundMisses > 0) ? (edge.span <= 6 ? 2 : 3) : (edge.span <= 4 ? 2 : 4)) : 4)
+              : (role === 'correction' && edge.steps === 2 ? 1 : 2);
+            const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e => (this.chromatic ? e.span : e.steps) <= easyLimit)])) };
+            const wanted = e => e.from === target;
+            let distance = movesUntil(easy, wanted);
+            const useEasy = role === 'correction' ? distance.get(from) <= 3 : distance.get(from) <= 1;
+            if (!useEasy) distance = movesUntil(s, wanted);
+            const routes = (useEasy ? easy : s).moves.get(from).filter(e => distance.get(e.to) < distance.get(from));
+            const rank = e => {
+              const ctxE = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
+              return estimateSuccess(this.profile, ctxE, this.trainingMode) + (useEasy && !s.isNew(e) ? .3 : 0) + this.random() * .12;
+            };
+            next = routes.map(e => ({ e, n: rank(e) })).sort((a, b) => b.n - a.n)[0].e.to;
+          }
         }
         this.addTask(next, this.buildEdge(from, next, previous), role === 'correction' ? 'relief' : 'route');
       }
@@ -10940,28 +11018,37 @@
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // 3D volumetric progress glow torus bounding shell around Ring 1 (CCW outward normals)
-      function buildGlowTorus(R, rTube, segs, tubeSegs) {
+      // Disjoint strictly-convex volumetric glow wedge prisms around Ring 1 / 12-gon (exact CCW outward normals)
+      // Partitioning into disjoint mitered wedges eliminates torus self-overlap, saddle holes, and polygon friction.
+      function buildGlowWedges(rApothem, sides, rHalo) {
         const verts = [], idx = [];
-        const stride = tubeSegs + 1;
-        for (let i = 0; i <= segs; i++) {
-          const th = (i / segs) * Math.PI * 2;
-          const st = Math.sin(th), ct = Math.cos(th);
-          for (let j = 0; j <= tubeSegs; j++) {
-            const phi = (j / tubeSegs) * Math.PI * 2;
-            const rr = R + rTube * Math.cos(phi);
-            const zz = rTube * Math.sin(phi);
-            verts.push(rr * st, rr * ct, zz);
-          }
-        }
-        for (let i = 0; i < segs; i++) {
-          for (let j = 0; j < tubeSegs; j++) {
-            const a0 = i * stride + j;
-            const b0 = a0 + 1;
-            const a1 = a0 + stride;
-            const b1 = a1 + 1;
-            idx.push(a0, b0, a1, a1, b0, b1);
-          }
+        const invCos = 1 / Math.cos(Math.PI / sides);
+        const rInC = (rApothem - rHalo) * invCos;
+        const rOutC = (rApothem + rHalo) * invCos;
+        for (let side = 0; side < sides; side++) {
+          const th0 = (side / sides) * Math.PI * 2;
+          const th1 = ((side + 1) / sides) * Math.PI * 2;
+          const s0 = Math.sin(th0), c0 = Math.cos(th0);
+          const s1 = Math.sin(th1), c1 = Math.cos(th1);
+          const b = side * 8;
+          verts.push(
+            rInC * s0,  rInC * c0,  -rHalo, side, // 0: inner, th0, bottom
+            rOutC * s0, rOutC * c0, -rHalo, side, // 1: outer, th0, bottom
+            rOutC * s0, rOutC * c0,  rHalo, side, // 2: outer, th0, top
+            rInC * s0,  rInC * c0,   rHalo, side, // 3: inner, th0, top
+            rInC * s1,  rInC * c1,  -rHalo, side, // 4: inner, th1, bottom
+            rOutC * s1, rOutC * c1, -rHalo, side, // 5: outer, th1, bottom
+            rOutC * s1, rOutC * c1,  rHalo, side, // 6: outer, th1, top
+            rInC * s1,  rInC * c1,   rHalo, side  // 7: inner, th1, top
+          );
+          idx.push(
+            b + 1, b + 2, b + 6, b + 1, b + 6, b + 5, // outer face
+            b + 0, b + 4, b + 7, b + 0, b + 7, b + 3, // inner face
+            b + 3, b + 7, b + 6, b + 3, b + 6, b + 2, // top face
+            b + 0, b + 1, b + 5, b + 0, b + 5, b + 4, // bottom face
+            b + 0, b + 3, b + 2, b + 0, b + 2, b + 1, // left miter face (th0)
+            b + 4, b + 5, b + 6, b + 4, b + 6, b + 7  // right miter face (th1)
+          );
         }
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
@@ -11574,9 +11661,20 @@
 
         const glowProg = link(`
           attribute vec3 aPos;
+          attribute float aSide;
           uniform mat4 uMVP;
+          uniform float uSides;
           varying vec3 vLocalPos;
+          varying vec2 vNormXY;
+          varying vec2 vLeftN;
+          varying vec2 vRightN;
           void main() {
+            float th0 = (aSide / uSides) * 6.28318531;
+            float th1 = ((aSide + 1.0) / uSides) * 6.28318531;
+            float thMid = ((aSide + 0.5) / uSides) * 6.28318531;
+            vNormXY = vec2(sin(thMid), cos(thMid));
+            vLeftN = vec2(-cos(th0), sin(th0));
+            vRightN = vec2(cos(th1), -sin(th1));
             vLocalPos = aPos;
             gl_Position = uMVP * vec4(aPos, 1.0);
           }
@@ -11587,6 +11685,9 @@
           precision mediump float;
           #endif
           varying vec3 vLocalPos;
+          varying vec2 vNormXY;
+          varying vec2 vLeftN;
+          varying vec2 vRightN;
           uniform vec3 uLocalCam;
           uniform vec3 uGlow;
           uniform float uProgress;
@@ -11596,160 +11697,164 @@
           uniform float uStatsHover;
           uniform float uPolyBlend;
           uniform float uMorphFlash;
+          uniform float uApothem;
 
-          const float R_MAJ = 0.99;
-          const float R_APOTHEM = 0.965;
-          const float R_TUBE = 0.225;
-          const float R_TUBE2 = 0.225 * 0.225;
-          const float HALF_W2 = 0.215 * 0.215;
-          const float EDGE_A = 0.00337; // exp(-(0.225 / 0.215)^2 * 5.2)
-          const float EDGE_T = 0.00081; // exp(-(0.225 / 0.215)^2 * 6.5)
-          const float INV_1_EDGE_A = 1.0 / (1.0 - 0.00337);
-          const float INV_1_EDGE_T = 1.0 / (1.0 - 0.00081);
+          const float R_HALO = 0.205;
+          const float R_HALO2 = 0.205 * 0.205;
+          const float ALPHA_A = 135.0;
+          const float ALPHA_C = 520.0;
+          const float ALPHA_T = 185.0;
+          const float SQRT_ALPHA_A = 11.618950;
+          const float SQRT_ALPHA_C = 22.803509;
+          const float SQRT_ALPHA_T = 13.601471;
+          const float INV_FULL_A = 6.555436;  // sqrt(135 / pi)
+          const float INV_FULL_C = 12.865480; // sqrt(520 / pi)
+          const float INV_FULL_T = 7.673799;  // sqrt(185 / pi)
 
-          // Exact 12-gon radial radius + corner proximity via 3 first-quadrant face normals (zero atan/cos)
-          vec2 effRingMetric(vec2 xy, float r) {
-            if (uPolyBlend < 0.001) return vec2(R_MAJ, 0.0);
-            vec2 a = abs(xy);
-            float dInf = max(
-              max(a.x * 0.25881905 + a.y * 0.96592583, (a.x + a.y) * 0.70710678),
-              a.x * 0.96592583 + a.y * 0.25881905
-            );
-            float invCos = min(r / max(dInf, 1e-4), 1.036);
-            float cProx = clamp((invCos - 1.0) * 28.3477, 0.0, 1.0);
-            return vec2(mix(R_MAJ, R_APOTHEM * invCos, uPolyBlend), cProx);
+          // Complementary error function for x >= 0 (Abramowitz & Stegun 7.1.26, <1.5e-7 error, cancellation-free)
+          float erfcPos(float a) {
+            float t = 1.0 / (1.0 + 0.3275911 * a);
+            float poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+            return poly * exp(-a * a);
           }
 
-          float sdOuterRing(vec2 q) {
-            vec2 aq = abs(q);
-            float outer = max(max(aq.x - 0.056, aq.y - 0.064), (aq.x + aq.y - 0.100) * 0.7071068);
-            float groove = max(aq.x - 0.022 - max(aq.y - 0.048, 0.0) * 0.875, 0.048 - aq.y);
-            return max(outer, -groove);
-          }
-
-          float torusD2(vec3 p) {
-            vec2 q = vec2(length(p.xy) - R_MAJ, p.z);
-            return dot(q, q);
-          }
-
-          // Refine local max of torusD2 near inner-hole closest approach so front/back arcs never double-count
-          float findSaddlePeakT(vec3 ro, vec3 rd, float aXY, float bXY) {
-            float tc = -bXY / aXY;
-            for (int k = 0; k < 2; k++) {
-              vec3 p = ro + rd * tc;
-              float r = max(length(p.xy), 1e-5);
-              float dr = dot(p.xy, rd.xy) / r;
-              float df = (r - R_MAJ) * dr + p.z * rd.z;
-              float d2r = (aXY - dr * dr) / r;
-              float ddf = dr * dr + (r - R_MAJ) * d2r + rd.z * rd.z;
-              if (ddf < -1e-4) tc -= clamp(df / ddf, -0.25, 0.25);
+          // Exact normalized chord integral: (1 / sqrt(pi/alpha)) * integral_{0}^{t1} exp(-alpha * d^2(t)) dt
+          float gaussNorm(float alpha, float sqrtAlpha, float invFull, float dMin2, float t1, float v, float tStar) {
+            if (t1 <= 1e-5) return 0.0;
+            float k = sqrtAlpha * v;
+            float ePerp = exp(-alpha * dMin2);
+            if (k * t1 < 1e-3) {
+              float tm = 0.5 * t1 - tStar;
+              return ePerp * t1 * exp(-k * k * tm * tm) * invFull;
             }
-            return tc;
+            float u0 = -k * tStar;
+            float u1 = k * (t1 - tStar);
+            float erfDiff;
+            if (u0 >= 0.0) erfDiff = erfcPos(u0) - erfcPos(u1);
+            else if (u1 <= 0.0) erfDiff = erfcPos(-u1) - erfcPos(-u0);
+            else erfDiff = 2.0 - erfcPos(-u0) - erfcPos(u1);
+            return ePerp * (0.5 / max(v, 1e-5)) * max(0.0, erfDiff);
           }
 
           void main() {
             vec3 ro = vLocalPos;
             vec3 rd = normalize(ro - uLocalCam);
 
-            // Upper bound inside bounding torus + inner-hole duplicate-fragment guard
-            float tMax = abs(rd.z) > 1e-4
-              ? max(0.0, ((rd.z > 0.0 ? R_TUBE : -R_TUBE) - ro.z) / rd.z)
-              : 10.0;
-            float aXY = dot(rd.xy, rd.xy);
-            float bXY = dot(ro.xy, rd.xy);
-            if (aXY > 1e-5) {
-              float rXY2 = dot(ro.xy, ro.xy);
-              float rOut = R_MAJ + R_TUBE;
-              float dOut = bXY * bXY - aXY * (rXY2 - rOut * rOut);
-              if (dOut > 0.0) tMax = min(tMax, max(0.0, (-bXY + sqrt(dOut)) / aXY));
+            // Exact exit distance out of this strictly-convex 6-plane wedge prism
+            float qr0 = dot(ro.xy, vNormXY) - uApothem;
+            float vr = dot(rd.xy, vNormXY);
+            float qz0 = ro.z;
+            float vz = rd.z;
 
-              float tPeak = findSaddlePeakT(ro, rd, aXY, bXY);
-              vec3 pPeak = ro + rd * tPeak;
-              bool exitsSaddle = length(pPeak.xy) < R_MAJ && torusD2(pPeak) >= R_TUBE2;
-              if (tPeak > 1e-4 && tPeak < tMax && exitsSaddle) {
-                tMax = tPeak;
-              } else if (tPeak <= 1e-4 && tPeak > -0.35 && length(ro.xy) < R_MAJ && !exitsSaddle) {
-                if (torusD2(pPeak) < R_TUBE2 && bXY > 0.0) discard;
-              }
+            float tExit = 10.0;
+            if (vr > 1e-6) tExit = min(tExit, max(0.0, (R_HALO - qr0) / vr));
+            else if (vr < -1e-6) tExit = min(tExit, max(0.0, (-R_HALO - qr0) / vr));
+            if (vz > 1e-6) tExit = min(tExit, max(0.0, (R_HALO - qz0) / vz));
+            else if (vz < -1e-6) tExit = min(tExit, max(0.0, (-R_HALO - qz0) / vz));
+            float lDen = dot(rd.xy, vLeftN);
+            if (lDen > 1e-6) tExit = min(tExit, max(0.0, -dot(ro.xy, vLeftN) / lDen));
+            float rDen = dot(rd.xy, vRightN);
+            if (rDen > 1e-6) tExit = min(tExit, max(0.0, -dot(ro.xy, vRightN) / rDen));
+            if (tExit <= 1e-5) discard;
+
+            // Exact closed-form closest approach to this segment's linear spine
+            float v2 = vr * vr + vz * vz;
+            float v = sqrt(v2);
+            float tStar = v2 > 1e-7 ? -(qr0 * vr + qz0 * vz) / v2 : 0.5 * tExit;
+            float tClamped = clamp(tStar, 0.0, tExit);
+            vec2 qNear = vec2(qr0 + vr * tClamped, qz0 + vz * tClamped);
+            float dNear2 = dot(qNear, qNear);
+            if (dNear2 >= R_HALO2) discard;
+            float dMin2 = max(0.0, qr0 * qr0 + qz0 * qz0 - v2 * tStar * tStar);
+            if (dMin2 >= R_HALO2) discard;
+
+            // Exact octagonal metal bar self-occlusion matching outerProfile (|qr|<=0.056, |qz|<=0.064, |qr+-qz|<=0.100)
+            float tHitMin = 0.0;
+            float tHitMax = tExit;
+            if (abs(vr) > 1e-5) {
+              float tA = (-0.056 - qr0) / vr;
+              float tB = ( 0.056 - qr0) / vr;
+              tHitMin = max(tHitMin, min(tA, tB));
+              tHitMax = min(tHitMax, max(tA, tB));
+            } else if (abs(qr0) > 0.056) {
+              tHitMin = 1e9;
             }
-            if (tMax < 1e-4) discard;
+            if (abs(vz) > 1e-5) {
+              float tA = (-0.064 - qz0) / vz;
+              float tB = ( 0.064 - qz0) / vz;
+              tHitMin = max(tHitMin, min(tA, tB));
+              tHitMax = min(tHitMax, max(tA, tB));
+            } else if (abs(qz0) > 0.064) {
+              tHitMin = 1e9;
+            }
+            float vp = vr + vz, qp0 = qr0 + qz0;
+            if (abs(vp) > 1e-5) {
+              float tA = (-0.100 - qp0) / vp;
+              float tB = ( 0.100 - qp0) / vp;
+              tHitMin = max(tHitMin, min(tA, tB));
+              tHitMax = min(tHitMax, max(tA, tB));
+            } else if (abs(qp0) > 0.100) {
+              tHitMin = 1e9;
+            }
+            float vm = vr - vz, qm0 = qr0 - qz0;
+            if (abs(vm) > 1e-5) {
+              float tA = (-0.100 - qm0) / vm;
+              float tB = ( 0.100 - qm0) / vm;
+              tHitMin = max(tHitMin, min(tA, tB));
+              tHitMax = min(tHitMax, max(tA, tB));
+            } else if (abs(qm0) > 0.100) {
+              tHitMin = 1e9;
+            }
+            float tEnd = tHitMin < tHitMax ? clamp(tHitMin, 0.0, tExit) : tExit;
+            if (tEnd <= 1e-5) discard;
 
-            // Closed-form analytical volumetric Gaussian integral along ray (zero raymarching loop!)
-            // Step 1: exact closest approach tStar to ring / 12-gon spine (2 Newton refinements)
-            float r0 = max(length(ro.xy), 1e-5);
-            vec2 m0 = effRingMetric(ro.xy, r0);
-            vec2 q0 = vec2(r0 - m0.x, ro.z);
-            vec2 v0 = vec2(dot(ro.xy, rd.xy) / r0, rd.z);
-            float tStar = clamp(-dot(q0, v0) / max(dot(v0, v0), 0.06), 0.0, tMax);
-
-            vec3 p = ro + rd * tStar;
-            float r1 = max(length(p.xy), 1e-5);
-            vec2 m1 = effRingMetric(p.xy, r1);
-            vec2 q1 = vec2(r1 - m1.x, p.z);
-            vec2 v1 = vec2(dot(p.xy, rd.xy) / r1, rd.z);
-            tStar = clamp(tStar - dot(q1, v1) / max(dot(v1, v1), 0.06), 0.0, tMax);
-
-            p = ro + rd * tStar;
-            float rMid = max(length(p.xy), 1e-5);
-            vec2 mMid = effRingMetric(p.xy, rMid);
-            vec2 q = vec2(rMid - mMid.x, p.z);
-            float d2 = dot(q, q);
-            if (d2 >= R_TUBE2) discard;
-
-            // Cross-sectional ray speed gives natural 3D grazing limb-brightening
-            float dr = dot(p.xy, rd.xy) / rMid;
-            float vCross = sqrt(dr * dr + rd.z * rd.z);
-            float pathGain = 2.25 * (0.94 + 0.12 * uActive) * clamp(1.0 / max(vCross, 0.44), 1.0, 2.05);
-            // Smooth metal occlusion: front-half spill over solid bevel, full volumetric pass in open air
-            float sdM = sdOuterRing(q);
-            float openAir = smoothstep(-0.022, 0.024, sdM);
-            float auraOcc = mix(0.26, 1.0, openAir);
-            float coreOcc = mix(0.08, 1.0, openAir);
-
+            vec3 pMid = ro + rd * clamp(tStar, 0.0, tEnd);
             bool fullLit = uProgress >= 0.995;
-            bool needAngle = (uProgress > 0.001 && !fullLit) || (uSweep > 0.001);
+            bool needAngle = (uProgress > 0.001 && !fullLit) || (uSweep > 0.001) || (uPolyBlend > 0.01);
             float lit = fullLit ? 1.0 : 0.0;
             float tipFlare = 0.0;
             float sweepPulse = 0.0;
+            float nodeFlare = 0.0;
             if (needAngle) {
-              float ang = atan(p.x, p.y) * 0.15915494;
+              float ang = atan(pMid.x, pMid.y) * 0.15915494;
               if (ang < 0.0) ang += 1.0;
               if (uProgress > 0.001 && !fullLit) {
-                float sFade = smoothstep(0.0, 0.012, ang);
-                float eFade = 1.0 - smoothstep(uProgress - 0.016, uProgress + 0.012, ang);
+                float sFade = smoothstep(0.0, 0.024, ang);
+                float eFade = 1.0 - smoothstep(uProgress - 0.022, uProgress + 0.018, ang);
                 lit = sFade * eFade;
                 float dTip = abs(ang - uProgress);
                 dTip = min(dTip, 1.0 - dTip);
-                if (dTip < 0.065) tipFlare = exp(-dTip * dTip * 1800.0);
+                if (dTip < 0.075) tipFlare = exp(-dTip * dTip * 1500.0);
               }
               if (uSweep > 0.001) {
                 float dSw = abs(ang - fract(uSweep));
                 dSw = min(dSw, 1.0 - dSw);
                 if (dSw < 0.28) sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
               }
+              if (uPolyBlend > 0.01) {
+                float vMod = fract(ang * 12.0 + 0.5) - 0.5;
+                nodeFlare = uPolyBlend * exp(-vMod * vMod * 26.0) * (0.20 * lit + 0.04);
+              }
             }
-            float nodeFlare = uPolyBlend > 0.01
-              ? uPolyBlend * (mMid.y * (0.45 + 0.55 * mMid.y)) * (0.28 * lit + 0.06)
+
+            float boundFade = smoothstep(R_HALO2, R_HALO2 * 0.64, dMin2);
+            float aura = gaussNorm(ALPHA_A, SQRT_ALPHA_A, INV_FULL_A, dMin2, tEnd, v, tStar) * boundFade;
+            float core = gaussNorm(ALPHA_C, SQRT_ALPHA_C, INV_FULL_C, dMin2, tEnd, v, tStar) * boundFade;
+            float tipRad = tipFlare > 0.001
+              ? gaussNorm(ALPHA_T, SQRT_ALPHA_T, INV_FULL_T, dMin2, tEnd, v, tStar) * boundFade
               : 0.0;
 
-            float u2 = d2 / HALF_W2;
-            float eA = exp(-u2 * 5.2);
-            float boundFade = smoothstep(R_TUBE2, R_TUBE2 * 0.82, torusD2(p));
-            float aura = max(0.0, eA - EDGE_A) * INV_1_EDGE_A * auraOcc * boundFade;
-            float eA2 = eA * eA;
-            float core = eA2 * eA2 * eA * coreOcc * boundFade;
-            float tipRad = tipFlare > 0.001 ? max(0.0, eA * sqrt(sqrt(eA)) - EDGE_T) * INV_1_EDGE_T * auraOcc * boundFade : 0.0;
-
+            float baseGain = 2.05 * (0.94 + 0.12 * uActive);
             float flashHit = uHit + 0.95 * uMorphFlash;
             float litGain = 1.0 + 0.28 * uHit + 0.15 * uStatsHover;
             float tau = ((aura * 0.56 + core * 0.42) * lit * litGain
-                       + tipRad * tipFlare * (0.82 + 0.25 * uHit)
-                       + aura * (sweepPulse * 0.72 + nodeFlare * 0.42)
+                       + tipRad * tipFlare * (0.76 + 0.22 * uHit)
+                       + aura * (sweepPulse * 0.72 + nodeFlare * 0.36)
                        + (aura * 0.34 + core * 0.24) * flashHit
-                       + aura * 0.14 * uStatsHover) * pathGain;
+                       + aura * 0.14 * uStatsHover) * baseGain;
 
             if (tau < 0.004) discard;
-            float hot = clamp(core * 0.62 + tipFlare * 0.45 + sweepPulse * 0.45 + uHit * 0.22 + uMorphFlash * 0.28, 0.0, 1.0);
+            float hot = clamp(core * 0.55 + tipFlare * 0.42 + sweepPulse * 0.42 + uHit * 0.20 + uMorphFlash * 0.26, 0.0, 1.0);
             vec3 glowCore = mix(uGlow, vec3(1.0, 0.995, 0.96), 0.58);
             vec3 col = mix(uGlow, glowCore, hot);
             float a = clamp(1.0 - exp(-tau), 0.0, 0.92);
@@ -11819,7 +11924,8 @@
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
         const meshSphereChromatic = uploadMesh(buildGeodesicCore(0.378, 4.0));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
-        const meshCorona = uploadMesh(buildGlowTorus(0.99, 0.225, 72, 18));
+        const meshCoronaCircle = uploadMesh(buildGlowWedges(0.9881, 36, 0.205));
+        const meshCoronaPoly = uploadMesh(buildGlowWedges(0.965, 12, 0.205));
 
         const loc = {
           pos: gl.getAttribLocation(mainProg, 'aPos'),
@@ -11852,7 +11958,9 @@
         };
         const gloc = {
           pos: gl.getAttribLocation(glowProg, 'aPos'),
+          side: gl.getAttribLocation(glowProg, 'aSide'),
           mvp: gl.getUniformLocation(glowProg, 'uMVP'),
+          sides: gl.getUniformLocation(glowProg, 'uSides'),
           localCam: gl.getUniformLocation(glowProg, 'uLocalCam'),
           glow: gl.getUniformLocation(glowProg, 'uGlow'),
           prog: gl.getUniformLocation(glowProg, 'uProgress'),
@@ -11862,6 +11970,7 @@
           shov: gl.getUniformLocation(glowProg, 'uStatsHover'),
           poly: gl.getUniformLocation(glowProg, 'uPolyBlend'),
           mflash: gl.getUniformLocation(glowProg, 'uMorphFlash'),
+          apothem: gl.getUniformLocation(glowProg, 'uApothem'),
         };
 
         const drawSolid = (mesh, modelMat, metalRgb) => {
@@ -11918,12 +12027,25 @@
           gl.uniform1f(gloc.prog, 0.5);
           gl.uniform1f(gloc.poly, 1.0);
           gl.uniform1f(gloc.mflash, 0.5);
-          gl.bindBuffer(gl.ARRAY_BUFFER, meshCorona.vb);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCorona.ib);
+          gl.uniform1f(gloc.sides, 12.0);
+          gl.uniform1f(gloc.apothem, 0.965);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshCoronaPoly.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCoronaPoly.ib);
           gl.enableVertexAttribArray(gloc.pos);
-          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 12, 0);
+          gl.enableVertexAttribArray(gloc.side);
+          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 16, 0);
+          gl.vertexAttribPointer(gloc.side, 1, gl.FLOAT, false, 16, 12);
+          gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
+          gl.uniform1f(gloc.poly, 0.0);
+          gl.uniform1f(gloc.sides, 36.0);
+          gl.uniform1f(gloc.apothem, 0.9881);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshCoronaCircle.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCoronaCircle.ib);
+          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 16, 0);
+          gl.vertexAttribPointer(gloc.side, 1, gl.FLOAT, false, 16, 12);
           gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
           gl.disableVertexAttribArray(gloc.pos);
+          gl.disableVertexAttribArray(gloc.side);
           gl.viewport(0, 0, canvas.width, canvas.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -12014,12 +12136,19 @@
             gl.uniform1f(gloc.poly, state.chromatic ? 1.0 : 0.0);
             gl.uniform1f(gloc.mflash, state.morphFlash);
 
-            gl.bindBuffer(gl.ARRAY_BUFFER, meshCorona.vb);
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCorona.ib);
+            const coronaMesh = state.chromatic ? meshCoronaPoly : meshCoronaCircle;
+            gl.uniform1f(gloc.sides, state.chromatic ? 12.0 : 36.0);
+            gl.uniform1f(gloc.apothem, state.chromatic ? 0.965 : 0.9881);
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, coronaMesh.ib);
             gl.enableVertexAttribArray(gloc.pos);
-            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 12, 0);
-            gl.drawElements(gl.TRIANGLES, meshCorona.count, gl.UNSIGNED_SHORT, 0);
+            gl.enableVertexAttribArray(gloc.side);
+            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 16, 0);
+            gl.vertexAttribPointer(gloc.side, 1, gl.FLOAT, false, 16, 12);
+            gl.drawElements(gl.TRIANGLES, coronaMesh.count, gl.UNSIGNED_SHORT, 0);
             gl.disableVertexAttribArray(gloc.pos);
+            gl.disableVertexAttribArray(gloc.side);
             gl.depthMask(true);
           }
         };

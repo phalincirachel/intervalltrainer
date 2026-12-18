@@ -1546,4 +1546,105 @@ test('Interval Focus-Boost raises frequency for 10 rounds without corrupting sta
   assert.equal(p2.focus.length, 0, 'Boost misses must not create advancement-blocking focus entries');
   assert.equal(g2.struggling(), false, 'Boost misses must not trigger stage retreat');
   clearIntervalBoosts(p2);
+
+  // Single-interval Focus-Boost should average 2 to 3 occurrences per 5-note round (diatonic & chromatic)
+  for (const cfg of [
+    { mode: 'diatonic', stage: 4, key: '2:4', label: 'diatonic M3' },
+    { mode: 'diatonic', stage: 13, key: '7:12', label: 'diatonic Octave' },
+    { mode: 'chromatic', stage: 4, key: '6', label: 'chromatic Tritone' },
+    { mode: 'chromatic', stage: 6, key: '7', label: 'chromatic P5' },
+  ]) {
+    let totalBoosts = 0, fullRounds = 0, lowRounds = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const sp = createProfile();
+      if (cfg.mode === 'chromatic') {
+        sp.mode = 'chromatic';
+        sp.chromaticUnlocked = true;
+        sp.chromatic.stage = cfg.stage;
+      } else {
+        sp.stage = cfg.stage;
+      }
+      assert.equal(toggleIntervalBoost(sp, cfg.key, cfg.mode), true);
+      const sg = new Training(sp, randomSource(seed * 31));
+      // Finish initial start-note round (4 intervals) then inspect full 5-note rounds 2..10
+      for (let r = 0; r < BOOST_ROUNDS; r++) {
+        let rBoosts = 0, rInts = 0;
+        while (!sg.review) {
+          const t = sg.current;
+          if (t.interval) {
+            rInts++;
+            if (t.role === 'boost') rBoosts++;
+          }
+          assert.equal(sg.submit(t.note.midi, .12, .5), 'correct');
+        }
+        if (rInts === 5) {
+          fullRounds++;
+          totalBoosts += rBoosts;
+          if (rBoosts < 2) lowRounds++;
+        }
+        if (r < BOOST_ROUNDS - 1) sg.nextRound();
+      }
+    }
+    const avgPer5 = totalBoosts / fullRounds;
+    assert.ok(avgPer5 >= 2.1 && avgPer5 <= 3.1, `${cfg.label}: expected 2.1..3.1 boosts/5-note round, got ${avgPer5.toFixed(2)} (lowRounds=${lowRounds}/${fullRounds})`);
+  }
+});
+
+test('Chromatic mode strongly elevates minor seconds right after a mistake and during the rest of the 5-note round', () => {
+  let immediateTotal = 0, immediateSemi = 0;
+  let restTotal = 0, restSemi = 0;
+  let baselineTotal = 0, baselineSemi = 0;
+
+  for (let seed = 1; seed <= 12; seed++) {
+    const p = createProfile();
+    p.mode = 'chromatic';
+    p.chromaticUnlocked = true;
+    p.chromatic.stage = 6; // Spans 1..9 (minor 2nd is normally a small fraction)
+    const g = new Training(p, randomSource(seed * 19));
+
+    // 4 clean rounds to measure baseline minor-second share
+    for (let r = 0; r < 4; r++) {
+      while (!g.review) {
+        const t = g.current;
+        if (t.interval) {
+          baselineTotal++;
+          if (t.interval.span === 1) baselineSemi++;
+        }
+        assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
+      }
+      g.nextRound();
+    }
+
+    // 8 rounds where task 1 of every 5-note round is missed intentionally
+    for (let r = 0; r < 8; r++) {
+      let step = 0;
+      while (!g.review) {
+        const t = g.current;
+        if (step === 0 && t.interval) {
+          assert.equal(g.submit(t.note.midi + 2, .14, .5), 'wrong');
+          assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
+        } else {
+          if (t.interval) {
+            if (step === 1) {
+              immediateTotal++;
+              if (t.interval.span === 1) immediateSemi++;
+            } else {
+              restTotal++;
+              if (t.interval.span === 1) restSemi++;
+            }
+          }
+          assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
+        }
+        step++;
+      }
+      if (r < 7) g.nextRound();
+    }
+  }
+
+  const baseRate = baselineSemi / baselineTotal;
+  const immRate = immediateSemi / immediateTotal;
+  const restRate = restSemi / restTotal;
+  assert.ok(immRate >= 0.70, `Expected >=70% minor seconds immediately after chromatic error, got ${(immRate * 100).toFixed(1)}% (baseline ${(baseRate * 100).toFixed(1)}%)`);
+  assert.ok(restRate >= 0.45, `Expected >=45% minor seconds across rest of missed 5-note round, got ${(restRate * 100).toFixed(1)}%`);
+  assert.ok(immRate > baseRate + 0.40, `Expected drastic jump over baseline: imm=${immRate.toFixed(2)}, base=${baseRate.toFixed(2)}`);
 });
