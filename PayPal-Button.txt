@@ -1,0 +1,70 @@
+PayPal-Unterstützungsbutton („Kaffee ausgeben“) – Kurzanleitung
+=================================================================
+
+1. Einfachste Lösung: PayPal.Me-Link (empfohlen)
+------------------------------------------------
+Du brauchst kein Geschäftskonto, kein Backend und kein PayPal-Skript.
+Ein normaler Link reicht völlig aus:
+
+1. Auf https://www.paypal.me einloggen (mit deinem normalen PayPal-Konto)
+   und einmalig einen kurzen Namen festlegen, z. B. "DeinName".
+2. Dein fertiger Link lautet dann:
+   - Ohne Vorgabebetrag (Nutzer tippt frei ein):
+     https://paypal.me/DeinName
+   - Mit Vorgabebetrag 2,50 € (vorausgefüllt, Nutzer kann den Betrag aber frei ändern):
+     https://paypal.me/DeinName/2.50EUR
+
+   Hinweis: Das "EUR" am Ende stellt sicher, dass immer Euro statt Dollar voreingestellt sind.
+
+Warum kein klassischer „PayPal Spenden“-Button?
+- Der offizielle Donate-Button richtet sich in Deutschland vor allem an
+  gemeinnützige Organisationen / Geschäftskonten und zieht Gebühren ab.
+- Ein PayPal.Me-Link ist ein simpler Weblink ohne Tracking-Skripte und passt
+  perfekt zu einer statischen Single-File-Webapp.
+
+
+2. Freischalten in index.html (bereits vorbereitet)
+---------------------------------------------------
+In index.html (im Abschnitt <script id="application">) stehen bereits zwei Schalter:
+
+  const SHOW_WELCOME_DIALOG = false;
+  const PAYPAL_SUPPORT_URL = '';
+
+Sobald du den Button aktivieren möchtest:
+1. Deinen Link eintragen, z. B.:
+   const PAYPAL_SUPPORT_URL = 'https://paypal.me/DeinName/2.50EUR';
+2. Start-Dialog bei Bedarf einschalten:
+   const SHOW_WELCOME_DIALOG = true;
+
+Solange PAYPAL_SUPPORT_URL leer ist, bleibt der PayPal-Button automatisch unsichtbar.
+
+
+3. Steuerrecht in Deutschland – kurz & wichtig (keine Steuerberatung)
+---------------------------------------------------------------------
+- Darf man das?
+  Ja. Jeder darf sich freiwillig Geld schicken lassen – es ist grundsätzlich
+  eine Frage der Steuererklärung, kein Verbot.
+
+- Nicht „Spende“ nennen!
+  Im deutschen Steuerrecht sind „Spenden“ ausschließlich Zuwendungen an
+  anerkannte gemeinnützige Vereine/Stiftungen. Als Privatperson darfst du
+  keine Spendenquittung ausstellen. Formuliere es daher genau wie in der App
+  als „Unterstützung“, „Trinkgeld“ oder „Kaffee ausgeben“.
+
+- Steuererklärung:
+  Freiwillige Zahlungen über eine öffentlich erreichbare App/Website stuft
+  das Finanzamt in der Regel nicht als steuerfreie Schenkung ein, sondern als
+  steuerpflichtige (Neben-)Einnahmen.
+  -> Alle Eingänge einfach in PayPal dokumentieren (Kontoauszug/CSV fürs Jahr)
+     und bei der Einkommensteuererklärung angeben.
+  -> Bei Arbeitnehmern bleiben geringe Nebeneinkünfte bis 410 € Gewinn/Jahr
+     oft steuerfrei (§ 46 EStG, Härteausgleich).
+  -> Bei größeren oder dauerhaften Einnahmen kurz mit dem Finanzamt oder
+     Steuerberater klären (Kleinunternehmerregelung / Anmeldung einer Tätigkeit).
+
+- PayPal-Gebühren & Meldepflicht (DAC7):
+  -> Innerhalb Deutschlands/EWR in Euro ist „Freunde & Familie“ gebührenfrei.
+     (Laut PayPal-AGB ist „Freunde & Familie“ nur für private Zuwendungen gedacht,
+     nicht für den Verkauf von Waren/Lizenzen.)
+  -> Ab 30 Transaktionen oder 2.000 € pro Kalenderjahr übermittelt PayPal
+     Transaktionsdaten nach DAC7 automatisch ans Finanzamt.

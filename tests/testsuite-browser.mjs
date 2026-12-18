@@ -87,17 +87,19 @@ try {
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
   await delay(800);
 
-  assert.equal(await evalJs('get("welcome").open'),true);
+  assert.equal(await evalJs('get("welcome").open'),false);
+  assert.equal(await evalJs('get("paypal-support").hidden'),true);
   assert.equal(await evalJs('audio===null'),true);
-  await evalJs('get("calibrate").click()');
+  await evalJs('get("settings-toggle").click(); get("testsuite-open").click(); get("suite-start").click()');
   await delay(1100);
   assert.equal(await evalJs('get("suite-step-record").hidden'),false);
-  await evalJs('get("suite-close").click()');
+  await evalJs('get("suite-close").click(); get("settings-close").click()');
   await send('Page.reload');
   await delay(700);
   assert.equal(await evalJs('get("welcome").open'),false);
   for (const width of [360,1280]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:760,deviceScaleFactor:1,mobile:width<500});
+    await evalJs('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))', true);
     const zones=await evalJs(`(()=>{
       const r=get('stats-open').getBoundingClientRect();
       const id=(x,y)=>document.elementFromPoint(x,y)?.closest("button")?.id;
@@ -133,14 +135,17 @@ try {
       ok: true,
       modalHidden: document.getElementById('suite-modal').hidden,
       introHidden: document.getElementById('suite-step-intro').hidden,
-      device: document.getElementById('suite-device').value,
+      hasLegacyType: Boolean(document.getElementById('suite-type')),
+      hasLegacyBudget: Boolean(document.getElementById('suite-budget')),
       sheetWidth: Math.round(rect.width),
       sheetHeight: Math.round(rect.height),
     };
   })()`);
   assert.equal(openState.ok, true);
-  assert.equal(openState.modalHidden, false, 'Modal should be visible after clicking Testsuite');
+  assert.equal(openState.modalHidden, false, 'Modal should be visible after clicking Audio check');
   assert.equal(openState.introHidden, false, 'Intro view should be visible');
+  assert.equal(openState.hasLegacyType, false, '3-mode selector should be removed');
+  assert.equal(openState.hasLegacyBudget, false, 'Budget dropdown should be removed');
   assert.ok(openState.sheetWidth >= 300 && openState.sheetHeight >= 200, 'Modal sheet should have valid layout box');
 
   // 2. Verify Blob Web Worker builds and executes runOptimizationPipeline cleanly inside real Chrome!
@@ -172,8 +177,9 @@ try {
     });
   })()`, true);
   assert.equal(workerCheck.ok, true, 'Blob Web Worker failed: ' + JSON.stringify(workerCheck));
-  assert.equal(workerCheck.scaleLen, 15);
-  assert.ok(workerCheck.events >= 20);
+  assert.equal(workerCheck.scaleLen, 4);
+  assert.equal(workerCheck.events, 6);
+  assert.ok(workerCheck.totalSec > 7 && workerCheck.totalSec < 10);
 
   // 3. Verify clicking Start opens fake microphone & AudioWorklet capture, enters Phase 1 cleanly, and cancels cleanly!
   await evalJs(`document.getElementById('suite-start').click()`);

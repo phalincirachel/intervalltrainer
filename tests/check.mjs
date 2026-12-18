@@ -1395,3 +1395,60 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
   assert.ok(crankedEarly.length === 1 && Math.abs(crankedEarly[0].midi - 62) < .30 && crankedEarly[0].time >= .28,
     `Cranked-volume early piano missed: ${JSON.stringify(crankedEarly)}`);
 });
+
+test('Octave-independent mode accepts any octave except repeating the same octave on octave intervals', () => {
+  // 1. Direct checkAnswer rules
+  assert.equal(checkAnswer(60, 48, 42, { octaveIndependent: true }), 'correct');
+  assert.equal(checkAnswer(60, 36, 42, { octaveIndependent: true }), 'correct');
+  assert.equal(checkAnswer(60, 72, 42, { octaveIndependent: true }), 'correct');
+  assert.equal(checkAnswer(60, 84, 42, { octaveIndependent: true }), 'correct');
+  assert.equal(checkAnswer(60, 49, 42, { octaveIndependent: true }), 'wrong');
+  assert.equal(checkAnswer(60, 48.46, 42, { octaveIndependent: true }), 'uncertain');
+  // Octave task forbids repeating the exact octave just played (octaveAvoidMidi)
+  assert.equal(checkAnswer(72, 48, 42, { octaveIndependent: true, octaveAvoidMidi: 48 }), 'wrong');
+  assert.equal(checkAnswer(72, 36, 42, { octaveIndependent: true, octaveAvoidMidi: 48 }), 'correct');
+  assert.equal(checkAnswer(72, 60, 42, { octaveIndependent: true, octaveAvoidMidi: 48 }), 'correct');
+  assert.equal(checkAnswer(72, 72, 42, { octaveIndependent: true, octaveAvoidMidi: 48 }), 'correct');
+
+  // 2. End-to-end Training on Stage 13 (Octave stage) + profile round-trip
+  const p = createProfile();
+  p.stage = 13;
+  p.preferences.octaveIndependent = true;
+  const restored = parseProfile(JSON.stringify(p));
+  assert.equal(restored.preferences.octaveIndependent, true);
+
+  const game = new Training(restored, randomSource(7));
+  // First task has no interval: answer two octaves below (e.g. contrabass/cello register)
+  const firstMidi = game.current.note.midi;
+  assert.equal(game.submit(firstMidi - 24, .12, .5), 'correct');
+  assert.equal(game.lastPlayedMidi, firstMidi - 24);
+
+  // Force an octave task directly to verify same-octave rejection and different-octave acceptance
+  let sawOctaveTask = false;
+  for (let step = 0; step < 60 && !sawOctaveTask; step++) {
+    if (game.review) game.nextRound();
+    const task = game.current;
+    const isOctave = Boolean(task.interval && Math.abs(task.note.midi - task.interval.from.midi) === 12);
+    if (isOctave) {
+      sawOctaveTask = true;
+      const anchor = game.lastPlayedMidi;
+      // Repeating the exact octave we just played MUST be rejected as wrong
+      assert.equal(game.submit(anchor, .15, .5), 'wrong');
+      // Playing a wrong pitch class must NOT overwrite lastPlayedMidi
+      assert.equal(game.submit(anchor + 1, .15, .5), 'wrong');
+      assert.equal(game.lastPlayedMidi, anchor);
+      // Repeating anchor is STILL wrong after another wrong attempt
+      assert.equal(game.submit(anchor, .15, .5), 'wrong');
+      // Playing a different octave of the same pitch class MUST succeed
+      const otherOctave = anchor >= 48 ? anchor - 12 : anchor + 12;
+      assert.equal(game.submit(otherOctave, .15, .5), 'correct');
+      assert.equal(game.lastPlayedMidi, otherOctave);
+    } else {
+      // Answer in a shifted octave (-12 or -24) for non-octave intervals
+      const shifted = task.note.midi - 12;
+      assert.equal(game.submit(shifted, .12, .5), 'correct');
+      assert.equal(game.lastPlayedMidi, shifted);
+    }
+  }
+  assert.ok(sawOctaveTask, 'Expected to encounter an octave interval task in Stage 13');
+});

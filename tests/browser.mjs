@@ -272,10 +272,10 @@ try {
     const visible = await page.evaluate('document.querySelector("#flight-panel")?.hidden === false');
     assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
-    assert.equal(await page.evaluate('get("welcome").open'), !diagnostic);
+    assert.equal(await page.evaluate('get("welcome").open'), false);
     if (aec) await page.evaluate('get("echo-canceller").click()');
     if (strictEcho) await page.evaluate('get("strict-echo").click()');
-    await click(diagnostic ? '#flight-quiet' : '#direct');
+    await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
       const state = await snapshot();
       return (state.cues.length > 0 || state.phase === 'error' || options.pendingPermission && state.phase === 'opening') && state;
