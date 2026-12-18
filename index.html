@@ -154,8 +154,9 @@
       border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line-strong));
       border-right: 2px solid var(--accent); border-radius: 2px;
       background: color-mix(in srgb, var(--surface) 96%, var(--paper) 4%);
-      box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 14%, transparent), 0 0 24px color-mix(in srgb, var(--glow) 18%, transparent);
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--ink) 12%, transparent);
       pointer-events: none;
+      will-change: transform, opacity;
       animation: mode-banner-reveal var(--banner-duration, 4200ms) cubic-bezier(.2,.75,.25,1) both;
     }
     .mode-banner[hidden] { display: none; }
@@ -223,15 +224,15 @@
     .dial[data-dragging="true"] #replay:enabled:hover svg,
     .dial[data-dragging="true"] #replay:enabled:active svg { transform: none; }
 
-    /* Subtle compositor-only harmonic light wash on correct note hit */
+    /* Subtle compositor-only harmonic light wash on correct note hit (small GPU-scaled source to avoid giant mobile re-rasterization) */
     .sphere-aura {
-      position: absolute; inset: -24%;
+      position: relative; width: 64px; height: 64px;
       border-radius: 50%; pointer-events: none; z-index: 0;
       background: radial-gradient(circle at 50% 50%,
         color-mix(in srgb, var(--glow) 42%, transparent) 0%,
         color-mix(in srgb, var(--glow) 20%, transparent) 40%,
         transparent 70%);
-      opacity: 0;
+      opacity: 0; visibility: hidden;
       will-change: opacity, transform;
     }
 
@@ -317,8 +318,8 @@
       background: transparent; border: none; box-shadow: none;
       color: #fffdf6;
       transform: translate(-50%, -50%);
-      will-change: left, top, transform;
-      transition: color .2s ease, opacity .2s ease;
+      will-change: transform, opacity;
+      transition: color .2s ease;
       touch-action: none;
     }
     #replay svg {
@@ -10641,7 +10642,7 @@
         tonalClarity: 0.72, targetTonalClarity: 0.72,
         morphFlash: 0,
         morph: {
-          active: false, elapsed: 0, duration: 3.4, celebration: false,
+          active: false, started: false, elapsed: 0, duration: 5.16, celebration: false,
           targetChromatic: false, swapped: false, scale: 1, spinBoost: 0,
           auraBoost: 0, auraScale: 1, onSwap: null, onDone: null,
         },
@@ -10654,7 +10655,10 @@
         t: 0.0, midSpin: -0.04, lastNow: 0, raf: 0,
         dialW: 320, dialH: 320,
       };
-      const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const reducedMotionMql = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+      const coarsePointerMql = window.matchMedia?.('(pointer: coarse)');
+      const reducedMotion = () => Boolean(reducedMotionMql?.matches);
+      const isCompactViewport = () => Boolean(coarsePointerMql?.matches) || Math.min(window.innerWidth, window.innerHeight) <= 540;
 
       // Matrix math (column-major Float32Array, zero per-frame allocations)
       const M = () => new Float32Array(16);
@@ -11211,34 +11215,54 @@
         scaleMat3(mSphere, (1 + 0.034 * hitEnv - 0.088 * missContract) * coreMorphScale);
       }
 
+      let sizeDirty = true;
+      let replayAnchored = false;
+      let lastReplayTf = '', lastReplayOp = '', lastReplayPe = '';
+      let lastAuraOp = '', lastAuraTf = '';
+
       function syncReplayOverlay() {
-        if (!replayBtn) return;
-        replayBtn.style.left = `${(orbScreenX * 100).toFixed(2)}%`;
-        replayBtn.style.top = `${(orbScreenY * 100).toFixed(2)}%`;
-        replayBtn.style.transform = `translate(-50%, -50%) scale(${orbScreenScale.toFixed(3)})`;
-        if (orbScreenVis < 0.995) {
-          replayBtn.style.opacity = orbScreenVis.toFixed(3);
-          replayBtn.style.pointerEvents = orbScreenVis < 0.35 ? 'none' : '';
-        } else {
-          if (replayBtn.style.opacity) replayBtn.style.opacity = '';
-          if (replayBtn.style.pointerEvents) replayBtn.style.pointerEvents = '';
+        if (!replayBtn || state.dialW <= 0 || state.dialH <= 0) return;
+        if (!replayAnchored) {
+          replayBtn.style.left = '0px';
+          replayBtn.style.top = '0px';
+          replayAnchored = true;
+        }
+        const rx = (orbScreenX * state.dialW).toFixed(1);
+        const ry = (orbScreenY * state.dialH).toFixed(1);
+        const tf = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(${orbScreenScale.toFixed(3)})`;
+        if (tf !== lastReplayTf) {
+          replayBtn.style.transform = tf;
+          lastReplayTf = tf;
+        }
+        const op = orbScreenVis < 0.995 ? orbScreenVis.toFixed(3) : '';
+        const pe = orbScreenVis < 0.35 ? 'none' : '';
+        if (op !== lastReplayOp) {
+          replayBtn.style.opacity = op;
+          lastReplayOp = op;
+        }
+        if (pe !== lastReplayPe) {
+          replayBtn.style.pointerEvents = pe;
+          lastReplayPe = pe;
         }
       }
 
       function syncSize() {
+        if (!sizeDirty && canvas.width > 2 && state.dialW > 0) return true;
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return false;
         if (dialEl) {
           const dr = dialEl.getBoundingClientRect();
           if (dr.width && dr.height) { state.dialW = dr.width; state.dialH = dr.height; }
         }
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        const maxDpr = isCompactViewport() ? 1.35 : 1.75;
+        const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         const w = Math.max(2, Math.round(rect.width * dpr));
         const h = Math.max(2, Math.round(rect.height * dpr));
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w; canvas.height = h;
           if (gl) gl.viewport(0, 0, w, h);
         }
+        sizeDirty = false;
         return true;
       }
 
@@ -11396,16 +11420,19 @@
               darkCore += uAccent * 0.042 * mineral;
 
               // Chromatic geodesic crystal lattice veins & prismatic tonal-clarity shimmer
-              float lattice = uChromatic * (1.0 - smoothstep(0.0, 0.16, vAngle));
-              float crystalGlint = uChromatic * (0.5 + 0.5 * sin(vLocalPos.x * 34.0 + vLocalPos.y * 28.0 - vLocalPos.z * 31.0));
-              float floatingFactor = uChromatic * clamp(1.0 - uTonalClarity, 0.0, 1.0);
-              vec3 prismTint = vec3(
-                0.55 + 0.45 * sin(uTime * 0.9 + vLocalPos.x * 9.0),
-                0.55 + 0.45 * sin(uTime * 0.9 + vLocalPos.y * 9.0 + 2.09),
-                0.55 + 0.45 * sin(uTime * 0.9 + vLocalPos.z * 9.0 + 4.18)
-              );
-              darkCore += uGlow * lattice * (0.09 + 0.14 * uActive + 0.22 * uHit + 0.10 * fresnel);
-              darkCore += mix(uAccent, prismTint, 0.42 * floatingFactor) * 0.05 * crystalGlint * uChromatic;
+              float lattice = 0.0;
+              float floatingFactor = 0.0;
+              vec3 prismTint = uGlow;
+              if (uChromatic > 0.01) {
+                lattice = uChromatic * (1.0 - smoothstep(0.0, 0.16, vAngle));
+                float crystalGlint = 0.5 + 0.5 * sin(vLocalPos.x * 34.0 + vLocalPos.y * 28.0 - vLocalPos.z * 31.0);
+                floatingFactor = uChromatic * clamp(1.0 - uTonalClarity, 0.0, 1.0);
+                if (floatingFactor > 0.01) {
+                  prismTint = 0.55 + 0.45 * sin(vec3(uTime * 0.9) + vLocalPos * 9.0 + vec3(0.0, 2.094, 4.189));
+                }
+                darkCore += uGlow * lattice * (0.09 + 0.14 * uActive + 0.22 * uHit + 0.10 * fresnel);
+                darkCore += mix(uAccent, prismTint, 0.42 * floatingFactor) * 0.05 * crystalGlint * uChromatic;
+              }
 
               float skyStrip = smoothstep(0.76, 0.94, R.y) * smoothstep(-0.4, 0.3, -R.x);
               float horizonLine = exp(-pow(R.y - 0.14, 2.0) * 80.0) * 0.24;
@@ -11454,8 +11481,11 @@
                 float hitFil = 0.38 * uHit + 0.12 * uStatsHover + 0.55 * uMorphFlash;
                 float dimMiss = 1.0 - 0.28 * uWrong;
                 // Subtle luminous node pulses at the 12 chromatic corners along the active progress arc
-                float vMod = fract(vAngle * 12.0 + 0.5) - 0.5;
-                float nodeBoost = uChromatic * exp(-vMod * vMod * 42.0) * (0.28 * lit + 0.12);
+                float nodeBoost = 0.0;
+                if (uChromatic > 0.01) {
+                  float vMod = fract(vAngle * 12.0 + 0.5) - 0.5;
+                  nodeBoost = uChromatic * exp(-vMod * vMod * 42.0) * (0.28 * lit + 0.12);
+                }
                 vec3 emissive = uGlow * ((1.38 * lit + 1.05 * tipFlare + 1.15 * sweepPulse) * dimMiss + hitFil * 1.25 + nodeBoost)
                               + glowCore * ((0.48 * lit + 0.92 * tipFlare + 0.72 * sweepPulse) * dimMiss + hitFil * 0.36 + nodeBoost * 0.45);
                 col = mix(darkChannel, emissive, clamp(lit + tipFlare + sweepPulse + hitFil + nodeBoost * 0.6, 0.0, 1.0));
@@ -11509,20 +11539,22 @@
           const float R_TUBE = 0.225;
           const float R_TUBE2 = 0.225 * 0.225;
           const float HALF_W2 = 0.215 * 0.215;
-          const float INV_WA = 5.984;   // 1 / (0.215 * sqrt(pi / 5.2))
-          const float INV_WC = 13.381;  // 1 / (0.215 * sqrt(pi / 26.0))
-          const float INV_WT = 6.690;   // 1 / (0.215 * sqrt(pi / 6.5))
           const float EDGE_A = 0.00337; // exp(-(0.225 / 0.215)^2 * 5.2)
           const float EDGE_T = 0.00081; // exp(-(0.225 / 0.215)^2 * 6.5)
+          const float INV_1_EDGE_A = 1.0 / (1.0 - 0.00337);
+          const float INV_1_EDGE_T = 1.0 / (1.0 - 0.00081);
 
-          // Exact radial distance to either circular ring (uPolyBlend=0) or 12-gon crown (uPolyBlend=1)
-          float effRingRadius(vec2 xy) {
-            if (uPolyBlend < 0.001) return R_MAJ;
-            float th = atan(xy.x, xy.y);
-            if (th < 0.0) th += 6.2831853;
-            float sec = abs(mod(th, 0.52359878) - 0.26179939);
-            float rPoly = R_APOTHEM / max(cos(sec), 0.90);
-            return mix(R_MAJ, rPoly, uPolyBlend);
+          // Exact 12-gon radial radius + corner proximity via 3 first-quadrant face normals (zero atan/cos)
+          vec2 effRingMetric(vec2 xy, float r) {
+            if (uPolyBlend < 0.001) return vec2(R_MAJ, 0.0);
+            vec2 a = abs(xy);
+            float dInf = max(
+              max(a.x * 0.25881905 + a.y * 0.96592583, (a.x + a.y) * 0.70710678),
+              a.x * 0.96592583 + a.y * 0.25881905
+            );
+            float invCos = min(r / max(dInf, 1e-4), 1.036);
+            float cProx = clamp((invCos - 1.0) * 28.3477, 0.0, 1.0);
+            return vec2(mix(R_MAJ, R_APOTHEM * invCos, uPolyBlend), cProx);
           }
 
           float sdOuterRing(vec2 q) {
@@ -11537,13 +11569,7 @@
             return dot(q, q);
           }
 
-          float torusDf(vec3 p, vec3 rd) {
-            float r = length(p.xy);
-            return (r - R_MAJ) * (dot(p.xy, rd.xy) / max(r, 1e-5)) + p.z * rd.z;
-          }
-
-          // Refine the local maximum of torusD2 near the inner-hole closest-approach point
-          // (invariant along the ray so front and back crossings agree to the exact bit)
+          // Refine local max of torusD2 near inner-hole closest approach so front/back arcs never double-count
           float findSaddlePeakT(vec3 ro, vec3 rd, float aXY, float bXY) {
             float tc = -bXY / aXY;
             for (int k = 0; k < 2; k++) {
@@ -11562,8 +11588,7 @@
             vec3 ro = vLocalPos;
             vec3 rd = normalize(ro - uLocalCam);
 
-            // Smooth upper bound on the ray inside the torus bounding volume
-            // (horizontal slab |z| <= R_TUBE clipped by outer cylinder R_MAJ + R_TUBE)
+            // Upper bound inside bounding torus + inner-hole duplicate-fragment guard
             float tMax = abs(rd.z) > 1e-4
               ? max(0.0, ((rd.z > 0.0 ? R_TUBE : -R_TUBE) - ro.z) / rd.z)
               : 10.0;
@@ -11575,125 +11600,95 @@
               float dOut = bXY * bXY - aXY * (rXY2 - rOut * rOut);
               if (dOut > 0.0) tMax = min(tMax, max(0.0, (-bXY + sqrt(dOut)) / aXY));
 
-              // Inner-hole saddle check:
-              // - If the peak lies ahead (tPeak > 0) and exits the torus, stop here so the back arc owns it.
-              // - If the peak lies just behind ro (tPeak < 0) and stayed inside the true torus (polygon chord dip),
-              //   discard this duplicate back-arc fragment so the front arc isn't double-counted.
               float tPeak = findSaddlePeakT(ro, rd, aXY, bXY);
               vec3 pPeak = ro + rd * tPeak;
               bool exitsSaddle = length(pPeak.xy) < R_MAJ && torusD2(pPeak) >= R_TUBE2;
               if (tPeak > 1e-4 && tPeak < tMax && exitsSaddle) {
                 tMax = tPeak;
               } else if (tPeak <= 1e-4 && tPeak > -0.35 && length(ro.xy) < R_MAJ && !exitsSaddle) {
-                // Only discard if the ray actually entered the torus before tPeak (not the very first entry)
                 if (torusD2(pPeak) < R_TUBE2 && bXY > 0.0) discard;
               }
             }
             if (tMax < 1e-4) discard;
 
-            // Smooth view-angle-dependent step size (no jump across the inner-hole silhouette)
-            const int MAX_STEPS = 36;
-            float ds = mix(0.056, 0.020, abs(rd.z));
-            float gain = 2.25 * (0.94 + 0.12 * uActive);
+            // Closed-form analytical volumetric Gaussian integral along ray (zero raymarching loop!)
+            // Step 1: exact closest approach tStar to ring / 12-gon spine (2 Newton refinements)
+            float r0 = max(length(ro.xy), 1e-5);
+            vec2 m0 = effRingMetric(ro.xy, r0);
+            vec2 q0 = vec2(r0 - m0.x, ro.z);
+            vec2 v0 = vec2(dot(ro.xy, rd.xy) / r0, rd.z);
+            float tStar = clamp(-dot(q0, v0) / max(dot(v0, v0), 0.06), 0.0, tMax);
+
+            vec3 p = ro + rd * tStar;
+            float r1 = max(length(p.xy), 1e-5);
+            vec2 m1 = effRingMetric(p.xy, r1);
+            vec2 q1 = vec2(r1 - m1.x, p.z);
+            vec2 v1 = vec2(dot(p.xy, rd.xy) / r1, rd.z);
+            tStar = clamp(tStar - dot(q1, v1) / max(dot(v1, v1), 0.06), 0.0, tMax);
+
+            p = ro + rd * tStar;
+            float rMid = max(length(p.xy), 1e-5);
+            vec2 mMid = effRingMetric(p.xy, rMid);
+            vec2 q = vec2(rMid - mMid.x, p.z);
+            float d2 = dot(q, q);
+            if (d2 >= R_TUBE2) discard;
+
+            // Cross-sectional ray speed gives natural 3D grazing limb-brightening
+            float dr = dot(p.xy, rd.xy) / rMid;
+            float vCross = sqrt(dr * dr + rd.z * rd.z);
+            float pathGain = 2.25 * (0.94 + 0.12 * uActive) * clamp(1.0 / max(vCross, 0.44), 1.0, 2.05);
+            // Smooth metal occlusion: front-half spill over solid bevel, full volumetric pass in open air
+            float sdM = sdOuterRing(q);
+            float openAir = smoothstep(-0.022, 0.024, sdM);
+            float auraOcc = mix(0.26, 1.0, openAir);
+            float coreOcc = mix(0.08, 1.0, openAir);
+
             bool fullLit = uProgress >= 0.995;
             bool needAngle = (uProgress > 0.001 && !fullLit) || (uSweep > 0.001);
-            float swFrac = fract(uSweep);
-            float swEnv = sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
-
-            float tau = 0.0;
-            float hotAccum = 0.0;
-            float prevSdM = sdOuterRing(vec2(length(ro.xy) - effRingRadius(ro.xy), ro.z));
-            float prevDf = torusDf(ro, rd);
-            bool entered = false;
-
-            for (int i = 0; i < MAX_STEPS; i++) {
-              float tPrev = float(i) * ds;
-              if (tPrev >= tMax) break;
-              float dt = min(ds, tMax - tPrev);
-              float tEnd = tPrev + dt;
-              vec3 pEnd = ro + rd * tEnd;
-              vec2 qEnd = vec2(length(pEnd.xy) - effRingRadius(pEnd.xy), pEnd.z);
-              float d2End = dot(qEnd, qEnd);
-              float endDf = torusDf(pEnd, rd);
-
-              // Exact check for a thin air gap when df crosses from outward (+) to inward (-)
-              if (entered && prevDf > 0.0 && endDf <= 0.0) {
-                float uPk = prevDf / max(prevDf - endDf, 1e-5);
-                if (torusD2(ro + rd * (tPrev + uPk * dt)) >= R_TUBE2) break;
+            float lit = fullLit ? 1.0 : 0.0;
+            float tipFlare = 0.0;
+            float sweepPulse = 0.0;
+            if (needAngle) {
+              float ang = atan(p.x, p.y) * 0.15915494;
+              if (ang < 0.0) ang += 1.0;
+              if (uProgress > 0.001 && !fullLit) {
+                float sFade = smoothstep(0.0, 0.012, ang);
+                float eFade = 1.0 - smoothstep(uProgress - 0.016, uProgress + 0.012, ang);
+                lit = sFade * eFade;
+                float dTip = abs(ang - uProgress);
+                dTip = min(dTip, 1.0 - dTip);
+                if (dTip < 0.065) tipFlare = exp(-dTip * dTip * 1800.0);
               }
-              prevDf = endDf;
-
-              float endSdM = sdOuterRing(qEnd);
-              float w = 1.0;
-              bool hitMetal = false;
-              if (endSdM <= 0.0) {
-                w = clamp(prevSdM / max(prevSdM - endSdM, 1e-5), 0.0, 1.0);
-                hitMetal = true;
+              if (uSweep > 0.001) {
+                float dSw = abs(ang - fract(uSweep));
+                dSw = min(dSw, 1.0 - dSw);
+                if (dSw < 0.28) sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
               }
-              prevSdM = endSdM;
-
-              // Sample at the midpoint of the unoccluded sub-segment [tPrev, tPrev + w * dt]
-              float tMid = tPrev + 0.5 * w * dt;
-              vec3 p = ro + rd * tMid;
-              vec2 q = vec2(length(p.xy) - effRingRadius(p.xy), p.z);
-              float d2 = dot(q, q);
-              if (d2 >= R_TUBE2) {
-                if (hitMetal) break;
-                if (entered && d2End >= R_TUBE2) break;
-                continue;
-              }
-              entered = true;
-
-              float lit = fullLit ? 1.0 : 0.0;
-              float tipFlare = 0.0;
-              float sweepPulse = 0.0;
-              float nodeFlare = 0.0;
-              if (needAngle || uPolyBlend > 0.01) {
-                float ang = atan(p.x, p.y) * 0.15915494;
-                if (ang < 0.0) ang += 1.0;
-                if (uProgress > 0.001 && !fullLit) {
-                  float sFade = smoothstep(0.0, 0.012, ang);
-                  float eFade = 1.0 - smoothstep(uProgress - 0.016, uProgress + 0.012, ang);
-                  lit = sFade * eFade;
-                  float dTip = abs(ang - uProgress);
-                  dTip = min(dTip, 1.0 - dTip);
-                  tipFlare = exp(-dTip * dTip * 1800.0);
-                }
-                if (uSweep > 0.001) {
-                  float dSw = abs(ang - swFrac);
-                  dSw = min(dSw, 1.0 - dSw);
-                  sweepPulse = exp(-dSw * dSw * 90.0) * swEnv;
-                }
-                if (uPolyBlend > 0.01) {
-                  float vMod = fract(ang * 12.0 + 0.5) - 0.5;
-                  nodeFlare = uPolyBlend * exp(-vMod * vMod * 48.0) * (0.28 * lit + 0.06);
-                }
-              }
-
-              float u2 = d2 / HALF_W2;
-              float aura = max(0.0, exp(-u2 * 5.2) - EDGE_A) / (1.0 - EDGE_A);
-              float core = exp(-u2 * 26.0);
-              float tipRad = max(0.0, exp(-u2 * 6.5) - EDGE_T) / (1.0 - EDGE_T);
-
-              float aDens = aura * INV_WA;
-              float cDens = core * INV_WC;
-              float dens = (aDens * 0.56 + cDens * 0.42) * lit * (1.0 + 0.28 * uHit + 0.15 * uStatsHover)
-                         + tipRad * INV_WT * tipFlare * (0.82 + 0.25 * uHit)
-                         + aDens * (sweepPulse * 0.72 + nodeFlare * 0.42)
-                         + (aDens * 0.34 + cDens * 0.24) * (uHit + 0.95 * uMorphFlash)
-                         + aDens * 0.14 * uStatsHover;
-
-              float stepTau = dens * (dt * w) * gain;
-              tau += stepTau;
-              float hot = clamp(core * 0.55 + tipFlare * 0.45 + sweepPulse * 0.45 + uHit * 0.22, 0.0, 1.0);
-              hotAccum += hot * stepTau;
-
-              if (hitMetal || d2End >= R_TUBE2) break;
             }
+            float nodeFlare = uPolyBlend > 0.01
+              ? uPolyBlend * (mMid.y * (0.45 + 0.55 * mMid.y)) * (0.28 * lit + 0.06)
+              : 0.0;
+
+            float u2 = d2 / HALF_W2;
+            float eA = exp(-u2 * 5.2);
+            float boundFade = smoothstep(R_TUBE2, R_TUBE2 * 0.82, torusD2(p));
+            float aura = max(0.0, eA - EDGE_A) * INV_1_EDGE_A * auraOcc * boundFade;
+            float eA2 = eA * eA;
+            float core = eA2 * eA2 * eA * coreOcc * boundFade;
+            float tipRad = tipFlare > 0.001 ? max(0.0, eA * sqrt(sqrt(eA)) - EDGE_T) * INV_1_EDGE_T * auraOcc * boundFade : 0.0;
+
+            float flashHit = uHit + 0.95 * uMorphFlash;
+            float litGain = 1.0 + 0.28 * uHit + 0.15 * uStatsHover;
+            float tau = ((aura * 0.56 + core * 0.42) * lit * litGain
+                       + tipRad * tipFlare * (0.82 + 0.25 * uHit)
+                       + aura * (sweepPulse * 0.72 + nodeFlare * 0.42)
+                       + (aura * 0.34 + core * 0.24) * flashHit
+                       + aura * 0.14 * uStatsHover) * pathGain;
 
             if (tau < 0.004) discard;
+            float hot = clamp(core * 0.62 + tipFlare * 0.45 + sweepPulse * 0.45 + uHit * 0.22 + uMorphFlash * 0.28, 0.0, 1.0);
             vec3 glowCore = mix(uGlow, vec3(1.0, 0.995, 0.96), 0.58);
-            vec3 col = mix(uGlow, glowCore, hotAccum / tau);
+            vec3 col = mix(uGlow, glowCore, hot);
             float a = clamp(1.0 - exp(-tau), 0.0, 0.92);
             gl_FragColor = vec4(col * a, a);
           }
@@ -11724,7 +11719,7 @@
           [ 0.036, -0.064, 0.0],
         ];
         const meshOuter = uploadMesh(buildRingGeometry(0.99, outerProfile, 128));
-        const meshOuterPoly = uploadMesh(buildPolyRingGeometry(0.965, 12, outerProfile, 4));
+        const meshOuterPoly = uploadMesh(buildPolyRingGeometry(0.965, 12, outerProfile, 3));
 
         const meshMid = uploadMesh(buildRingGeometry(0.76, [
           [ 0.038, -0.032, 0.0],
@@ -11760,8 +11755,8 @@
 
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
         const meshSphereChromatic = uploadMesh(buildGeodesicCore(0.378, 4.0));
-        const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 24, 32, 5.0));
-        const meshCorona = uploadMesh(buildGlowTorus(0.99, 0.225, 112, 28));
+        const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
+        const meshCorona = uploadMesh(buildGlowTorus(0.99, 0.225, 72, 18));
 
         const loc = {
           pos: gl.getAttribLocation(mainProg, 'aPos'),
@@ -11810,7 +11805,7 @@
           matMul(mvp, vp, modelMat);
           gl.uniformMatrix4fv(loc.mvp, false, mvp);
           gl.uniformMatrix4fv(loc.model, false, modelMat);
-          gl.uniform3fv(loc.metal, metalRgb);
+          gl.uniform3f(loc.metal, metalRgb[0], metalRgb[1], metalRgb[2]);
           gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
           gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, 0);
@@ -11823,6 +11818,53 @@
         const arcDir = new Float32Array(3);
         const metalC = new Float32Array(3);
         const localCam = new Float32Array(3);
+
+        // Pre-warm both shader programs & chromatic VBOs into a 1x1 viewport at init
+        // so switching into Chromatic Mode never triggers a first-draw driver pipeline stall.
+        (() => {
+          gl.viewport(0, 0, 1, 1);
+          gl.useProgram(mainProg);
+          gl.enableVertexAttribArray(loc.pos);
+          gl.enableVertexAttribArray(loc.norm);
+          gl.enableVertexAttribArray(loc.ang);
+          gl.enableVertexAttribArray(loc.tag);
+          gl.uniform3f(loc.cam, 0, 0, CAM_Z);
+          gl.uniform3f(loc.paper, state.paper[0], state.paper[1], state.paper[2]);
+          gl.uniform3f(loc.accent, state.accent[0], state.accent[1], state.accent[2]);
+          gl.uniform3f(loc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.uniform3f(loc.arcDir, 0, 1, 0.35);
+          gl.uniform1f(loc.arcPow, 0.5);
+          gl.uniform1f(loc.prog, 0.5);
+          gl.uniform1f(loc.chrom, 1.0);
+          gl.uniform1f(loc.clarity, 0.5);
+          gl.uniform1f(loc.mflash, 0.5);
+          mTmp.fill(0); mTmp[0] = mTmp[5] = mTmp[10] = mTmp[15] = 1;
+          drawSolid(meshSphereChromatic, mTmp, state.metalA);
+          drawSolid(meshOcta, mTmp, state.metalB);
+          drawSolid(meshDodec, mTmp, state.metalB);
+          drawSolid(meshOuterPoly, mTmp, state.metalA);
+          gl.disableVertexAttribArray(loc.pos);
+          gl.disableVertexAttribArray(loc.norm);
+          gl.disableVertexAttribArray(loc.ang);
+          gl.disableVertexAttribArray(loc.tag);
+
+          gl.useProgram(glowProg);
+          gl.uniformMatrix4fv(gloc.mvp, false, vp);
+          gl.uniform3f(gloc.localCam, 0, 0, CAM_Z);
+          gl.uniform3f(gloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.uniform1f(gloc.prog, 0.5);
+          gl.uniform1f(gloc.poly, 1.0);
+          gl.uniform1f(gloc.mflash, 0.5);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshCorona.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCorona.ib);
+          gl.enableVertexAttribArray(gloc.pos);
+          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 12, 0);
+          gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(gloc.pos);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        })();
 
         drawWebGL = () => {
           gl.clearColor(0, 0, 0, 0);
@@ -11852,9 +11894,9 @@
           gl.enableVertexAttribArray(loc.tag);
 
           gl.uniform3f(loc.cam, 0, 0, CAM_Z);
-          gl.uniform3fv(loc.paper, state.paper);
-          gl.uniform3fv(loc.accent, state.accent);
-          gl.uniform3fv(loc.glow, state.glow);
+          gl.uniform3f(loc.paper, state.paper[0], state.paper[1], state.paper[2]);
+          gl.uniform3f(loc.accent, state.accent[0], state.accent[1], state.accent[2]);
+          gl.uniform3f(loc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3fv(loc.arcDir, arcDir);
           gl.uniform1f(loc.arcPow, Math.min(1, state.progress * 2.4));
           gl.uniform1f(loc.prog, state.progress);
@@ -11884,7 +11926,7 @@
           gl.disableVertexAttribArray(loc.tag);
 
           // Soft volumetric 3D torus / 12-gon progress & hit glow corona (exact premultiplied alpha)
-          if (state.progress > 0.001 || state.sweep > 0.001 || hitEnv > 0.005 || state.statsHover > 0.01 || state.morphFlash > 0.008 || state.chromatic) {
+          if (state.progress > 0.001 || state.sweep > 0.001 || hitEnv > 0.005 || state.statsHover > 0.01 || state.morphFlash > 0.008) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
@@ -11900,7 +11942,7 @@
             matMul(mvp, vp, mOuter);
             gl.uniformMatrix4fv(gloc.mvp, false, mvp);
             gl.uniform3fv(gloc.localCam, localCam);
-            gl.uniform3fv(gloc.glow, state.glow);
+            gl.uniform3f(gloc.glow, state.glow[0], state.glow[1], state.glow[2]);
             gl.uniform1f(gloc.prog, state.progress);
             gl.uniform1f(gloc.swp, state.sweep);
             gl.uniform1f(gloc.act, state.active);
@@ -12091,7 +12133,8 @@
 
       function renderFrame(now) {
         if (!syncSize()) return;
-        const dt = state.lastNow ? Math.min(0.05, (now - state.lastNow) * 0.001) : 0.016;
+        const dtRaw = state.lastNow ? Math.max(0, (now - state.lastNow) * 0.001) : 0.016;
+        const dt = Math.min(0.05, dtRaw);
         state.lastNow = now;
         const calm = reducedMotion();
 
@@ -12184,22 +12227,29 @@
           if (state.miss >= 1) state.miss = 0;
         }
         if (state.sweep > 0) {
-          state.sweep += dt * 0.62;
+          const sweepRate = (state.morph.active && state.morph.celebration) ? 0.36 : 0.62;
+          state.sweep += dt * sweepRate;
           if (state.sweep >= 1) state.sweep = 0;
         }
         state.tonalClarity = lerp(state.tonalClarity, state.targetTonalClarity, Math.min(1, dt * 3.5));
-        state.morphFlash *= Math.exp(-dt * 3.8);
+        const flashDecay = (state.morph.active && state.morph.celebration) ? 1.35 : 2.1;
+        state.morphFlash *= Math.exp(-dt * flashDecay);
 
-        // Celebration & mode metamorphosis timeline: radiant hold -> contraction -> swap -> elastic expansion
+        // Celebration & mode metamorphosis timeline: radiant hold -> contraction -> swap -> serene unfolding
         const m = state.morph;
         if (m.active) {
-          m.elapsed += dt;
+          if (!m.started) {
+            m.started = true;
+          } else {
+            m.elapsed += Math.min(dtRaw, 0.08);
+          }
           const easeInOut = (u) => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
           const minScale = calm ? 0.68 : (m.celebration ? 0.46 : 0.54);
           const spinMul = calm ? 0.38 : 1.0;
           const overMul = calm ? 0.0 : 1.0;
           if (m.celebration) {
-            const tHold = 0.85, tSwap = 1.72, tEnd = m.duration;
+            // Unfolding duration doubled from 1.68s to 3.36s (half speed)
+            const tHold = 0.85, tSwap = 1.80, tEnd = m.duration;
             if (m.elapsed < tHold) {
               const u = m.elapsed / tHold;
               m.scale = 1 + 0.036 * Math.sin(u * Math.PI);
@@ -12241,8 +12291,8 @@
               }
             }
           } else {
-            // Crisp Settings mode-switch morph (~1.15s)
-            const tSwap = m.duration * 0.45;
+            // Mode-switch morph (Diatonic <-> Chromatic): 0.72s contraction + 1.28s unfolding (half speed)
+            const tSwap = 0.72;
             if (m.elapsed < tSwap) {
               const u = m.elapsed / tSwap;
               const e = easeInOut(u);
@@ -12290,10 +12340,20 @@
           const hitAo = hitEnv > 0.004 ? Math.min(0.42, hitEnv * 0.30) : 0;
           const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
           const ao = Math.min(0.68, Math.max(hitAo, morphAo));
-          auraEl.style.opacity = ao > 0 ? ao.toFixed(3) : '0';
-          if (ao > 0) {
-            const sc = m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash) * 0.16);
-            auraEl.style.transform = `scale(${sc.toFixed(3)})`;
+          const aoStr = ao > 0.004 ? ao.toFixed(3) : '0';
+          if (aoStr !== lastAuraOp) {
+            auraEl.style.opacity = aoStr;
+            auraEl.style.visibility = ao > 0.004 ? 'visible' : 'hidden';
+            lastAuraOp = aoStr;
+          }
+          if (ao > 0.004) {
+            const baseScale = (state.dialW * 1.48) / 64;
+            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash) * 0.16)) * baseScale;
+            const tf = `scale(${sc.toFixed(3)})`;
+            if (tf !== lastAuraTf) {
+              auraEl.style.transform = tf;
+              lastAuraTf = tf;
+            }
           }
         }
         if (drawWebGL) drawWebGL();
@@ -12461,10 +12521,16 @@
         if (document.hidden) { cancelAnimationFrame(state.raf); state.raf = 0; }
         else kick();
       });
-      if (typeof ResizeObserver === 'function') new ResizeObserver(() => kick()).observe(canvas);
-      window.addEventListener('resize', kick, { passive: true });
+      const markSizeDirty = () => { sizeDirty = true; kick(); };
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(markSizeDirty);
+        ro.observe(canvas);
+        if (dialEl) ro.observe(dialEl);
+      }
+      window.addEventListener('resize', markSizeDirty, { passive: true });
+      window.addEventListener('orientationchange', markSizeDirty, { passive: true });
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(state.raf); state.raf = 0; });
-      canvas.addEventListener('webglcontextrestored', () => kick());
+      canvas.addEventListener('webglcontextrestored', markSizeDirty);
 
       function syncPalette() {
         const pal = state.chromatic ? SPHERES_CHROMATIC : SPHERES;
@@ -12511,8 +12577,9 @@
             return;
           }
           state.morph.active = true;
+          state.morph.started = false;
           state.morph.elapsed = 0;
-          state.morph.duration = celebration ? 3.4 : 1.15;
+          state.morph.duration = celebration ? 5.16 : 2.00;
           state.morph.celebration = Boolean(celebration);
           state.morph.targetChromatic = next;
           state.morph.swapped = false;
@@ -12616,6 +12683,9 @@
       } catch {}
     }
 
+    let pendingModeSave = false;
+    window.addEventListener('pagehide', () => { if (pendingModeSave) { pendingModeSave = false; saveProfile(); } });
+
     function showModeBanner({ kicker, title, sub, durationMs = 4200 }) {
       const el = ui['mode-banner'];
       if (!el) return;
@@ -12624,19 +12694,29 @@
       ui['mode-banner-title'].textContent = title || '';
       ui['mode-banner-sub'].textContent = sub || '';
       el.style.setProperty('--banner-duration', `${durationMs}ms`);
-      el.hidden = true;
-      void el.offsetWidth;
-      el.hidden = false;
+      const wasVisible = !el.hidden;
+      if (wasVisible) {
+        el.hidden = true;
+        requestAnimationFrame(() => { if (bannerTimer) el.hidden = false; });
+      } else {
+        el.hidden = false;
+      }
       bannerTimer = setTimeout(() => { el.hidden = true; bannerTimer = null; }, durationMs);
     }
 
     function switchTrainingMode(nextMode, { celebration = false, instant = false, announce = true } = {}) {
       const target = nextMode === 'chromatic' ? 'chromatic' : 'diatonic';
+      const flushSave = () => {
+        if (!pendingModeSave) return;
+        pendingModeSave = false;
+        saveProfile();
+      };
       const applySwap = () => {
         profile.mode = target;
         training = new Training(profile);
         renderedStageKey = '';
-        saveProfile();
+        if (instant || !sphere3d) saveProfile();
+        else pendingModeSave = true;
         render();
         if (announce) {
           if (celebration && target === 'chromatic') {
@@ -12644,20 +12724,20 @@
               kicker: t('mode.bannerUnlockKicker'),
               title: t('mode.bannerChromaticTitle'),
               sub: t('mode.bannerUnlockSub'),
-              durationMs: 4600,
+              durationMs: 5800,
             });
           } else {
             showModeBanner({
               kicker: t('mode.bannerSwitchKicker'),
               title: t(target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'),
               sub: t(target === 'chromatic' ? 'mode.bannerChromaticSub' : 'mode.bannerDiatonicSub'),
-              durationMs: 2800,
+              durationMs: 3600,
             });
           }
         }
       };
       if (sphere3d) {
-        sphere3d.setMode(target === 'chromatic', { instant, celebration, onSwap: applySwap });
+        sphere3d.setMode(target === 'chromatic', { instant, celebration, onSwap: applySwap, onDone: flushSave });
       } else {
         applySwap();
       }
@@ -12683,7 +12763,12 @@
       applySphereTheme(training.stage.number, isChrom);
       sphere3d?.setProgress(fill / 100);
       sphere3d?.setTonalClarity(isChrom ? training.tonalState.clarity : 0.72);
-      renderSettings();
+      if (!ui['settings-panel'].hidden) {
+        renderSettings();
+      } else {
+        if (ui['mode-diatonic']) ui['mode-diatonic'].setAttribute('aria-pressed', String(!isChrom));
+        if (ui['mode-chromatic']) ui['mode-chromatic'].setAttribute('aria-pressed', String(isChrom));
+      }
 
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
