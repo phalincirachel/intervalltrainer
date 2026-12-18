@@ -9932,21 +9932,27 @@
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // 3D volumetric progress glow corona ribbon (front + back planes on Ring 1)
-      function buildGlowRibbon(R, halfW, zOffset, segs) {
+      // 3D volumetric progress glow torus bounding shell around Ring 1 (CCW outward normals)
+      function buildGlowTorus(R, rTube, segs, tubeSegs) {
         const verts = [], idx = [];
-        for (const zSign of [1, -1]) {
-          const base = verts.length / 5;
-          const z = zOffset * zSign;
-          for (let i = 0; i <= segs; i++) {
-            const u = i / segs, th = u * Math.PI * 2;
-            const st = Math.sin(th), ct = Math.cos(th);
-            verts.push((R - halfW) * st, (R - halfW) * ct, z, u, -1.0);
-            verts.push((R + halfW) * st, (R + halfW) * ct, z, u,  1.0);
+        const stride = tubeSegs + 1;
+        for (let i = 0; i <= segs; i++) {
+          const th = (i / segs) * Math.PI * 2;
+          const st = Math.sin(th), ct = Math.cos(th);
+          for (let j = 0; j <= tubeSegs; j++) {
+            const phi = (j / tubeSegs) * Math.PI * 2;
+            const rr = R + rTube * Math.cos(phi);
+            const zz = rTube * Math.sin(phi);
+            verts.push(rr * st, rr * ct, zz);
           }
-          for (let i = 0; i < segs; i++) {
-            const a = base + i * 2;
-            idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+        }
+        for (let i = 0; i < segs; i++) {
+          for (let j = 0; j < tubeSegs; j++) {
+            const a0 = i * stride + j;
+            const b0 = a0 + 1;
+            const a1 = a0 + stride;
+            const b1 = a1 + 1;
+            idx.push(a0, b0, a1, a1, b0, b1);
           }
         }
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
@@ -10304,57 +10310,202 @@
 
         const glowProg = link(`
           attribute vec3 aPos;
-          attribute float aAngle;
-          attribute float aRadial;
           uniform mat4 uMVP;
-          varying float vAngle;
-          varying float vRadial;
+          varying vec3 vLocalPos;
           void main() {
-            vAngle = aAngle;
-            vRadial = aRadial;
+            vLocalPos = aPos;
             gl_Position = uMVP * vec4(aPos, 1.0);
           }
         `, `
+          #ifdef GL_FRAGMENT_PRECISION_HIGH
+          precision highp float;
+          #else
           precision mediump float;
-          varying float vAngle;
-          varying float vRadial;
+          #endif
+          varying vec3 vLocalPos;
+          uniform vec3 uLocalCam;
           uniform vec3 uGlow;
           uniform float uProgress;
           uniform float uSweep;
           uniform float uActive;
           uniform float uHit;
           uniform float uStatsHover;
+
+          const float R_MAJ = 0.99;
+          const float R_TUBE = 0.225;
+          const float R_TUBE2 = 0.225 * 0.225;
+          const float HALF_W2 = 0.215 * 0.215;
+          const float INV_WA = 5.984;   // 1 / (0.215 * sqrt(pi / 5.2))
+          const float INV_WC = 13.381;  // 1 / (0.215 * sqrt(pi / 26.0))
+          const float INV_WT = 6.690;   // 1 / (0.215 * sqrt(pi / 6.5))
+          const float EDGE_A = 0.00337; // exp(-(0.225 / 0.215)^2 * 5.2)
+          const float EDGE_T = 0.00081; // exp(-(0.225 / 0.215)^2 * 6.5)
+
+          float sdOuterRing(vec2 q) {
+            vec2 aq = abs(q);
+            float outer = max(max(aq.x - 0.056, aq.y - 0.064), (aq.x + aq.y - 0.100) * 0.7071068);
+            float groove = max(aq.x - 0.022 - max(aq.y - 0.048, 0.0) * 0.875, 0.048 - aq.y);
+            return max(outer, -groove);
+          }
+
+          float torusD2(vec3 p) {
+            vec2 q = vec2(length(p.xy) - R_MAJ, p.z);
+            return dot(q, q);
+          }
+
+          float torusDf(vec3 p, vec3 rd) {
+            float r = length(p.xy);
+            return (r - R_MAJ) * (dot(p.xy, rd.xy) / max(r, 1e-5)) + p.z * rd.z;
+          }
+
+          // Refine the local maximum of torusD2 near the inner-hole closest-approach point
+          // (invariant along the ray so front and back crossings agree to the exact bit)
+          float findSaddlePeakT(vec3 ro, vec3 rd, float aXY, float bXY) {
+            float tc = -bXY / aXY;
+            for (int k = 0; k < 2; k++) {
+              vec3 p = ro + rd * tc;
+              float r = max(length(p.xy), 1e-5);
+              float dr = dot(p.xy, rd.xy) / r;
+              float df = (r - R_MAJ) * dr + p.z * rd.z;
+              float d2r = (aXY - dr * dr) / r;
+              float ddf = dr * dr + (r - R_MAJ) * d2r + rd.z * rd.z;
+              if (ddf < -1e-4) tc -= clamp(df / ddf, -0.25, 0.25);
+            }
+            return tc;
+          }
+
           void main() {
-            float lit = 0.0;
-            float tipFlare = 0.0;
-            float sweepPulse = 0.0;
-            if (uProgress > 0.001) {
-              float sFade = uProgress >= 0.995 ? 1.0 : smoothstep(0.0, 0.012, vAngle);
-              float eFade = uProgress >= 0.995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.016, uProgress + 0.012, vAngle));
-              lit = sFade * eFade;
-              if (uProgress < 0.995) {
-                float dTip = abs(vAngle - uProgress);
-                dTip = min(dTip, 1.0 - dTip);
-                tipFlare = exp(-dTip * dTip * 1800.0);
+            vec3 ro = vLocalPos;
+            vec3 rd = normalize(ro - uLocalCam);
+
+            // Smooth upper bound on the ray inside the torus bounding volume
+            // (horizontal slab |z| <= R_TUBE clipped by outer cylinder R_MAJ + R_TUBE)
+            float tMax = abs(rd.z) > 1e-4
+              ? max(0.0, ((rd.z > 0.0 ? R_TUBE : -R_TUBE) - ro.z) / rd.z)
+              : 10.0;
+            float aXY = dot(rd.xy, rd.xy);
+            float bXY = dot(ro.xy, rd.xy);
+            if (aXY > 1e-5) {
+              float rXY2 = dot(ro.xy, ro.xy);
+              float rOut = R_MAJ + R_TUBE;
+              float dOut = bXY * bXY - aXY * (rXY2 - rOut * rOut);
+              if (dOut > 0.0) tMax = min(tMax, max(0.0, (-bXY + sqrt(dOut)) / aXY));
+
+              // Inner-hole saddle check:
+              // - If the peak lies ahead (tPeak > 0) and exits the torus, stop here so the back arc owns it.
+              // - If the peak lies just behind ro (tPeak < 0) and stayed inside the true torus (polygon chord dip),
+              //   discard this duplicate back-arc fragment so the front arc isn't double-counted.
+              float tPeak = findSaddlePeakT(ro, rd, aXY, bXY);
+              vec3 pPeak = ro + rd * tPeak;
+              bool exitsSaddle = length(pPeak.xy) < R_MAJ && torusD2(pPeak) >= R_TUBE2;
+              if (tPeak > 1e-4 && tPeak < tMax && exitsSaddle) {
+                tMax = tPeak;
+              } else if (tPeak <= 1e-4 && tPeak > -0.35 && length(ro.xy) < R_MAJ && !exitsSaddle) {
+                // Only discard if the ray actually entered the torus before tPeak (not the very first entry)
+                if (torusD2(pPeak) < R_TUBE2 && bXY > 0.0) discard;
               }
             }
-            if (uSweep > 0.001) {
-              float dSw = abs(vAngle - fract(uSweep));
-              dSw = min(dSw, 1.0 - dSw);
-              sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159);
+            if (tMax < 1e-4) discard;
+
+            // Smooth view-angle-dependent step size (no jump across the inner-hole silhouette)
+            const int MAX_STEPS = 36;
+            float ds = mix(0.056, 0.020, abs(rd.z));
+            float gain = 2.25 * (0.94 + 0.12 * uActive);
+            bool fullLit = uProgress >= 0.995;
+            bool needAngle = (uProgress > 0.001 && !fullLit) || (uSweep > 0.001);
+            float swFrac = fract(uSweep);
+            float swEnv = sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
+
+            float tau = 0.0;
+            float hotAccum = 0.0;
+            float prevSdM = sdOuterRing(vec2(length(ro.xy) - R_MAJ, ro.z));
+            float prevDf = torusDf(ro, rd);
+            bool entered = false;
+
+            for (int i = 0; i < MAX_STEPS; i++) {
+              float tPrev = float(i) * ds;
+              if (tPrev >= tMax) break;
+              float dt = min(ds, tMax - tPrev);
+              float tEnd = tPrev + dt;
+              vec3 pEnd = ro + rd * tEnd;
+              vec2 qEnd = vec2(length(pEnd.xy) - R_MAJ, pEnd.z);
+              float d2End = dot(qEnd, qEnd);
+              float endDf = torusDf(pEnd, rd);
+
+              // Exact check for a thin air gap when df crosses from outward (+) to inward (-)
+              if (entered && prevDf > 0.0 && endDf <= 0.0) {
+                float uPk = prevDf / max(prevDf - endDf, 1e-5);
+                if (torusD2(ro + rd * (tPrev + uPk * dt)) >= R_TUBE2) break;
+              }
+              prevDf = endDf;
+
+              float endSdM = sdOuterRing(qEnd);
+              float w = 1.0;
+              bool hitMetal = false;
+              if (endSdM <= 0.0) {
+                w = clamp(prevSdM / max(prevSdM - endSdM, 1e-5), 0.0, 1.0);
+                hitMetal = true;
+              }
+              prevSdM = endSdM;
+
+              // Sample at the midpoint of the unoccluded sub-segment [tPrev, tPrev + w * dt]
+              float tMid = tPrev + 0.5 * w * dt;
+              vec3 p = ro + rd * tMid;
+              vec2 q = vec2(length(p.xy) - R_MAJ, p.z);
+              float d2 = dot(q, q);
+              if (d2 >= R_TUBE2) {
+                if (hitMetal) break;
+                if (entered && d2End >= R_TUBE2) break;
+                continue;
+              }
+              entered = true;
+
+              float lit = fullLit ? 1.0 : 0.0;
+              float tipFlare = 0.0;
+              float sweepPulse = 0.0;
+              if (needAngle) {
+                float ang = atan(p.x, p.y) * 0.15915494;
+                if (ang < 0.0) ang += 1.0;
+                if (uProgress > 0.001 && !fullLit) {
+                  float sFade = smoothstep(0.0, 0.012, ang);
+                  float eFade = 1.0 - smoothstep(uProgress - 0.016, uProgress + 0.012, ang);
+                  lit = sFade * eFade;
+                  float dTip = abs(ang - uProgress);
+                  dTip = min(dTip, 1.0 - dTip);
+                  tipFlare = exp(-dTip * dTip * 1800.0);
+                }
+                if (uSweep > 0.001) {
+                  float dSw = abs(ang - swFrac);
+                  dSw = min(dSw, 1.0 - dSw);
+                  sweepPulse = exp(-dSw * dSw * 90.0) * swEnv;
+                }
+              }
+
+              float u2 = d2 / HALF_W2;
+              float aura = max(0.0, exp(-u2 * 5.2) - EDGE_A) / (1.0 - EDGE_A);
+              float core = exp(-u2 * 26.0);
+              float tipRad = max(0.0, exp(-u2 * 6.5) - EDGE_T) / (1.0 - EDGE_T);
+
+              float aDens = aura * INV_WA;
+              float cDens = core * INV_WC;
+              float dens = (aDens * 0.56 + cDens * 0.42) * lit * (1.0 + 0.28 * uHit + 0.15 * uStatsHover)
+                         + tipRad * INV_WT * tipFlare * (0.82 + 0.25 * uHit)
+                         + aDens * sweepPulse * 0.72
+                         + (aDens * 0.34 + cDens * 0.24) * uHit
+                         + aDens * 0.14 * uStatsHover;
+
+              float stepTau = dens * (dt * w) * gain;
+              tau += stepTau;
+              float hot = clamp(core * 0.55 + tipFlare * 0.45 + sweepPulse * 0.45 + uHit * 0.22, 0.0, 1.0);
+              hotAccum += hot * stepTau;
+
+              if (hitMetal || d2End >= R_TUBE2) break;
             }
-            float aura = exp(-vRadial * vRadial * 5.2);
-            float core = exp(-vRadial * vRadial * 26.0);
-            float hitRing = aura * 0.34 * uHit + core * 0.24 * uHit;
-            float hoverRing = aura * 0.14 * uStatsHover;
-            float intensity = (aura * 0.56 + core * 0.42) * lit * (1.0 + 0.28 * uHit + 0.15 * uStatsHover)
-                            + exp(-vRadial * vRadial * 6.5) * tipFlare * (0.82 + 0.25 * uHit)
-                            + aura * sweepPulse * 0.72
-                            + hitRing + hoverRing;
-            if (intensity < 0.004) discard;
+
+            if (tau < 0.004) discard;
             vec3 glowCore = mix(uGlow, vec3(1.0, 0.995, 0.96), 0.58);
-            vec3 col = mix(uGlow, glowCore, clamp(core * 0.55 + tipFlare * 0.45 + sweepPulse * 0.45 + uHit * 0.22, 0.0, 1.0));
-            float a = clamp(intensity * (0.94 + 0.12 * uActive), 0.0, 0.92);
+            vec3 col = mix(uGlow, glowCore, hotAccum / tau);
+            float a = clamp(1.0 - exp(-tau), 0.0, 0.92);
             gl_FragColor = vec4(col * a, a);
           }
         `);
@@ -10416,7 +10567,7 @@
 
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 24, 32, 5.0));
-        const meshCorona = uploadMesh(buildGlowRibbon(0.99, 0.215, 0.056, 128));
+        const meshCorona = uploadMesh(buildGlowTorus(0.99, 0.225, 112, 28));
 
         const loc = {
           pos: gl.getAttribLocation(mainProg, 'aPos'),
@@ -10446,9 +10597,8 @@
         };
         const gloc = {
           pos: gl.getAttribLocation(glowProg, 'aPos'),
-          ang: gl.getAttribLocation(glowProg, 'aAngle'),
-          rad: gl.getAttribLocation(glowProg, 'aRadial'),
           mvp: gl.getUniformLocation(glowProg, 'uMVP'),
+          localCam: gl.getUniformLocation(glowProg, 'uLocalCam'),
           glow: gl.getUniformLocation(glowProg, 'uGlow'),
           prog: gl.getUniformLocation(glowProg, 'uProgress'),
           swp: gl.getUniformLocation(glowProg, 'uSweep'),
@@ -10473,6 +10623,7 @@
 
         const arcDir = new Float32Array(3);
         const metalC = new Float32Array(3);
+        const localCam = new Float32Array(3);
 
         drawWebGL = () => {
           gl.clearColor(0, 0, 0, 0);
@@ -10525,19 +10676,28 @@
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           drawSolid(meshOuter, mOuter, state.metalA);
 
+          gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
+          gl.disableVertexAttribArray(loc.ang);
           gl.disableVertexAttribArray(loc.tag);
 
-          // Soft volumetric 3D progress & hit glow corona (exact premultiplied alpha)
+          // Soft volumetric 3D torus progress & hit glow corona (exact premultiplied alpha)
           if (state.progress > 0.001 || state.sweep > 0.001 || hitEnv > 0.005 || state.statsHover > 0.01) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
-            gl.disable(gl.CULL_FACE);
+            gl.enable(gl.CULL_FACE);
+
+            const invS2 = 1 / (mOuter[0] * mOuter[0] + mOuter[1] * mOuter[1] + mOuter[2] * mOuter[2] || 1);
+            const cdx = -mOuter[12], cdy = -mOuter[13], cdz = CAM_Z - mOuter[14];
+            localCam[0] = (mOuter[0] * cdx + mOuter[1] * cdy + mOuter[2] * cdz) * invS2;
+            localCam[1] = (mOuter[4] * cdx + mOuter[5] * cdy + mOuter[6] * cdz) * invS2;
+            localCam[2] = (mOuter[8] * cdx + mOuter[9] * cdy + mOuter[10] * cdz) * invS2;
 
             gl.useProgram(glowProg);
             matMul(mvp, vp, mOuter);
             gl.uniformMatrix4fv(gloc.mvp, false, mvp);
+            gl.uniform3fv(gloc.localCam, localCam);
             gl.uniform3fv(gloc.glow, state.glow);
             gl.uniform1f(gloc.prog, state.progress);
             gl.uniform1f(gloc.swp, state.sweep);
@@ -10548,13 +10708,9 @@
             gl.bindBuffer(gl.ARRAY_BUFFER, meshCorona.vb);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCorona.ib);
             gl.enableVertexAttribArray(gloc.pos);
-            gl.enableVertexAttribArray(gloc.ang);
-            gl.enableVertexAttribArray(gloc.rad);
-            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 20, 0);
-            gl.vertexAttribPointer(gloc.ang, 1, gl.FLOAT, false, 20, 12);
-            gl.vertexAttribPointer(gloc.rad, 1, gl.FLOAT, false, 20, 16);
+            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 12, 0);
             gl.drawElements(gl.TRIANGLES, meshCorona.count, gl.UNSIGNED_SHORT, 0);
-            gl.disableVertexAttribArray(gloc.rad);
+            gl.disableVertexAttribArray(gloc.pos);
             gl.depthMask(true);
           }
         };
