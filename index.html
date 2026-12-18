@@ -9717,20 +9717,6 @@
       const deadline = startMs + budgetMs;
       const timings = {};
       let mark = startMs;
-          ? `Verified score: ${w.score}/100 (self-triggers: ${w.counts.selfTriggers + w.counts.legatoSelf}, semitone errors: ${w.counts.semitoneFalseCorrect}, Legato: ${w.rates.legatoHitPct}%, Staccato: ${w.rates.staccatoHitPct}%, Early: ${w.rates.earlyOverlapHitPct}%, latency: ${w.medianLatencyMs} ms).`
-          : `Geprüftes Ergebnis: ${w.score}/100 (Eigen-Auslösungen: ${w.counts.selfTriggers + w.counts.legatoSelf}, Halbton-Fehler: ${w.counts.semitoneFalseCorrect}, Legato: ${w.rates.legatoHitPct} %, Staccato: ${w.rates.staccatoHitPct} %, Früh: ${w.rates.earlyOverlapHitPct} %, Latenz: ${w.medianLatencyMs} ms).`);
-      }
-      return notes.map((line) => line.replace(/null (?:%|ms)/g, en ? 'unknown' : 'unbekannt'));
-    }
-
-    async function runOptimizationPipeline(recording, options = {}, onProgress = null) {
-      const startMs = suiteNowMs();
-      const lang = options.lang === 'en' ? 'en' : 'de';
-      const en = lang === 'en';
-      const budgetMs = Math.max(.001, Number(options.budgetSeconds) || 25) * 1000;
-      const deadline = startMs + budgetMs;
-      const timings = {};
-      let mark = startMs;
       const timed = (key) => { const now = suiteNowMs(); timings[key] = Math.round(now - mark); mark = now; };
       const shouldStop = options.shouldStop || (() => false);
       const yieldFn = options.yield || null;
@@ -11109,41 +11095,92 @@
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // Disjoint strictly-convex dual-channel neon bloom slabs above (+Z) and below (-Z) the recessed black groove.
-      // Keeps the solid metallic outer rim (|z| <= 0.044) completely clean while emitting soft light strictly from the channels.
-      function buildNeonBloomWedges(rApothem, sides, rHaloR, zInner, zOuter) {
+      // Continuous, zero-seam dual-channel neon sheen dome seated strictly inside the recessed channel ridges (|r| <= W).
+      // Single unbroken manifold per face (+Z front channel, -Z back channel) — zero internal miter walls, zero segment overlap,
+      // and never spills over or penetrates the solid brushed metallic outer/inner rim walls.
+      function buildChannelGlowCircle(R, segs, W, zBase, H, crossSegs = 6) {
+        const verts = [], idx = [];
+        const stride = crossSegs + 1;
+        for (let face = 0; face < 2; face++) {
+          const zSign = face === 0 ? 1 : -1;
+          const base = verts.length / 8;
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs;
+            const th = u * Math.PI * 2;
+            const st = Math.sin(th), ct = Math.cos(th);
+            for (let k = 0; k <= crossSegs; k++) {
+              const t = -1 + 2 * (k / crossSegs);
+              const r = W * t;
+              const z = zSign * (zBase + H * (1 - t * t));
+              const nrRaw = 2 * H * t, nzRaw = zSign * W;
+              const nl = Math.hypot(nrRaw, nzRaw) || 1;
+              const nr = nrRaw / nl, nz = nzRaw / nl;
+              const rad = R + r;
+              verts.push(rad * st, rad * ct, z, nr * st, nr * ct, nz, u, t);
+            }
+          }
+          for (let i = 0; i < segs; i++) {
+            for (let k = 0; k < crossSegs; k++) {
+              const a = base + i * stride + k;
+              const b = a + stride;
+              const c = a + 1;
+              const d = b + 1;
+              if (face === 0) idx.push(a, b, c, b, d, c);
+              else idx.push(a, c, b, b, c, d);
+            }
+          }
+        }
+        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+      }
+
+      // Continuous mitered 12-gon dual-channel neon sheen dome matching buildPolyRingGeometry 1:1 with smooth corner normals.
+      function buildChannelGlowPoly(rApothem, sides, subSegs, W, zBase, H, crossSegs = 6) {
         const verts = [], idx = [];
         const invCos = 1 / Math.cos(Math.PI / sides);
-        const rInC = (rApothem - rHaloR) * invCos;
-        const rOutC = (rApothem + rHaloR) * invCos;
-        for (let side = 0; side < sides; side++) {
-          const th0 = (side / sides) * Math.PI * 2;
-          const th1 = ((side + 1) / sides) * Math.PI * 2;
-          const s0 = Math.sin(th0), c0 = Math.cos(th0);
-          const s1 = Math.sin(th1), c1 = Math.cos(th1);
-          for (let face = 0; face < 2; face++) {
-            const z0 = face === 0 ? zInner : -zOuter;
-            const z1 = face === 0 ? zOuter : -zInner;
-            const packedSide = face === 0 ? side : -(side + 1);
-            const b = (side * 2 + face) * 8;
-            verts.push(
-              rInC * s0,  rInC * c0,  z0, packedSide, // 0: inner, th0, z0
-              rOutC * s0, rOutC * c0, z0, packedSide, // 1: outer, th0, z0
-              rOutC * s0, rOutC * c0, z1, packedSide, // 2: outer, th0, z1
-              rInC * s0,  rInC * c0,  z1, packedSide, // 3: inner, th0, z1
-              rInC * s1,  rInC * c1,  z0, packedSide, // 4: inner, th1, z0
-              rOutC * s1, rOutC * c1, z0, packedSide, // 5: outer, th1, z0
-              rOutC * s1, rOutC * c1, z1, packedSide, // 6: outer, th1, z1
-              rInC * s1,  rInC * c1,  z1, packedSide  // 7: inner, th1, z1
-            );
-            idx.push(
-              b + 1, b + 2, b + 6, b + 1, b + 6, b + 5, // outer face
-              b + 0, b + 4, b + 7, b + 0, b + 7, b + 3, // inner face
-              b + 3, b + 7, b + 6, b + 3, b + 6, b + 2, // top (+z1) face
-              b + 0, b + 1, b + 5, b + 0, b + 5, b + 4, // bottom (+z0) face
-              b + 0, b + 3, b + 2, b + 0, b + 2, b + 1, // left miter face (th0)
-              b + 4, b + 5, b + 6, b + 4, b + 6, b + 7  // right miter face (th1)
-            );
+        const Rc = rApothem * invCos;
+        const corners = [], miters = [];
+        for (let s = 0; s <= sides; s++) {
+          const th = (s / sides) * Math.PI * 2;
+          const st = Math.sin(th), ct = Math.cos(th);
+          corners.push([Rc * st, Rc * ct]);
+          miters.push([st * invCos, ct * invCos]);
+        }
+        const totalSegs = sides * subSegs;
+        const stride = crossSegs + 1;
+        for (let face = 0; face < 2; face++) {
+          const zSign = face === 0 ? 1 : -1;
+          const base = verts.length / 8;
+          for (let i = 0; i <= totalSegs; i++) {
+            const side = Math.min(sides - 1, Math.floor(i / subSegs));
+            const f = (i - side * subSegs) / subSegs;
+            const u = i / totalSegs;
+            const [cx0, cy0] = corners[side], [cx1, cy1] = corners[side + 1];
+            const [mx0, my0] = miters[side], [mx1, my1] = miters[side + 1];
+            const px = cx0 + (cx1 - cx0) * f;
+            const py = cy0 + (cy1 - cy0) * f;
+            const mx = mx0 + (mx1 - mx0) * f;
+            const my = my0 + (my1 - my0) * f;
+            const ml = Math.hypot(mx, my) || 1;
+            const rx = mx / ml, ry = my / ml;
+            for (let k = 0; k <= crossSegs; k++) {
+              const t = -1 + 2 * (k / crossSegs);
+              const r = W * t;
+              const z = zSign * (zBase + H * (1 - t * t));
+              const nrRaw = 2 * H * t, nzRaw = zSign * W;
+              const nl = Math.hypot(nrRaw, nzRaw) || 1;
+              const nr = nrRaw / nl, nz = nzRaw / nl;
+              verts.push(px + r * mx, py + r * my, z, nr * rx, nr * ry, nz, u, t);
+            }
+          }
+          for (let i = 0; i < totalSegs; i++) {
+            for (let k = 0; k < crossSegs; k++) {
+              const a = base + i * stride + k;
+              const b = a + stride;
+              const c = a + 1;
+              const d = b + 1;
+              if (face === 0) idx.push(a, b, c, b, d, c);
+              else idx.push(a, c, b, b, c, d);
+            }
           }
         }
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
@@ -11552,7 +11589,11 @@
             gl_Position = uMVP * vec4(aPos, 1.0);
           }
         `, `
+          #ifdef GL_FRAGMENT_PRECISION_HIGH
+          precision highp float;
+          #else
           precision mediump float;
+          #endif
           varying vec3 vWorldPos;
           varying vec3 vNorm;
           varying vec3 vLocalPos;
@@ -11614,19 +11655,13 @@
             vec3 envCol = sampleStudioEnv(R);
             vec3 glowCore = mix(uGlow, vec3(1.0, 0.99, 0.95), 0.68);
 
-            // Progress arc mask (0 = 12 o'clock, clockwise)
+            // Progress arc mask (0 = 12 o'clock, clockwise) — continuous uniform ribbon with clean ends
             float lit = 0.0;
-            float tipFlare = 0.0;
             float sweepPulse = 0.0;
             if (uProgress > 0.001) {
               float sFade = uProgress >= 0.995 ? 1.0 : smoothstep(0.0, 0.007, vAngle);
-              float eFade = uProgress >= 0.995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.012, uProgress + 0.006, vAngle));
+              float eFade = uProgress >= 0.995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.012, uProgress + 0.005, vAngle));
               lit = sFade * eFade;
-              if (uProgress < 0.995) {
-                float dTip = abs(vAngle - uProgress);
-                dTip = min(dTip, 1.0 - dTip);
-                tipFlare = exp(-dTip * dTip * 4600.0);
-              }
             }
             if (uSweep > 0.001) {
               float dSw = abs(vAngle - fract(uSweep));
@@ -11722,31 +11757,36 @@
               metalCol += vec3(0.88, 0.28, 0.22) * fresnel * uWrong * 0.42;
 
               if (vTag > 0.8 && vTag < 1.25) {
-                // Outer ring / 12-gon recessed black channel + rounded neon glass tube
-                float tubeMask = smoothstep(0.87, 0.96, vTag);
-                float coreMask = smoothstep(1.03, 1.12, vTag);
-                vec3 darkRecess = baseMetal * 0.09 + envCol * 0.03;
-                vec3 glassOff = baseMetal * 0.13 + envCol * 0.08 + vec3(0.95, 0.97, 0.98) * spec1 * 0.20;
-                vec3 darkChannel = mix(darkRecess, glassOff, tubeMask);
-                float hitFil = 0.28 * uHit + 0.10 * uStatsHover + 0.45 * uMorphFlash;
-                float dimMiss = 1.0 - 0.26 * uWrong;
-                float nodeBoost = 0.0;
-                if (uChromatic > 0.01) {
-                  float vMod = fract(vAngle * 12.0 + 0.5) - 0.5;
-                  nodeBoost = uChromatic * exp(-vMod * vMod * 42.0) * (0.20 * lit + 0.06);
+                // Outer ring / 12-gon recessed black channel + smooth continuous neon glass tube
+                float dr;
+                if (uChromatic > 0.5) {
+                  float th = atan(vLocalPos.x, vLocalPos.y);
+                  float seg = 0.52359878; // 2*PI / 12
+                  float phi = mod(th, seg) - 0.5 * seg;
+                  dr = abs(length(vLocalPos.xy) * cos(phi) - 0.965);
+                } else {
+                  dr = abs(length(vLocalPos.xy) - 0.99);
                 }
-                float activeLvl = clamp((lit + 0.65 * tipFlare + 0.85 * sweepPulse) * dimMiss + hitFil + nodeBoost * 0.5, 0.0, 1.35);
-                vec3 neonHot = mix(uGlow, vec3(1.0, 0.996, 0.985), 0.74);
-                // Recess seam catches soft saturated bounce; glass tube glows richly with luminous white-hot plasma center
-                vec3 seamBounce = darkRecess + uGlow * activeLvl * 0.62;
-                vec3 tubeGlow = uGlow * (1.55 * activeLvl) + neonHot * ((0.22 + 1.25 * coreMask) * activeLvl);
-                vec3 litCol = mix(seamBounce, tubeGlow, tubeMask);
+                float tubeMask = smoothstep(0.0175, 0.0110, dr);
+                float bodyGlow = exp(-pow(dr / 0.0175, 2.0));
+                float coreGlow = exp(-pow(dr / 0.0068, 2.0));
+                vec3 darkRecess = baseMetal * 0.085 + envCol * 0.028;
+                vec3 glassOff = baseMetal * 0.125 + envCol * 0.075 + vec3(0.95, 0.97, 0.98) * spec1 * 0.18;
+                vec3 darkChannel = mix(darkRecess, glassOff, tubeMask);
+                float hitFil = 0.26 * uHit + 0.09 * uStatsHover + 0.42 * uMorphFlash;
+                float dimMiss = 1.0 - 0.26 * uWrong;
+                float activeLvl = clamp((lit + 0.80 * sweepPulse) * dimMiss + hitFil, 0.0, 1.30);
+                vec3 neonHot = mix(uGlow, vec3(1.0, 0.996, 0.985), 0.72);
+                vec3 litCol = darkRecess
+                            + uGlow * ((0.52 + 1.18 * bodyGlow) * activeLvl)
+                            + neonHot * ((0.12 + 1.18 * coreGlow) * activeLvl);
                 col = mix(darkChannel, litCol, clamp(activeLvl, 0.0, 1.0));
               } else if (vTag > 1.3 && vTag < 1.75) {
-                // Sloped inner channel walls catching realistic soft neon reflection (metallic rim stays pure silver)
-                float lipHit = 0.22 * uHit + 0.08 * uStatsHover + 0.34 * uMorphFlash;
-                col = metalCol + uGlow * (0.38 * lit + 0.44 * tipFlare + 0.36 * sweepPulse + lipHit)
-                               + glowCore * (0.05 * lit + 0.12 * tipFlare + 0.05 * uHit + 0.10 * uMorphFlash);
+                // Sloped inner channel walls catching smooth continuous neon reflection fading to 0 at the metallic rim ridges
+                float wallFalloff = smoothstep(0.064, 0.045, abs(vLocalPos.z));
+                float lipHit = 0.20 * uHit + 0.08 * uStatsHover + 0.30 * uMorphFlash;
+                col = metalCol + uGlow * (0.48 * lit + 0.34 * sweepPulse + lipHit) * wallFalloff
+                               + glowCore * (0.06 * lit + 0.04 * uHit + 0.08 * uMorphFlash) * wallFalloff * wallFalloff;
               } else if (vTag > 2.8 && vTag < 3.25) {
                 // Inner stabilizer ring / icosahedron subtle alchemical core seam
                 float seamPower = 0.28 + 0.42 * uActive + 0.44 * uEnergy + 0.45 * uHit + 0.55 * uMorphFlash;
@@ -11764,25 +11804,19 @@
 
         const glowProg = link(`
           attribute vec3 aPos;
-          attribute float aSide;
+          attribute vec3 aNorm;
+          attribute float aAngle;
+          attribute float aCross;
           uniform mat4 uMVP;
-          uniform float uSides;
           varying vec3 vLocalPos;
-          varying vec2 vNormXY;
-          varying vec2 vLeftN;
-          varying vec2 vRightN;
-          varying float vZSign;
+          varying vec3 vNorm;
+          varying float vAngle;
+          varying float vCross;
           void main() {
-            float zSign = aSide >= 0.0 ? 1.0 : -1.0;
-            float sideIdx = aSide >= 0.0 ? aSide : (-aSide - 1.0);
-            float th0 = (sideIdx / uSides) * 6.28318531;
-            float th1 = ((sideIdx + 1.0) / uSides) * 6.28318531;
-            float thMid = ((sideIdx + 0.5) / uSides) * 6.28318531;
-            vNormXY = vec2(sin(thMid), cos(thMid));
-            vLeftN = vec2(-cos(th0), sin(th0));
-            vRightN = vec2(cos(th1), -sin(th1));
-            vZSign = zSign;
             vLocalPos = aPos;
+            vNorm = aNorm;
+            vAngle = aAngle;
+            vCross = aCross;
             gl_Position = uMVP * vec4(aPos, 1.0);
           }
         `, `
@@ -11792,10 +11826,9 @@
           precision mediump float;
           #endif
           varying vec3 vLocalPos;
-          varying vec2 vNormXY;
-          varying vec2 vLeftN;
-          varying vec2 vRightN;
-          varying float vZSign;
+          varying vec3 vNorm;
+          varying float vAngle;
+          varying float vCross;
           uniform vec3 uLocalCam;
           uniform vec3 uGlow;
           uniform float uProgress;
@@ -11803,132 +11836,51 @@
           uniform float uActive;
           uniform float uHit;
           uniform float uStatsHover;
-          uniform float uPolyBlend;
           uniform float uMorphFlash;
-          uniform float uApothem;
-
-          const float R_HALO_R = 0.105;
-          const float Z_INNER = 0.044;
-          const float Z_OUTER = 0.156;
-          const float Z_TUBE = 0.056;
-          const float R_BOUND2 = 0.100 * 0.100;
-          const float ALPHA_N = 360.0;
-          const float SQRT_ALPHA_N = 18.973666;
-          const float INV_FULL_N = 10.704745; // sqrt(360 / pi)
-
-          // Complementary error function for x >= 0 (Abramowitz & Stegun 7.1.26, <1.5e-7 error, cancellation-free)
-          float erfcPos(float a) {
-            float t = 1.0 / (1.0 + 0.3275911 * a);
-            float poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
-            return poly * exp(-a * a);
-          }
-
-          // Exact normalized chord integral over [0, t1] relative to the recessed neon centerline (qr=0, z=vZSign*Z_TUBE)
-          float gaussNorm(float dMin2, float t1, float v, float tStar) {
-            if (t1 <= 1e-5) return 0.0;
-            float k = SQRT_ALPHA_N * v;
-            float ePerp = exp(-ALPHA_N * dMin2);
-            if (k * t1 < 1e-3) {
-              float tm = 0.5 * t1 - tStar;
-              return ePerp * t1 * exp(-k * k * tm * tm) * INV_FULL_N;
-            }
-            float u0 = -k * tStar;
-            float u1 = k * (t1 - tStar);
-            float erfDiff;
-            if (u0 >= 0.0) erfDiff = erfcPos(u0) - erfcPos(u1);
-            else if (u1 <= 0.0) erfDiff = erfcPos(-u1) - erfcPos(-u0);
-            else erfDiff = 2.0 - erfcPos(-u0) - erfcPos(u1);
-            return ePerp * (0.5 / max(v, 1e-5)) * max(0.0, erfDiff);
-          }
 
           void main() {
-            vec3 ro = vLocalPos;
-            vec3 rd = normalize(ro - uLocalCam);
+            vec3 V = normalize(uLocalCam - vLocalPos);
+            vec3 N = normalize(vNorm);
+            float zSign = vLocalPos.z >= 0.0 ? 1.0 : -1.0;
 
-            // Exact exit distance out of this convex front (+Z) or back (-Z) channel-bloom slab
-            float qr0 = dot(ro.xy, vNormXY) - uApothem;
-            float vr = dot(rd.xy, vNormXY);
-            float zMin = vZSign > 0.0 ? Z_INNER : -Z_OUTER;
-            float zMax = vZSign > 0.0 ? Z_OUTER : -Z_INNER;
-            float vz = rd.z;
+            // Smooth physical baffle attenuation: fades cleanly to 0 as the channel turns edge-on behind solid metal
+            float faceVis = smoothstep(0.06, 0.38, V.z * zSign);
+            if (faceVis <= 0.002) discard;
+            float rimVis = smoothstep(0.0, 0.26, max(dot(N, V), 0.0));
+            if (rimVis <= 0.002) discard;
 
-            float tExit = 10.0;
-            if (vr > 1e-6) tExit = min(tExit, max(0.0, (R_HALO_R - qr0) / vr));
-            else if (vr < -1e-6) tExit = min(tExit, max(0.0, (-R_HALO_R - qr0) / vr));
-            if (vz > 1e-6) tExit = min(tExit, max(0.0, (zMax - ro.z) / vz));
-            else if (vz < -1e-6) tExit = min(tExit, max(0.0, (zMin - ro.z) / vz));
-            float lDen = dot(rd.xy, vLeftN);
-            if (lDen > 1e-6) tExit = min(tExit, max(0.0, -dot(ro.xy, vLeftN) / lDen));
-            float rDen = dot(rd.xy, vRightN);
-            if (rDen > 1e-6) tExit = min(tExit, max(0.0, -dot(ro.xy, vRightN) / rDen));
-            if (tExit <= 1e-5) discard;
+            // Continuous radial neon sheen strictly bounded inside the recessed channel opening (zero at metal ridges |vCross|=1)
+            float c = abs(vCross);
+            float radial = exp(-vCross * vCross * 4.4) * smoothstep(1.0, 0.24, c);
+            if (radial <= 0.002) discard;
 
-            // Distance to the recessed neon filament seated in the black center channel (qr = 0, z = vZSign * Z_TUBE)
-            float dz0 = ro.z - vZSign * Z_TUBE;
-            float v2 = vr * vr + vz * vz;
-            float v = sqrt(v2);
-            float tStar = v2 > 1e-7 ? -(qr0 * vr + dz0 * vz) / v2 : 0.5 * tExit;
-            float tClamped = clamp(tStar, 0.0, tExit);
-            vec2 qNear = vec2(qr0 + vr * tClamped, dz0 + vz * tClamped);
-            float dNear2 = dot(qNear, qNear);
-            if (dNear2 >= R_BOUND2) discard;
-            float dMin2 = max(0.0, qr0 * qr0 + dz0 * dz0 - v2 * tStar * tStar);
-            if (dMin2 >= R_BOUND2) discard;
-
-            vec3 pMid = ro + rd * tClamped;
-            // Smooth baffle fade near |z| = Z_INNER so side-on views emerge softly out of the channel with zero edge seam
-            float zFade = smoothstep(Z_INNER, Z_INNER + 0.016, abs(pMid.z));
-            if (zFade <= 0.002) discard;
-
-            bool fullLit = uProgress >= 0.995;
-            bool needAngle = (uProgress > 0.001 && !fullLit) || (uSweep > 0.001) || (uPolyBlend > 0.01);
-            float lit = fullLit ? 1.0 : 0.0;
-            float tipFlare = 0.0;
+            // Continuous unbroken progress & sweep envelope (exact match with mainProg, zero tip bulge, zero corner beads)
+            float lit = 0.0;
             float sweepPulse = 0.0;
-            float nodeFlare = 0.0;
-            if (needAngle) {
-              float ang = atan(pMid.x, pMid.y) * 0.15915494;
-              if (ang < 0.0) ang += 1.0;
-              if (uProgress > 0.001 && !fullLit) {
-                float sFade = smoothstep(0.0, 0.020, ang);
-                float eFade = 1.0 - smoothstep(uProgress - 0.020, uProgress + 0.016, ang);
-                lit = sFade * eFade;
-                float dTip = abs(ang - uProgress);
-                dTip = min(dTip, 1.0 - dTip);
-                if (dTip < 0.065) tipFlare = exp(-dTip * dTip * 1800.0);
-              }
-              if (uSweep > 0.001) {
-                float dSw = abs(ang - fract(uSweep));
-                dSw = min(dSw, 1.0 - dSw);
-                if (dSw < 0.28) sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
-              }
-              if (uPolyBlend > 0.01) {
-                float vMod = fract(ang * 12.0 + 0.5) - 0.5;
-                nodeFlare = uPolyBlend * exp(-vMod * vMod * 28.0) * (0.14 * lit + 0.02);
-              }
+            if (uProgress >= 0.995) {
+              lit = 1.0;
+            } else if (uProgress > 0.001) {
+              float sFade = smoothstep(0.0, 0.007, vAngle);
+              float eFade = 1.0 - smoothstep(uProgress - 0.012, uProgress + 0.005, vAngle);
+              lit = sFade * eFade;
+            }
+            if (uSweep > 0.001) {
+              float dSw = abs(vAngle - fract(uSweep));
+              dSw = min(dSw, 1.0 - dSw);
+              if (dSw < 0.28) sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
             }
 
-            float boundFade = smoothstep(R_BOUND2, R_BOUND2 * 0.48, dMin2);
-            float raw = gaussNorm(dMin2, tExit, v, tStar);
-            // Smooth grazing saturation prevents chord blow-up when looking edge-on down a ring segment
-            float neon = (raw / (1.0 + 0.65 * raw)) * boundFade * zFade;
-            // Recessed channel aperture naturally softens bloom as the metal walls shield the neon tube edge-on
-            float aperture = 0.30 + 0.70 * abs(rd.z);
-
-            float baseGain = 0.88 * (0.94 + 0.12 * uActive) * aperture;
             float flashHit = uHit + 0.85 * uMorphFlash;
-            float litGain = 1.0 + 0.24 * uHit + 0.12 * uStatsHover;
-            float tau = (neon * (0.72 * lit * litGain
-                       + 0.55 * tipFlare * (1.0 + 0.20 * uHit)
-                       + 0.62 * sweepPulse
-                       + 0.24 * nodeFlare
-                       + 0.34 * flashHit
-                       + 0.12 * uStatsHover)) * baseGain;
+            float litGain = 1.0 + 0.22 * uHit + 0.10 * uStatsHover;
+            float energy = (0.68 * lit * litGain
+                          + 0.56 * sweepPulse
+                          + 0.28 * flashHit
+                          + 0.10 * uStatsHover) * (0.94 + 0.10 * uActive);
+            float density = radial * faceVis * rimVis * energy;
+            if (density < 0.003) discard;
 
-            if (tau < 0.003) discard;
-            // Pure rich neon light color in air (never white-washed against light paper -> zero negative-effect rings)
-            vec3 col = mix(uGlow, mix(uGlow, vec3(1.0), 0.18), clamp(0.28 * tipFlare + 0.24 * sweepPulse + 0.20 * uMorphFlash, 0.0, 0.45));
-            float a = clamp(1.0 - exp(-tau), 0.0, 0.54);
+            vec3 col = mix(uGlow, mix(uGlow, vec3(1.0, 0.995, 0.98), 0.20), clamp(0.24 * sweepPulse + 0.22 * uMorphFlash + 0.10 * radial * lit, 0.0, 0.32));
+            float a = clamp(1.0 - exp(-density * 0.92), 0.0, 0.44);
             gl_FragColor = vec4(col * a, a);
           }
         `);
@@ -12003,8 +11955,8 @@
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
         const meshSphereChromatic = uploadMesh(buildGeodesicCore(0.378, 4.0));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
-        const meshCoronaCircle = uploadMesh(buildNeonBloomWedges(0.9881, 32, 0.105, 0.044, 0.156));
-        const meshCoronaPoly = uploadMesh(buildNeonBloomWedges(0.965, 12, 0.105, 0.044, 0.156));
+        const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.0355, 0.0646, 0.0115, 6));
+        const meshCoronaPoly = uploadMesh(buildChannelGlowPoly(0.965, 12, 3, 0.0355, 0.0646, 0.0115, 6));
 
         const loc = {
           pos: gl.getAttribLocation(mainProg, 'aPos'),
@@ -12037,9 +11989,10 @@
         };
         const gloc = {
           pos: gl.getAttribLocation(glowProg, 'aPos'),
-          side: gl.getAttribLocation(glowProg, 'aSide'),
+          norm: gl.getAttribLocation(glowProg, 'aNorm'),
+          ang: gl.getAttribLocation(glowProg, 'aAngle'),
+          cross: gl.getAttribLocation(glowProg, 'aCross'),
           mvp: gl.getUniformLocation(glowProg, 'uMVP'),
-          sides: gl.getUniformLocation(glowProg, 'uSides'),
           localCam: gl.getUniformLocation(glowProg, 'uLocalCam'),
           glow: gl.getUniformLocation(glowProg, 'uGlow'),
           prog: gl.getUniformLocation(glowProg, 'uProgress'),
@@ -12047,9 +12000,7 @@
           act: gl.getUniformLocation(glowProg, 'uActive'),
           hit: gl.getUniformLocation(glowProg, 'uHit'),
           shov: gl.getUniformLocation(glowProg, 'uStatsHover'),
-          poly: gl.getUniformLocation(glowProg, 'uPolyBlend'),
           mflash: gl.getUniformLocation(glowProg, 'uMorphFlash'),
-          apothem: gl.getUniformLocation(glowProg, 'uApothem'),
         };
 
         const drawSolid = (mesh, modelMat, metalRgb) => {
@@ -12104,27 +12055,29 @@
           gl.uniform3f(gloc.localCam, 0, 0, CAM_Z);
           gl.uniform3f(gloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform1f(gloc.prog, 0.5);
-          gl.uniform1f(gloc.poly, 1.0);
           gl.uniform1f(gloc.mflash, 0.5);
-          gl.uniform1f(gloc.sides, 12.0);
-          gl.uniform1f(gloc.apothem, 0.965);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshCoronaPoly.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCoronaPoly.ib);
           gl.enableVertexAttribArray(gloc.pos);
-          gl.enableVertexAttribArray(gloc.side);
-          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 16, 0);
-          gl.vertexAttribPointer(gloc.side, 1, gl.FLOAT, false, 16, 12);
+          gl.enableVertexAttribArray(gloc.norm);
+          gl.enableVertexAttribArray(gloc.ang);
+          gl.enableVertexAttribArray(gloc.cross);
+          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 32, 0);
+          gl.vertexAttribPointer(gloc.norm, 3, gl.FLOAT, false, 32, 12);
+          gl.vertexAttribPointer(gloc.ang, 1, gl.FLOAT, false, 32, 24);
+          gl.vertexAttribPointer(gloc.cross, 1, gl.FLOAT, false, 32, 28);
           gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
-          gl.uniform1f(gloc.poly, 0.0);
-          gl.uniform1f(gloc.sides, 32.0);
-          gl.uniform1f(gloc.apothem, 0.9881);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshCoronaCircle.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCoronaCircle.ib);
-          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 16, 0);
-          gl.vertexAttribPointer(gloc.side, 1, gl.FLOAT, false, 16, 12);
+          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 32, 0);
+          gl.vertexAttribPointer(gloc.norm, 3, gl.FLOAT, false, 32, 12);
+          gl.vertexAttribPointer(gloc.ang, 1, gl.FLOAT, false, 32, 24);
+          gl.vertexAttribPointer(gloc.cross, 1, gl.FLOAT, false, 32, 28);
           gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
           gl.disableVertexAttribArray(gloc.pos);
-          gl.disableVertexAttribArray(gloc.side);
+          gl.disableVertexAttribArray(gloc.norm);
+          gl.disableVertexAttribArray(gloc.ang);
+          gl.disableVertexAttribArray(gloc.cross);
           gl.viewport(0, 0, canvas.width, canvas.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -12212,22 +12165,24 @@
             gl.uniform1f(gloc.act, state.active);
             gl.uniform1f(gloc.hit, hitEnv);
             gl.uniform1f(gloc.shov, state.statsHover);
-            gl.uniform1f(gloc.poly, state.chromatic ? 1.0 : 0.0);
             gl.uniform1f(gloc.mflash, state.morphFlash);
 
             const coronaMesh = state.chromatic ? meshCoronaPoly : meshCoronaCircle;
-            gl.uniform1f(gloc.sides, state.chromatic ? 12.0 : 32.0);
-            gl.uniform1f(gloc.apothem, state.chromatic ? 0.965 : 0.9881);
-
             gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, coronaMesh.ib);
             gl.enableVertexAttribArray(gloc.pos);
-            gl.enableVertexAttribArray(gloc.side);
-            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 16, 0);
-            gl.vertexAttribPointer(gloc.side, 1, gl.FLOAT, false, 16, 12);
+            gl.enableVertexAttribArray(gloc.norm);
+            gl.enableVertexAttribArray(gloc.ang);
+            gl.enableVertexAttribArray(gloc.cross);
+            gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 32, 0);
+            gl.vertexAttribPointer(gloc.norm, 3, gl.FLOAT, false, 32, 12);
+            gl.vertexAttribPointer(gloc.ang, 1, gl.FLOAT, false, 32, 24);
+            gl.vertexAttribPointer(gloc.cross, 1, gl.FLOAT, false, 32, 28);
             gl.drawElements(gl.TRIANGLES, coronaMesh.count, gl.UNSIGNED_SHORT, 0);
             gl.disableVertexAttribArray(gloc.pos);
-            gl.disableVertexAttribArray(gloc.side);
+            gl.disableVertexAttribArray(gloc.norm);
+            gl.disableVertexAttribArray(gloc.ang);
+            gl.disableVertexAttribArray(gloc.cross);
             gl.depthMask(true);
           }
         };
