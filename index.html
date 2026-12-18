@@ -157,8 +157,15 @@
       position: relative; isolation: isolate;
       width: min(82vw, 52vh, 410px); min-width: 220px; aspect-ratio: 1;
       display: grid; place-items: center;
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     }
     .dial > * { grid-area: 1 / 1; }
+    .dial[data-dragging="true"],
+    .dial[data-dragging="true"] button { cursor: grabbing !important; }
+    .dial[data-dragging="true"] #session:hover,
+    .dial[data-dragging="true"] #session:active { transform: none; }
+    .dial[data-dragging="true"] #replay:enabled:hover svg,
+    .dial[data-dragging="true"] #replay:enabled:active svg { transform: none; }
 
     /* Subtle compositor-only harmonic light wash on correct note hit */
     .sphere-aura {
@@ -196,7 +203,7 @@
       position: absolute; inset: 0; z-index: 2;
       border-radius: 50%; background: transparent; border: none; padding: 0;
       color: var(--accent); font-variant-numeric: tabular-nums;
-      cursor: pointer;
+      cursor: grab; touch-action: none;
     }
     #stats-open span {
       position: absolute; top: -8.5%; left: 50%; transform: translateX(-50%);
@@ -228,6 +235,7 @@
       font-weight: 500; letter-spacing: .24em; text-transform: uppercase;
       text-shadow: 0 1px 10px #00000088, 0 0 2px #00000066;
       transition: transform .22s ease, opacity .22s ease;
+      touch-action: none;
     }
     .dial #session:hover { transform: scale(1.04); }
     .dial #session:active { transform: scale(.96); }
@@ -255,6 +263,7 @@
       transform: translate(-50%, -50%);
       will-change: left, top, transform;
       transition: color .2s ease, opacity .2s ease;
+      touch-action: none;
     }
     #replay svg {
       width: 50%; height: 50%;
@@ -9228,6 +9237,116 @@
         return out;
       }
 
+      // Unit quaternion & 3D vector helpers (zero per-frame allocations)
+      const Q = () => new Float32Array([0, 0, 0, 1]);
+      const V3 = () => new Float32Array(3);
+      const qTmp = Q(), qTmp2 = Q();
+      function qNormalize(q) {
+        const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+        q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l;
+        return q;
+      }
+      function qMul(out, a, b) {
+        const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+        const bx = b[0], by = b[1], bz = b[2], bw = b[3];
+        out[0] = aw * bx + ax * bw + ay * bz - az * by;
+        out[1] = aw * by - ax * bz + ay * bw + az * bx;
+        out[2] = aw * bz + ax * by - ay * bx + az * bw;
+        out[3] = aw * bw - ax * bx - ay * by - az * bz;
+        return out;
+      }
+      function qRotateWorld(q, rx, ry, rz) {
+        const ang = Math.hypot(rx, ry, rz);
+        if (ang < 1e-6) return;
+        const s = Math.sin(ang * 0.5) / ang;
+        qTmp[0] = rx * s; qTmp[1] = ry * s; qTmp[2] = rz * s; qTmp[3] = Math.cos(ang * 0.5);
+        qMul(qTmp2, qTmp, q);
+        q[0] = qTmp2[0]; q[1] = qTmp2[1]; q[2] = qTmp2[2]; q[3] = qTmp2[3];
+        qNormalize(q);
+      }
+      function qSlerpToIdentity(q, alpha) {
+        let qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+        if (qw < 0) { qx = -qx; qy = -qy; qz = -qz; qw = -qw; }
+        if (1 - qw < 1e-6) { q[0] = 0; q[1] = 0; q[2] = 0; q[3] = 1; return; }
+        const theta = Math.acos(clamp(qw, -1, 1));
+        const sinT = Math.sin(theta);
+        if (sinT < 1e-5) {
+          q[0] = qx * (1 - alpha); q[1] = qy * (1 - alpha); q[2] = qz * (1 - alpha);
+          q[3] = qw + (1 - qw) * alpha;
+          qNormalize(q);
+          return;
+        }
+        const s0 = Math.sin((1 - alpha) * theta) / sinT;
+        const s1 = Math.sin(alpha * theta) / sinT;
+        q[0] = qx * s0; q[1] = qy * s0; q[2] = qz * s0; q[3] = qw * s0 + s1;
+        qNormalize(q);
+      }
+      function qToMat4(out, q) {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const x2 = x + x, y2 = y + y, z2 = z + z;
+        const xx = x * x2, xy = x * y2, xz = x * z2;
+        const yy = y * y2, yz = y * z2, zz = z * z2;
+        const wx = w * x2, wy = w * y2, wz = w * z2;
+        out[0] = 1 - (yy + zz); out[1] = xy + wz;       out[2] = xz - wy;        out[3] = 0;
+        out[4] = xy - wz;       out[5] = 1 - (xx + zz); out[6] = yz + wx;        out[7] = 0;
+        out[8] = xz + wy;       out[9] = yz - wx;       out[10] = 1 - (xx + yy); out[11] = 0;
+        out[12] = 0;            out[13] = 0;            out[14] = 0;             out[15] = 1;
+        return out;
+      }
+
+      // Interactive 3D rotational physics: v = ω·R gives natural differential angular velocity
+      // across Outer (R=0.99), Middle (R=0.76 -> 1.30x), Inner (R=0.56 -> 1.77x), and Core Sphere.
+      const DRAG_GAIN = 1.48;
+      const MAX_FLICK_OMEGA = 15.0;
+      const spin = {
+        bodies: [
+          { q: Q(), w: V3(), dragGain: 1.00, flickGain: 1.00, viscous: 0.58, dry: 0.045 }, // Outer
+          { q: Q(), w: V3(), dragGain: 1.28, flickGain: 1.30, viscous: 0.50, dry: 0.038 }, // Middle
+          { q: Q(), w: V3(), dragGain: 1.68, flickGain: 1.77, viscous: 0.42, dry: 0.032 }, // Inner
+          { q: Q(), w: V3(), dragGain: 0.42, flickGain: 0.45, viscous: 0.85, dry: 0.050 }, // Core sphere
+        ],
+        driftBlend: 1,
+        brakeRelease: 0,
+        idleSinceRest: 0,
+        suppressClickUntil: 0,
+      };
+      const drag = {
+        down: false,
+        dragging: false,
+        pointerId: -1,
+        pointerType: 'mouse',
+        startX: 0,
+        startY: 0,
+        startedOnControl: false,
+        brakedStats: false,
+        lastMoveMs: 0,
+        prevP: V3(),
+        currP: V3(),
+        samples: [],
+      };
+      function projectTrackball(out, clientX, clientY, rect) {
+        const r = Math.max(rect.width, rect.height) * 0.5 || 150;
+        const x = (clientX - (rect.left + rect.width * 0.5)) / r;
+        const y = -((clientY - (rect.top + rect.height * 0.5)) / r);
+        const rb = 0.85;
+        const d2 = x * x + y * y;
+        const thresh = rb * rb * 0.5;
+        const z = d2 <= thresh ? Math.sqrt(rb * rb - d2) : thresh / Math.sqrt(d2);
+        const inv = 1 / (Math.hypot(x, y, z) || 1);
+        out[0] = x * inv; out[1] = y * inv; out[2] = z * inv;
+        return out;
+      }
+      function trackballDelta(p1, p2) {
+        const cx = p1[1] * p2[2] - p1[2] * p2[1];
+        const cy = p1[2] * p2[0] - p1[0] * p2[2];
+        const cz = p1[0] * p2[1] - p1[1] * p2[0];
+        const sinA = Math.hypot(cx, cy, cz);
+        if (sinA < 1e-6) return null;
+        const dot = clamp(p1[0] * p2[0] + p1[1] * p2[1] + p1[2] * p2[2], -1, 1);
+        const scale = (Math.atan2(sinA, dot) * DRAG_GAIN) / sinA;
+        return [cx * scale, cy * scale, cz * scale];
+      }
+
       // Procedural chamfered 3D ring mesh builder (sharp machined bevels, exact CCW outward normals)
       function buildRingGeometry(R, profile, segs) {
         const verts = [], idx = [];
@@ -9308,11 +9427,11 @@
       const view = matTranslateZ(M(), -CAM_Z);
       const vp = matMul(M(), proj, view);
       const mOuter = M(), mMid = M(), mInner = M(), mSphere = M(), mReplay = M();
-      const mBase = M(), mTmp = M(), mTmp2 = M(), mTmp3 = M(), mvp = M();
+      const mBase = M(), mSpin = M(), mBaseSpin = M(), mTmp = M(), mTmp2 = M(), mTmp3 = M(), mvp = M();
 
       let hitEnv = 0;
       let missContract = 0;
-      let orbScreenX = 0.5, orbScreenY = 0.818, orbScreenScale = 1.0;
+      let orbScreenX = 0.5, orbScreenY = 0.818, orbScreenScale = 1.0, orbScreenVis = 1.0;
 
       function computeTransforms() {
         const t = state.t;
@@ -9346,15 +9465,15 @@
         mBase[12] = vibX;
         mBase[13] = vibY;
 
-        // Ring 1 (Outer): dignified slow 3D spatial tilt/precession, keeping 12 o'clock upright
+        // Ring 1 (Outer): dignified slow 3D spatial tilt/precession + interactive 3D spin
         const oRx = -0.14 + 0.20 * Math.sin(t * 0.21) + 0.05 * Math.cos(t * 0.09);
         const oRy = 0.12 + 0.24 * Math.cos(t * 0.16) + state.impulse * 0.32;
-        matMul(mOuter, mBase, matEuler(mTmp, oRx, oRy, 0));
+        matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
+        matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
         scaleMat3(mOuter, 1 + 0.024 * hitEnv - 0.072 * missContract);
 
         // Ring 2 (Middle + rigidly mounted Replay Orb):
-        // Gyroscopic 3D tilted plane precession + continuous slow orbital spin.
-        // Tilt bounded (<= 27 deg) so Replay Orb NEVER overlaps the central #session sphere or clips behind it!
+        // Gyroscopic 3D tilted plane precession + continuous slow orbital spin + interactive 3D spin.
         const prec = t * 0.14;
         const tilt = 0.385 + 0.040 * Math.sin(t * 0.15);
         matRotZ(mTmp, prec);
@@ -9362,7 +9481,8 @@
         matMul(mTmp3, mTmp, mTmp2);
         matRotZ(mTmp, state.midSpin - prec + state.impulse * 0.35);
         matMul(mTmp2, mTmp3, mTmp);
-        matMul(mMid, mBase, mTmp2);
+        matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[1].q));
+        matMul(mMid, mBaseSpin, mTmp2);
         scaleMat3(mMid, 1 + 0.028 * hitEnv - 0.092 * missContract);
 
         // Rigidly mount 3D Replay Orb directly at Ring 2's local point (0, -0.76, 0)
@@ -9371,24 +9491,30 @@
         mReplay[13] = mMid[13] - 0.76 * mMid[5];
         mReplay[14] = mMid[14] - 0.76 * mMid[6];
 
-        // Project Replay Orb center into .dial normalized coordinates for exact #replay lockstep
+        // Project Replay Orb center into .dial normalized coordinates + smooth occlusion behind core sphere
         const owx = mReplay[12], owy = mReplay[13], owz = mReplay[14];
         const cw = CAM_Z - owz;
         const ndcX = (vp[0] * owx) / cw;
         const ndcY = (vp[5] * owy) / cw;
         orbScreenX = 0.5 + 0.64 * ndcX;
         orbScreenY = 0.5 - 0.64 * ndcY;
-        orbScreenScale = clamp((CAM_Z / cw) * (1 + 0.028 * hitEnv - 0.092 * missContract), 0.82, 1.16);
+        orbScreenScale = clamp((CAM_Z / cw) * (1 + 0.028 * hitEnv - 0.092 * missContract), 0.80, 1.22);
+        const orbCenterDist = Math.hypot(orbScreenX - 0.5, orbScreenY - 0.5);
+        orbScreenVis = (owz < -0.05 && orbCenterDist < 0.235)
+          ? clamp((orbCenterDist - 0.165) / 0.07, 0, 1)
+          : 1;
 
         // Ring 3 (Inner): opposing bold diagonal 3D stabilizer orbiting closely around the sphere
         const iRx = -0.84 - t * 0.29 - state.impulse * 0.72;
         const iRy = -0.44 - t * 0.22 + 0.18 * Math.cos(t * 0.13);
         const iRz = -0.74 + 0.22 * Math.cos(t * 0.12);
-        matMul(mInner, mBase, matEuler(mTmp, iRx, iRy, iRz));
+        matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
+        matMul(mInner, mBaseSpin, matEuler(mTmp, iRx, iRy, iRz));
         scaleMat3(mInner, 1 + 0.030 * hitEnv - 0.115 * missContract);
 
-        // Central Sphere: serene slow axial drift
-        matMul(mSphere, mBase, matEuler(mTmp, 0.14 * Math.sin(t * 0.12), t * 0.09, 0));
+        // Central Sphere: serene slow axial drift + heavy coupled core turn
+        matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[3].q));
+        matMul(mSphere, mBaseSpin, matEuler(mTmp, 0.14 * Math.sin(t * 0.12), t * 0.09, 0));
         scaleMat3(mSphere, 1 + 0.034 * hitEnv - 0.088 * missContract);
       }
 
@@ -9397,6 +9523,13 @@
         replayBtn.style.left = `${(orbScreenX * 100).toFixed(2)}%`;
         replayBtn.style.top = `${(orbScreenY * 100).toFixed(2)}%`;
         replayBtn.style.transform = `translate(-50%, -50%) scale(${orbScreenScale.toFixed(3)})`;
+        if (orbScreenVis < 0.995) {
+          replayBtn.style.opacity = orbScreenVis.toFixed(3);
+          replayBtn.style.pointerEvents = orbScreenVis < 0.35 ? 'none' : '';
+        } else {
+          if (replayBtn.style.opacity) replayBtn.style.opacity = '';
+          if (replayBtn.style.pointerEvents) replayBtn.style.pointerEvents = '';
+        }
       }
 
       function syncSize() {
@@ -9978,11 +10111,67 @@
         const dt = state.lastNow ? Math.min(0.05, (now - state.lastNow) * 0.001) : 0.016;
         state.lastNow = now;
         const calm = reducedMotion();
-        // Keep majestic, serene 3D orbital drift alive (half speed for heavier, calmer presence)
-        const speedMul = calm ? 0.275 : (0.45 + 0.11 * state.active);
+
+        // Update interactive 3D rotational physics (works identically under reduced motion)
+        let maxSpinSpeed = 0;
+        if (drag.down && !drag.dragging) {
+          // Resting finger/cursor on spinning rings: tactile magnetic-palm brake
+          const brake = Math.exp(-dt * 26);
+          for (const b of spin.bodies) {
+            b.w[0] *= brake; b.w[1] *= brake; b.w[2] *= brake;
+            const sp = Math.hypot(b.w[0], b.w[1], b.w[2]);
+            if (sp < 0.03) {
+              b.w[0] = 0; b.w[1] = 0; b.w[2] = 0;
+            } else {
+              qRotateWorld(b.q, b.w[0] * dt, b.w[1] * dt, b.w[2] * dt);
+              if (sp > maxSpinSpeed) maxSpinSpeed = sp;
+            }
+          }
+          spin.idleSinceRest = 0;
+        } else if (!drag.down) {
+          // Inertial coast: realistic viscous bearing drag + subtle dry friction settle
+          const extraBrake = spin.brakeRelease > 0 ? Math.exp(-dt * 22) : 1;
+          if (spin.brakeRelease > 0) spin.brakeRelease = Math.max(0, spin.brakeRelease - dt);
+          for (const b of spin.bodies) {
+            const sp0 = Math.hypot(b.w[0], b.w[1], b.w[2]);
+            if (sp0 > 1e-4) {
+              const sp1 = Math.max(0, sp0 * Math.exp(-b.viscous * dt) * extraBrake - b.dry * dt);
+              const spMid = 0.5 * (sp0 + sp1);
+              const inv0 = 1 / sp0;
+              qRotateWorld(b.q, b.w[0] * inv0 * spMid * dt, b.w[1] * inv0 * spMid * dt, b.w[2] * inv0 * spMid * dt);
+              const scale = sp1 * inv0;
+              b.w[0] *= scale; b.w[1] *= scale; b.w[2] *= scale;
+              if (sp1 > maxSpinSpeed) maxSpinSpeed = sp1;
+            } else if (sp0 > 0) {
+              b.w[0] = 0; b.w[1] = 0; b.w[2] = 0;
+            }
+          }
+          let displaced = false;
+          for (const b of spin.bodies) {
+            if (1 - Math.abs(b.q[3]) > 1e-5) { displaced = true; break; }
+          }
+          if (maxSpinSpeed > 0.08) {
+            spin.idleSinceRest = 0;
+          } else if (displaced) {
+            spin.idleSinceRest += dt;
+            const waitSec = state.targetActive > 0.5 ? 0.35 : 2.6;
+            if (spin.idleSinceRest > waitSec) {
+              const rate = state.targetActive > 0.5 ? 1.35 : 0.45;
+              const alpha = 1 - Math.exp(-dt * rate);
+              for (const b of spin.bodies) qSlerpToIdentity(b.q, alpha);
+            }
+          } else {
+            spin.idleSinceRest = 0;
+          }
+        }
+
+        // Pause autonomous ambient drift while user holds/spins, then softly breathe back in
+        const targetDrift = (drag.down || maxSpinSpeed > 0.35 || spin.brakeRelease > 0) ? 0 : 1;
+        spin.driftBlend = lerp(spin.driftBlend, targetDrift, Math.min(1, dt * (targetDrift === 0 ? 12 : 2.5)));
+        const speedMul = (calm ? 0.275 : (0.45 + 0.11 * state.active)) * spin.driftBlend;
         state.t += dt * speedMul;
         // Ring 2 orbits slowly with magnetic hover brake when aiming at the Replay Orb
-        const spinBrake = 1 - 0.92 * state.replayHover;
+        const spinBrake = (1 - 0.92 * state.replayHover) * spin.driftBlend;
         state.midSpin += dt * 0.0525 * (calm ? 0.62 : 1.0) * spinBrake;
 
         const k = calm ? Math.min(1, dt * 10) : Math.min(1, dt * 6.5);
@@ -9994,8 +10183,10 @@
         state.replayHover = lerp(state.replayHover, state.targetReplayHover, Math.min(1, dt * 10));
         state.statsHover = lerp(state.statsHover, state.targetStatsHover, Math.min(1, dt * 8));
         state.hover = lerp(state.hover, state.targetHover, k);
-        state.px = calm ? 0 : lerp(state.px, state.tpx, Math.min(1, dt * 4));
-        state.py = calm ? 0 : lerp(state.py, state.tpy, Math.min(1, dt * 4));
+        const goalPx = drag.down ? 0 : state.tpx;
+        const goalPy = drag.down ? 0 : state.tpy;
+        state.px = calm ? 0 : lerp(state.px, goalPx, Math.min(1, dt * 4));
+        state.py = calm ? 0 : lerp(state.py, goalPy, Math.min(1, dt * 4));
         state.wrongFlash *= Math.exp(-dt * 4.4);
         state.impulse *= Math.exp(-dt * 2.4);
         if (state.hit > 0) {
@@ -10038,9 +10229,150 @@
         if (!state.raf) { state.lastNow = 0; state.raf = requestAnimationFrame(loop); }
       }
 
-      // Subtle magnetic 3D parallax & crisp hover feedback
+      // Interactive 3D ring dragging, realistic flick inertia, catch-brake, and hover parallax
       if (dialEl) {
+        const sb = get('session');
+        const stBtn = get('stats-open');
+
+        const currentMaxSpin = () => {
+          let m = 0;
+          for (const b of spin.bodies) {
+            const s = Math.hypot(b.w[0], b.w[1], b.w[2]);
+            if (s > m) m = s;
+          }
+          return m;
+        };
+
+        const endDrag = (e, cancelled) => {
+          if (!drag.down || (e && e.pointerId !== drag.pointerId)) return;
+          const wasDragging = drag.dragging;
+          const wasBrakedStats = drag.brakedStats;
+          drag.down = false;
+          drag.dragging = false;
+          drag.pointerId = -1;
+          drag.brakedStats = false;
+          delete dialEl.dataset.dragging;
+          if (wasDragging) {
+            spin.suppressClickUntil = performance.now() + 450;
+            if (!cancelled && drag.samples.length) {
+              const now = performance.now();
+              const idleMs = now - drag.lastMoveMs;
+              if (idleMs <= 95) {
+                let sx = 0, sy = 0, sz = 0, firstT0 = Infinity, lastT1 = -Infinity, count = 0;
+                for (const s of drag.samples) {
+                  if (now - s.t1 <= 95) {
+                    sx += s.rx; sy += s.ry; sz += s.rz; count++;
+                    if (s.t0 < firstT0) firstT0 = s.t0;
+                    if (s.t1 > lastT1) lastT1 = s.t1;
+                  }
+                }
+                if (count > 0) {
+                  const spanSec = Math.max(0.018, (lastT1 - firstT0) * 0.001);
+                  const wx = sx / spanSec, wy = sy / spanSec, wz = sz / spanSec;
+                  const rawSpeed = Math.hypot(wx, wy, wz);
+                  if (rawSpeed > 0.15) {
+                    const releaseFade = 1 - Math.max(0, idleMs - 30) / 65;
+                    const effSpeed = MAX_FLICK_OMEGA * Math.tanh(rawSpeed / MAX_FLICK_OMEGA);
+                    const scale = (effSpeed / rawSpeed) * clamp(releaseFade, 0, 1);
+                    for (const b of spin.bodies) {
+                      b.w[0] = wx * scale * b.flickGain;
+                      b.w[1] = wy * scale * b.flickGain;
+                      b.w[2] = wz * scale * b.flickGain;
+                    }
+                  }
+                }
+              }
+            }
+            drag.samples.length = 0;
+            spin.idleSinceRest = 0;
+            kick();
+          } else if (wasBrakedStats && !cancelled) {
+            // Tapping/holding a fast-spinning ring cleanly halts it without popping open Statistics
+            spin.suppressClickUntil = performance.now() + 450;
+            spin.brakeRelease = 0.22;
+            spin.idleSinceRest = 0;
+            kick();
+          }
+        };
+
+        dialEl.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (drag.down && drag.pointerId !== e.pointerId) return;
+          // Any brand-new pointer press immediately clears stale click suppression from prior gestures
+          spin.suppressClickUntil = 0;
+          spin.brakeRelease = 0;
+          const targetBtn = e.target?.closest?.('button');
+          const startedOnControl = Boolean(targetBtn && (targetBtn === sb || targetBtn === replayBtn));
+          const maxSp = currentMaxSpin();
+          const rect = dialEl.getBoundingClientRect();
+
+          drag.down = true;
+          drag.dragging = false;
+          drag.pointerId = e.pointerId;
+          drag.pointerType = e.pointerType || 'mouse';
+          drag.startX = e.clientX;
+          drag.startY = e.clientY;
+          drag.startedOnControl = startedOnControl;
+          drag.brakedStats = !startedOnControl && maxSp > 0.45;
+          drag.lastMoveMs = performance.now();
+          drag.samples.length = 0;
+          projectTrackball(drag.prevP, e.clientX, e.clientY, rect);
+          kick();
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!drag.down || e.pointerId !== drag.pointerId) return;
+          if (drag.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+            endDrag(e, false);
+            return;
+          }
+          const now = performance.now();
+          if (!drag.dragging) {
+            const thresh = drag.pointerType === 'touch' ? 9 : 6;
+            if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < thresh) return;
+            drag.dragging = true;
+            drag.lastMoveMs = Math.max(drag.lastMoveMs, now - 35);
+            dialEl.dataset.dragging = 'true';
+            for (const b of spin.bodies) { b.w[0] = 0; b.w[1] = 0; b.w[2] = 0; }
+            state.targetHover = 0; state.targetReplayHover = 0; state.targetStatsHover = 0;
+          }
+          const rect = dialEl.getBoundingClientRect();
+          projectTrackball(drag.currP, e.clientX, e.clientY, rect);
+          const d = trackballDelta(drag.prevP, drag.currP);
+          if (d) {
+            for (const b of spin.bodies) {
+              qRotateWorld(b.q, d[0] * b.dragGain, d[1] * b.dragGain, d[2] * b.dragGain);
+            }
+            const t0 = drag.lastMoveMs;
+            drag.samples.push({ t0, t1: now, rx: d[0], ry: d[1], rz: d[2] });
+            while (drag.samples.length > 24 || (drag.samples.length > 1 && now - drag.samples[0].t1 > 110)) {
+              drag.samples.shift();
+            }
+            drag.lastMoveMs = now;
+            drag.prevP[0] = drag.currP[0]; drag.prevP[1] = drag.currP[1]; drag.prevP[2] = drag.currP[2];
+            spin.idleSinceRest = 0;
+            kick();
+          }
+        }, { passive: true });
+
+        window.addEventListener('pointerup', (e) => endDrag(e, false), { passive: true });
+        window.addEventListener('pointercancel', (e) => endDrag(e, true), { passive: true });
+        window.addEventListener('blur', () => { if (drag.down) endDrag(null, true); });
+
+        // Capture-phase click guard: swallows trailing pointer click after drag or spin-catch,
+        // while keeping keyboard activation, programmatic .click(), and clean taps 100% intact.
+        dialEl.addEventListener('click', (e) => {
+          const isPointerClick = e.isTrusted && (e.detail !== 0 || (typeof e.pointerType === 'string' && e.pointerType !== ''));
+          if (isPointerClick && performance.now() < spin.suppressClickUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+            spin.suppressClickUntil = 0;
+          }
+        }, true);
+        dialEl.addEventListener('keydown', () => { spin.suppressClickUntil = 0; }, true);
+
         dialEl.addEventListener('pointermove', (e) => {
+          if (e.pointerType !== 'mouse' || drag.down) return;
           const r = dialEl.getBoundingClientRect();
           state.tpx = clamp(((e.clientX - r.left) / r.width - 0.5) * 2, -1, 1);
           state.tpy = clamp(((e.clientY - r.top) / r.height - 0.5) * 2, -1, 1);
@@ -10049,13 +10381,11 @@
           state.tpx = 0; state.tpy = 0;
           state.targetHover = 0; state.targetReplayHover = 0; state.targetStatsHover = 0;
         }, { passive: true });
-        const sb = get('session');
-        sb?.addEventListener('pointerenter', () => { state.targetHover = 1; }, { passive: true });
+        sb?.addEventListener('pointerenter', () => { if (!drag.dragging) state.targetHover = 1; }, { passive: true });
         sb?.addEventListener('pointerleave', () => { state.targetHover = 0; }, { passive: true });
-        const stBtn = get('stats-open');
-        stBtn?.addEventListener('pointerenter', () => { state.targetStatsHover = 1; }, { passive: true });
+        stBtn?.addEventListener('pointerenter', () => { if (!drag.dragging) state.targetStatsHover = 1; }, { passive: true });
         stBtn?.addEventListener('pointerleave', () => { state.targetStatsHover = 0; }, { passive: true });
-        replayBtn?.addEventListener('pointerenter', () => { state.targetReplayHover = 1; }, { passive: true });
+        replayBtn?.addEventListener('pointerenter', () => { if (!drag.dragging) state.targetReplayHover = 1; }, { passive: true });
         replayBtn?.addEventListener('pointerleave', () => { state.targetReplayHover = 0; }, { passive: true });
       }
       document.addEventListener('visibilitychange', () => {
@@ -10126,6 +10456,15 @@
           state.metalA = [...state.tMetalA];
           state.metalB = [...state.tMetalB];
           renderFrame(performance.now());
+        },
+        getSpinState() {
+          return {
+            dragging: drag.dragging,
+            driftBlend: spin.driftBlend,
+            orbVis: orbScreenVis,
+            speeds: spin.bodies.map((b) => Math.hypot(b.w[0], b.w[1], b.w[2])),
+            quats: spin.bodies.map((b) => Array.from(b.q)),
+          };
         },
       };
     }
