@@ -9296,14 +9296,15 @@
 
       // Interactive 3D rotational physics: v = ω·R gives natural differential angular velocity
       // across Outer (R=0.99), Middle (R=0.76 -> 1.30x), Inner (R=0.56 -> 1.77x), and Core Sphere.
-      const DRAG_GAIN = 1.48;
-      const MAX_FLICK_OMEGA = 15.0;
+      // Velocity-coupled inertia eliminates startup/release jumps and gives weighty metallic response.
+      const DRAG_GAIN = 0.78;
+      const MAX_SPIN_OMEGA = 7.2;
       const spin = {
         bodies: [
-          { q: Q(), w: V3(), dragGain: 1.00, flickGain: 1.00, viscous: 0.58, dry: 0.045 }, // Outer
-          { q: Q(), w: V3(), dragGain: 1.28, flickGain: 1.30, viscous: 0.50, dry: 0.038 }, // Middle
-          { q: Q(), w: V3(), dragGain: 1.68, flickGain: 1.77, viscous: 0.42, dry: 0.032 }, // Inner
-          { q: Q(), w: V3(), dragGain: 0.42, flickGain: 0.45, viscous: 0.85, dry: 0.050 }, // Core sphere
+          { q: Q(), w: V3(), spinRatio: 1.00, coupling: 7.5,  viscous: 0.56, dry: 0.032 }, // Outer
+          { q: Q(), w: V3(), spinRatio: 1.30, coupling: 9.0,  viscous: 0.48, dry: 0.028 }, // Middle
+          { q: Q(), w: V3(), spinRatio: 1.77, coupling: 10.8, viscous: 0.40, dry: 0.024 }, // Inner
+          { q: Q(), w: V3(), spinRatio: 0.42, coupling: 6.0,  viscous: 0.80, dry: 0.040 }, // Core sphere
         ],
         driftBlend: 1,
         brakeRelease: 0,
@@ -9320,8 +9321,10 @@
         startedOnControl: false,
         brakedStats: false,
         lastMoveMs: 0,
+        lastStepMs: 0,
         prevP: V3(),
         currP: V3(),
+        driveW: V3(),
         samples: [],
       };
       function projectTrackball(out, clientX, clientY, rect) {
@@ -10106,6 +10109,55 @@
         dst[2] += (src[2] - dst[2]) * k;
       };
 
+      function stepDragCoupling(dt, now) {
+        // Compute continuous, polling-rate-invariant finger drive velocity from recent samples
+        const idleMs = now - drag.lastMoveMs;
+        const fade = idleMs <= 28 ? 1 : clamp(1 - (idleMs - 28) / 40, 0, 1);
+        let dx = 0, dy = 0, dz = 0;
+        if (fade > 0 && drag.samples.length) {
+          let sx = 0, sy = 0, sz = 0, firstT0 = Infinity, lastT1 = -Infinity, count = 0;
+          for (const s of drag.samples) {
+            if (now - s.t1 <= 80) {
+              sx += s.rx; sy += s.ry; sz += s.rz; count++;
+              if (s.t0 < firstT0) firstT0 = s.t0;
+              if (s.t1 > lastT1) lastT1 = s.t1;
+            }
+          }
+          if (count > 0) {
+            const spanSec = Math.max(0.022, (lastT1 - firstT0) * 0.001);
+            const wx = sx / spanSec, wy = sy / spanSec, wz = sz / spanSec;
+            const rawSp = Math.hypot(wx, wy, wz);
+            if (rawSp > 1e-4) {
+              const effSp = MAX_SPIN_OMEGA * Math.tanh(rawSp / MAX_SPIN_OMEGA);
+              const sc = (effSp / rawSp) * fade;
+              dx = wx * sc; dy = wy * sc; dz = wz * sc;
+            }
+          }
+        }
+        drag.driveW[0] = dx; drag.driveW[1] = dy; drag.driveW[2] = dz;
+
+        const braking = fade < 0.35;
+        let maxSp = 0;
+        for (const b of spin.bodies) {
+          const tx = dx * b.spinRatio, ty = dy * b.spinRatio, tz = dz * b.spinRatio;
+          const rate = braking ? 28.0 : b.coupling;
+          const alpha = 1 - Math.exp(-dt * rate);
+          b.w[0] += (tx - b.w[0]) * alpha;
+          b.w[1] += (ty - b.w[1]) * alpha;
+          b.w[2] += (tz - b.w[2]) * alpha;
+          const sp = Math.hypot(b.w[0], b.w[1], b.w[2]);
+          if (sp < 0.015 && braking) {
+            b.w[0] = 0; b.w[1] = 0; b.w[2] = 0;
+          } else if (sp > 1e-4) {
+            qRotateWorld(b.q, b.w[0] * dt, b.w[1] * dt, b.w[2] * dt);
+            if (sp > maxSp) maxSp = sp;
+          }
+        }
+        drag.lastStepMs = now;
+        spin.idleSinceRest = 0;
+        return maxSp;
+      }
+
       function renderFrame(now) {
         if (!syncSize()) return;
         const dt = state.lastNow ? Math.min(0.05, (now - state.lastNow) * 0.001) : 0.016;
@@ -10114,13 +10166,16 @@
 
         // Update interactive 3D rotational physics (works identically under reduced motion)
         let maxSpinSpeed = 0;
-        if (drag.down && !drag.dragging) {
+        if (drag.down && drag.dragging) {
+          // Smooth inertia-coupled dragging: zero startup jump, zero release discontinuity
+          maxSpinSpeed = stepDragCoupling(dt, now);
+        } else if (drag.down && !drag.dragging) {
           // Resting finger/cursor on spinning rings: tactile magnetic-palm brake
-          const brake = Math.exp(-dt * 26);
+          const brake = Math.exp(-dt * 24);
           for (const b of spin.bodies) {
             b.w[0] *= brake; b.w[1] *= brake; b.w[2] *= brake;
             const sp = Math.hypot(b.w[0], b.w[1], b.w[2]);
-            if (sp < 0.03) {
+            if (sp < 0.025) {
               b.w[0] = 0; b.w[1] = 0; b.w[2] = 0;
             } else {
               qRotateWorld(b.q, b.w[0] * dt, b.w[1] * dt, b.w[2] * dt);
@@ -10247,48 +10302,29 @@
           if (!drag.down || (e && e.pointerId !== drag.pointerId)) return;
           const wasDragging = drag.dragging;
           const wasBrakedStats = drag.brakedStats;
+          const now = performance.now();
+          if (wasDragging && !cancelled) {
+            // Seamlessly integrate any final sub-frame motion since the last animation frame
+            const dtRem = clamp((now - drag.lastStepMs) * 0.001, 0, 0.025);
+            if (dtRem > 0.001) stepDragCoupling(dtRem, now);
+            if (now - drag.lastMoveMs > 105) {
+              // User paused finger before releasing: keep rings cleanly posed still
+              for (const b of spin.bodies) { b.w[0] = 0; b.w[1] = 0; b.w[2] = 0; }
+            }
+          }
           drag.down = false;
           drag.dragging = false;
           drag.pointerId = -1;
           drag.brakedStats = false;
+          drag.samples.length = 0;
           delete dialEl.dataset.dragging;
           if (wasDragging) {
-            spin.suppressClickUntil = performance.now() + 450;
-            if (!cancelled && drag.samples.length) {
-              const now = performance.now();
-              const idleMs = now - drag.lastMoveMs;
-              if (idleMs <= 95) {
-                let sx = 0, sy = 0, sz = 0, firstT0 = Infinity, lastT1 = -Infinity, count = 0;
-                for (const s of drag.samples) {
-                  if (now - s.t1 <= 95) {
-                    sx += s.rx; sy += s.ry; sz += s.rz; count++;
-                    if (s.t0 < firstT0) firstT0 = s.t0;
-                    if (s.t1 > lastT1) lastT1 = s.t1;
-                  }
-                }
-                if (count > 0) {
-                  const spanSec = Math.max(0.018, (lastT1 - firstT0) * 0.001);
-                  const wx = sx / spanSec, wy = sy / spanSec, wz = sz / spanSec;
-                  const rawSpeed = Math.hypot(wx, wy, wz);
-                  if (rawSpeed > 0.15) {
-                    const releaseFade = 1 - Math.max(0, idleMs - 30) / 65;
-                    const effSpeed = MAX_FLICK_OMEGA * Math.tanh(rawSpeed / MAX_FLICK_OMEGA);
-                    const scale = (effSpeed / rawSpeed) * clamp(releaseFade, 0, 1);
-                    for (const b of spin.bodies) {
-                      b.w[0] = wx * scale * b.flickGain;
-                      b.w[1] = wy * scale * b.flickGain;
-                      b.w[2] = wz * scale * b.flickGain;
-                    }
-                  }
-                }
-              }
-            }
-            drag.samples.length = 0;
+            spin.suppressClickUntil = now + 450;
             spin.idleSinceRest = 0;
             kick();
           } else if (wasBrakedStats && !cancelled) {
             // Tapping/holding a fast-spinning ring cleanly halts it without popping open Statistics
-            spin.suppressClickUntil = performance.now() + 450;
+            spin.suppressClickUntil = now + 450;
             spin.brakeRelease = 0.22;
             spin.idleSinceRest = 0;
             kick();
@@ -10305,6 +10341,7 @@
           const startedOnControl = Boolean(targetBtn && (targetBtn === sb || targetBtn === replayBtn));
           const maxSp = currentMaxSpin();
           const rect = dialEl.getBoundingClientRect();
+          const now = performance.now();
 
           drag.down = true;
           drag.dragging = false;
@@ -10313,8 +10350,9 @@
           drag.startX = e.clientX;
           drag.startY = e.clientY;
           drag.startedOnControl = startedOnControl;
-          drag.brakedStats = !startedOnControl && maxSp > 0.45;
-          drag.lastMoveMs = performance.now();
+          drag.brakedStats = !startedOnControl && maxSp > 0.40;
+          drag.lastMoveMs = now;
+          drag.lastStepMs = now;
           drag.samples.length = 0;
           projectTrackball(drag.prevP, e.clientX, e.clientY, rect);
           kick();
@@ -10327,25 +10365,29 @@
             return;
           }
           const now = performance.now();
-          if (!drag.dragging) {
-            const thresh = drag.pointerType === 'touch' ? 9 : 6;
-            if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < thresh) return;
-            drag.dragging = true;
-            drag.lastMoveMs = Math.max(drag.lastMoveMs, now - 35);
-            dialEl.dataset.dragging = 'true';
-            for (const b of spin.bodies) { b.w[0] = 0; b.w[1] = 0; b.w[2] = 0; }
-            state.targetHover = 0; state.targetReplayHover = 0; state.targetStatsHover = 0;
-          }
           const rect = dialEl.getBoundingClientRect();
+          if (!drag.dragging) {
+            const dxPx = e.clientX - drag.startX, dyPx = e.clientY - drag.startY;
+            const dist = Math.hypot(dxPx, dyPx);
+            const thresh = drag.pointerType === 'touch' ? 6 : 5;
+            if (dist < thresh) return;
+            drag.dragging = true;
+            dialEl.dataset.dragging = 'true';
+            state.targetHover = 0; state.targetReplayHover = 0; state.targetStatsHover = 0;
+            // Re-anchor at the threshold edge so crossing threshold NEVER causes a startup jump
+            const anchorFrac = thresh / dist;
+            const ax = drag.startX + dxPx * anchorFrac;
+            const ay = drag.startY + dyPx * anchorFrac;
+            projectTrackball(drag.prevP, ax, ay, rect);
+            drag.lastMoveMs = Math.max(drag.lastMoveMs, now - 22);
+            drag.lastStepMs = Math.max(drag.lastStepMs, now - 16);
+          }
           projectTrackball(drag.currP, e.clientX, e.clientY, rect);
           const d = trackballDelta(drag.prevP, drag.currP);
           if (d) {
-            for (const b of spin.bodies) {
-              qRotateWorld(b.q, d[0] * b.dragGain, d[1] * b.dragGain, d[2] * b.dragGain);
-            }
             const t0 = drag.lastMoveMs;
             drag.samples.push({ t0, t1: now, rx: d[0], ry: d[1], rz: d[2] });
-            while (drag.samples.length > 24 || (drag.samples.length > 1 && now - drag.samples[0].t1 > 110)) {
+            while (drag.samples.length > 24 || (drag.samples.length > 1 && now - drag.samples[0].t1 > 95)) {
               drag.samples.shift();
             }
             drag.lastMoveMs = now;
