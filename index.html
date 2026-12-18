@@ -28,6 +28,16 @@
       --wrong: #9c3d35;
       --wrong-light: #f7e4dc;
       --gold: #8a6427;
+      --stat-good: #21734e;
+      --stat-good-bg: #e1f2e9;
+      --stat-mid: #a67117;
+      --stat-mid-bg: #f9efd6;
+      --stat-bad: #b43c32;
+      --stat-bad-bg: #fae4e0;
+      --stat-idle: #7e8a82;
+      --stat-idle-bg: color-mix(in srgb, var(--ink) 5%, var(--surface));
+      --stat-focus: #225a94;
+      --stat-focus-bg: #e1eefb;
       --font-display: 'Futura', 'Century Gothic', 'Avenir Next', 'Bahnschrift', 'Segoe UI', 'Noto Sans', sans-serif;
       --font-sans: 'Avenir Next', 'Bahnschrift', 'Segoe UI', 'Noto Sans', system-ui, sans-serif;
       --font-mono: 'Consolas', 'SF Mono', 'Cascadia Mono', 'Liberation Mono', ui-monospace, monospace;
@@ -146,6 +156,23 @@
       vertical-align: middle;
     }
     .mode-badge[hidden] { display: none; }
+    .boost-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px;
+      border: 1px solid color-mix(in srgb, var(--stat-focus) 48%, var(--line));
+      border-radius: 1px;
+      background: var(--stat-focus-bg);
+      color: var(--stat-focus);
+      font-family: var(--font-mono); font-size: .64rem; font-weight: 600;
+      letter-spacing: .08em; text-transform: uppercase;
+      vertical-align: middle;
+      transition: border-color .16s ease, background-color .16s ease;
+    }
+    .boost-badge:hover {
+      border-color: var(--stat-focus);
+      background: color-mix(in srgb, var(--stat-focus-bg) 75%, var(--stat-focus) 25%);
+    }
+    .boost-badge[hidden] { display: none; }
     .mode-banner {
       position: absolute; right: 0; top: -68px; z-index: 12;
       display: grid; justify-items: end; gap: 2px; text-align: right;
@@ -524,32 +551,62 @@
     }
     .mode-hint { margin: 2px 0 0; font-size: .76rem; color: var(--muted); line-height: 1.4; }
     .stats-context-card {
-      padding: 12px 14px;
+      padding: 10px 12px;
       border: 1px solid var(--line); border-radius: 2px;
-      background: color-mix(in srgb, var(--surface) 84%, var(--paper) 16%);
+      background: color-mix(in srgb, var(--surface) 88%, var(--paper) 12%);
       display: grid; gap: 8px;
     }
+    .stats-context-head {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px;
+    }
     .stats-context-title {
-      font-family: var(--font-display); font-size: .72rem; font-weight: 600;
-      letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+      font-family: var(--font-display); font-size: .68rem; font-weight: 600;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+    }
+    .stats-error-pills {
+      display: inline-flex; flex-wrap: wrap; gap: 4px;
+    }
+    .stats-error-pill {
+      padding: 1px 6px; border-radius: 1px;
+      background: var(--stat-bad-bg); color: var(--stat-bad);
+      font-family: var(--font-mono); font-size: .66rem; font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
     .stats-context-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    }
+    @media (max-width: 560px) {
+      .stats-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .stats-regime-cell {
-      padding: 7px 10px; border: 1px solid var(--line); border-radius: 1px;
-      background: var(--surface); display: grid; gap: 2px;
+      position: relative; padding: 7px 9px 8px;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--stat-idle-bg); display: grid; gap: 2px; overflow: hidden;
     }
+    .stats-regime-cell[data-tier="good"] { background: var(--stat-good-bg); border-color: color-mix(in srgb, var(--stat-good) 32%, var(--line)); }
+    .stats-regime-cell[data-tier="mid"]  { background: var(--stat-mid-bg);  border-color: color-mix(in srgb, var(--stat-mid) 34%, var(--line)); }
+    .stats-regime-cell[data-tier="bad"]  { background: var(--stat-bad-bg);  border-color: color-mix(in srgb, var(--stat-bad) 34%, var(--line)); }
     .stats-regime-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
-      font-size: .76rem; color: var(--ink); font-weight: 500;
+      display: flex; align-items: baseline; justify-content: space-between; gap: 4px;
+      font-size: .72rem; color: var(--ink); font-weight: 500;
     }
     .stats-regime-head strong {
-      font-family: var(--font-mono); color: var(--accent); font-variant-numeric: tabular-nums;
+      font-family: var(--font-mono); font-size: .78rem; color: var(--stat-idle); font-variant-numeric: tabular-nums;
     }
+    .stats-regime-cell[data-tier="good"] .stats-regime-head strong { color: var(--stat-good); }
+    .stats-regime-cell[data-tier="mid"]  .stats-regime-head strong { color: var(--stat-mid); }
+    .stats-regime-cell[data-tier="bad"]  .stats-regime-head strong { color: var(--stat-bad); }
     .stats-regime-sub {
-      font-family: var(--font-mono); font-size: .69rem; color: var(--muted);
+      font-family: var(--font-mono); font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums;
     }
+    .stats-regime-bar {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+    .stats-regime-bar i { display: block; height: 100%; background: var(--stat-idle); }
+    .stats-regime-cell[data-tier="good"] .stats-regime-bar i { background: var(--stat-good); }
+    .stats-regime-cell[data-tier="mid"]  .stats-regime-bar i { background: var(--stat-mid); }
+    .stats-regime-cell[data-tier="bad"]  .stats-regime-bar i { background: var(--stat-bad); }
     .setting-slider { display: grid; gap: 3px; }
     .setting-slider.is-dimmed { opacity: .52; }
     .setting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .82rem; font-weight: 500; }
@@ -608,36 +665,42 @@
     .range-slider input:focus-visible { z-index: 2; }
 
     /* ── Architectural Statistics Telemetry Overlay ── */
-    #statistics { display: grid; gap: 14px; margin-top: 16px; }
+    #statistics { display: grid; gap: 12px; margin-top: 14px; }
     .stats-hero {
-      padding: 16px 18px;
+      padding: 14px 16px;
       border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 2px;
       background: var(--surface-sub);
-      display: grid; gap: 12px;
+      display: grid; gap: 10px;
     }
     .stats-hero-top {
-      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px;
+      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px;
     }
     .stats-stage-tag {
-      font-family: var(--font-display); font-size: .78rem; font-weight: 500;
-      letter-spacing: .18em; text-transform: uppercase; color: var(--accent);
+      font-family: var(--font-display); font-size: .76rem; font-weight: 600;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
     }
     .stats-range-tag {
-      font-family: var(--font-mono); font-size: .78rem; color: var(--muted);
-      letter-spacing: .06em;
+      font-family: var(--font-mono); font-size: .74rem; color: var(--muted);
+      letter-spacing: .04em;
     }
     .stats-hero-metric {
-      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
     }
     .stats-percent {
-      font-family: var(--font-mono); font-size: clamp(1.75rem, 5vw, 2.3rem);
-      font-weight: 400; line-height: 1; letter-spacing: .04em; color: var(--ink);
+      font-family: var(--font-mono); font-size: clamp(1.65rem, 4.6vw, 2.15rem);
+      font-weight: 500; line-height: 1; letter-spacing: .03em; color: var(--ink);
       font-variant-numeric: tabular-nums;
     }
-    .stats-percent-label {
-      font-family: var(--font-display); font-size: .68rem; font-weight: 500;
-      letter-spacing: .2em; text-transform: uppercase; color: var(--muted);
+    .stats-status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 2px;
+      border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink);
+      font-family: var(--font-mono); font-size: .73rem; font-weight: 500;
     }
+    .stats-status-pill[data-tone="good"] { background: var(--stat-good-bg); color: var(--stat-good); border-color: color-mix(in srgb, var(--stat-good) 35%, var(--line)); }
+    .stats-status-pill[data-tone="mid"]  { background: var(--stat-mid-bg);  color: var(--stat-mid);  border-color: color-mix(in srgb, var(--stat-mid) 35%, var(--line)); }
+    .stats-status-pill[data-tone="bad"]  { background: var(--stat-bad-bg);  color: var(--stat-bad);  border-color: color-mix(in srgb, var(--stat-bad) 35%, var(--line)); }
     .stats-gauge {
       position: relative; height: 4px; border-radius: 1px;
       background: color-mix(in srgb, var(--ink) 10%, var(--paper));
@@ -646,111 +709,247 @@
     .stats-gauge-fill {
       height: 100%; border-radius: 1px;
       background: linear-gradient(90deg, var(--accent), var(--glow));
-      box-shadow: 0 0 10px color-mix(in srgb, var(--glow) 60%, transparent);
     }
-    .stats-goal {
-      margin: 0; font-size: .84rem; color: var(--ink); line-height: 1.45;
+    .stats-summary-strip {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px;
+      font-family: var(--font-mono); font-size: .71rem; color: var(--muted);
+      font-variant-numeric: tabular-nums;
     }
-    .stats-footnote {
-      margin: 0; font-size: .74rem; color: var(--muted); line-height: 1.4;
+    .stats-dot {
+      display: inline-flex; align-items: center; gap: 5px;
     }
+    .stats-dot[data-zero="true"] { opacity: .44; }
+    .stats-dot i {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .stats-dot[data-tier="good"] i { background: var(--stat-good); }
+    .stats-dot[data-tier="mid"]  i { background: var(--stat-mid); }
+    .stats-dot[data-tier="bad"]  i { background: var(--stat-bad); }
+    .stats-dot strong { font-weight: 600; color: var(--ink); }
+    .stats-dot[data-tier="good"] strong { color: var(--stat-good); }
+    .stats-dot[data-tier="mid"]  strong { color: var(--stat-mid); }
+    .stats-dot[data-tier="bad"]  strong { color: var(--stat-bad); }
+
+    /* Active Focus-Boost Strip */
+    .stats-boost-bar {
+      padding: 10px 12px;
+      border: 1px solid color-mix(in srgb, var(--stat-focus) 38%, var(--line));
+      border-left: 2px solid var(--stat-focus); border-radius: 2px;
+      background: var(--stat-focus-bg);
+      display: grid; gap: 7px;
+    }
+    .stats-boost-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .stats-boost-label {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--font-display); font-size: .68rem; font-weight: 600;
+      letter-spacing: .14em; text-transform: uppercase; color: var(--stat-focus);
+    }
+    .stats-boost-note {
+      font-size: .69rem; color: color-mix(in srgb, var(--stat-focus) 74%, var(--muted));
+    }
+    .stats-boost-clear {
+      padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--stat-focus) 45%, var(--line));
+      border-radius: 2px; background: var(--surface); color: var(--stat-focus);
+      font-family: var(--font-mono); font-size: .69rem; font-weight: 600;
+    }
+    .stats-boost-clear:hover { background: var(--stat-focus); color: #fff; border-color: var(--stat-focus); }
+    .stats-boost-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .stats-boost-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--stat-focus) 42%, transparent);
+      border-radius: 2px; background: var(--surface); color: var(--stat-focus);
+      font-family: var(--font-mono); font-size: .72rem; font-weight: 500;
+    }
+    .stats-boost-chip:hover { border-color: var(--stat-focus); background: color-mix(in srgb, var(--stat-focus) 10%, var(--surface)); }
+    .stats-boost-chip em { font-style: normal; opacity: .72; font-size: .68rem; }
+
+    /* Compact Color-Coded Interval Matrix */
+    .stats-matrix {
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); overflow: hidden;
+    }
+    .stats-matrix-head {
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 10px;
+      background: var(--surface-sub); border-bottom: 1px solid var(--line);
+      font-family: var(--font-display); font-size: .66rem; font-weight: 600;
+      letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+    }
+    .stats-matrix-head-main {
+      flex: 1; min-width: 0;
+      display: grid; grid-template-columns: minmax(0, 1fr) 68px 68px; gap: 6px; align-items: center;
+    }
+    .stats-matrix-head-col { text-align: center; font-family: var(--font-mono); font-size: .74rem; letter-spacing: 0; }
+    .stats-matrix-head-boost {
+      width: 46px; flex-shrink: 0; text-align: center;
+      font-family: var(--font-mono); font-size: .66rem; letter-spacing: .02em; color: var(--stat-focus);
+    }
+    .stats-iv-item {
+      border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+    }
+    .stats-iv-item:first-of-type { border-top: 0; }
+    .stats-iv-row {
+      display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+      transition: background-color .14s ease;
+    }
+    .stats-iv-item[data-boosted="true"] > .stats-iv-row {
+      background: color-mix(in srgb, var(--stat-focus-bg) 42%, var(--surface));
+    }
+    .stats-iv-main {
+      flex: 1; min-width: 0; padding: 2px 0; border: 0; background: transparent;
+      display: grid; grid-template-columns: minmax(0, 1fr) 68px 68px; gap: 6px; align-items: center;
+      text-align: left;
+    }
+    .stats-iv-main:hover .stats-iv-name { color: var(--accent); }
+    .stats-iv-name {
+      display: inline-flex; align-items: center; gap: 7px; min-width: 0;
+      font-size: .82rem; font-weight: 500; color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stats-iv-chev {
+      width: 5px; height: 5px; flex-shrink: 0;
+      border-right: 1.4px solid var(--muted); border-bottom: 1.4px solid var(--muted);
+      transform: rotate(-45deg); transition: transform .16s ease;
+    }
+    .stats-iv-item[data-open="true"] .stats-iv-chev { transform: rotate(45deg); border-color: var(--accent); }
+    .stats-cell {
+      position: relative; display: flex; align-items: center; justify-content: center; gap: 3px;
+      height: 26px; padding: 0 4px 2px; border-radius: 2px; overflow: hidden;
+      font-family: var(--font-mono); font-size: .74rem; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: var(--stat-idle-bg); color: var(--stat-idle);
+    }
+    .stats-cell[data-tier="good"] { background: var(--stat-good-bg); color: var(--stat-good); }
+    .stats-cell[data-tier="mid"]  { background: var(--stat-mid-bg);  color: var(--stat-mid); }
+    .stats-cell[data-tier="bad"]  { background: var(--stat-bad-bg);  color: var(--stat-bad); }
+    .stats-cell[data-boosted="true"] { box-shadow: inset 0 0 0 1.5px var(--stat-focus); }
+    .stats-cell-bar {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+    .stats-cell-bar i { display: block; height: 100%; background: currentColor; opacity: .75; }
+    .stats-cell-pause {
+      font-size: .62rem; opacity: .8; margin-left: 1px;
+    }
+    .stats-boost-btn {
+      width: 46px; height: 26px; flex-shrink: 0; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); color: var(--muted);
+      font-family: var(--font-mono); font-size: .71rem; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: border-color .14s ease, background-color .14s ease, color .14s ease;
+    }
+    .stats-boost-btn:hover:not(:disabled) {
+      border-color: var(--stat-focus); color: var(--stat-focus); background: var(--stat-focus-bg);
+    }
+    .stats-boost-btn[aria-pressed="true"] {
+      border-color: var(--stat-focus); background: var(--stat-focus); color: #fff;
+    }
+    .stats-boost-btn[aria-pressed="true"]:hover {
+      background: color-mix(in srgb, var(--stat-focus) 84%, #000);
+    }
+    .stats-boost-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+    /* Compact Inline Detail Drawer */
+    .stats-iv-detail {
+      padding: 6px 10px 10px 22px;
+      background: color-mix(in srgb, var(--surface-sub) 68%, var(--surface));
+      border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+      display: grid; gap: 6px;
+    }
+    .stats-iv-detail[hidden] { display: none; }
+    .stats-dir-line {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      font-family: var(--font-mono); font-size: .72rem; color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .stats-dir-info {
+      display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+    }
+    .stats-dir-badge {
+      display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--stat-idle);
+    }
+    .stats-dir-badge[data-tier="good"] { color: var(--stat-good); }
+    .stats-dir-badge[data-tier="mid"]  { color: var(--stat-mid); }
+    .stats-dir-badge[data-tier="bad"]  { color: var(--stat-bad); }
+    .stats-dir-boost {
+      padding: 2px 7px; border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); color: var(--muted);
+      font-family: var(--font-mono); font-size: .68rem; font-weight: 600;
+    }
+    .stats-dir-boost:hover:not(:disabled) { border-color: var(--stat-focus); color: var(--stat-focus); background: var(--stat-focus-bg); }
+    .stats-dir-boost[aria-pressed="true"] { border-color: var(--stat-focus); background: var(--stat-focus); color: #fff; }
+    .stats-positions {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px;
+    }
+    .stats-pos-chip {
+      padding: 1px 6px; border: 1px solid var(--line); border-radius: 1px;
+      background: var(--surface); font-family: var(--font-mono); font-size: .67rem;
+      color: var(--muted); white-space: nowrap;
+    }
+
     #statistics details {
       margin: 0; border: 1px solid var(--line); border-radius: 2px;
-      background: color-mix(in srgb, var(--surface) 84%, var(--paper) 16%);
-      transition: border-color .2s ease;
+      background: color-mix(in srgb, var(--surface) 88%, var(--paper) 12%);
     }
     #statistics details[open] { border-color: var(--line-strong); }
     #statistics summary {
-      list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 11px 14px;
-      font-family: var(--font-display); font-size: .78rem; font-weight: 500;
-      letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
+      list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 12px;
+      font-family: var(--font-display); font-size: .72rem; font-weight: 600;
+      letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
       user-select: none;
     }
     #statistics summary::-webkit-details-marker { display: none; }
-    #statistics summary:hover { background: color-mix(in srgb, var(--accent-light) 46%, transparent); }
-    .stats-sum-title { display: inline-flex; align-items: center; gap: 10px; }
+    #statistics summary:hover { background: color-mix(in srgb, var(--accent-light) 36%, transparent); color: var(--ink); }
+    .stats-sum-title { display: inline-flex; align-items: center; gap: 8px; }
     .stats-sum-title::before {
-      content: ""; width: 6px; height: 6px;
-      border-right: 1.5px solid var(--accent); border-bottom: 1.5px solid var(--accent);
-      transform: rotate(-45deg); transition: transform .18s ease;
+      content: ""; width: 5px; height: 5px;
+      border-right: 1.4px solid var(--accent); border-bottom: 1.4px solid var(--accent);
+      transform: rotate(-45deg); transition: transform .16s ease;
     }
     #statistics details[open] .stats-sum-title::before { transform: rotate(45deg); }
     .stats-sum-meta {
-      display: inline-flex; align-items: center; gap: 10px;
-      font-family: var(--font-mono); font-size: .76rem; letter-spacing: .04em;
-      color: var(--muted); font-variant-numeric: tabular-nums;
-    }
-    .stats-sum-meta strong { color: var(--accent); font-weight: 600; }
-    .stats-mini-bar {
-      width: 52px; height: 3px; background: var(--line); border-radius: 1px; overflow: hidden;
-    }
-    .stats-mini-bar i {
-      display: block; height: 100%;
-      background: linear-gradient(90deg, var(--accent), var(--glow));
+      font-family: var(--font-mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums;
     }
     .stats-family-body {
-      border-top: 1px solid var(--line); padding: 4px 14px 12px;
-      display: grid; gap: 10px;
-    }
-    .stats-skill {
-      padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+      border-top: 1px solid var(--line); padding: 8px 12px 10px;
       display: grid; gap: 6px;
     }
-    .stats-skill:first-child { border-top: 0; }
-    .stats-skill-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    .stats-later-list {
+      display: flex; flex-wrap: wrap; gap: 5px;
     }
-    .stats-skill-name {
-      font-size: .86rem; font-weight: 500; color: var(--ink);
+    .stats-later-chip {
+      padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px;
+      background: var(--stat-idle-bg); color: var(--muted);
+      font-size: .74rem;
     }
-    .stats-skill-dir {
-      color: var(--accent); font-family: var(--font-mono); margin-left: 5px; font-size: .82rem;
-    }
-    .stats-skill-pct {
-      font-family: var(--font-mono); font-size: .84rem; font-weight: 600;
-      color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap;
-    }
-    .stats-skill-pct[data-empty="true"] { color: var(--muted); font-weight: 400; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; }
-    .stats-skill-bar {
-      height: 2px; background: color-mix(in srgb, var(--ink) 8%, var(--paper));
-      overflow: hidden;
-    }
-    .stats-skill-bar i {
-      display: block; height: 100%;
-      background: linear-gradient(90deg, var(--accent), var(--glow));
-    }
-    .stats-metrics {
-      display: flex; flex-wrap: wrap; gap: 4px 14px;
-      font-family: var(--font-mono); font-size: .73rem; color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .stats-warn {
-      margin: 0; font-size: .75rem; color: var(--wrong);
-      padding-left: 8px; border-left: 2px solid var(--wrong);
-    }
-    .stats-positions {
-      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px;
-    }
-    .stats-pos-chip {
-      padding: 2px 6px; border: 1px solid var(--line); border-radius: 1px;
-      background: var(--surface); font-family: var(--font-mono); font-size: .7rem;
-      color: var(--muted); white-space: nowrap;
-    }
-    .stats-drill-list { display: grid; gap: 4px; margin-top: 6px; }
+    .stats-drill-list { display: grid; gap: 2px; }
     .stats-drill-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
-      font-family: var(--font-mono); font-size: .76rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+      font-family: var(--font-mono); font-size: .73rem;
     }
     .stats-drill-row:last-child { border-bottom: 0; }
+    .stats-drill-tags { display: inline-flex; align-items: center; gap: 4px; }
     .stats-drill-tag {
-      padding: 1px 7px; border-radius: 1px; font-size: .68rem;
-      font-family: var(--font-display); letter-spacing: .1em; text-transform: uppercase;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 22px; padding: 1px 6px; border-radius: 2px;
+      font-family: var(--font-mono); font-size: .7rem; font-weight: 600;
     }
-    .stats-drill-tag[data-kind="hit"] { background: var(--accent-light); color: var(--accent); }
-    .stats-drill-tag[data-kind="help"] { background: color-mix(in srgb, var(--gold) 15%, var(--surface)); color: var(--gold); }
-    .stats-drill-tag[data-kind="miss"] { background: var(--wrong-light); color: var(--wrong); }
+    .stats-drill-tag[data-kind="hit"]   { background: var(--stat-good-bg);  color: var(--stat-good); }
+    .stats-drill-tag[data-kind="help"]  { background: var(--stat-mid-bg);   color: var(--stat-mid); }
+    .stats-drill-tag[data-kind="miss"]  { background: var(--stat-bad-bg);   color: var(--stat-bad); }
+    .stats-drill-tag[data-kind="boost"] { background: var(--stat-focus-bg); color: var(--stat-focus); }
+    @media (max-width: 440px) {
+      .stats-matrix-head-main, .stats-iv-main { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 4px; }
+      .stats-matrix-head-boost, .stats-boost-btn { width: 40px; }
+      .stats-iv-name { font-size: .77rem; }
+      .stats-cell { font-size: .7rem; }
+    }
     #advanced summary, #welcome summary {
       font-family: var(--font-display); font-size: .78rem; font-weight: 500;
       letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
@@ -880,6 +1079,7 @@
             <div class="stage-heading">
               <h1 id="level-name">Stage 1</h1>
               <span class="mode-badge" id="mode-badge" hidden></span>
+              <button type="button" class="boost-badge" id="boost-badge" hidden></button>
             </div>
           </div>
           <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
@@ -955,7 +1155,7 @@
                 <button id="range-reset" class="control" data-i18n="settings.rangeDefault">Default · F3 to C6</button></div>
               <label class="setting-check range-octave-option">
                 <input id="octave-independent" type="checkbox">
-                <span><strong data-i18n="settings.octaveIndependent">Octave-independent mode</strong><small data-i18n="settings.octaveIndependentDesc">Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin). For octave intervals, play a different octave from the previous note.</small></span>
+                <span><strong data-i18n="settings.octaveIndependent">Octave-independent mode</strong><small data-i18n="settings.octaveIndependentDesc">Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).</small></span>
               </label>
             </fieldset>
             <div class="actions">
@@ -1300,6 +1500,9 @@
     const FULL_ACCURACY = .95;
     const FULL_ATTEMPTS = 5;
     const ASSISTED = .5;
+    const BOOST_ROUNDS = 10;
+    const BOOST_MEMORY_WEIGHT = .35;
+    const BOOST_SKILL_BATCH = 4;
 
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
@@ -1786,7 +1989,7 @@
       return {
         stage: 1, completed: false, rounds: 0,
         stageNew: 0, stageLog: [], newLog: [],
-        attempts: [], evidence: {}, regimeEvidence: {}, focus: [], timing: {}, pausedTimes: {},
+        attempts: [], evidence: {}, regimeEvidence: {}, focus: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
         skills: Object.create(null), skillPositions: Object.create(null),
         memory: Object.fromEntries(CHROMATIC_MEMORY_TYPES.map((type) => [type, Object.create(null)])),
         accuracyMilestones: [],
@@ -1800,7 +2003,7 @@
         format: 'intervalltrainer', version: 5,
         mode: 'diatonic', chromaticUnlocked: false,
         range: {...TARGET_RANGE}, completed:false,
-        attempts: [], evidence: {}, focus: [], timing: {}, pausedTimes: {},
+        attempts: [], evidence: {}, focus: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
         stage: 1, points: 0, rounds: 0,
         stageNew: 0, stageLog: [], newLog: [],
         preferences: { ...DEFAULT_PREFERENCES },
@@ -1944,7 +2147,7 @@
           d.accuracyMilestones.every(k => CHROMATIC_INTERVAL_KEYS.includes(k)));
         c.accuracyMilestones = [...new Set(d.accuracyMilestones)];
       }
-      const roles = ['new', 'review', 'control', 'transfer', 'relief', 'route', 'correction', 'return'];
+      const roles = ['new', 'review', 'control', 'transfer', 'relief', 'route', 'correction', 'return', 'boost'];
       for (const a of d.attempts) {
         check(chromaticPositions.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value], 1) &&
           count(a.stage, CHROMATIC_STAGES.length) && a.stage >= 1 && typeof a.help === 'boolean' &&
@@ -1996,6 +2199,14 @@
           });
         }
       }
+      if (d.boosts !== undefined) {
+        check(object(d.boosts) && Object.keys(d.boosts).length <= 36);
+        for (const [k, rem] of Object.entries(d.boosts)) {
+          check((CHROMATIC_INTERVAL_KEYS.includes(k) || CHROMATIC_SKILL_KEYS.includes(k)) &&
+            Number.isInteger(rem) && rem >= 1 && rem <= BOOST_ROUNDS);
+          c.boosts[k] = rem;
+        }
+      }
       if (d.regimeStats !== undefined) {
         check(object(d.regimeStats));
         for (const r of CHROMATIC_REGIMES) {
@@ -2029,7 +2240,7 @@
         typeof d.completed === 'boolean' && list(d.attempts,600) && list(d.focus,4));
       p.range = { low:d.range.low, high:d.range.high };
       p.completed = d.completed;
-      const roles = ['new','review','control','transfer','relief','route','correction','return'];
+      const roles = ['new','review','control','transfer','relief','route','correction','return','boost'];
       for (const a of d.attempts) {
         check(positions.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value],1) &&
           count(a.stage,16) && a.stage && typeof a.help === 'boolean');
@@ -2056,6 +2267,14 @@
         check(positions.has(f?.pos) && count(f.wait,12) && count(f.misses,99) && count(f.tries,2) &&
           list(f.hits,3) && f.hits.every(n => n === false || lead(n)) && typeof f.control === 'boolean');
         p.focus.push({pos:f.pos,wait:f.wait,misses:f.misses,tries:f.tries,hits:[...f.hits],control:f.control});
+      }
+      if (d.boosts !== undefined) {
+        check(object(d.boosts) && Object.keys(d.boosts).length <= 36);
+        for (const [k, rem] of Object.entries(d.boosts)) {
+          check((INTERVAL_KEYS.includes(k) || SKILL_KEYS.includes(k)) &&
+            Number.isInteger(rem) && rem >= 1 && rem <= BOOST_ROUNDS);
+          p.boosts[k] = rem;
+        }
       }
       for (const [pos,n] of Object.entries(d.pausedTimes)) {
         check(positions.has(pos) && count(n,3));
@@ -2084,7 +2303,7 @@
       return mode === 'chromatic' ? chromaticPositions.get(pos) : positions.get(pos);
     }
 
-    function recordAttempt(profile, interval, value, regular = true, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic')) {
+    function recordAttempt(profile, interval, value, regular = true, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic'), memoryScale = 1) {
       const st = modeState(profile, mode);
       const memTypes = mode === 'chromatic' ? CHROMATIC_MEMORY_TYPES : MEMORY_TYPES;
       if (regular) {
@@ -2095,7 +2314,7 @@
         pushLimited(values, value, SKILL_HISTORY);
       }
       const score = value === 0 ? .22 : value === 1 ? 1 : .84;
-      const weight = value === 0 ? .72 : 1;
+      const weight = (value === 0 ? .72 : 1) * memoryScale;
       for (const type of memTypes) {
         const key = interval.keys[type];
         if (!key) continue;
@@ -2160,7 +2379,67 @@
       return { title: intervalName(interval), percent: Math.round(rate * 100), chromatic: mode === 'chromatic' };
     }
 
-    const practiceRole = role => ['relief','route','correction','return'].includes(role);
+    const practiceRole = role => ['relief','route','correction','return','boost'].includes(role);
+    function activeBoostKeys(profile, mode = profile?.mode || 'diatonic') {
+      const st = modeState(profile, mode);
+      const stage = activeStage(profile, mode);
+      const boosts = st.boosts || {};
+      const valid = [];
+      for (const [key, rounds] of Object.entries(boosts)) {
+        if (!Number.isInteger(rounds) || rounds <= 0) continue;
+        const inPool = stage.pool.includes(key) ||
+          stage.pool.includes(`${key}:up`) || stage.pool.includes(`${key}:down`);
+        if (inPool) valid.push([key, rounds]);
+      }
+      return valid;
+    }
+    const hasActiveBoosts = (profile, mode = profile?.mode || 'diatonic') => activeBoostKeys(profile, mode).length > 0;
+    function edgeMatchesBoost(edge, boosts) {
+      if (!edge || !boosts) return false;
+      return (boosts[edge.keys.intervals] || 0) > 0 || (boosts[edge.keys.directions] || 0) > 0;
+    }
+    function toggleIntervalBoost(profile, key, mode = profile?.mode || 'diatonic') {
+      const st = modeState(profile, mode);
+      const stage = activeStage(profile, mode);
+      const boosts = st.boosts ||= Object.create(null);
+      const isDir = key.endsWith(':up') || key.endsWith(':down');
+      if (isDir) {
+        const sep = key.lastIndexOf(':');
+        const ivKey = key.slice(0, sep);
+        const otherKey = `${ivKey}:${key.endsWith(':up') ? 'down' : 'up'}`;
+        if (boosts[ivKey] > 0) {
+          const rem = boosts[ivKey];
+          delete boosts[ivKey];
+          if (stage.pool.includes(otherKey)) boosts[otherKey] = rem;
+          return false;
+        }
+        if (boosts[key] > 0) {
+          delete boosts[key];
+          return false;
+        }
+        if (!stage.pool.includes(key)) return false;
+        boosts[key] = BOOST_ROUNDS;
+        if (boosts[otherKey] === BOOST_ROUNDS) {
+          delete boosts[key];
+          delete boosts[otherKey];
+          boosts[ivKey] = BOOST_ROUNDS;
+        }
+        return true;
+      }
+      const upKey = `${key}:up`, downKey = `${key}:down`;
+      if (boosts[key] > 0 || boosts[upKey] > 0 || boosts[downKey] > 0) {
+        delete boosts[key];
+        delete boosts[upKey];
+        delete boosts[downKey];
+        return false;
+      }
+      if (!stage.pool.includes(upKey) && !stage.pool.includes(downKey)) return false;
+      boosts[key] = BOOST_ROUNDS;
+      return true;
+    }
+    function clearIntervalBoosts(profile, mode = profile?.mode || 'diatonic') {
+      modeState(profile, mode).boosts = Object.create(null);
+    }
     function coverage(profile, stage) {
       if (stage.chromatic) return chromaticCoverage(profile, stage);
       const known = profile.evidence[stage.final ? 'all' : stage.number] || {};
@@ -2236,13 +2515,13 @@
     // calibrated to ~2-3 solid rounds per stage (never a 1-round fluke).
     function challengeStatus(profile, stage) {
       const mode = stage.chromatic ? 'chromatic' : 'diatonic';
-      if (stage.final || stage === course(profile, mode).blocked) return null;
+      if (stage.final || stage === course(profile, mode).blocked || hasActiveBoosts(profile, mode)) return null;
       const st = modeState(profile, mode);
       const recent = [], regular = [], testedCounts = new Map(), pairs = new Set();
       let freshHits = 0, stageRegular = 0, stageFrictionHits = 0;
       for (let i = st.attempts.length - 1; i >= 0 && regular.length < 10; i--) {
         const a = st.attempts[i];
-        if (!inRange(profile, a.pos, mode)) continue;
+        if (!inRange(profile, a.pos, mode) || a.role === 'boost') continue;
         if (recent.length < 10) recent.push(a.value);
         if (practiceRole(a.role)) continue;
         regular.push(a.value);
@@ -2300,6 +2579,7 @@
       for (let i = st.attempts.length - 1; i >= 0 && remaining && recent.length < STAGE_WINDOW; i--) {
         const a = st.attempts[i];
         if (a.stage !== stage.number) break;
+        if (a.role === 'boost') continue;
         recent.push(a.value);
         if (!practiceRole(a.role)) remaining--;
       }
@@ -2456,6 +2736,7 @@
         this.goal = null;
         this.introduced = new Set();
         this.events = [];
+        this.boostBatch = new Map();
         this.tonal = new TonalContext();
         let startNote = this.stage.first;
         if (this.chromatic && this.stage.number >= 3) {
@@ -2576,6 +2857,46 @@
           edgeByPosition(a.pos, mode)?.keys.intervals === e.keys.intervals && !practiceRole(a.role)));
         const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
         const introduce = !s.final && introStages.includes(s.number) && missingQuality;
+        const activeBoosts = activeBoostKeys(p, mode);
+        if (!introduce && activeBoosts.length) {
+          const tail = st.attempts.slice(-2);
+          const consecutiveBoosts = tail.length === 2 && tail.every(a => a.role === 'boost');
+          if (!consecutiveBoosts) {
+            const boostedIvs = unique(activeBoosts.map(([k]) => (k.endsWith(':up') || k.endsWith(':down')) ? k.slice(0, k.lastIndexOf(':')) : k));
+            const boostProb = boostedIvs.length >= 3 ? .78 : boostedIvs.length === 2 ? .68 : .55;
+            if (this.random() < boostProb) {
+              let boostChoices = s.edges.filter(e => edgeMatchesBoost(e, st.boosts));
+              if (focus?.control && focus.wait > 0) {
+                const nonFocus = boostChoices.filter(e => e.position !== focus.pos);
+                if (nonFocus.length) boostChoices = nonFocus;
+              }
+              if (boostChoices.length) {
+                const recentBoosts = st.attempts.slice(-8).filter(a => a.role === 'boost');
+                const lastBoost = recentBoosts.at(-1);
+                const lastBoostEdge = lastBoost ? edgeByPosition(lastBoost.pos, mode) : null;
+                const boostScore = e => {
+                  const weak = 1 - skillStrength(p, e.keys.directions, mode);
+                  const stepDist = Math.abs(e.from.index - from.index);
+                  const directBonus = e.from === from ? 1.8 : -Math.min(1.6, (this.chromatic ? .16 : .24) * stepDist);
+                  const samePosCount = recentBoosts.slice(-6).filter(a => a.pos === e.position).length;
+                  const sameLastPos = lastBoost?.pos === e.position ? 1.3 : 0;
+                  const sameLastIv = boostedIvs.length > 1 && lastBoostEdge?.keys.intervals === e.keys.intervals ? .85 : 0;
+                  const recentTarget = this.history.slice(-3).filter(n => n === e.to).length;
+                  let chromBonus = 0;
+                  if (this.chromatic) {
+                    const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+                    const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
+                    if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) chromBonus += .5;
+                    if (!e.from.natural) chromBonus += .25;
+                  }
+                  return weak * 2.2 + directBonus + chromBonus - sameLastPos - .7 * samePosCount - sameLastIv - .35 * recentTarget + this.random() * .75;
+                };
+                const edge = boostChoices.map(edge => ({ edge, n: boostScore(edge) })).sort((a, b) => b.n - a.n)[0].edge;
+                return { edge, role: 'boost', lead: null };
+              }
+            }
+          }
+        }
         const oldSkills = s.pool.filter(k => !s.skills.includes(k));
         const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k, mode));
         const baseShare = this.newShare();
@@ -2778,18 +3099,47 @@
         const e = task.interval;
         if (!e) return;
         const p = this.profile, st = this.state, mode = this.trainingMode;
+        const isBoost = task.role === 'boost';
         const regular = !practiceRole(task.role);
         let errorType = null;
         if (this.chromatic && value === 0) {
           errorType = diagnoseChromaticError(task.note.midi, playedMidi, this.tonal.state);
-          st.errorStats[errorType] = (st.errorStats[errorType] || 0) + 1;
+          if (!isBoost) st.errorStats[errorType] = (st.errorStats[errorType] || 0) + 1;
         }
-        recordAttempt(p, e, value, regular, mode);
+        recordAttempt(p, e, value, regular, mode, isBoost ? BOOST_MEMORY_WEIGHT : 1);
         const lead = e.previous?.midi ?? null;
         const attempt = this.chromatic
           ? { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0, regime: e.regime || 'floating', errorType, played: playedMidi }
           : { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0 };
         pushLimited(st.attempts, attempt, 600);
+        if (isBoost) {
+          const dk = e.keys.directions;
+          let batch = this.boostBatch.get(dk);
+          if (!batch) { batch = []; this.boostBatch.set(dk, batch); }
+          batch.push(value);
+          if (batch.length >= BOOST_SKILL_BATCH) {
+            const batchMean = mean(batch);
+            batch.length = 0;
+            const existing = skillResults(p, dk, mode);
+            if (existing.length >= 1) {
+              if (batchMean >= .75) {
+                const projectedRecent = mean([...existing, 1].slice(-SKILL_READY.recent));
+                if (projectedRecent < SKILL_READY.accuracy - 1e-9) {
+                  const values = st.skills[dk] ||= [];
+                  const locs = st.skillPositions[dk] ||= Array(values.length).fill(null);
+                  pushLimited(locs, e.position, SKILL_HISTORY);
+                  pushLimited(values, 1, SKILL_HISTORY);
+                }
+              } else if (batchMean < .5) {
+                const values = st.skills[dk] ||= [];
+                const locs = st.skillPositions[dk] ||= Array(values.length).fill(null);
+                pushLimited(locs, e.position, SKILL_HISTORY);
+                pushLimited(values, 0, SKILL_HISTORY);
+              }
+            }
+          }
+          return;
+        }
         this.updateFocus(task, value, errorType);
         if (!regular) return;
         if (this.chromatic && e.regime && st.regimeStats[e.regime]) {
@@ -2887,7 +3237,17 @@
         // On the way back, earlier evidence lets the learner return sooner after a steady phase.
         st.stageNew = type === 'retreat' ? Math.floor(stageList[stage - 1].minNew / 2) : 0;
         const nextStage = course(this.profile, this.trainingMode).stages[stage - 1];
-        if (nextStage) st.focus = st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
+        if (nextStage) {
+          st.focus = st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
+          if (st.boosts) {
+            for (const k of Object.keys(st.boosts)) {
+              const inPool = nextStage.pool.includes(k) ||
+                nextStage.pool.includes(`${k}:up`) || nextStage.pool.includes(`${k}:down`);
+              if (!inPool) delete st.boosts[k];
+            }
+          }
+        }
+        this.boostBatch.clear();
         this.goal = null;
         this.events.push({ type, stage, chromatic: this.chromatic, title: stageList[stage - 1].title });
       }
@@ -2897,6 +3257,12 @@
         const hits = this.round.filter((task) => task.status === 'hit').length;
         if (stageStatus(this.profile, mode).ready) this.changeStage(st.stage + 1, 'advance');
         else if (st.stage > 1 && !stageStatus(this.profile, mode).restricted && this.struggling()) this.changeStage(st.stage - 1, 'retreat');
+        if (st.boosts) {
+          for (const [k, rem] of Object.entries(st.boosts)) {
+            if (rem <= 1) delete st.boosts[k];
+            else st.boosts[k] = rem - 1;
+          }
+        }
         st.rounds = Math.min(Number.MAX_SAFE_INTEGER, st.rounds + 1);
         const bonus = 20 + hits * 4 + (hits === ROUND_SIZE ? 15 : 0);
         this.addPoints(bonus);
@@ -9555,7 +9921,7 @@
       'strict-echo', 'ringing-protection', 'echo-canceller', 'browser-processing', 'octave-independent', 'recalibrate-row', 'recalibrate', 'diag-level',
       'diag-level-bar', 'diag-threshold-mark', 'diag-gate', 'diag-pitch', 'diag-floor', 'diag-rates', 'diag-path',
       'diag-latency', 'diag-anchor', 'diag-pilot', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
-      'mode-badge', 'mode-banner', 'mode-banner-kicker', 'mode-banner-title', 'mode-banner-sub',
+      'mode-badge', 'boost-badge', 'mode-banner', 'mode-banner-kicker', 'mode-banner-title', 'mode-banner-sub',
       'mode-diatonic', 'mode-chromatic', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-hint',
     ].map((id) => [id, get(id)]));
     const slots = [...document.querySelectorAll('.slot')];
@@ -9625,7 +9991,7 @@
         'settings.apply': 'Apply',
         'settings.rangeDefault': 'Default · F3 to C6',
         'settings.octaveIndependent': 'Octave-independent mode',
-        'settings.octaveIndependentDesc': 'Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin). For octave intervals, play a different octave from the previous note.',
+        'settings.octaveIndependentDesc': 'Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).',
         'settings.sound': 'Sound',
         'settings.volume': 'Volume',
         'settings.calibration': 'Audio check',
@@ -9809,7 +10175,7 @@
         'settings.apply': 'Übernehmen',
         'settings.rangeDefault': 'Standard · f bis c‴',
         'settings.octaveIndependent': 'Oktavunabhängig spielen',
-        'settings.octaveIndependentDesc': 'Akzeptiert den Zielton in jeder Oktave (z. B. für Kontrabass, Cello, Gitarre oder Geige). Bei Oktav-Aufgaben muss eine andere Oktave als der vorherige Ton gespielt werden.',
+        'settings.octaveIndependentDesc': 'Akzeptiert den Zielton in jeder Oktave (z. B. für Kontrabass, Cello, Gitarre oder Geige).',
         'settings.sound': 'Klang',
         'settings.volume': 'Lautstärke',
         'settings.calibration': 'Audiocheck',
@@ -12450,6 +12816,16 @@
         ui['mode-badge'].hidden = !isChrom;
         if (isChrom) ui['mode-badge'].textContent = t('mode.badgeChromatic');
       }
+      if (ui['boost-badge']) {
+        const activeBoosts = activeBoostKeys(profile);
+        ui['boost-badge'].hidden = activeBoosts.length === 0;
+        if (activeBoosts.length) {
+          const maxRem = Math.max(...activeBoosts.map(([, r]) => r));
+          const roundUnit = de ? 'R.' : 'r';
+          ui['boost-badge'].textContent = `◎ ${de ? 'Fokus' : 'Focus'} · ${activeBoosts.length} · ${maxRem}${roundUnit}`;
+          ui['boost-badge'].title = de ? 'Intervall-Fokus aktiv – klicken zum Anpassen' : 'Interval focus active – click to adjust';
+        }
+      }
       const round = training.state.rounds + (training.review ? 0 : 1);
       ui.round.textContent = `${formatStageTitle(training.stage)} · ${de ? 'Runde' : 'Round'} ${fmtNum(round)}`;
       const progress = overallProgress(profile);
@@ -12888,6 +13264,7 @@
       if (get('suite-modal').hidden) ui['settings-toggle'].focus();
     };
 
+    const expandedStatsRows = new Set();
     function renderStatisticsContent() {
       const de = isDe();
       const isChrom = isChromaticMode(profile);
@@ -12901,197 +13278,388 @@
         parent.append(child);
         return child;
       };
+      const makeTargetIcon = () => {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.6');
+        svg.setAttribute('aria-hidden', 'true');
+        const c1 = document.createElementNS(ns, 'circle');
+        c1.setAttribute('cx', '8'); c1.setAttribute('cy', '8'); c1.setAttribute('r', '5.5');
+        const c2 = document.createElementNS(ns, 'circle');
+        c2.setAttribute('cx', '8'); c2.setAttribute('cy', '8'); c2.setAttribute('r', '2');
+        c2.setAttribute('fill', 'currentColor'); c2.setAttribute('stroke', 'none');
+        svg.append(c1, c2);
+        return svg;
+      };
+      const statTier = (rate, total) => (!total || rate === null) ? 'idle' : rate >= 85 ? 'good' : rate >= 60 ? 'mid' : 'bad';
+      const onBoostAction = (fn) => {
+        const dlg = get('stats');
+        const scrollY = dlg.scrollTop;
+        fn();
+        training.goal = null;
+        saveProfile();
+        render();
+        renderStatisticsContent();
+        dlg.scrollTop = scrollY;
+      };
+
       const st = stageStatus(profile);
       const stage = st.stage;
       const pctText = ui['progress-value'].textContent;
       const pctNum = clamp(Number(pctText) || 0, 0, 100);
       const modePrefix = isChrom ? (de ? 'Chromatisch · ' : 'Chromatic · ') : '';
+      const roundUnit = de ? 'R.' : 'r';
+      const posMap = isChrom ? chromaticPositions : positions;
+      const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
+      const tMode = timeMode(profile, training.mode.split('-')[1]);
+      const fmtSec = (sec) => fmtDec(sec, 2) + ' s';
 
-      // Architectural stage telemetry hero
+      // Build ordered interval list (one row per interval quality with both ↑ and ↓)
+      const orderedIvKeys = isChrom
+        ? CHROMATIC_INTERVAL_KEYS
+        : [...INTERVAL_KEYS].sort((a, b) => {
+            const [as, ap] = a.split(':').map(Number);
+            const [bs, bp] = b.split(':').map(Number);
+            return as - bs || ap - bp;
+          });
+      const ivItems = orderedIvKeys.map((ivKey) => {
+        const upKey = `${ivKey}:up`, downKey = `${ivKey}:down`;
+        const upEdge = poolAll.find(iv => iv.keys.directions === upKey);
+        const downEdge = poolAll.find(iv => iv.keys.directions === downKey);
+        const sample = upEdge || downEdge;
+        const readDir = (k, edge) => {
+          const results = skillResults(profile, k);
+          const hits = results.filter(v => v === 1).length;
+          const assisted = results.filter(v => v === ASSISTED).length;
+          const rate = results.length ? Math.round((hits / results.length) * 100) : null;
+          const tier = statTier(rate, results.length);
+          const locations = Object.keys(mState.evidence.all || {}).filter(pos => inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
+          const times = validTimes(profile, tMode, k);
+          const paused = Object.keys(mState.pausedTimes).filter(pos => mState.pausedTimes[pos] && inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
+          const inPool = stage.pool.includes(k);
+          return { key: k, edge, results, hits, assisted, total: results.length, rate, tier, locations, times, paused, inPool };
+        };
+        const up = readDir(upKey, upEdge);
+        const down = readDir(downKey, downEdge);
+        const inPool = up.inPool || down.inPool;
+        const practiced = up.total > 0 || down.total > 0;
+        return { ivKey, label: sample ? formatInterval(sample) : ivKey, up, down, inPool, practiced };
+      });
+
+      const activeItems = ivItems.filter(it => it.inPool || it.practiced);
+      const laterItems = ivItems.filter(it => !it.inPool && !it.practiced);
+
+      // Count skill health tiers across active/practiced directions for the compact 3-dot legend
+      const tierCounts = { good: 0, mid: 0, bad: 0 };
+      for (const it of activeItems) {
+        if (it.up.tier !== 'idle') tierCounts[it.up.tier]++;
+        if (it.down.tier !== 'idle') tierCounts[it.down.tier]++;
+      }
+
+      // 1. Compact Stage Telemetry Hero
       const hero = el(root, 'div', 'stats-hero');
       const heroTop = el(hero, 'div', 'stats-hero-top');
-      el(heroTop, 'span', 'stats-stage-tag', `${modePrefix}${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? (de ? ' · ✦ Vollendet' : ' · ✦ Completed') : ''));
+      el(heroTop, 'span', 'stats-stage-tag', `${modePrefix}${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? ' · ✦' : ''));
       el(heroTop, 'span', 'stats-range-tag', `${formatNote(stage.low)} – ${formatNote(stage.high)}`);
 
       const heroMetric = el(hero, 'div', 'stats-hero-metric');
       el(heroMetric, 'span', 'stats-percent', fmtPct(pctText));
-      el(heroMetric, 'span', 'stats-percent-label', mState.completed
-        ? (isChrom ? (de ? 'Alle 12 chromatischen Stufen vollendet' : 'All 12 chromatic stages completed') : (de ? 'Alle Stufen vollendet' : 'All stages completed'))
-        : (de ? 'Gesamtfortschritt' : 'Overall progress'));
 
-      const gauge = el(hero, 'div', 'stats-gauge');
-      const gaugeFill = el(gauge, 'div', 'stats-gauge-fill');
-      gaugeFill.style.width = `${pctNum}%`;
-
+      // Compact 2–4 word status pill instead of multi-sentence prose
       const underSampledKey = stage.final ? stage.pool.find(k => skillResults(profile, k).length < FULL_ATTEMPTS) : null;
       const lowestFinalKey = stage.final
         ? stage.pool.slice().sort((a, b) => mean(skillResults(profile, a)) - mean(skillResults(profile, b)))[0]
         : null;
-      const key = st.challenge ? st.challenge.missing[0] : (st.missingKeys[0] || st.missing[0] || underSampledKey || (stage.final && !mState.completed ? lowestFinalKey : null));
-      const example = stage.bySkill.get(key)?.[0] ?? stage.edges.find(e => e.keys.directions === key);
-      const direction = e => e.direction === 'up' ? (de ? 'aufwärts' : 'ascending') : (de ? 'abwärts' : 'descending');
+      const nextKey = st.challenge ? st.challenge.missing[0] : (st.missingKeys[0] || st.missing[0] || underSampledKey || (stage.final && !mState.completed ? lowestFinalKey : null));
+      const nextEdge = stage.bySkill.get(nextKey)?.[0] ?? stage.edges.find(e => e.keys.directions === nextKey);
       const dirArrow = e => e.direction === 'up' ? '↑' : '↓';
-      el(hero, 'p', 'stats-goal', st.restricted
-        ? (de ? 'Für den vollständigen Lehrgang den Tonraum in den Einstellungen erweitern.' : 'Expand the pitch range in Settings for the full course.')
-        : st.ready ? (de ? 'Am Rundenende geht es weiter.' : 'You will advance at the end of this round.')
-        : st.pending.length ? (de ? 'Eine schwierige Stelle steht noch zur freien Kontrolle an.' : 'One tricky interval is still pending an unassisted check.')
-        : st.challenge && example ? (de ? 'Nächste Herausforderung · ' : 'Next challenge · ') + formatInterval(example) + ' ' + direction(example) + '.'
-        : st.challenge ? (de ? 'Spiele noch ein paar Aufgaben selbstständig für den schnellen Aufstieg.' : 'Play a few more tasks unassisted to fast-track advancement.')
-        : (stage.final && !mState.completed && underSampledKey && example)
-          ? (de ? `Noch zu wenige Stichproben für 100 % · ${formatInterval(example)} ${direction(example)} (${skillResults(profile, underSampledKey).length}/${FULL_ATTEMPTS}).`
-                : `Remaining samples for 100% · ${formatInterval(example)} ${direction(example)} (${skillResults(profile, underSampledKey).length}/${FULL_ATTEMPTS}).`)
-        : (stage.final && !mState.completed && st.missingRegimeSpans?.length)
-          ? (de ? `Noch offene tonale Kontexte · ${CHROMATIC_INTERVAL_NAMES_DE[Number(st.missingRegimeSpans[0]) - 1]} außerhalb des Grundtons festigen.`
-                : `Remaining tonal contexts · reinforce ${CHROMATIC_INTERVAL_NAMES_EN[Number(st.missingRegimeSpans[0]) - 1]} outside the home key.`)
-        : example && (st.missingKeys.length || st.missing.length)
-          ? (de ? formatInterval(example) + ' ' + direction(example) + (isChrom ? ' in verschiedenen Tonlagen festigen.' : ' in verschiedenen Lagen festigen.')
-                : 'Reinforce ' + formatInterval(example) + ' ' + direction(example) + (isChrom ? ' across transpositions.' : ' across different positions.'))
-        : st.missingPairs.length ? (de ? 'Noch offene Tonstufenpaare · ' : 'Remaining scale-degree pairs · ') + st.missingPairs.length
-        : mState.completed ? (de ? 'Übe weiter und vergleiche deine Antwortzeiten.' : 'Keep practicing and compare your response times.')
-        : stage.final && example ? (de ? `Endspurt für 95 % Gesamtschnitt · Fokus auf ${formatInterval(example)} ${direction(example)}.` : `Final push for 95% average · focus on ${formatInterval(example)} ${direction(example)}.`)
-        : mState.stageNew < stage.minNew ? (de ? 'Neue Aufgaben in dieser Stufe · ' + mState.stageNew + ' von ' + stage.minNew : 'New tasks in this stage · ' + mState.stageNew + ' of ' + stage.minNew)
-        : mState.stageLog.length < MIN_STAGE_ATTEMPTS ? (de ? 'Reguläre Aufgaben · ' + mState.stageLog.length + ' von ' + MIN_STAGE_ATTEMPTS : 'Regular tasks · ' + mState.stageLog.length + ' of ' + MIN_STAGE_ATTEMPTS)
-        : (de
-          ? 'Stufenwertung · regulär ' + Math.floor(st.accuracy * 100) + ' %, mit Übungen ' + Math.floor(st.allAccuracy * 100) + ' %. Ziel sind jeweils ' + Math.round(ADVANCE_ACCURACY * 100) + ' %.'
-          : 'Stage score · regular ' + Math.floor(st.accuracy * 100) + '%, with drills ' + Math.floor(st.allAccuracy * 100) + '%. Target is ' + Math.round(ADVANCE_ACCURACY * 100) + '% each.'));
-      el(hero, 'p', 'stats-footnote', isChrom
-        ? (de
-          ? 'Bewertet werden Trefferquote, Transpositionsvielfalt (Stamm- & alterierte Töne) sowie Sicherheit in wechselnden tonalen Kontexten.'
-          : 'Tracks accuracy, transposition breadth (natural & accidental keys), and stability across shifting tonal contexts.')
-        : (de
-          ? 'Die Trefferquote berücksichtigt bis zu zehn reguläre Versuche je Richtung im gewählten Tonraum. Der Gesamtfortschritt berücksichtigt auch die Vielfalt der Lagen.'
-          : 'Accuracy counts up to ten regular attempts per direction within the chosen range. Overall progress also accounts for positional variety.'));
+      let pillText = '', pillTone = 'neutral';
+      if (st.restricted) {
+        pillText = de ? 'Tonraum erweitern' : 'Expand range'; pillTone = 'mid';
+      } else if (mState.completed) {
+        pillText = de ? '✦ Vollendet' : '✦ Mastered'; pillTone = 'good';
+      } else if (st.ready) {
+        pillText = de ? '↑ Aufstieg bereit' : '↑ Ready to advance'; pillTone = 'good';
+      } else if (st.pending.length) {
+        pillText = de ? 'Kontrolle offen' : 'Check pending'; pillTone = 'mid';
+      } else if (nextEdge) {
+        pillText = `${de ? 'Ziel' : 'Next'}: ${formatInterval(nextEdge)} ${dirArrow(nextEdge)}`;
+        const nr = skillResults(profile, nextKey);
+        const nt = statTier(nr.length ? Math.round((nr.filter(v => v === 1).length / nr.length) * 100) : null, nr.length);
+        pillTone = nt === 'bad' ? 'bad' : nt === 'mid' ? 'mid' : 'neutral';
+      } else if (stage.final && st.missingRegimeSpans?.length) {
+        const spName = (de ? CHROMATIC_INTERVAL_NAMES_DE : CHROMATIC_INTERVAL_NAMES_EN)[Number(st.missingRegimeSpans[0]) - 1];
+        pillText = `${de ? 'Kontext' : 'Context'}: ${spName}`; pillTone = 'mid';
+      } else if (mState.stageNew < stage.minNew) {
+        pillText = `${de ? 'Neu' : 'New'} ${mState.stageNew}/${stage.minNew}`;
+      } else if (mState.stageLog.length < MIN_STAGE_ATTEMPTS) {
+        pillText = `${de ? 'Aufgaben' : 'Tasks'} ${mState.stageLog.length}/${MIN_STAGE_ATTEMPTS}`;
+      } else {
+        const regPct = Math.floor(st.accuracy * 100);
+        pillText = `${de ? 'Stufe' : 'Stage'} ${fmtPct(regPct)} / ${fmtPct(Math.round(ADVANCE_ACCURACY * 100))}`;
+        pillTone = statTier(regPct, mState.stageLog.length);
+      }
+      const statusPill = el(heroMetric, 'span', 'stats-status-pill', pillText);
+      statusPill.dataset.tone = pillTone;
 
-      // Chromatic Tonal Context & Error Diagnosis Telemetry Card
+      const gauge = el(hero, 'div', 'stats-gauge');
+      el(gauge, 'div', 'stats-gauge-fill').style.width = `${pctNum}%`;
+
+      const summaryStrip = el(hero, 'div', 'stats-summary-strip');
+      for (const [tier, rangeTxt] of [['good', '≥85%'], ['mid', '60–84%'], ['bad', '<60%']]) {
+        const dot = el(summaryStrip, 'span', 'stats-dot');
+        dot.dataset.tier = tier;
+        dot.dataset.zero = String(tierCounts[tier] === 0);
+        el(dot, 'i');
+        el(dot, 'strong', '', String(tierCounts[tier]));
+        el(dot, 'span', '', rangeTxt);
+      }
+
+      // 2. Chromatic Tonal Context Strip (color-coded, minimal text)
       if (isChrom) {
         const ctxCard = el(root, 'div', 'stats-context-card');
-        el(ctxCard, 'div', 'stats-context-title', de ? 'Tonales Hören nach Kontext' : 'Listening by tonal context');
-        const grid = el(ctxCard, 'div', 'stats-context-grid');
-        for (const regime of CHROMATIC_REGIMES) {
-          const [hits, total] = mState.regimeStats[regime] || [0, 0];
-          const cell = el(grid, 'div', 'stats-regime-cell');
-          const head = el(cell, 'div', 'stats-regime-head');
-          el(head, 'span', '', formatRegimeLabel(regime));
-          el(head, 'strong', '', total ? fmtPct(Math.round((hits / total) * 100)) : '—');
-          el(cell, 'span', 'stats-regime-sub', total ? `${hits}/${total} ${de ? 'Ersttreffer' : 'first try'}` : (de ? 'Noch offen' : 'Not yet tested'));
-        }
+        const ctxHead = el(ctxCard, 'div', 'stats-context-head');
+        el(ctxHead, 'div', 'stats-context-title', de ? 'Tonale Kontexte' : 'Tonal contexts');
         const ePull = mState.errorStats.tonal_pull || 0;
         const eConf = mState.errorStats.interval_confusion || 0;
         const eReg = mState.errorStats.register_error || 0;
         if (ePull + eConf + eReg > 0) {
-          el(ctxCard, 'p', 'stats-footnote', de
-            ? `Erkannte Fehlermuster · Tonaler Sog: ${ePull} · Intervallverwechslung: ${eConf} · Oktave/Register: ${eReg}`
-            : `Diagnosed error patterns · Tonal pull: ${ePull} · Interval confusion: ${eConf} · Octave/register: ${eReg}`);
+          const errWrap = el(ctxHead, 'div', 'stats-error-pills');
+          if (ePull) {
+            const p = el(errWrap, 'span', 'stats-error-pill', `${de ? 'Sog' : 'Pull'} ${ePull}`);
+            p.title = de ? 'Tonaler Sog zum Grundton' : 'Tonal pull toward home key';
+          }
+          if (eConf) {
+            const p = el(errWrap, 'span', 'stats-error-pill', `${de ? 'Verw.' : 'Conf.'} ${eConf}`);
+            p.title = de ? 'Intervallverwechslung' : 'Interval confusion';
+          }
+          if (eReg) {
+            const p = el(errWrap, 'span', 'stats-error-pill', `${de ? 'Okt.' : 'Reg.'} ${eReg}`);
+            p.title = de ? 'Oktav-/Registerfehler' : 'Octave / register error';
+          }
+        }
+        const shortRegime = {
+          anchored: de ? 'Grundton' : 'Anchored',
+          inflected: de ? 'Farbton' : 'Color',
+          alien: de ? 'Fremd' : 'Out-of-key',
+          floating: de ? 'Schwebend' : 'Floating',
+        };
+        const grid = el(ctxCard, 'div', 'stats-context-grid');
+        for (const regime of CHROMATIC_REGIMES) {
+          const [hits, total] = mState.regimeStats[regime] || [0, 0];
+          const rate = total ? Math.round((hits / total) * 100) : null;
+          const cell = el(grid, 'div', 'stats-regime-cell');
+          cell.dataset.tier = statTier(rate, total);
+          cell.title = formatRegimeLabel(regime);
+          const head = el(cell, 'div', 'stats-regime-head');
+          el(head, 'span', '', shortRegime[regime] || regime);
+          el(head, 'strong', '', rate !== null ? fmtPct(rate) : '—');
+          el(cell, 'span', 'stats-regime-sub', total ? `${hits}/${total}` : '—');
+          const rBar = el(cell, 'span', 'stats-regime-bar');
+          el(rBar, 'i').style.width = rate !== null ? `${rate}%` : '0%';
         }
       }
 
-      const tMode = timeMode(profile, training.mode.split('-')[1]);
-      const fmt = t => fmtDec(t, 2) + ' s';
-      const posMap = isChrom ? chromaticPositions : positions;
-      const groups = isChrom
-        ? CHROMATIC_INTERVAL_KEYS.map((spanKey, idx) => ({
-            title: isDe() ? CHROMATIC_INTERVAL_NAMES_DE[idx] : CHROMATIC_INTERVAL_NAMES_EN[idx],
-            keys: [`${spanKey}:up`, `${spanKey}:down`],
-          }))
-        : Array.from({ length: 9 }, (_, idx) => ({
-            title: formatIntervalFamily(idx + 1),
-            keys: SKILL_KEYS.filter(k => k.startsWith((idx + 1) + ':')),
-          }));
-      const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
+      // 3. Active Focus-Boost Strip (shown when ≥ 1 interval is boosted)
+      const activeBoosts = activeBoostKeys(profile);
+      const formatBoostKey = (bKey) => {
+        const isDir = bKey.endsWith(':up') || bKey.endsWith(':down');
+        const arrow = bKey.endsWith(':up') ? ' ↑' : bKey.endsWith(':down') ? ' ↓' : '';
+        const ivKey = isDir ? bKey.slice(0, bKey.lastIndexOf(':')) : bKey;
+        const sample = poolAll.find(iv => iv.keys.intervals === ivKey);
+        return (sample ? formatInterval(sample) : ivKey) + arrow;
+      };
+      if (activeBoosts.length) {
+        const bar = el(root, 'div', 'stats-boost-bar');
+        const top = el(bar, 'div', 'stats-boost-top');
+        const lbl = el(top, 'span', 'stats-boost-label', de ? '◎ Fokus aktiv' : '◎ Focus active');
+        lbl.title = de
+          ? 'Ausgewählte Intervalle erscheinen häufiger, zählen leicht in die Übung und überspringen keine Stufen.'
+          : 'Selected intervals appear more often with light stat weight and no stage skipping.';
+        const clearBtn = el(top, 'button', 'stats-boost-clear', de ? 'Alle aus' : 'Clear');
+        clearBtn.type = 'button';
+        clearBtn.onclick = () => onBoostAction(() => clearIntervalBoosts(profile));
 
-      for (const group of groups) {
-        let famHits = 0, famTotal = 0;
-        const rows = group.keys.map(k => {
-          const e = poolAll.find(iv => iv.keys.directions === k);
-          const results = skillResults(profile, k);
-          const count = results.filter(v => v === 1).length;
-          famHits += count; famTotal += results.length;
-          const locations = Object.keys(mState.evidence.all || {}).filter(pos => inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
-          const times = validTimes(profile, tMode, k);
-          const paused = Object.keys(mState.pausedTimes).filter(pos => mState.pausedTimes[pos] && inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
-          return { e, results, count, locations, times, paused };
-        });
+        const chips = el(bar, 'div', 'stats-boost-chips');
+        for (const [bKey, rem] of activeBoosts) {
+          const chip = el(chips, 'button', 'stats-boost-chip');
+          chip.type = 'button';
+          chip.append(document.createTextNode(`${formatBoostKey(bKey)} `));
+          el(chip, 'em', '', `${rem}${roundUnit} ×`);
+          chip.title = de ? 'Fokus entfernen' : 'Remove focus';
+          chip.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, bKey));
+        }
+        el(bar, 'span', 'stats-boost-note', de ? 'Leicht gewichtet · kein Stufensprung' : 'Light weight · no stage skip');
+      }
 
-        const d = el(root, 'details', 'stats-family');
-        const sum = el(d, 'summary');
-        el(sum, 'span', 'stats-sum-title', group.title);
-        const meta = el(sum, 'span', 'stats-sum-meta');
-        if (famTotal > 0) {
-          const famPct = Math.round((famHits / famTotal) * 100);
-          el(meta, 'strong', '', fmtPct(famPct));
-          const bar = el(meta, 'span', 'stats-mini-bar');
-          el(bar, 'i').style.width = `${famPct}%`;
+      // 4. Compact Color-Coded Interval Matrix
+      const boosts = mState.boosts || {};
+      const matrix = el(root, 'div', 'stats-matrix');
+      const mHead = el(matrix, 'div', 'stats-matrix-head');
+      const mHeadMain = el(mHead, 'div', 'stats-matrix-head-main');
+      el(mHeadMain, 'span', '', de ? 'Intervalle' : 'Intervals');
+      el(mHeadMain, 'span', 'stats-matrix-head-col', '↑');
+      el(mHeadMain, 'span', 'stats-matrix-head-col', '↓');
+      const mHeadBoost = el(mHead, 'span', 'stats-matrix-head-boost', `◎ ${BOOST_ROUNDS}${roundUnit}`);
+      mHeadBoost.title = de
+        ? `Klicke ◎ für ${BOOST_ROUNDS} Runden verstärktes Training (mehrere möglich)`
+        : `Click ◎ for ${BOOST_ROUNDS} rounds of focused practice (multiple allowed)`;
+
+      for (const item of activeItems) {
+        const ivRem = boosts[item.ivKey] || 0;
+        const upRem = boosts[item.up.key] || 0;
+        const downRem = boosts[item.down.key] || 0;
+        const anyRem = ivRem || Math.max(upRem, downRem);
+        const upBoosted = ivRem > 0 || upRem > 0;
+        const downBoosted = ivRem > 0 || downRem > 0;
+        const isOpen = expandedStatsRows.has(item.ivKey);
+
+        const wrap = el(matrix, 'div', 'stats-iv-item');
+        wrap.dataset.boosted = String(anyRem > 0);
+        wrap.dataset.open = String(isOpen);
+
+        const row = el(wrap, 'div', 'stats-iv-row');
+        const mainBtn = el(row, 'button', 'stats-iv-main');
+        mainBtn.type = 'button';
+        mainBtn.setAttribute('aria-expanded', String(isOpen));
+
+        const nameEl = el(mainBtn, 'span', 'stats-iv-name');
+        el(nameEl, 'span', 'stats-iv-chev');
+        nameEl.append(document.createTextNode(item.label));
+
+        const renderCell = (dirData, boosted) => {
+          const cell = el(mainBtn, 'span', 'stats-cell');
+          cell.dataset.tier = dirData.tier;
+          cell.dataset.boosted = String(boosted);
+          const txt = dirData.rate === null ? '—' : (dirData.total < 5 ? `${dirData.hits}/${dirData.total}` : fmtPct(dirData.rate));
+          cell.append(document.createTextNode(txt));
+          if (dirData.paused.length) {
+            const p = el(cell, 'span', 'stats-cell-pause', '⏸');
+            p.title = de ? 'Zeitmessung kurz pausiert' : 'Timing briefly paused';
+          }
+          const cBar = el(cell, 'span', 'stats-cell-bar');
+          el(cBar, 'i').style.width = dirData.rate === null ? '0%' : `${dirData.rate}%`;
+        };
+        renderCell(item.up, upBoosted);
+        renderCell(item.down, downBoosted);
+
+        const boostBtn = el(row, 'button', 'stats-boost-btn');
+        boostBtn.type = 'button';
+        boostBtn.dataset.boostKey = item.ivKey;
+        boostBtn.setAttribute('aria-pressed', String(anyRem > 0));
+        if (!item.inPool) {
+          boostBtn.disabled = true;
+          boostBtn.textContent = '—';
+          boostBtn.title = de ? 'Nicht in aktueller Stufe' : 'Not in current stage';
+        } else if (anyRem > 0) {
+          const dirMark = ivRem > 0 ? '' : (upRem > 0 && downRem > 0 ? '' : upRem > 0 ? '↑' : '↓');
+          boostBtn.textContent = `${anyRem}${dirMark}`;
+          boostBtn.title = de
+            ? `${item.label}: Fokus beenden (noch ${anyRem} ${anyRem === 1 ? 'Runde' : 'Runden'})`
+            : `${item.label}: stop focus (${anyRem} ${anyRem === 1 ? 'round' : 'rounds'} left)`;
+          boostBtn.setAttribute('aria-label', boostBtn.title);
+          boostBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, item.ivKey));
         } else {
-          el(meta, 'span', '', '—');
+          boostBtn.append(makeTargetIcon());
+          boostBtn.title = de
+            ? `${item.label} für ${BOOST_ROUNDS} Runden verstärkt üben`
+            : `Boost ${item.label} for ${BOOST_ROUNDS} rounds`;
+          boostBtn.setAttribute('aria-label', boostBtn.title);
+          boostBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, item.ivKey));
         }
 
-        const body = el(d, 'div', 'stats-family-body');
-        for (const { e, results, count, locations, times, paused } of rows) {
-          const skill = el(body, 'div', 'stats-skill');
-          const head = el(skill, 'div', 'stats-skill-head');
-          const nameWrap = el(head, 'span', 'stats-skill-name', `${formatInterval(e)} ${direction(e)}`);
-          el(nameWrap, 'span', 'stats-skill-dir', dirArrow(e));
-          const pctEl = el(head, 'span', 'stats-skill-pct');
-          const rate = results.length ? Math.round((count / results.length) * 100) : null;
-          if (rate === null) {
-            pctEl.dataset.empty = 'true';
-            pctEl.textContent = de ? 'Offen' : 'Open';
-          } else {
-            pctEl.textContent = results.length < 5 ? `${count}/${results.length}` : fmtPct(rate);
+        // Compact inline detail drawer (2 concise telemetry lines + positions)
+        const detail = el(wrap, 'div', 'stats-iv-detail');
+        detail.hidden = !isOpen;
+        const dirDefs = [
+          { arrow: '↑', data: item.up, rem: ivRem || upRem, boosted: upBoosted },
+          { arrow: '↓', data: item.down, rem: ivRem || downRem, boosted: downBoosted },
+        ];
+        const allLocs = [];
+        for (const dd of dirDefs) {
+          const line = el(detail, 'div', 'stats-dir-line');
+          const info = el(line, 'span', 'stats-dir-info');
+          const badge = el(info, 'span', 'stats-dir-badge', `${dd.arrow} ${dd.data.total ? `${dd.data.hits}/${dd.data.total}` : '—'}`);
+          badge.dataset.tier = dd.data.tier;
+          if (dd.data.assisted) el(info, 'span', '', `${dd.data.assisted}↻`);
+          if (dd.data.times.length >= 8) {
+            const cur = fmtSec(median(dd.data.times.slice(-8)));
+            const prev = dd.data.times.length >= 16 ? ` (${fmtSec(median(dd.data.times.slice(-16, -8)))})` : '';
+            el(info, 'span', '', cur + prev);
           }
-
-          const bar = el(skill, 'div', 'stats-skill-bar');
-          el(bar, 'i').style.width = rate === null ? '0%' : `${rate}%`;
-
-          const metrics = el(skill, 'div', 'stats-metrics');
-          if (results.length) {
-            el(metrics, 'span', '', `${count}/${results.length} ${de ? 'selbstständig' : 'unassisted'}`);
-            const assisted = results.filter(v => v === ASSISTED).length;
-            if (assisted) el(metrics, 'span', '', `${assisted} ${de ? 'mit Hilfe' : 'with replay'}`);
-            const locUnit = isChrom
-              ? (de ? (locations.length === 1 ? 'Tonlage' : 'Tonlagen') : (locations.length === 1 ? 'transposition' : 'transpositions'))
-              : (de ? (locations.length === 1 ? 'Lage' : 'Lagen') : (locations.length === 1 ? 'position' : 'positions'));
-            el(metrics, 'span', '', `${locations.length} ${locUnit}`);
-          } else {
-            el(metrics, 'span', '', de ? 'Noch keine Wertung' : 'Not yet rated');
+          if (dd.data.locations.length) {
+            el(info, 'span', '', `${dd.data.locations.length} ${de ? 'L.' : 'pos.'}`);
+            for (const pos of dd.data.locations.slice(-6)) allLocs.push(pos);
           }
-          const timing = times.length < 8
-            ? (de ? 'Noch zu wenige Zeitmessungen' : 'Too few timings yet')
-            : 'Median ' + fmt(median(times.slice(-8))) + (times.length >= 16 ? (de ? ' · zuvor ' : ' · prior ') + fmt(median(times.slice(-16, -8))) : '');
-          el(metrics, 'span', '', timing);
-
-          if (paused.length) {
-            el(skill, 'p', 'stats-warn', de
-              ? `Zeitmessung für ${paused.length} Lagen ausgesetzt (startet nach drei selbstständigen Treffern wieder).`
-              : `Timing paused for ${paused.length} ${paused.length === 1 ? 'position' : 'positions'} (resumes after three unassisted hits).`);
+          if (dd.data.paused.length) {
+            const pTag = el(info, 'span', '', `⏸ ${dd.data.paused.length}`);
+            pTag.title = de ? 'Zeitmessung nach Fehlern kurz pausiert' : 'Timing paused after errors';
           }
-          if (locations.length) {
-            const posWrap = el(skill, 'div', 'stats-positions');
-            for (const pos of locations.slice(-12)) {
-              const x = posMap.get(pos);
-              if (x) el(posWrap, 'span', 'stats-pos-chip', `${formatNote(x.from.midi)} → ${formatNote(x.to.midi)}`);
-            }
+          if (dd.data.inPool) {
+            const dBtn = el(line, 'button', 'stats-dir-boost', dd.boosted ? `◎ ${dd.arrow} ${dd.rem}${roundUnit}` : `◎ ${dd.arrow}`);
+            dBtn.type = 'button';
+            dBtn.setAttribute('aria-pressed', String(dd.boosted));
+            dBtn.title = dd.boosted
+              ? (de ? `${dd.arrow} Fokus beenden` : `Stop ${dd.arrow} focus`)
+              : (de ? `Nur ${dd.arrow} für ${BOOST_ROUNDS} Runden verstärken` : `Boost ${dd.arrow} only for ${BOOST_ROUNDS} rounds`);
+            dBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, dd.data.key));
           }
         }
+        if (allLocs.length) {
+          const posWrap = el(detail, 'div', 'stats-positions');
+          for (const pos of unique(allLocs).slice(-12)) {
+            const x = posMap.get(pos);
+            if (x) el(posWrap, 'span', 'stats-pos-chip', `${formatNote(x.from.midi)}→${formatNote(x.to.midi)}`);
+          }
+        }
+
+        mainBtn.onclick = () => {
+          const next = !expandedStatsRows.has(item.ivKey);
+          if (next) expandedStatsRows.add(item.ivKey);
+          else expandedStatsRows.delete(item.ivKey);
+          wrap.dataset.open = String(next);
+          mainBtn.setAttribute('aria-expanded', String(next));
+          detail.hidden = !next;
+        };
       }
+
+      // 5. Collapsed Later Stages (upcoming intervals not yet in current stage)
+      if (laterItems.length) {
+        const laterDet = el(root, 'details', 'stats-later');
+        const lSum = el(laterDet, 'summary');
+        el(lSum, 'span', 'stats-sum-title', de ? 'Spätere Stufen' : 'Later stages');
+        el(lSum, 'span', 'stats-sum-meta', String(laterItems.length));
+        const lBody = el(laterDet, 'div', 'stats-family-body');
+        const list = el(lBody, 'div', 'stats-later-list');
+        for (const it of laterItems) el(list, 'span', 'stats-later-chip', it.label);
+      }
+
+      // 6. Collapsed Recent Drills & Focus Log (minimal symbols, no prose)
       const drills = mState.attempts.filter(a => practiceRole(a.role));
-      const d = el(root, 'details', 'stats-family');
-      const dSum = el(d, 'summary');
-      el(dSum, 'span', 'stats-sum-title', de ? 'Gezielte Übungen und Hinwege' : 'Targeted drills and lead-ins');
-      el(dSum, 'span', 'stats-sum-meta', `${drills.length}`);
-      const dBody = el(d, 'div', 'stats-family-body');
-      el(dBody, 'p', 'stats-footnote', de
-        ? 'Diese Aufgaben zählen nur für die Übungsauswahl. Gespeichert sind die letzten 600 Aufgaben.'
-        : 'These tasks only guide exercise selection. The last 600 tasks are stored.');
       if (drills.length) {
+        const d = el(root, 'details', 'stats-drills');
+        const dSum = el(d, 'summary');
+        el(dSum, 'span', 'stats-sum-title', de ? 'Übungen & Fokus' : 'Drills & focus');
+        el(dSum, 'span', 'stats-sum-meta', String(drills.length));
+        const dBody = el(d, 'div', 'stats-family-body');
         const list = el(dBody, 'div', 'stats-drill-list');
-        for (const a of drills.slice(-30).reverse()) {
+        for (const a of drills.slice(-24).reverse()) {
           const e = posMap.get(a.pos);
           if (!e) continue;
           const row = el(list, 'div', 'stats-drill-row');
-          el(row, 'span', '', `${formatNote(e.from.midi)} → ${formatNote(e.to.midi)} · ${formatInterval(e)}`);
-          const tag = el(row, 'span', 'stats-drill-tag', a.value === 1 ? (de ? 'selbstständig' : 'unassisted') : a.value ? (de ? 'mit Hilfe' : 'with replay') : (de ? 'Fehler' : 'miss'));
+          el(row, 'span', '', `${formatNote(e.from.midi)}→${formatNote(e.to.midi)} · ${formatInterval(e)}`);
+          const tags = el(row, 'span', 'stats-drill-tags');
+          if (a.role === 'boost') {
+            const bTag = el(tags, 'span', 'stats-drill-tag', '◎');
+            bTag.dataset.kind = 'boost';
+            bTag.title = de ? 'Fokus-Runde' : 'Focus boost';
+          }
+          const tag = el(tags, 'span', 'stats-drill-tag', a.value === 1 ? '✓' : a.value ? '↻' : '✕');
           tag.dataset.kind = a.value === 1 ? 'hit' : a.value ? 'help' : 'miss';
+          tag.title = a.value === 1 ? (de ? 'Selbstständig' : 'Unassisted') : a.value ? (de ? 'Mit Hilfe' : 'With replay') : (de ? 'Fehler' : 'Miss');
         }
       }
     }
@@ -13101,8 +13669,12 @@
       get('stats').showModal();
     }
     get('stats-open').onclick=showStatistics;
+    ui['boost-badge']?.addEventListener('click', showStatistics);
     get('stats-close').onclick=()=>get('stats').close();
-    get('stats').onclose=()=>get('stats-open').focus();
+    get('stats').onclose=()=>{
+      expandedStatsRows.clear();
+      get('stats-open').focus();
+    };
 
     ui['test-tone'].addEventListener('click', playTestTone);
 

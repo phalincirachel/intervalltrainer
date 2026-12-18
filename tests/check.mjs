@@ -13,11 +13,13 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
 const {
   STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress,
   diatonicProgress, chromaticProgress, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
+  toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse,
 } = runInContext(`({ STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, diatonicProgress, chromaticProgress, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
+  toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse })`, context);
@@ -1451,4 +1453,97 @@ test('Octave-independent mode accepts any octave except repeating the same octav
     }
   }
   assert.ok(sawOctaveTask, 'Expected to encounter an octave interval task in Stage 13');
+});
+
+test('Interval Focus-Boost raises frequency for 10 rounds without corrupting stats or stage advancement', () => {
+  const p = createProfile();
+  p.stage = 4; // All thirds + seconds in pool
+  // Cannot boost an interval outside the current stage pool
+  assert.equal(toggleIntervalBoost(p, '7:12'), false);
+  // Can boost multiple in-pool intervals (and split by direction)
+  assert.equal(toggleIntervalBoost(p, '2:4'), true);
+  assert.equal(p.boosts['2:4'], BOOST_ROUNDS);
+  assert.equal(toggleIntervalBoost(p, '2:4:down'), false); // Splits whole boost -> keeps :up
+  assert.equal(p.boosts['2:4:up'], BOOST_ROUNDS);
+  assert.equal(p.boosts['2:4'], undefined);
+  assert.equal(toggleIntervalBoost(p, '2:4:down'), true); // Re-merges into whole interval
+  assert.equal(p.boosts['2:4'], BOOST_ROUNDS);
+  assert.equal(toggleIntervalBoost(p, '2:3'), true);
+  assert.equal(activeBoostKeys(p).length, 2);
+
+  // Profile round-trip and validation (diatonic & chromatic)
+  p.chromatic.stage = 4;
+  assert.equal(toggleIntervalBoost(p, '6', 'chromatic'), true);
+  const restored = parseProfile(JSON.stringify(p));
+  assert.equal(restored.boosts['2:4'], BOOST_ROUNDS);
+  assert.equal(restored.boosts['2:3'], BOOST_ROUNDS);
+  assert.equal(restored.chromatic.boosts['6'], BOOST_ROUNDS);
+  assert.throws(() => parseProfile(JSON.stringify({ ...p, boosts: { '2:4': 11 } })));
+  assert.throws(() => parseProfile(JSON.stringify({ ...p, boosts: { 'bogus': 5 } })));
+
+  // Fast-track challenge skipping MUST be paused while any boost is active
+  assert.equal(challengeStatus(restored, stageStatus(restored).stage), null);
+
+  // Run 10 rounds with two boosted intervals: verify elevated share, max-2 streak, and auto-expiry
+  const game = new Training(restored, randomSource(17));
+  // Seed a weak skill (2/10 = 20%) on 2:4:up so we verify gentle recovery without fake mastery
+  restored.skills['2:4:up'] = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+  restored.skillPositions['2:4:up'] = Array(10).fill(null);
+
+  let boostTasks = 0, totalIntervals = 0, maxBoostStreak = 0, curBoostStreak = 0;
+  const boostedSeen = new Set();
+  for (let r = 0; r < BOOST_ROUNDS; r++) {
+    while (!game.review) {
+      const task = game.current;
+      if (task.interval) {
+        totalIntervals++;
+        if (task.role === 'boost') {
+          boostTasks++;
+          boostedSeen.add(task.interval.keys.intervals);
+          curBoostStreak++;
+          maxBoostStreak = Math.max(maxBoostStreak, curBoostStreak);
+        } else {
+          curBoostStreak = 0;
+        }
+      }
+      assert.equal(game.submit(task.note.midi, .12, .5), 'correct');
+    }
+    if (r < BOOST_ROUNDS - 1) game.nextRound();
+  }
+  assert.ok(boostTasks / totalIntervals >= 0.30, `Expected strong boost share, got ${boostTasks}/${totalIntervals}`);
+  assert.ok(maxBoostStreak <= 2, `Boost streak exceeded 2: ${maxBoostStreak}`);
+  assert.ok(boostedSeen.has('2:4') && boostedSeen.has('2:3'), 'Expected both boosted intervals to appear');
+  assert.equal(activeBoostKeys(restored).length, 0, 'Boosts should auto-expire after exactly 10 rounds');
+
+  // Verify condensed boost hits visibly heal weak skill (<80%) yet NEVER flip skillReady or pollute stageLog/evidence
+  const p2 = createProfile();
+  p2.stage = 4;
+  p2.skills['2:4:up'] = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; // 20%
+  p2.skillPositions['2:4:up'] = Array(10).fill(null);
+  const g2 = new Training(p2, randomSource(9));
+  const maj3Up = g2.stage.edges.find(e => e.keys.directions === '2:4:up');
+  for (let i = 0; i < 40; i++) {
+    g2.record({ stage: 4, note: maj3Up.to, interval: maj3Up, role: 'boost', fresh: true, replays: 0 }, 1, .4);
+  }
+  const healedHits = p2.skills['2:4:up'].filter(v => v === 1).length;
+  assert.ok(healedHits >= 4 && healedHits <= 7, `Expected gentle recovery capped below mastery, got ${healedHits}/10`);
+  assert.equal(skillReady(p2, '2:4:up'), false, 'Pure boost hits must NEVER flip skillReady to true');
+  assert.equal(p2.stageLog.length, 0, 'Boost hits must not write to stageLog');
+  assert.equal(p2.stageNew, 0, 'Boost hits must not increment stageNew');
+  assert.equal(Object.keys(p2.evidence).length, 0, 'Boost hits must not write to evidence');
+  assert.equal(Object.keys(p2.timing).length, 0, 'Boost hits must not pollute timing');
+  assert.ok(p2.memory.directions['2:4:up'].weight > 0, 'Boost hits should softly update adaptive memory');
+  // Unseen skill MUST remain empty (0 regular attempts -> no boost entries pushed)
+  const maj3Down = g2.stage.edges.find(e => e.keys.directions === '2:4:down');
+  for (let i = 0; i < 16; i++) {
+    g2.record({ stage: 4, note: maj3Down.to, interval: maj3Down, role: 'boost', fresh: true, replays: 0 }, 1, .4);
+  }
+  assert.equal((p2.skills['2:4:down'] || []).length, 0, 'Boost must not create skill ratings before regular exposure');
+  // Boost misses must never trigger retreat or create focus blockers
+  for (let i = 0; i < 16; i++) {
+    g2.record({ stage: 4, note: maj3Down.to, interval: maj3Down, role: 'boost', fresh: true, replays: 0 }, 0, null);
+  }
+  assert.equal(p2.focus.length, 0, 'Boost misses must not create advancement-blocking focus entries');
+  assert.equal(g2.struggling(), false, 'Boost misses must not trigger stage retreat');
+  clearIntervalBoosts(p2);
 });
