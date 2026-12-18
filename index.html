@@ -10731,13 +10731,22 @@
         return { points, edges };
       }
 
-      // Regular Octahedron (6 vertices, 12 edges) inscribed cleanly inside the dodecahedron around the core sphere
-      function makeOctahedronData(R) {
-        const points = [[R, 0, 0], [-R, 0, 0], [0, R, 0], [0, -R, 0], [0, 0, R], [0, 0, -R]];
+      // Regular Icosahedron (12 vertices, 30 edges) — Platonic dual inscribed cleanly inside the dodecahedron around the core sphere
+      function makeIcosahedronData(R) {
+        const phi = (1 + Math.sqrt(5)) * 0.5;
+        const scale = R / Math.hypot(1, phi);
+        const raw = [
+          [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
+          [0, -1,  phi], [0,  1,  phi], [0, -1, -phi], [0,  1, -phi],
+          [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1],
+        ];
+        const points = raw.map(([x, y, z]) => [x * scale, y * scale, z * scale]);
+        const targetLen = 2 * scale;
         const edges = [];
-        for (let i = 0; i < 6; i++) {
-          for (let j = i + 1; j < 6; j++) {
-            if (Math.floor(i / 2) !== Math.floor(j / 2)) edges.push([i, j]);
+        for (let i = 0; i < points.length; i++) {
+          for (let j = i + 1; j < points.length; j++) {
+            const d = Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1], points[i][2] - points[j][2]);
+            if (Math.abs(d - targetLen) < targetLen * 0.08) edges.push([i, j]);
           }
         }
         return { points, edges };
@@ -10796,7 +10805,7 @@
       }
 
       const dodecData = makeDodecahedronData(0.78);
-      const octaData = makeOctahedronData(0.57);
+      const icosaData = makeIcosahedronData(0.57);
 
       const gl = canvas.getContext('webgl', {
         alpha: true, antialias: true, depth: true,
@@ -10888,7 +10897,7 @@
           ? clamp((orbCenterDist - 0.165) / 0.07, 0, 1)
           : (state.morph.active ? clamp((mScale - 0.55) / 0.35, 0, 1) : 1);
 
-        // Ring 3 (Inner) / Chromatic Inscribed Octahedron Stabilizer: opposing bold diagonal 3D rotation
+        // Ring 3 (Inner) / Chromatic Inscribed Icosahedron Stabilizer: opposing bold diagonal 3D rotation
         const iRx = -0.84 - t * 0.29 - state.impulse * 0.72 - mSpinBoost * 1.8;
         const iRy = -0.44 - t * 0.22 + 0.18 * Math.cos(t * 0.13);
         const iRz = -0.74 + 0.22 * Math.cos(t * 0.12);
@@ -11183,7 +11192,7 @@
                 col = metalCol + uGlow * (0.72 * lit + 0.90 * tipFlare + 0.65 * sweepPulse + lipHit)
                                + glowCore * (0.14 * lit + 0.32 * tipFlare + 0.12 * uHit + 0.25 * uMorphFlash);
               } else if (vTag > 2.8 && vTag < 3.25) {
-                // Inner stabilizer ring / octahedron subtle alchemical core seam
+                // Inner stabilizer ring / icosahedron subtle alchemical core seam
                 float seamPower = 0.28 + 0.42 * uActive + 0.44 * uEnergy + 0.45 * uHit + 0.55 * uMorphFlash;
                 col = mix(metalCol, uGlow * 1.2 + glowCore * 0.32, clamp(seamPower, 0.0, 0.94));
               } else {
@@ -11439,7 +11448,7 @@
           [-0.014, -0.024, 0.0],
           [ 0.006, -0.034, 0.0],
         ], 96));
-        const meshOcta = uploadMesh(buildStrutPolyhedron(octaData.points, octaData.edges, 0.014, 0.022, 3.0, 0.0));
+        const meshIcosa = uploadMesh(buildStrutPolyhedron(icosaData.points, icosaData.edges, 0.0125, 0.020, 3.0, 0.0));
 
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
         const meshSphereChromatic = uploadMesh(buildGeodesicCore(0.378, 4.0));
@@ -11528,7 +11537,7 @@
           gl.uniform1f(loc.mflash, 0.5);
           mTmp.fill(0); mTmp[0] = mTmp[5] = mTmp[10] = mTmp[15] = 1;
           drawSolid(meshSphereChromatic, mTmp, state.metalA);
-          drawSolid(meshOcta, mTmp, state.metalB);
+          drawSolid(meshIcosa, mTmp, state.metalB);
           drawSolid(meshDodec, mTmp, state.metalB);
           drawSolid(meshOuterPoly, mTmp, state.metalA);
           gl.disableVertexAttribArray(loc.pos);
@@ -11603,7 +11612,7 @@
           gl.uniform1f(loc.mflash, state.morphFlash);
 
           drawSolid(state.chromatic ? meshSphereChromatic : meshSphere, mSphere, state.metalA);
-          drawSolid(state.chromatic ? meshOcta : meshInner, mInner, metalC);
+          drawSolid(state.chromatic ? meshIcosa : meshInner, mInner, metalC);
           drawSolid(state.chromatic ? meshDodec : meshMid, mMid, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           drawSolid(state.chromatic ? meshOuterPoly : meshOuter, mOuter, state.metalA);
@@ -11715,7 +11724,7 @@
             });
           }
           pushPoly(dodecData, mMid, 8.5, state.metalB);
-          pushPoly(octaData, mInner, 6.5, state.metalB);
+          pushPoly(icosaData, mInner, 5.5, state.metalB);
         } else {
           pushRing(0.99, mOuter, 15, state.metalA, true);
           pushRing(0.76, mMid, 10, state.metalB, false);
