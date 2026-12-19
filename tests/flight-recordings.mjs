@@ -28,7 +28,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
   assert.equal(refWindowSize, tracker.canceller.refRingSize);
   let eventIndex = 0;
   let lastTime = -Infinity;
-  let target = null, prefs;
+  let target = null, second = null, prefs;
   const submissions = [];
 
   for (const [index, frame] of frames.entries()) {
@@ -52,9 +52,11 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
       if (event.type !== 'cue') continue;
       const { base, timbre, referenceRate } = event;
-      const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,event.cueDurationMs/1000,event.releaseSec,event.pilot);
+      const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,
+        event.cueDurationMs/1000,event.releaseSec,event.pilot,event.secondBase);
       tracker.cue({ ...event, reference });
       target = event.midi;
+      second = event.secondMidi;
     }
 
     const worklet = frame.path === 'AudioWorklet';
@@ -119,12 +121,17 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
     else if (observation.midi === undefined) decision = 'no-pitch';
     else {
       assert.equal(target, frame.target, label + ': target');
-      decision = engine.responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack,prefs);
+      const options = Number.isInteger(frame.octaveAvoidMidi)
+        ? { ...prefs, octaveAvoidMidi: frame.octaveAvoidMidi } : prefs;
+      decision = tracker.prompt.secondBase && tracker.pairOverlap(time, target, observation.midi, options)
+        ? 'pair-overlap' : engine.responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack, options);
     }
     assert.equal(decision, frame.decision, label + ': submit decision');
     if (decision === 'correct' || decision === 'wrong') {
       tracker.commit(observation.midi);
-      submissions.push({ frame: index, time, target, midi: observation.midi, answer: decision });
+      const partial = decision === 'correct' && second != null;
+      submissions.push({ frame: index, time, target, midi: observation.midi, answer: partial ? 'partial' : decision });
+      if (partial) { target = second; second = null; }
     }
   }
 
@@ -148,7 +155,7 @@ export function replayCapturedAudio(recording, {
   const { analysisRate, micWindowSize, refWindowSize } = meta.audio;
   const tracker = new engine.PitchTracker(analysisRate);
   let eventIndex = 0;
-  let target = null;
+  let target = null, second = null;
   let lastTime = -Infinity;
   const submissions = [];
   for (const frame of meta.frames) {
@@ -164,8 +171,10 @@ export function replayCapturedAudio(recording, {
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
       if (event.type !== 'cue') continue;
       const { base, timbre, referenceRate } = event;
-      tracker.cue({ ...event, reference: engine.renderReference(base, engine.SOUND[timbre], referenceRate) });
+      tracker.cue({ ...event, reference: engine.renderReference(base, engine.SOUND[timbre], referenceRate,
+        event.cueDurationMs/1000, event.releaseSec, event.pilot, event.secondBase) });
       target = event.midi;
+      second = event.secondMidi;
     }
 
     if (frame.time < from || frame.time <= lastTime || frame.time < (tracker.prompt?.start ?? -Infinity)) continue;
@@ -182,10 +191,14 @@ export function replayCapturedAudio(recording, {
     }
     const obs = tracker.process(input, frame.time, ref);
     if (target === null || frame.time < tracker.prompt?.responseAt || obs.midi === undefined) continue;
+    if (tracker.prompt.secondBase && tracker.pairOverlap(frame.time, target, obs.midi, {})) continue;
     const answer = engine.responseDecision(target, obs.midi, obs.stableFor, obs.strongAttack);
     if (answer !== 'correct' && answer !== 'wrong') continue;
     tracker.commit(obs.midi);
-    submissions.push({ frame: frame.index, time: frame.time, target, midi: obs.midi, answer, section: frame.section });
+    const partial = answer === 'correct' && second != null;
+    submissions.push({ frame: frame.index, time: frame.time, target, midi: obs.midi,
+      answer: partial ? 'partial' : answer, section: frame.section });
+    if (partial) { target = second; second = null; }
   }
   return submissions;
 }

@@ -319,6 +319,9 @@
       touch-action: none;
     }
     .dial #session:hover { transform: scale(1.04); }
+    body[data-mode="pairs"] .dial #session {
+      background: radial-gradient(circle, #06171270 15%, #06171242 36%, transparent 62%);
+    }
     .dial #session:active { transform: scale(.96); }
     .dial #session:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 8px; }
     .session-icon { height: 22px; display: grid; place-items: center; }
@@ -422,6 +425,14 @@
       background: var(--surface);
       box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 20%, transparent);
     }
+    .slot[data-pair][data-active="true"]::before, .slot[data-pair][data-active="true"]::after {
+      content: ""; position: absolute; width: 14%; aspect-ratio: 1;
+      border-radius: 50%; border: 1px solid currentColor; color: var(--accent);
+      transition: background-color .12s, transform .15s;
+    }
+    .slot[data-pair]::before { left: 26%; }
+    .slot[data-pair]::after { right: 26%; }
+    .slot[data-pair="1"]::before { background: currentColor; transform: scale(1.25); }
     .slot[data-result="hit"] {
       color: #fffdf6; background: var(--accent); border-color: var(--accent);
       box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 26%, transparent);
@@ -544,7 +555,7 @@
     }
     .piano-key.black:disabled::before { background: linear-gradient(#333734, #686c69 24%, #494d4a 90%, #585b59); }
     .piano-key.black.edge { width: 100%; }
-    .piano-key:enabled.pressed {
+    .piano-key:enabled:is(.pressed, .held) {
       transition-duration: .045s; transform: translate(var(--shift), 3px);
       box-shadow: inset 0 0 0 1px var(--accent), inset 0 -10px 24px color-mix(in srgb, var(--glow) 34%, transparent);
     }
@@ -651,7 +662,7 @@
     }
     .mode-fieldset { margin-top: 12px; }
     .mode-switch {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
     }
     .mode-option {
       display: grid; justify-items: start; gap: 2px; width: 100%;
@@ -671,6 +682,11 @@
       letter-spacing: .12em; text-transform: uppercase; color: var(--ink);
     }
     .mode-option[aria-pressed="true"] .mode-option-title { color: var(--accent); }
+    @media (max-width: 540px) {
+      .mode-switch { gap: 5px; }
+      .mode-switch .mode-option { padding: 8px 5px; justify-items: center; }
+      .mode-switch .mode-option-title { font-size: clamp(.55rem, 2.45vw, .73rem); letter-spacing: .035em; }
+    }
     .mode-option-meta {
       font-family: var(--font-mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums;
     }
@@ -1260,8 +1276,12 @@
                   <span class="mode-option-title" data-i18n="mode.chromatic">Chromatic</span>
                   <small class="mode-option-meta" id="mode-chromatic-meta">0%</small>
                 </button>
+                <button type="button" class="mode-option" id="mode-pairs" aria-pressed="false">
+                  <span class="mode-option-title" data-i18n="mode.pairs">Note pairs</span>
+                  <small class="mode-option-meta" id="mode-pairs-meta">0%</small>
+                </button>
               </div>
-              <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Unlocks automatically at 100% Diatonic, or switch directly anytime.</p>
+              <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Note pairs · Play both notes back in order on the white keys.</p>
             </fieldset>
             <fieldset class="settings-group">
               <legend data-i18n="settings.rangeLegend">Pitch range</legend>
@@ -2010,6 +2030,7 @@
 
     function curriculum(range, tonality = TONALITY, mode = 'diatonic') {
       if (mode === 'chromatic') return chromaticCurriculum(range);
+      if (mode === 'pairs') return pairCurriculum(curriculum(range, tonality));
       if (!validRange(range) || mode !== 'diatonic' || tonality.id !== TONALITY.id) throw Error('Ungültiger Tonraum');
       const notes = SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
       const window = (low, high) => {
@@ -2048,13 +2069,82 @@
       });
     }
     const STAGES = curriculum(TARGET_RANGE);
+    // Each row changes one demand. The first column selects an existing diatonic
+    // note window and vocabulary. The second limits the silent step into the pair.
+    const PAIR_LESSONS = [
+      [1, 0, 20, 'Sekunden in der Quinte', 'Steps within a fifth'],
+      [2, 0, 16, 'Sekunden in der Oktave', 'Steps within an octave'],
+      [3, 0, 16, 'Dreiklangsterzen', 'Triad thirds'],
+      [4, 0, 18, 'Freie Terzen', 'All thirds'],
+      [7, 0, 20, 'Quarten mit gleichem Anfangston', 'Fourths with a shared note'],
+      [7, 1, 24, 'Stille Sekunden', 'Silent seconds'],
+      [8, 1, 20, 'Quinten', 'Fifths'],
+      [9, 1, 20, 'Wechsel der Lage', 'Register changes'],
+      [9, 2, 24, 'Stille Terzen', 'Silent thirds'],
+      [11, 2, 20, 'Sexten', 'Sixths'],
+      [11, 3, 24, 'Stille Quarten', 'Silent fourths'],
+      [12, 3, 20, 'Septimen', 'Sevenths'],
+      [13, 3, 20, 'Oktaven', 'Octaves'],
+      [13, 4, 24, 'Stille Quinten', 'Silent fifths'],
+      [14, 4, 20, 'Nonen', 'Ninths'],
+      [15, 4, 20, 'Dezimen', 'Tenths'],
+      [15, 5, 24, 'Stille Sexten', 'Silent sixths'],
+      [15, 6, 24, 'Stille Septimen', 'Silent sevenths'],
+      [15, 7, 24, 'Stille Oktaven', 'Silent octaves'],
+      [16, 7, 30, 'Freie Tonpaare', 'Mixed note pairs'],
+    ];
+    const TRAINING_MODES = ['diatonic', 'chromatic', 'pairs'];
+    function silentInterval(from, to, previous = null) {
+      const e = makeInterval(from, to, previous);
+      e.silent = true;
+      e.position = 's:' + e.position;
+      e.pair = 's:' + e.pair;
+      for (const k of MEMORY_TYPES) if (e.keys[k]) e.keys[k] = 's:' + e.keys[k];
+      if (!e.steps) {
+        e.direction = 'same';
+        e.keys.directions = 's:0:0:same';
+      }
+      return e;
+    }
+    const SILENT_EDGES = SCALE.flatMap(n => [silentInterval(n, n),
+      ...INTERVALS_FROM_NOTE.get(n).filter(e => e.steps <= 7).map(e => silentInterval(n, e.to))]);
+    const pairPositions = new Map([...positions, ...SILENT_EDGES.map(e => [e.position, e])]);
+    const PAIR_SKILLS = unique([...SKILL_KEYS, ...SILENT_EDGES.map(e => e.keys.directions)]);
+    function pairCurriculum(stages) {
+      return PAIR_LESSONS.map(([base, maxLink, minNew, title, titleEn], i) => {
+        const source = stages[base - 1];
+        const links = SILENT_EDGES.filter(e => e.steps <= maxLink && source.contains(e.from) && source.contains(e.to));
+        const entries = new Map([...source.moves.keys()].map(n => [n, links.filter(e => e.from === n)]));
+        const edges = [...source.edges, ...links];
+        const linkLesson = i > 0 && maxLink > PAIR_LESSONS[i - 1][1];
+        const goals = source.final ? edges : linkLesson ? links.filter(e => e.steps === maxLink) : source.goals;
+        const goalPositions = new Set(goals.map(e => e.position));
+        const keys = list => unique(list.map(e => e.keys.directions));
+        const skills = keys(goals);
+        const bySkill = new Map(skills.map(k => [k, goals.filter(e => e.keys.directions === k)]));
+        return { ...source, paired: true, number: i + 1, title, titleEn, maxLink, linkLesson, minNew,
+          entries, edges, goals, skills, goalPositions, bySkill, pool: keys(edges),
+          isNew: e => goalPositions.has(e.position), pairs: unique(goals.map(e => e.pair)) };
+      });
+    }
+    const PAIR_STAGES = pairCurriculum(STAGES);
+    const pairCourses = new WeakMap();
     const courses = new WeakMap();
     const chromaticCourses = new WeakMap();
     const isChromaticMode = (profile) => profile?.mode === 'chromatic';
     function modeState(profile, mode = profile?.mode || 'diatonic') {
-      return mode === 'chromatic' ? profile.chromatic : profile;
+      return mode === 'diatonic' ? profile : profile[mode];
     }
     function course(profile, mode = profile?.mode || 'diatonic') {
+      if (mode === 'pairs') {
+        const base = course(profile, 'diatonic');
+        if (!pairCourses.has(base)) {
+          const stages = pairCurriculum(base.stages);
+          const blocked = stages.find((s, i) => !s.goals.length || PAIR_STAGES[i].skills.some(k => !s.skills.includes(k)));
+          pairCourses.set(base, { low: base.low, high: base.high, stages, blocked, paired: true });
+        }
+        return pairCourses.get(base);
+      }
       if (mode === 'chromatic') {
         const { low, high } = profile.range;
         let cached = chromaticCourses.get(profile);
@@ -2129,18 +2219,25 @@
       };
     }
 
+    function createDiatonicState() {
+      return {
+        completed: false,
+        attempts: [], evidence: {}, focus: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
+        stage: 1, rounds: 0,
+        stageNew: 0, stageLog: [], newLog: [],
+        skills: Object.create(null), skillPositions: Object.create(null),
+        memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
+        accuracyMilestones: [],
+      };
+    }
+
     function createProfile() {
       return {
         format: 'intervalltrainer', version: 5,
         mode: 'diatonic', chromaticUnlocked: false,
-        range: {...TARGET_RANGE}, completed:false,
-        attempts: [], evidence: {}, focus: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
-        stage: 1, points: 0, rounds: 0,
-        stageNew: 0, stageLog: [], newLog: [],
-        preferences: { ...DEFAULT_PREFERENCES },
-        skills: Object.create(null), skillPositions: Object.create(null),
-        memory: Object.fromEntries(MEMORY_TYPES.map((type) => [type, Object.create(null)])),
-        accuracyMilestones: [],
+        range: {...TARGET_RANGE}, points: 0, preferences: { ...DEFAULT_PREFERENCES },
+        ...createDiatonicState(),
+        pairs: createDiatonicState(),
         chromatic: createChromaticState(),
       };
     }
@@ -2178,6 +2275,36 @@
       for (const key of boolKeys) {
         if (typeof data.preferences[key] === 'boolean') profile.preferences[key] = data.preferences[key];
       }
+      readDiatonicMemory(data, profile);
+      // Older versions unlocked material too quickly; their curriculum starts again with seconds.
+      if (data.version < 3) return profile;
+      readDiatonicSkills(data, profile, false);
+      if (data.version === 3) {
+        profile.range = {low:45,high:76};
+        if ([7,8,9,10,11].includes(profile.stage)) resetStageLogs(profile);
+        return profile;
+      }
+      validateHistory(data, profile);
+      if (profile.completed) profile.chromaticUnlocked = true;
+      if (data.version >= 5) {
+        if (!TRAINING_MODES.includes(data.mode)) throw new Error('Ungültiger Modus');
+        if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
+        profile.mode = data.mode;
+        profile.chromaticUnlocked = data.chromaticUnlocked || profile.completed;
+        if (data.chromatic !== undefined) validateChromaticState(data.chromatic, profile.chromatic);
+        if (data.pairs !== undefined) {
+          if (!Number.isSafeInteger(data.pairs?.rounds) || data.pairs.rounds < 0 || !data.pairs.memory)
+            throw new Error('Ungültiger Lernstand für Tonpaare');
+          profile.pairs.rounds = data.pairs.rounds;
+          readDiatonicMemory(data.pairs, profile.pairs);
+          readDiatonicSkills(data.pairs, profile.pairs, true);
+          validateHistory(data.pairs, profile.pairs, true);
+        }
+      }
+      return profile;
+    }
+
+    function readDiatonicMemory(data, profile) {
       for (const type of MEMORY_TYPES) {
         const entries = Object.entries(data.memory[type] || {});
         if (entries.length > 2000) throw new Error('Zu viele Profileinträge');
@@ -2197,10 +2324,11 @@
         }
         profile.accuracyMilestones = [...new Set(milestones)];
       }
-      // Older versions unlocked material too quickly; their curriculum starts again with seconds.
-      if (data.version < 3) return profile;
+    }
 
-      if (!Number.isInteger(data.stage) || data.stage < 1 || data.stage > STAGES.length ||
+    function readDiatonicSkills(data, profile, paired) {
+      const skills = paired ? PAIR_SKILLS : SKILL_KEYS;
+      if (!Number.isInteger(data.stage) || data.stage < 1 || data.stage > (paired ? PAIR_STAGES : STAGES).length ||
           !Number.isInteger(data.stageNew) || data.stageNew < 0 || data.stageNew > 999 ||
           !validResults(data.stageLog, STAGE_WINDOW) || !validResults(data.newLog, NEW_WINDOW)) {
         throw new Error('Ungültiger Lernstand');
@@ -2208,24 +2336,9 @@
       Object.assign(profile, { stage: data.stage, stageNew: data.stageNew, stageLog: [...data.stageLog], newLog: [...data.newLog] });
       if (!data.skills || typeof data.skills !== 'object' || Array.isArray(data.skills)) throw new Error('Ungültige Trefferhistorie');
       for (const [key, results] of Object.entries(data.skills)) {
-        if (!SKILL_KEYS.includes(key) || !validResults(results, SKILL_HISTORY)) throw new Error('Ungültiger Treffereintrag');
+        if (!skills.includes(key) || !validResults(results, SKILL_HISTORY)) throw new Error('Ungültiger Treffereintrag');
         profile.skills[key] = [...results];
       }
-      if (data.version === 3) {
-        profile.range = {low:45,high:76};
-        if ([7,8,9,10,11].includes(profile.stage)) resetStageLogs(profile);
-        return profile;
-      }
-      validateHistory(data, profile);
-      if (profile.completed) profile.chromaticUnlocked = true;
-      if (data.version >= 5) {
-        if (data.mode !== 'diatonic' && data.mode !== 'chromatic') throw new Error('Ungültiger Modus');
-        if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
-        profile.mode = data.mode;
-        profile.chromaticUnlocked = data.chromaticUnlocked || profile.completed;
-        if (data.chromatic !== undefined) validateChromaticState(data.chromatic, profile.chromatic);
-      }
-      return profile;
     }
 
     function resetStageLogs(profile, mode = profile?.mode || 'diatonic') {
@@ -2361,41 +2474,49 @@
       }
     }
 
-    function validateHistory(d,p) {
+    function validateHistory(d,p,paired = false) {
+      const posMap = paired ? pairPositions : positions;
+      const skills = paired ? PAIR_SKILLS : SKILL_KEYS;
+      const stageCount = paired ? PAIR_STAGES.length : STAGES.length;
       const check = valid => { if (!valid) throw Error('Ungültige Übungshistorie'); };
       const count = (n,max) => Number.isInteger(n) && n >= 0 && n <= max;
       const list = (a,max) => Array.isArray(a) && a.length <= max;
       const object = o => o && typeof o === 'object' && !Array.isArray(o);
       const lead = n => n === null || SCALE.some(note => note.midi === n);
-      check((d.version >= 5 && d.mode === 'chromatic' ? validChromaticRange(d.range) : validRange(d.range)) &&
-        typeof d.completed === 'boolean' && list(d.attempts,600) && list(d.focus,4));
-      p.range = { low:d.range.low, high:d.range.high };
+      if (!paired) {
+        // The shared range may retain black endpoints after leaving chromatic mode.
+        const chromaticRange = d.version >= 5 && (d.mode === 'chromatic' || d.range?.chromatic === true);
+        check(chromaticRange ? validChromaticRange(d.range) : validRange(d.range));
+        p.range = { low:d.range.low, high:d.range.high };
+        if (d.range.chromatic === true) p.range.chromatic = true;
+      }
+      check(typeof d.completed === 'boolean' && list(d.attempts,600) && list(d.focus,4));
       p.completed = d.completed;
       const roles = ['new','review','control','transfer','relief','route','correction','return','boost'];
       for (const a of d.attempts) {
-        check(positions.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value],1) &&
-          count(a.stage,16) && a.stage && typeof a.help === 'boolean');
+        check(posMap.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value],1) &&
+          count(a.stage,stageCount) && a.stage && typeof a.help === 'boolean');
         p.attempts.push({pos:a.pos,lead:a.lead,role:a.role,value:a.value,stage:a.stage,help:a.help});
       }
       check(object(d.evidence) && object(d.timing) && object(d.pausedTimes));
       if (d.skillPositions!==undefined) {
         check(object(d.skillPositions));
         for (const [k,locs] of Object.entries(d.skillPositions)) {
-          check(SKILL_KEYS.includes(k) && list(locs,SKILL_HISTORY) && locs.length===p.skills[k]?.length &&
-            locs.every(pos=>pos===null || positions.get(pos)?.keys.directions===k));
+          check(skills.includes(k) && list(locs,SKILL_HISTORY) && locs.length===p.skills[k]?.length &&
+            locs.every(pos=>pos===null || posMap.get(pos)?.keys.directions===k));
           p.skillPositions[k]=[...locs];
         }
       }
       for (const [k,v] of Object.entries(d.evidence)) {
-        check(/^(?:[1-9]|1[0-6]|all)$/.test(k) && object(v));
+        check((k === 'all' || /^[1-9]\d?$/.test(k) && +k <= stageCount) && object(v));
         const entries = p.evidence[k] = {};
         for (const [pos,leads] of Object.entries(v)) {
-          check(positions.has(pos) && list(leads,24) && leads.length && leads.every(lead));
+          check(posMap.has(pos) && list(leads,24) && leads.length && leads.every(lead));
           entries[pos] = unique(leads);
         }
       }
       for (const f of d.focus) {
-        check(positions.has(f?.pos) && count(f.wait,12) && count(f.misses,99) && count(f.tries,2) &&
+        check(posMap.has(f?.pos) && count(f.wait,12) && count(f.misses,99) && count(f.tries,2) &&
           list(f.hits,3) && f.hits.every(n => n === false || lead(n)) && typeof f.control === 'boolean');
         p.focus.push({pos:f.pos,wait:f.wait,misses:f.misses,tries:f.tries,hits:[...f.hits],control:f.control});
       }
@@ -2408,7 +2529,7 @@
         }
       }
       for (const [pos,n] of Object.entries(d.pausedTimes)) {
-        check(positions.has(pos) && count(n,3));
+        check(posMap.has(pos) && count(n,3));
         p.pausedTimes[pos] = n;
       }
       check(Object.keys(d.timing).length <= 6);
@@ -2416,9 +2537,9 @@
         check(/^[01]{4}-(?:speaker|headphones|unknown)$/.test(mode) && object(series));
         const group = p.timing[mode] = {};
         for (const [key,samples] of Object.entries(series)) {
-          check(SKILL_KEYS.includes(key) && list(samples,20));
+          check(skills.includes(key) && list(samples,20));
           group[key] = samples.map(t => {
-            check(Number.isFinite(t?.sec) && t.sec > 0 && t.sec <= 15 && positions.get(t.pos)?.keys.directions === key);
+            check(Number.isFinite(t?.sec) && t.sec > 0 && t.sec <= 15 && posMap.get(t.pos)?.keys.directions === key);
             return {pos:t.pos,sec:t.sec};
           });
         }
@@ -2431,6 +2552,7 @@
     }
 
     function edgeByPosition(pos, mode = 'diatonic') {
+      if (mode === 'pairs') return pairPositions.get(pos);
       return mode === 'chromatic' ? chromaticPositions.get(pos) : positions.get(pos);
     }
 
@@ -2461,7 +2583,8 @@
       // without crediting any specific position towards coverage.
       if (pos == null) return true;
       const e = edgeByPosition(pos, mode);
-      return e && Math.min(e.from.midi, e.to.midi) >= p.range.low && Math.max(e.from.midi, e.to.midi) <= p.range.high;
+      const range = mode === 'pairs' ? course(p, mode) : p.range;
+      return e && Math.min(e.from.midi, e.to.midi) >= range.low && Math.max(e.from.midi, e.to.midi) <= range.high;
     }
     function skillResults(profile, key, mode = profile?.mode || 'diatonic') {
       const st = modeState(profile, mode);
@@ -2485,6 +2608,7 @@
     }
 
     function intervalName(interval) {
+      if (interval?.steps === 0) return 'Prime';
       if (interval?.chromatic) return CHROMATIC_INTERVAL_NAMES_DE[interval.span - 1] ?? `Intervall (${interval.span})`;
       const { steps, span } = interval;
       const family = INTERVAL_FAMILIES[steps - 1];
@@ -2576,17 +2700,18 @@
     }
     function coverage(profile, stage) {
       if (stage.chromatic) return chromaticCoverage(profile, stage);
-      const known = profile.evidence[stage.final ? 'all' : stage.number] || {};
+      const state = stage.paired ? profile.pairs : profile;
+      const known = state.evidence[stage.final ? 'all' : stage.number] || {};
       const pairs = new Set(), missingPositions = new Set(), missingKeys = [];
       const satisfied = e => known[e.position]?.some(m => m === null || stage.moves.has(DIATONIC_BY_MIDI.get(m)) &&
-        (stage.number !== 10 || stage.isNew({...e, previous: DIATONIC_BY_MIDI.get(m)})));
+        (stage.paired || stage.number !== 10 || stage.isNew({...e, previous: DIATONIC_BY_MIDI.get(m)})));
       for (const [key, edges] of stage.bySkill) {
         const solved = edges.filter(satisfied);
         solved.forEach(e => pairs.add(e.pair));
         if (solved.length < Math.min(3, edges.length)) {
           missingKeys.push(key);
           for (const e of edges) if (!satisfied(e)) missingPositions.add(e.position);
-        } else if (edges.length < 3) {
+        } else if (!stage.paired && edges.length < 3) {
           const possible = edges.flatMap(e => stage.moves.get(e.from).filter(a => stage.number !== 10 ||
             stage.isNew({...e, previous: a.to})).map(a => a.to.midi));
           const used = unique(solved.flatMap(e => known[e.position])).filter(n => possible.includes(n));
@@ -2598,7 +2723,7 @@
       }
       const missingPairs = stage.pairs.filter(pair => !pairs.has(pair));
       for (const e of stage.goals) if (!pairs.has(e.pair)) missingPositions.add(e.position);
-      const pending = profile.focus.filter(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
+      const pending = state.focus.filter(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
       const total = stage.skills.length + stage.pairs.length;
       const fraction = total ? Math.max(0, 1 - (missingKeys.length + missingPairs.length + pending.length) / total) : 0;
       return { missingPairs, missingPositions, missingKeys, pending, fraction, missingRegimeSpans: [] };
@@ -2715,7 +2840,7 @@
       const stage = activeStage(profile, mode);
       const st = modeState(profile, mode);
       const accuracy = mean(st.stageLog);
-      const exposure = stage.final ? 1 : Math.min(1, st.stageNew / stage.minNew);
+      const exposure = stage.minNew ? Math.min(1, st.stageNew / stage.minNew) : 1;
       // Stop at the first scored task since a stage or range reset.
       const recent = [];
       let remaining = st.stageLog.length;
@@ -2726,14 +2851,15 @@
         recent.push(a.value);
         if (!practiceRole(a.role)) remaining--;
       }
-      const allAccuracy = recent.length ? mean(recent) : accuracy;
+      // In pairs, stageLog is one mark per whole phrase. Attempts describe its two parts.
+      const allAccuracy = stage.paired ? Math.min(accuracy, mean(st.newLog)) : recent.length ? mean(recent) : accuracy;
       const steadiness = Math.min(1, st.stageLog.length / MIN_STAGE_ATTEMPTS,
         Math.min(accuracy, allAccuracy) / ADVANCE_ACCURACY);
       const missing = stage.skills.filter(k => !skillReady(profile, k, mode));
       const skills = mean(stage.skills.map(k => skillReadiness(profile, k, mode)));
       const variety = coverage(profile, stage);
       const restricted = stage === course(profile, mode).blocked;
-      const challenge = challengeStatus(profile, stage);
+      const challenge = stage.paired ? null : challengeStatus(profile, stage);
       const ready = challenge?.ready || (!restricted && !stage.final && exposure >= 1 && steadiness >= 1 - 1e-9 &&
         !missing.length && variety.fraction === 1);
       return { stage, accuracy, allAccuracy, exposure, steadiness, skills, ready, missing, restricted, challenge, ...variety };
@@ -2745,8 +2871,10 @@
       const samples = stage.pool.map(k => skillResults(profile, k, mode));
       const enough = mean(samples.map(s => Math.min(1, s.length / FULL_ATTEMPTS)));
       const accuracy = mean(samples.map(mean));
+      const phraseMastery = stage.paired ? Math.min(1, profile.pairs.stageNew / stage.minNew,
+        mean(profile.pairs.stageLog) / FULL_ACCURACY) : 1;
       return Math.min(enough, accuracy >= FULL_ACCURACY - 1e-10 ? 1 : accuracy / FULL_ACCURACY,
-        coverage(profile, stage).fraction, c.blocked ? .98 : 1);
+        coverage(profile, stage).fraction, c.blocked ? .98 : 1, phraseMastery);
     }
 
     function overallProgress(profile, mode = profile?.mode || 'diatonic') {
@@ -2789,8 +2917,9 @@
       const st = modeState(p, mode);
       const values = validTimes(p, tMode, key, mode);
       if (!skillReady(p, key, mode) || values.length < 8) return 1;
-      const span = +key.split(':')[0];
-      const comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key && Math.abs(+k.split(':')[0] - span) <= 1)
+      const span = +key.replace(/^s:/, '').split(':')[0];
+      const comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key &&
+        k.startsWith('s:') === key.startsWith('s:') && Math.abs(+k.replace(/^s:/, '').split(':')[0] - span) <= 1)
         .flatMap(k => validTimes(p, tMode, k, mode));
       if (comparison.length < 8) return 1;
       const limit = 1.25 * median(comparison);
@@ -2866,8 +2995,9 @@
     class Training {
       constructor(profile, random = Math.random) {
         this.profile = profile;
-        this.trainingMode = isChromaticMode(profile) ? 'chromatic' : 'diatonic';
+        this.trainingMode = profile.mode || 'diatonic';
         this.chromatic = this.trainingMode === 'chromatic';
+        this.paired = this.trainingMode === 'pairs';
         this.random = random;
         this.history = [];
         this.review = null;
@@ -2888,8 +3018,9 @@
           if (midNotes.length) startNote = midNotes[Math.floor(this.random() * midNotes.length)];
         }
         if (this.chromatic) this.tonal.reset(startNote.midi);
-        this.addTask(startNote);
         this.preview = null;
+        if (this.paired) this.addPair();
+        else this.addTask(startNote);
         this.syncBoosts();
       }
 
@@ -2920,6 +3051,12 @@
         const [key] = later.sort((a, b) => b[1] - a[1])[0];
         const stage = previewStage(this.profile, key, this.trainingMode);
         const pick = list => list[Math.floor(this.random() * list.length)];
+        if (this.paired) {
+          this.preview = { key, stage, savedRound: this.round, savedMidi: this.lastPlayedMidi };
+          this.round = [];
+          this.addPair();
+          return;
+        }
         const intervals = stage.edges.filter(e => e.keys.intervals === key);
         const step = note => stage.moves.get(note).filter(e => this.chromatic ? e.span <= 2 : e.steps === 1);
         const first = pick(intervals);
@@ -3240,7 +3377,193 @@
         return { edge, role, lead };
       }
 
+      // Pick the skill first, then reach its starting note through playable pairs.
+      // This also lets a rare silent leap be practised in both directions.
+      planPair(last, starts) {
+        const s = this.playableStage, st = this.state;
+        const pick = list => list[Math.floor(this.random() * list.length)];
+        const audible = s.edges.filter(e => !e.silent);
+        const reachable = e => e.silent ? e.from === last : starts.includes(e.from);
+        if (this.preview) {
+          const targets = audible.filter(e => e.keys.intervals === this.preview.key);
+          const direct = targets.filter(reachable);
+          return { edge: pick(direct.length ? direct : targets), role: 'boost' };
+        }
+        const focus = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
+        if (focus && this.lastTask?.role !== 'correction') {
+          return { edge: pairPositions.get(focus.pos), role: focus.control ? 'control' : 'correction' };
+        }
+        if (this.lastTask?.status === 'miss' || this.round.filter(t => t.status === 'miss').length >= 2 && this.random() < .6) {
+          return { edge: pick(s.moves.get(last ?? s.first).filter(e => e.steps === 1)), role: 'review' };
+        }
+        const transfer = st.focus.find(f => f.control && f.wait === 3);
+        if (transfer) {
+          const original = pairPositions.get(transfer.pos);
+          const options = s.edges.filter(e => e.position !== transfer.pos && e.keys.directions === original.keys.directions);
+          if (options.length) return { edge: pick(options), role: 'transfer' };
+        }
+        if (Object.keys(st.boosts).length && this.lastTask?.role !== 'boost' && this.random() < .7) {
+          const targets = audible.filter(e => edgeMatchesBoost(e, st.boosts));
+          if (targets.length) return { edge: pick(targets), role: 'boost' };
+        }
+        const status = stageStatus(this.profile);
+        const fresh = s.final || this.random() < this.newShare();
+        const revisitLinks = last && s.maxLink && this.random() < .28;
+        const candidates = fresh && s.goals.length ? s.goals : revisitLinks ? s.entries.get(last) : audible;
+        const weights = new Map();
+        const recent = this.history.slice(-4);
+        let best = -Infinity, edge = null;
+        for (const e of candidates) {
+          const k = e.keys.directions;
+          if (!weights.has(k)) {
+            const results = skillResults(this.profile, k);
+            const need = s.final ? Math.max(0, FULL_ATTEMPTS - results.length) + 1 - mean(results)
+              : 1 - skillReadiness(this.profile, k);
+            weights.set(k, 4 * need + tempoWeight(this.profile, this.mode, k));
+          }
+          const context = !reachable(e) ? e : e.silent
+            ? silentInterval(e.from, e.to, this.history.at(-2)) : makeInterval(e.from, e.to, last);
+          const score = weights.get(k) + (status.missingPositions.has(e.position) ? 4 : 0) +
+            (status.missingPairs.includes(e.pair) ? 2 : 0) + (reachable(e) ? 1.8 : 0) +
+            (1 - estimateSuccess(this.profile, context)) * 2 - (recent.includes(e.to) ? .65 : 0) +
+            this.random() * 1.5;
+          if (score > best) { best = score; edge = e; }
+        }
+        return { edge, role: fresh ? 'new' : 'review' };
+      }
+
+      addPair() {
+        const s = this.playableStage;
+        const prior = this.preview ? this.round.at(-1)?.notes[1] : this.history.at(-1);
+        const last = s.contains(prior) ? prior : null;
+        const starts = last ? s.entries.get(last).filter(e => e.steps <= this.stage.maxLink).map(e => e.to)
+          : this.preview ? [...s.moves.keys()] : [s.first];
+        const goal = (!this.preview && this.goal) || this.planPair(last, starts);
+        const { edge } = goal;
+        let first, second, role = goal.role;
+        if (edge.silent && last === edge.from) {
+          first = edge.to;
+          // Give the new silent jump a familiar, usually small, sounding answer.
+          const pool = s.moves.get(first);
+          const limit = this.random() < .75 ? 2 : 9;
+          const choices = pool.filter(e => e.steps <= limit);
+          second = choices[Math.floor(this.random() * choices.length)].to;
+        } else if (!edge.silent && starts.includes(edge.from)) {
+          first = edge.from;
+          second = edge.to;
+        } else {
+          // Move toward a remote target without exceeding either interval limit.
+          const distance = n => Math.abs(n.index - edge.from.index);
+          let best = Infinity;
+          for (const entry of starts) for (const e of s.moves.get(entry)) {
+            const cost = distance(e.to) + .05 * Math.abs(entry.index - (last ?? s.first).index) + this.random() * .1;
+            if (cost < best) { first = entry; second = e.to; best = cost; }
+          }
+          role = this.preview || goal.role === 'boost' ? 'boost' : 'review';
+        }
+        const link = last ? silentInterval(last, first, this.preview ? null : this.history.at(-2)) : null;
+        const heard = makeInterval(first, second, last);
+        const reached = (edge.silent ? link : heard)?.position === edge.position;
+        if (!this.preview) this.goal = reached ? null : goal;
+        const fresh = s.isNew(heard) || Boolean(link && s.isNew(link));
+        this.round.push({ id: ++taskSequence, stage: s.number, notes: [first, second], link, heard, fresh,
+          index: 0, note: first, interval: link, role, status: 'open', replays: 0 });
+      }
+
+      resetPair() {
+        const task = this.current;
+        if (!task?.notes || !task.index) return;
+        task.index = 0;
+        task.note = task.notes[0];
+        task.interval = task.link;
+        this.lastPlayedMidi = task.beforePair;
+      }
+
+      recordPair(task, value, elapsed) {
+        if (this.preview) return;
+        const st = this.state, p = this.profile;
+        const regular = !practiceRole(task.role);
+        // Only observed answers enter the skill history. A wrong opening says
+        // nothing about the second interval, and retries cannot turn a miss into a hit.
+        const recordPart = (e, result, sec) => {
+          if (!e) return;
+          recordAttempt(p, e, result, regular, 'pairs', task.role === 'boost' ? BOOST_MEMORY_WEIGHT : 1);
+          const lead = e.previous?.midi ?? null;
+          pushLimited(st.attempts, { pos: e.position, lead, role: task.role, value: result,
+            stage: task.stage, help: task.replays > 0 }, 600);
+          if (task.role !== 'boost' && (!result || st.focus.some(f => f.pos === e.position))) {
+            this.updateFocus({ interval: e, role: task.role }, result);
+          }
+          if (!regular) return;
+          if (result === 1) {
+            if (st.pausedTimes[e.position]) st.pausedTimes[e.position]--;
+            else recordTime(p, { interval: e, timeInvalid: task.timeInvalid }, sec, this.mode);
+          }
+          if (value === 1) {
+            for (const key of this.stage.isNew(e) ? ['all', task.stage] : ['all']) {
+              const leads = (st.evidence[key] ||= {})[e.position] ||= [];
+              if (!leads.includes(lead)) leads.push(lead);
+            }
+          }
+          if (!e.silent) {
+            const milestone = recordAccuracyMilestone(p, e);
+            if (milestone) this.events.push({ type: 'accuracy', ...milestone });
+          }
+        };
+        for (const f of st.focus) {
+          if (f.wait) f.wait--;
+          if (regular) f.tries = 0;
+        }
+        recordPart(task.link, task.index ? (task.replays ? ASSISTED : 1) : 0, task.firstElapsed);
+        if (task.index) recordPart(task.heard, value, elapsed);
+        if (!regular) return;
+        pushLimited(st.stageLog, value, STAGE_WINDOW);
+        if (task.fresh) {
+          pushLimited(st.newLog, value, NEW_WINDOW);
+          st.stageNew = Math.min(999, st.stageNew + 1);
+        }
+        if (!st.completed && this.stage.final && finalMastery(p) === 1) {
+          st.completed = true;
+          this.events.push({ type: 'complete', mode: 'pairs' });
+        }
+      }
+
+      answerPair(task, midi, elapsed, answer) {
+        const missed = task.status === 'miss';
+        if (answer === 'wrong') {
+          if (!missed) this.recordPair(task, 0, null);
+          task.status = 'miss';
+          task.timeInvalid = true;
+          this.resetPair();
+          return 'wrong';
+        }
+        if (!task.index) {
+          task.beforePair = this.lastPlayedMidi;
+          this.lastPlayedMidi = midi;
+          task.firstElapsed = elapsed;
+          task.index = 1;
+          task.note = task.notes[1];
+          task.interval = task.heard;
+          return 'partial';
+        }
+        if (!missed) {
+          task.status = 'hit';
+          this.recordPair(task, task.replays ? ASSISTED : 1, elapsed);
+        }
+        if (!this.preview) {
+          this.history.push(...task.notes);
+          if (this.history.length > 6) this.history.splice(0, 2);
+          this.lastTask = task;
+        }
+        this.lastPlayedMidi = midi;
+        this.addPoints(missed ? 8 : 20);
+        if (this.round.length < ROUND_SIZE) this.addNextTask();
+        else this.finishRound();
+        return 'correct';
+      }
+
       addNextTask() {
+        if (this.paired) return this.addPair();
         if (this.preview) {
           const from = this.round.at(-1).note, to = this.preview.notes[this.round.length];
           this.addTask(to, this.buildEdge(from, to, this.round.at(-2)?.note), 'boost');
@@ -3297,7 +3620,7 @@
 
       updateFocus(task, value, errorType = null) {
         const st = this.state, pos = task.interval.position;
-        for (const f of st.focus) {
+        if (!this.paired) for (const f of st.focus) {
           if (f.wait && f.pos !== pos) f.wait--;
           if (!practiceRole(task.role)) f.tries = 0;
         }
@@ -3333,7 +3656,7 @@
           pushLimited(f.hits, value === 1 ? task.interval.previous?.midi ?? null : false, 3);
           const hits = f.hits.filter(v => v !== false);
           if (value === 1 && hits.length >= 2 &&
-              unique(hits).length >= Math.min(2, this.stage.moves.get(task.interval.from).length)) {
+              unique(hits).length >= (this.paired ? 1 : Math.min(2, this.stage.moves.get(task.interval.from).length))) {
             f.wait = 5; f.control = true; f.tries = 0;
           } else if (f.tries >= 2) f.wait = 6;
         } else if (task.role === 'control' && value === 1) st.focus.splice(st.focus.indexOf(f), 1);
@@ -3425,7 +3748,7 @@
       answerOptions(task = this.current) {
         const prefs = this.profile.preferences;
         if (!prefs.octaveIndependent) return prefs;
-        const isOctave = Boolean(task?.interval && mod(task.note.midi - task.interval.from.midi, 12) === 0);
+        const isOctave = Boolean(task?.interval?.span && mod(task.note.midi - task.interval.from.midi, 12) === 0);
         if (!isOctave) return prefs;
         return {
           ...prefs,
@@ -3451,6 +3774,7 @@
 
       applyAnswer(task, midi, elapsed, answer) {
         if (answer !== 'correct' && answer !== 'wrong') return null;
+        if (this.paired) return this.answerPair(task, Math.round(midi), elapsed, answer);
         if (answer === 'wrong') {
           const playedMidi = Math.round(midi);
           if (task.status !== 'miss') this.record(task, 0, null, playedMidi);
@@ -3490,7 +3814,7 @@
 
       changeStage(stage, type) {
         const st = this.state;
-        const stageList = this.chromatic ? CHROMATIC_STAGES : STAGES;
+        const stageList = this.paired ? PAIR_STAGES : this.chromatic ? CHROMATIC_STAGES : STAGES;
         st.stage = stage;
         st.stageLog = [];
         st.newLog = [];
@@ -5062,14 +5386,14 @@
         this.calibration = null;
       }
 
-      begin(start, end, frequencies, latency, base, reference = null, referenceRate = null, referenceGain = 1) {
+      begin(start, end, frequencies, latency, base, reference = null, referenceRate = null, referenceGain = 1, continuation = false) {
         if (!frequencies?.length) return;
-        for (const old of this.sources) {
+        if (!continuation) for (const old of this.sources) {
           old.frozen = true;
           old.cancelledAt = Math.min(old.cancelledAt, Math.max(old.start, start - .012));
           old.until = Math.min(old.until, start + Math.max(latency || 0, .18) + .75);
         }
-        for (const h of this.history) {
+        if (!continuation) for (const h of this.history) {
           if (h.cancelledAt === Infinity) h.cancelledAt = Math.max(h.start, start - .012);
         }
         this.sources = this.sources.filter(source => source.until >= start && Math.abs(source.base - (base || frequencies?.[0] || 0)) >= 1);
@@ -6030,7 +6354,8 @@
       }
 
       cue({ start, end = start, frequencies = [], latency = 0, base = frequencies[0], reference = null, referenceRate = null,
-        referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller, pureCue = false }) {
+        referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller, pureCue = false,
+        secondBase = null }) {
         // A fast follow-up replaces the prompt before the microphone has
         // finished hearing the preceding cue. Keep its acoustic end time.
         const previous = this.prompt;
@@ -6049,9 +6374,20 @@
           speakerFirstSeen: null, speakerLastSeen: null, peakCueAmp: 0,
           hadEarlyPiano: false, tailMinFund: Infinity,
         };
+        if (secondBase) {
+          prompt.firstBase = base;
+          prompt.secondBase = secondBase;
+          prompt.join = (start + end) / 2;
+          if (!strictEcho) prompt.responseAt = prompt.join;
+        }
         this.prompt = prompt;
         this.preCueSpectrum.set(this.previousSpectrum);
-        if (echoCanceller) {
+        if (echoCanceller && secondBase) {
+          const split = Math.round((reference?.length || 0) / 2);
+          this.canceller.begin(start, prompt.join, frequencies, latency, base, reference?.subarray(0, split), referenceRate, referenceGain);
+          this.canceller.begin(prompt.join, end, frequencies.map(f => f * secondBase / base), latency, secondBase,
+            reference?.subarray(split), referenceRate, referenceGain, true);
+        } else if (echoCanceller) {
           this.canceller.begin(start, end, frequencies, latency, base, reference, referenceRate, referenceGain);
         } else {
           this.canceller.sources.length = 0;
@@ -6068,6 +6404,15 @@
         this.reattacked = false;
         this.sustainedAttack = false;
         this.stable.length = 0;
+      }
+
+      pairOverlap(time, target, midi, options) {
+        const cue = this.prompt;
+        if (!cue?.secondBase) return false;
+        if (this.lastCommitTime >= cue.responseAt && Math.abs(midi - this.lastPlayed) < .6 && !this.reattacked) return true;
+        // Defer a possible error during playback. A matching attack needn't wait for the decay.
+        return checkAnswer(target, midi, options.tuningToleranceCents, options) === 'wrong' &&
+          time < Math.max(cue.end, this.echoWindowState(time).acousticEnd) + .04;
       }
 
       commit(midi) {
@@ -6105,6 +6450,20 @@
         this.updatePilotState(pilot, time);
         const ec = this.canceller.process(input, time, reference, trace);
         let echoState = this.echoWindowState(time);
+        const pair = this.prompt?.secondBase ? this.prompt : null;
+        if (pair && pair.base !== pair.secondBase) {
+          const arrival = pair.pilotFirstSeen ?? pair.speakerFirstSeen ?? echoState.acousticStart;
+          const delay = Math.max(0, arrival - pair.start);
+          if (time >= pair.join + delay) {
+            pair.base = pair.secondBase;
+            pair.referenceLevel = null;
+            pair.overlap = null;
+            pair.peakCueAmp = 0;
+            pair.tailMinFund = Infinity;
+            this.clearAttack();
+            echoState = this.echoWindowState(time);
+          }
+        }
         if (trace) {
           trace.room = this.canceller.room.mode;
           trace.calibrationError = this.canceller.room.errorRatio;
@@ -6136,7 +6495,8 @@
         const minSignal = this.settings.minSignal;
         const pilotGateOpen = !this.prompt?.strictEcho || !this.pilotState.active &&
           (this.prompt.pilotLastSeen === null || time >= this.prompt.pilotLastSeen + Math.min(this.prompt.gap, echoState.cal?.tailSec ?? .22));
-        const started = Boolean(this.prompt && time >= this.prompt.responseAt && pilotGateOpen);
+        const started = Boolean(this.prompt && time >= this.prompt.responseAt && pilotGateOpen &&
+          (!pair || pair.base === pair.secondBase));
         if (this.prompt) {
           this.prompt.gateOpen = started;
           if (started && this.prompt.openAt===undefined) {
@@ -6547,6 +6907,25 @@
           }
         }
 
+        // A loud second cue and a softer first response can fool the raw period
+        // estimate into a pitch between the two. Remove the known speaker lines
+        // and require a clear independent period before considering that attack.
+        if (pair && echoState.active && !ec.active && this.lastCommitTime < pair.responseAt &&
+            (!pitch || Math.abs(pitch.midi - hzToMidi(pair.firstBase)) > .45)) {
+          const isolated = this.canceller.withoutCueLines;
+          isolated.set(signal);
+          for (let h = 1; h <= 6 && h * pair.secondBase < this.yin.sampleRate * .46; h++)
+            this.canceller.subtractLine(isolated, h * pair.secondBase);
+          const candidate = this.yin.estimate(isolated, false);
+          if (candidate?.clarity >= .88 && Math.abs(candidate.midi - hzToMidi(pair.firstBase)) < .45 &&
+              this.yin.partialAmplitude(isolated, pair.firstBase) > Math.max(3 * floor, level * .25) &&
+              time - this.lastCommitTime >= this.settings.commitCooldown) {
+            pitch = candidate;
+            directEstimate = candidate;
+            pitchSignal = isolated;
+          }
+        }
+
         // Even a nearly sinusoidal strike can arrive during the nominal reverb
         // tail. Only consider that case after a gap with no audible cue line.
         const lateTail = echoState.active && !longEcho && !echoState.direct && time > echoState.acousticEnd + .15 &&
@@ -6585,6 +6964,23 @@
           (!(this.dsp.semitoneGuardRatio > 0 || this.dsp.semitoneGuardCueMargin > 0) || this.passesSemitoneGuard(onsetPitch, input, echoState, floor));
         if (allowOnsetPitch && (!reliablePeriod || freshRepeat) && (!pitch || Math.abs(pitch.midi - onsetPitch.midi) > 1.5 ||
             pitch.partials === undefined && Math.abs(pitch.midi - onsetPitch.midi) > .45)) pitch = onsetPitch;
+        // A sustained fifth and a new note can give YIN a common period an
+        // octave below the new key. Check the residual without the held note,
+        // independently of the expected answer.
+        if (pair && pitch && this.lastCommitTime >= pair.responseAt && !echoState.direct &&
+            Math.abs(this.lastPlayed - pitch.midi - 19.02) < .6) {
+          const low = midiToHz(pitch.midi);
+          if (this.yin.partialAmplitude(signal, low) < this.yin.partialAmplitude(signal, low * 2) * .14) {
+            const residual = this.withoutHeldNotes;
+            residual.set(signal);
+            const held = midiToHz(this.lastPlayed);
+            for (let h = 1; h <= 5 && h * held < this.yin.sampleRate * .46; h++)
+              this.canceller.subtractLine(residual, held * h);
+            const freshPitch = this.yin.estimate(residual, false);
+            if (freshPitch?.clarity > .86 && Math.abs(freshPitch.midi - pitch.midi - 12) < .45) pitch = freshPitch;
+          }
+        }
+
         // A damped key can briefly switch the loudest mode. Keep the
         // register only if the previous pitch still has independent support.
         if (pitch && !ec.active && !echoState.direct && (this.stable.length >= 2 || recentPitch?.spectral) &&
@@ -6704,6 +7100,19 @@
           if (ambiguousCue || nearHeld && !this.reattacked && !this.hasNewHarmonicSeries(pitch, level, floor)) {
             if (trace) trace.pitchReason = 'long-reflection';
             this.stable.length = 0;
+            return { level: ec.rawLevel, floor };
+          }
+        }
+        // The first cue can still reach the mic while the second one is playing.
+        // Look for a fresh instrument spectrum before accepting the overlapping attack.
+        if (pair && echoState.active && !this.canceller.linearRoomFrame &&
+            Math.abs(pitch.midi - hzToMidi(pair.firstBase)) < .65 &&
+            time < echoState.acousticEnd + .06) {
+          const sig = this.measurePianoSignature(rawFrame, pair.firstBase, this.anchorForHz(pair.firstBase), floor);
+          if (!sig.isPiano || sig.freshH2 < Math.max(floor * 1.5, sig.a1 * .12) ||
+              sig.freshUpperSum < Math.max(floor * 1.5, sig.a1 * .07)) {
+            this.stable.length = 0;
+            if (trace) trace.pitchReason = 'pair-decay';
             return { level: ec.rawLevel, floor };
           }
         }
@@ -7554,10 +7963,13 @@
       return p <= 0 ? 0 : p ** 1.45;
     }
 
-    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null, pilot = null) {
+    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null, pilot = null, secondBase = null) {
       const activeSound = sound || SOUND.pure;
       const validDuration = durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 && durationSec <= 10;
-      const duration = validDuration ? durationSec : activeSound.partials[0][2];
+      const noteDuration = validDuration ? durationSec : activeSound.partials[0][2];
+      const duration = secondBase ? 2 * noteDuration : noteDuration;
+      const glide = Math.min(.028, noteDuration * .24);
+      let cycles = 0;
       const attackTime = Math.min(activeSound.attack, duration * .28);
       const releaseTime = Math.min(releaseSec ?? Math.min(CUE_RELEASE, duration * .35), Math.max(.005, duration - attackTime));
       const samples = new Float32Array(Math.ceil(sampleRate * duration));
@@ -7575,16 +7987,27 @@
         const attack = .5 - .5 * Math.cos(Math.PI * attackLinear);
         const releaseLinear = releaseTime > 0 ? clamp((duration - age) / releaseTime, 0, 1) : 1;
         const release = .5 - .5 * Math.cos(Math.PI * releaseLinear);
+        // A single continuous phase, with a small articulation at the join.
+        // Only the middle 28 ms glide. The rest of each note is pitch-stable.
+        let articulation = 1, toneAge = age;
+        if (secondBase) {
+          const x = clamp((age - noteDuration) / glide + .5, 0, 1);
+          const bend = x * x * (3 - 2 * x);
+          cycles += base * (secondBase / base) ** bend / sampleRate;
+          articulation -= .13 * Math.max(0, 1 - Math.abs(age - noteDuration) / .028) ** 2;
+          toneAge -= noteDuration * bend;
+        }
+        const phase = secondBase ? cycles : base * age;
         let value = 0;
         for (const [multiple, amplitude, decay] of activeSound.partials) {
           const boost = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
-          value += boost * Math.sin(2 * Math.PI * base * multiple * age) *
-            (.60 + .40 * Math.exp(-age * 1.2 / decay));
+          value += boost * Math.sin(2 * Math.PI * phase * multiple) *
+            (.60 + .40 * Math.exp(-toneAge * 1.2 / decay));
         }
         if (extraH2 > 0) {
-          value += extraH2 * Math.sin(2 * Math.PI * base * 2 * age) * (.60 + .40 * Math.exp(-age * 1.4));
+          value += extraH2 * Math.sin(2 * Math.PI * phase * 2) * (.60 + .40 * Math.exp(-toneAge * 1.4));
         }
-        let sample = value * pitchBoost * attack * release;
+        let sample = value * pitchBoost * attack * release * articulation;
         if (usePilot) {
           const pIn = pilotFade > 0 ? clamp(age / pilotFade, 0, 1) : 1;
           const pOut = pilotFade > 0 ? clamp((duration - age) / pilotFade, 0, 1) : 1;
@@ -7791,18 +8214,18 @@
         }
       }
 
-      damp() {
+      damp(tail = .006) {
         const voice = this.voice;
         this.voice = null;
         if (!voice || voice.source.context.state === 'closed') return;
         const now = voice.source.context.currentTime;
         voice.gain.cancelScheduledValues(now);
-        voice.gain.setTargetAtTime(0, now, .006);
-        voice.source.stop(now + .04);
+        voice.gain.setTargetAtTime(0, now, tail);
+        voice.source.stop(now + tail * 7);
       }
 
       strike(output, midi, level, duration) {
-        this.damp();
+        this.damp(this.voice?.pairStart ? .032 : .006);
         const context = output.context;
         const envelope = context.createGain();
         let source;
@@ -8167,6 +8590,7 @@
         const context = this.context;
         const sound = SOUND[timbre] || SOUND.pure;
         const base = midiToHz(midi);
+        const secondBase = Number.isInteger(opts.secondMidi) ? midiToHz(opts.secondMidi) : null;
         const durationSec = durationMs !== null ? durationMs / 1000 : sound.partials[0][2];
         const releaseSec = releaseMs !== null ? Math.min(releaseMs / 1000, durationSec * .6) : Math.min(CUE_RELEASE, durationSec * .35);
         let pilot = null;
@@ -8175,10 +8599,10 @@
           if (profile?.pilot) pilot = { freq: profile.pilot.freq, amp: profile.pilot.amp };
           else if (!profile || profile.mode === 'unknown') pilot = { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] };
         }
-        const key = `${timbre}/${midi}/${Math.round(durationSec * 1000)}/${Math.round(releaseSec * 1000)}/${pilot?.freq || 0}`;
+        const key = `${timbre}/${midi}/${opts.secondMidi ?? ''}/${Math.round(durationSec * 1000)}/${Math.round(releaseSec * 1000)}/${pilot?.freq || 0}`;
         if (!this.cueBuffers.has(key)) {
           if (this.cueBuffers.size > 64) this.cueBuffers.clear();
-          const samples = renderReference(base, sound, context.sampleRate, durationSec, releaseSec, pilot);
+          const samples = renderReference(base, sound, context.sampleRate, durationSec, releaseSec, pilot, secondBase);
           const buffer = context.createBuffer(1, samples.length, context.sampleRate);
           buffer.copyToChannel(samples, 0);
           this.cueBuffers.set(key, { buffer, samples });
@@ -8201,7 +8625,7 @@
         oscillator.start(start);
         const end = start + buffer.duration;
         if (!this.tracker) {
-          return { start, end, strictEcho, responseAt: strictEcho ? end + listenGapMs / 1000 : start };
+          return { start, end, strictEcho, responseAt: strictEcho ? end + listenGapMs / 1000 : secondBase ? start + durationSec : start };
         }
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         this.reportedLatency = latency;
@@ -8209,12 +8633,12 @@
         const referenceGain = this.outputLevel;
         const prompt = this.tracker.cue({
           start, end, frequencies, latency, base, reference: samples, referenceRate: context.sampleRate, referenceGain,
-          strictEcho, listenGapMs, echoCanceller, pureCue: true,
+          strictEcho, listenGapMs, echoCanceller, pureCue: true, secondBase,
         });
         prompt.release = releaseSec;
         if (this.recorder?.active) {
           this.recorder.event('cue', now, {
-            midi, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain,
+            midi, secondMidi: opts.secondMidi, secondBase, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain,
             strictEcho, listenGapMs, cueDurationMs: Math.round(durationSec * 1000),releaseSec,pilot, pureCue:true, echoCanceller, pilotFreq: pilot?.freq || 0,
           });
           this.recorder.beginQuiet(start);
@@ -10282,7 +10706,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'diag-level-bar', 'diag-threshold-mark', 'diag-gate', 'diag-pitch', 'diag-floor', 'diag-rates', 'diag-path',
       'diag-latency', 'diag-anchor', 'diag-pilot', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
       'boost-badge', 'mode-banner', 'mode-banner-title',
-      'mode-diatonic', 'mode-chromatic', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-hint',
+      'mode-diatonic', 'mode-chromatic', 'mode-pairs', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-pairs-meta', 'mode-hint',
     ].map((id) => [id, get(id)]));
     const roundSlotsEl = document.querySelector('.round-slots');
     const slots = [...document.querySelectorAll('.slot')];
@@ -10369,7 +10793,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'flight.finished': 'Recording finished. If needed, download the WAV file again.',
         'settings.title': 'Settings',
         'settings.modeLegend': 'Training mode',
-        'settings.modeHint': 'Unlocks automatically at 100% Diatonic, or switch directly anytime.',
+        'settings.modeHint': 'Note pairs · Play both notes back in order on the white keys.',
+        'mode.pairs': 'Note pairs',
+        'status.second': 'Second note',
         'piano.label': 'Piano keyboard',
         'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. In chromatic mode, hold # to raise a note or * or + to lower it.',
         'mode.diatonic': 'Diatonic',
@@ -10546,7 +10972,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'flight.finished': 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.',
         'settings.title': 'Einstellungen',
         'settings.modeLegend': 'Trainingsmodus',
-        'settings.modeHint': 'Wird bei 100 % Diatonik automatisch freigeschaltet oder kann hier direkt gewählt werden.',
+        'settings.modeHint': 'Tonpaare · Beide Töne der Reihe nach auf den weißen Tasten nachspielen.',
+        'mode.pairs': 'Tonpaare',
+        'status.second': 'Zweiter Ton',
         'piano.label': 'Klaviatur',
         'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. Diatonisch sind B und H gleich. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
         'mode.diatonic': 'Diatonisch',
@@ -10713,11 +11141,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     const formatNote = (midi, spoken = false) => isDe() ? germanNote(midi, spoken) : englishNote(midi);
     const midiToNoteName = formatNote;
     function formatStageTitle(stage) {
+      if (stage.paired) return isDe() ? stage.title : stage.titleEn;
       const titles = stage.chromatic ? CHROMATIC_STAGE_NAMES_EN : STAGE_NAMES_EN;
       return isDe() ? stage.title : (titles[stage.number - 1] ?? stage.title);
     }
     const formatIntervalFamily = (steps) => isDe() ? INTERVAL_FAMILIES[steps - 1] : INTERVAL_FAMILIES_EN[steps - 1];
     function formatIntervalEn(interval) {
+      if (interval?.steps === 0) return 'Unison';
       if (interval?.chromatic) return CHROMATIC_INTERVAL_NAMES_EN[interval.span - 1] ?? `Interval (${interval.span})`;
       const { steps, span } = interval;
       const family = INTERVAL_FAMILIES_EN[steps - 1].toLowerCase();
@@ -10834,13 +11264,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     function renderSettings() {
       const p = profile.preferences;
-      const isChrom = isChromaticMode(profile);
-      const dPct = Math.floor(diatonicProgress(profile) >= 1 ? 100 : Math.min(99, diatonicProgress(profile) * 100));
-      const cPct = Math.floor(chromaticProgress(profile) >= 1 ? 100 : Math.min(99, chromaticProgress(profile) * 100));
-      if (ui['mode-diatonic']) ui['mode-diatonic'].setAttribute('aria-pressed', String(!isChrom));
-      if (ui['mode-chromatic']) ui['mode-chromatic'].setAttribute('aria-pressed', String(isChrom));
-      if (ui['mode-diatonic-meta']) ui['mode-diatonic-meta'].textContent = profile.completed ? `${fmtPct(100)} ✦` : fmtPct(dPct);
-      if (ui['mode-chromatic-meta']) ui['mode-chromatic-meta'].textContent = profile.chromatic.completed ? `${fmtPct(100)} ✦` : fmtPct(cPct);
+      for (const mode of TRAINING_MODES) {
+        const progress = overallProgress(profile, mode);
+        ui['mode-' + mode].setAttribute('aria-pressed', String(profile.mode === mode));
+        ui['mode-' + mode + '-meta'].textContent = modeState(profile, mode).completed
+          ? `${fmtPct(100)} ✦` : fmtPct(Math.floor(progress >= 1 ? 100 : Math.min(99, progress * 100)));
+      }
       ui.timbre.value = p.timbre;
       ui['piano-sound'].checked = p.pianoSound;
       ui.volume.value = p.volume;
@@ -11069,12 +11498,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         hover: 0, targetHover: 0,
         px: 0, py: 0, tpx: 0, tpy: 0,
         calibrating: false,
-        chromatic: false,
+        chromatic: false, paired: false,
         tonalClarity: 0.72, targetTonalClarity: 0.72,
         morphFlash: 0,
         morph: {
           active: false, started: false, elapsed: 0, duration: 5.16, celebration: false,
-          targetChromatic: false, swapped: false, scale: 1, spinBoost: 0,
+          targetChromatic: false, targetPaired: false, swapped: false, scale: 1, spinBoost: 0,
           auraBoost: 0, auraScale: 1, onSwap: null, onDone: null,
         },
         stageIdx: 0,
@@ -11625,6 +12054,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const view = matTranslateZ(M(), -CAM_Z);
       const vp = matMul(M(), proj, view);
       const mOuter = M(), mMid = M(), mInner = M(), mSphere = M(), mReplay = M();
+      // The second meridian shares its parent ring's centre, spin and scale.
+      // Different local axes keep the three projected crossings distinct.
+      const mTwinOuter = M(), mTwinMid = M(), mTwinInner = M();
+      const crossOuter = matRotX(M(), Math.PI / 2);
+      const crossMid = matRotX(M(), Math.PI / 2);
+      const crossInner = matEuler(M(), 0, Math.PI / 2, 0);
       const mBase = M(), mSpin = M(), mBaseSpin = M(), mTmp = M(), mTmp2 = M(), mTmp3 = M(), mvp = M();
 
       let hitEnv = 0;
@@ -11667,7 +12102,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const mSpinBoost = state.morph.active ? state.morph.spinBoost : 0.0;
 
         // Ring 1 (Outer) / Chromatic 12-Gon Crown: dignified slow 3D spatial tilt/precession + interactive 3D spin
-        const oRx = -0.14 + 0.20 * Math.sin(t * 0.21) + 0.05 * Math.cos(t * 0.09);
+        const oRx = state.paired ? -.54 + .10 * Math.sin(t * .21)
+          : -0.14 + 0.20 * Math.sin(t * 0.21) + 0.05 * Math.cos(t * 0.09);
         const oRy = 0.12 + 0.24 * Math.cos(t * 0.16) + state.impulse * 0.32 + mSpinBoost * 0.85;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
         matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
@@ -11675,8 +12111,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
         // Ring 2 (Middle) / Chromatic 3D Dodecahedron + rigidly mounted Replay Orb:
         const prec = t * 0.14;
-        const tilt = 0.385 + 0.040 * Math.sin(t * 0.15);
-        matRotZ(mTmp, prec);
+        const tilt = (state.paired ? .68 : .385) + 0.040 * Math.sin(t * 0.15);
+        matRotZ(mTmp, prec + (state.paired ? 1.18 : 0));
         matRotX(mTmp2, tilt);
         matMul(mTmp3, mTmp, mTmp2);
         matRotZ(mTmp, state.midSpin - prec + state.impulse * 0.35 + mSpinBoost * 1.25);
@@ -11712,6 +12148,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
         matMul(mInner, mBaseSpin, matEuler(mTmp, iRx, iRy, iRz));
         scaleMat3(mInner, (1 + 0.015 * hitEnv - 0.115 * missContract) * mScale);
+        if (state.paired) {
+          matMul(mTwinOuter, mOuter, crossOuter);
+          matMul(mTwinMid, mMid, crossMid);
+          matMul(mTwinInner, mInner, crossInner);
+        }
 
         // Central Sphere / Geodesic Crystalline Core: serene slow axial drift + subtle morph breath
         const coreMorphScale = state.morph.active ? (0.86 + 0.14 * mScale) : 1.0;
@@ -12141,6 +12582,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           [ 0.036, -0.064, 0.0],
         ];
         const meshOuter = uploadMesh(buildRingGeometry(0.99, outerProfile, 128));
+        const meridian = (radius, width) => uploadMesh(buildRingGeometry(radius, [
+          [width,-width,0], [width,width,0], [.45*width,1.42*width,2],
+          [-.45*width,1.42*width,0], [-width,width,0], [-width,-width,0],
+          [-.45*width,-1.42*width,2], [.45*width,-1.42*width,0],
+        ], 112));
+        const twinOuter = meridian(.99, .029), twinMid = meridian(.76, .023), twinInner = meridian(.56, .017);
         const meshOuterPoly = uploadMesh(buildPolyRingGeometry(0.965, 12, outerProfile, 3));
 
         const meshMid = uploadMesh(buildRingGeometry(0.76, [
@@ -12359,6 +12806,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           drawSolid(state.chromatic ? meshDodec : meshMid, mMid, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           drawSolid(state.chromatic ? meshOuterPoly : meshOuter, mOuter, state.metalA);
+          if (state.paired) {
+            drawSolid(twinOuter, mTwinOuter, state.metalA);
+            drawSolid(twinMid, mTwinMid, state.metalB);
+            drawSolid(twinInner, mTwinInner, metalC);
+          }
 
           gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
@@ -12481,6 +12933,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           pushRing(0.99, mOuter, 15, state.metalA, true);
           pushRing(0.76, mMid, 10, state.metalB, false);
           pushRing(0.56, mInner, 7, state.metalB, false);
+          if (state.paired) {
+            pushRing(.99, mTwinOuter, 8, state.metalA, false);
+            pushRing(.76, mTwinMid, 6, state.metalB, false);
+            pushRing(.56, mTwinInner, 4, state.metalB, false);
+          }
         }
         segs.push({ z: mSphere[14], kind: 'sphere' });
         segs.push({ z: mReplay[14] + 0.06, kind: 'replay' });
@@ -12716,6 +13173,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               if (!m.swapped) {
                 m.swapped = true;
                 state.chromatic = m.targetChromatic;
+                state.paired = m.targetPaired;
                 state.morphFlash = 1.0;
                 state.sweep = 0.01;
                 m.onSwap?.();
@@ -12753,6 +13211,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               if (!m.swapped) {
                 m.swapped = true;
                 state.chromatic = m.targetChromatic;
+                state.paired = m.targetPaired;
                 state.morphFlash = 0.85;
                 m.onSwap?.();
               }
@@ -13006,21 +13465,22 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.stageIdx = clamp(idx, 0, pal.length - 1);
           syncPalette();
         },
-        setMode(chromatic, { instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
-          const next = Boolean(chromatic);
+        setMode(mode, { instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
+          const next = mode === 'chromatic', paired = mode === 'pairs';
           if (instant) {
             state.morph.active = false;
             state.morph.scale = 1;
             state.morph.spinBoost = 0;
             state.morph.auraBoost = 0;
             state.chromatic = next;
+            state.paired = paired;
             onSwap?.();
             syncPalette();
             onDone?.();
             kick();
             return;
           }
-          if (!celebration && state.chromatic === next && !state.morph.active) {
+          if (!celebration && state.chromatic === next && state.paired === paired && !state.morph.active) {
             onSwap?.();
             onDone?.();
             return;
@@ -13031,6 +13491,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.morph.duration = celebration ? 5.16 : 2.00;
           state.morph.celebration = Boolean(celebration);
           state.morph.targetChromatic = next;
+          state.morph.targetPaired = paired;
           state.morph.swapped = false;
           state.morph.scale = 1;
           state.morph.spinBoost = 0;
@@ -13090,6 +13551,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         getModeState() {
           return {
             chromatic: state.chromatic,
+            paired: state.paired,
             morphActive: state.morph.active,
             morphScale: state.morph.scale,
             tonalClarity: state.tonalClarity,
@@ -13117,7 +13579,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function applySphereTheme(stageNumber, chromatic = isChromaticMode(profile)) {
       try {
         const pal = chromatic ? SPHERES_CHROMATIC : SPHERES;
-        const idx = clamp((Number(stageNumber) || 1) - 1, 0, pal.length - 1);
+        const normalized = training.paired ? (stageNumber - 1) * (pal.length - 1) / (PAIR_STAGES.length - 1) : stageNumber - 1;
+        const idx = clamp(Math.round(normalized), 0, pal.length - 1);
         const key = `${chromatic ? 'c' : 'd'}:${idx}`;
         if (key === renderedStageKey) return;
         renderedStageKey = key;
@@ -13152,24 +13615,27 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function switchTrainingMode(nextMode, { celebration = false, instant = false, announce = true } = {}) {
-      const target = nextMode === 'chromatic' ? 'chromatic' : 'diatonic';
+      const target = TRAINING_MODES.includes(nextMode) ? nextMode : 'diatonic';
       const flushSave = () => {
         if (!pendingModeSave) return;
         pendingModeSave = false;
         saveProfile();
       };
       const applySwap = () => {
+        if (audio) stopSession('idle', 'status.ready');
         clearRoundDrop();
+        if (profile.mode === 'chromatic' && !validRange(profile.range)) profile.range.chromatic = true;
         profile.mode = target;
         training = new Training(profile);
         renderedStageKey = '';
         if (instant || !sphere3d) saveProfile();
         else pendingModeSave = true;
         render();
-        if (announce) showModeBanner(t(target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'));
+        if (announce) showModeBanner(t(target === 'pairs' ? 'mode.pairs' :
+          target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'));
       };
       if (sphere3d) {
-        sphere3d.setMode(target === 'chromatic', { instant, celebration, onSwap: applySwap, onDone: flushSave });
+        sphere3d.setMode(target, { instant, celebration, onSwap: applySwap, onDone: flushSave });
       } else {
         applySwap();
       }
@@ -13178,7 +13644,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function render() {
       const de = isDe();
       const isChrom = isChromaticMode(profile);
-      document.body.dataset.mode = isChrom ? 'chromatic' : 'diatonic';
+      document.body.dataset.mode = profile.mode;
+      const replayLabel = training.paired ? (de ? 'Tonpaar wiederholen' : 'Replay note pair') : t('replay.label');
+      ui.replay.title = replayLabel;
+      ui.replay.setAttribute('aria-label', replayLabel);
+      roundSlotsEl.setAttribute('aria-label', training.paired ? (de ? 'Fünf Tonpaare' : 'Five note pairs') : t('slots.label'));
       if (pianoOpen) renderPiano();
       ui.points.textContent = fmtPoints(profile.points);
       ui['level-name'].textContent = `${de ? 'Stufe' : 'Stage'} ${training.stage.number}`;
@@ -13203,8 +13673,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!ui['settings-panel'].hidden) {
         renderSettings();
       } else {
-        if (ui['mode-diatonic']) ui['mode-diatonic'].setAttribute('aria-pressed', String(!isChrom));
-        if (ui['mode-chromatic']) ui['mode-chromatic'].setAttribute('aria-pressed', String(isChrom));
+        for (const mode of TRAINING_MODES) ui['mode-' + mode].setAttribute('aria-pressed', String(profile.mode === mode));
       }
 
       for (let i = 0; i < slots.length; i++) {
@@ -13214,9 +13683,16 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const active = task && task === training.current;
         slot.dataset.result = result;
         slot.dataset.active = String(Boolean(active));
+        if (active && training.paired) {
+          slot.dataset.pair = task.index;
+          slot.setAttribute('aria-label', de ? `Tonpaar ${i+1}, Ton ${task.index+1} von 2` : `Pair ${i+1}, note ${task.index+1} of 2`);
+          slot.textContent = '';
+          continue;
+        }
+        delete slot.dataset.pair;
         slot.setAttribute('aria-label', de
-          ? `Ton ${i + 1}: ${result === 'hit' ? 'richtig' : result === 'miss' ? 'mit Wiederholung' : active ? 'aktuell' : 'offen'}`
-          : `Note ${i + 1}: ${result === 'hit' ? 'correct' : result === 'miss' ? 'with retry' : active ? 'current' : 'open'}`);
+          ? `${training.paired ? 'Tonpaar' : 'Ton'} ${i + 1}: ${result === 'hit' ? 'richtig' : result === 'miss' ? 'mit Wiederholung' : active ? 'aktuell' : 'offen'}`
+          : `${training.paired ? 'Pair' : 'Note'} ${i + 1}: ${result === 'hit' ? 'correct' : result === 'miss' ? 'with retry' : active ? 'current' : 'open'}`);
         slot.textContent = result === 'hit' ? '✓' : result === 'miss' ? '↻' : '';
       }
     }
@@ -13285,7 +13761,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (pianoOpen && phase === 'error') showPhase('idle', 'status.ready');
     }
 
-    function soundKey(midi, pitchClassOnly) {
+    function soundKey(midi, pitchClassOnly, pairStart) {
       const prefs = profile.preferences;
       if (!prefs.pianoSound || !prefs.volume || phase === 'opening' || audio?.recorder?.active) return;
       const context = audio?.context ?? getPreviewContext();
@@ -13299,8 +13775,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const last = high - mod(high - midi, 12);
         midi = first <= last ? clamp(nearest, first, last) : nearest;
       }
-      const duration = audio ? clamp(prefs.nextDelayMs / 1000, .14, .75) + .1 : 1.3;
+      const duration = audio && !pairStart ? clamp(prefs.nextDelayMs / 1000, .14, .75) + .1 : 1.3;
       pianoSound.strike(audio?.output ?? context.destination, midi, audio ? 1 : volumeGain(prefs.volume), duration);
+      if (pairStart && pianoSound.voice) pianoSound.voice.pairStart = true;
       if (audio?.tracker) {
         // Ignore the key echo even when its tail reaches the microphone after the next cue.
         audio.pianoEchoUntil = context.currentTime + duration + audio.reportedLatency + .12;
@@ -13314,21 +13791,41 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function playKey(midi, pitchClassOnly = false) {
-      soundKey(midi, pitchClassOnly);
+      const task = answerableKeyTask();
+      const pairStart = task?.index === 0 && (pitchClassOnly ? task.note.midi % 12 === midi : task.note.midi === midi);
+      soundKey(midi, pitchClassOnly, pairStart);
       if (pianoOpen) {
         for (const key of ui['piano-keys'].children) {
           const note = Number(key.dataset.midi);
           if (key.disabled || (pitchClassOnly ? note % 12 !== midi : note !== midi)) continue;
+          if (training.paired && pitchClassOnly && task && task.note.midi % 12 === midi && note !== task.note.midi) continue;
           key.classList.add('pressed');
           setTimeout(() => key.classList.remove('pressed'), 135);
         }
       }
-      const task = answerableKeyTask();
       if (!task) return;
       const now = audio.context.currentTime;
-      const elapsed = now - (cue.strictEcho ? cue.responseAt : task.firstStart);
+      const elapsed = now - (cue.partAt ?? (cue.strictEcho ? cue.responseAt : task.firstStart));
       const answer = training.submitKey(midi, elapsed, pitchClassOnly);
-      if (answer) handleAnswer(answer);
+      if (answer) handleAnswer(answer, now);
+    }
+
+    function releasePairKey(together = false) {
+      const held = ui['piano-keys'].querySelector('.held');
+      if (!held) return;
+      if (together) {
+        held.classList.add('pressed');
+        setTimeout(() => held.classList.remove('pressed'), 135);
+      }
+      held.classList.remove('held');
+    }
+
+    function restartPair() {
+      if (!training.paired || !training.current?.index) return;
+      training.resetPair();
+      releasePairKey();
+      pianoSound.damp();
+      render();
     }
 
     ui['piano-toggle'].addEventListener('click', togglePiano);
@@ -13438,12 +13935,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function promptNote(reason = 'follow-up') {
       if (!audio || !training.current) return;
       clearTimeout(listenTimer);
+      restartPair();
       const p = profile.preferences;
       const retry = reason === 'retry';
       const startDelayMs = reason === 'start'
         ? Math.max(p.nextDelayMs, FIRST_QUESTION_DELAY_MS)
         : (reason === 'follow-up' || retry ? p.nextDelayMs : 0);
       cue = audio.cue(training.current.note.midi, currentTimbre(), reason, {
+        secondMidi: training.current.notes?.[1].midi,
         strictEcho: p.strictEcho,
         cueDurationMs: p.cueDurationMs,
         cueReleaseMs: p.cueReleaseMs,
@@ -13590,25 +14089,40 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return;
       }
 
-      const origin=cue.strictEcho ? cue.openAt : task.firstStart;
+      const answerOptions = trace || training.paired ? training.answerOptions(task) : null;
+      if (trace && Number.isInteger(answerOptions.octaveAvoidMidi)) trace.octaveAvoidMidi = answerOptions.octaveAvoidMidi;
+      if (training.paired && audio.tracker.pairOverlap(time, task.note.midi, observation.midi, answerOptions)) {
+        if (trace) trace.decision = 'pair-overlap';
+        return;
+      }
+      const origin=cue.partAt ?? (cue.strictEcho ? cue.openAt : task.firstStart);
       const elapsed=observation.playerAt===null ? null : observation.playerAt-origin;
       if (trace && Number.isFinite(observation.playerAt)) trace.confirmationDelay=time-observation.playerAt;
       if (checkAnswer(task.note.midi,observation.midi,profile.preferences.tuningToleranceCents)==='uncertain' &&
           observation.stableFor>.05) task.timeInvalid=true;
-      const answerOptions = trace ? training.answerOptions(task) : null;
+      const target = task.note.midi;
       const answer=training.submit(observation.midi,observation.stableFor,elapsed,observation.strongAttack);
       if (trace) {
         trace.decision = task
-          ? responseDecision(task.note.midi, observation.midi, observation.stableFor, observation.strongAttack, answerOptions)
+          ? responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack, answerOptions)
           : 'no-task';
         if (answer) flight.submitted(trace, answer);
       }
       if (!answer) return;
       audio.tracker.commit(observation.midi);
-      handleAnswer(answer);
+      handleAnswer(answer, time);
     }
 
-    function handleAnswer(answer) {
+    function handleAnswer(answer, time) {
+      if (answer === 'partial') {
+        clearTimeout(listenTimer);
+        cue.partAt = time;
+        if (pianoOpen) ui['piano-keys'].querySelector(`[data-midi="${training.current.notes[0].midi}"]`)?.classList.add('held');
+        showPhase('listen', 'status.second');
+        render();
+        return;
+      }
+      if (training.paired) releasePairKey(true);
       if (answer === 'wrong') {
         sphere3d?.pulseMiss();
         promptNote('retry');
@@ -13635,6 +14149,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     function stopSession(value = 'paused', keyOrText = 'status.paused') {
       clearTimeout(listenTimer);
+      restartPair();
       pianoSound.damp();
       heldAccidentals.clear();
       if (training.current?.played) training.current.timeInvalid=true;
@@ -13824,7 +14339,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!valid) return;
       if (range.low !== profile.range.low || range.high !== profile.range.high) {
         profile.range = range;
-        for (const mode of ['diatonic', 'chromatic']) {
+        for (const mode of TRAINING_MODES) {
           resetStageLogs(profile, mode);
           const boosts = activeBoostKeys(profile, mode);
           modeState(profile, mode).boosts = Object.assign(Object.create(null), Object.fromEntries(boosts));
@@ -13841,8 +14356,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       panel.close();
       switchTrainingMode(nextMode, { celebration: false, announce: true });
     };
-    ui['mode-diatonic']?.addEventListener('click', () => onModeSelect('diatonic'));
-    ui['mode-chromatic']?.addEventListener('click', () => onModeSelect('chromatic'));
+    for (const mode of TRAINING_MODES) ui['mode-' + mode].addEventListener('click', () => onModeSelect(mode));
     ui['settings-toggle'].onclick=()=>{
       if (audio) stopSession();
       panel.hidden=false;
@@ -13913,7 +14427,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const pctText = ui['progress-value'].textContent;
       const pctNum = clamp(Number(pctText) || 0, 0, 100);
       const roundUnit = de ? 'R.' : 'r';
-      const posMap = isChrom ? chromaticPositions : positions;
+      const posMap = isChrom ? chromaticPositions : stage.paired ? pairPositions : positions;
       const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
       const tMode = timeMode(profile, training.mode.split('-')[1]);
       const fmtSec = (sec) => fmtDec(sec, 2) + ' s';
@@ -13976,7 +14490,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         : null;
       const nextKey = st.challenge ? st.challenge.missing[0] : (st.missingKeys[0] || st.missing[0] || underSampledKey || (stage.final && !mState.completed ? lowestFinalKey : null));
       const nextEdge = stage.bySkill.get(nextKey)?.[0] ?? stage.edges.find(e => e.keys.directions === nextKey);
-      const dirArrow = e => e.direction === 'up' ? '↑' : '↓';
+      const dirArrow = e => e.direction === 'same' ? '→' : e.direction === 'up' ? '↑' : '↓';
       let pillText = '', pillTone = 'neutral';
       if (st.restricted) {
         pillText = de ? 'Tonraum erweitern' : 'Expand range'; pillTone = 'mid';
@@ -13985,7 +14499,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       } else if (st.ready) {
         pillText = de ? '↑ Aufstieg bereit' : '↑ Ready to advance'; pillTone = 'good';
       } else if (nextEdge) {
-        pillText = `${de ? 'Ziel' : 'Next'}: ${formatInterval(nextEdge)} ${dirArrow(nextEdge)}`;
+        const label = nextEdge.silent ? (de ? 'Einstieg' : 'Entry') : (de ? 'Ziel' : 'Next');
+        pillText = `${label}: ${formatInterval(nextEdge)} ${dirArrow(nextEdge)}`;
         const nr = skillResults(profile, nextKey);
         const nt = statTier(nr.length ? Math.round((nr.filter(v => v === 1).length / nr.length) * 100) : null, nr.length);
         pillTone = nt === 'bad' ? 'bad' : nt === 'mid' ? 'mid' : 'neutral';
@@ -14008,6 +14523,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       el(gauge, 'div', 'stats-gauge-fill').style.width = `${pctNum}%`;
 
       const summaryStrip = el(hero, 'div', 'stats-summary-strip');
+      if (stage.paired) {
+        const n = mState.stageLog.length;
+        const hits = mState.stageLog.filter(v => v === 1).length;
+        el(summaryStrip, 'span', 'stats-dot', (de ? 'Tonpaare' : 'Note pairs') + ' · ' + (n ? hits + '/' + n : '—'));
+      }
       for (const [tier, rangeTxt] of [['good', '≥85%'], ['mid', '60–84%'], ['bad', '<60%']]) {
         const dot = el(summaryStrip, 'span', 'stats-dot');
         dot.dataset.tier = tier;
@@ -14057,7 +14577,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const matrix = el(root, 'div', 'stats-matrix');
       const mHead = el(matrix, 'div', 'stats-matrix-head');
       const mHeadMain = el(mHead, 'div', 'stats-matrix-head-main');
-      el(mHeadMain, 'span', '', de ? 'Intervalle' : 'Intervals');
+      el(mHeadMain, 'span', '', stage.paired ? (de ? 'Im Tonpaar' : 'Within pairs') : (de ? 'Intervalle' : 'Intervals'));
       el(mHeadMain, 'span', 'stats-matrix-head-col', '↑');
       el(mHeadMain, 'span', 'stats-matrix-head-col', '↓');
       const mHeadBoost = el(mHead, 'span', 'stats-matrix-head-boost', `◎ ${BOOST_ROUNDS}${roundUnit}`);
@@ -14181,6 +14701,27 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           mainBtn.setAttribute('aria-expanded', String(next));
           detail.hidden = !next;
         };
+      }
+
+      if (stage.paired) {
+        const links = el(root, 'div', 'stats-matrix stats-links');
+        const head = el(el(links, 'div', 'stats-matrix-head'), 'div', 'stats-matrix-head-main');
+        el(head, 'span', '', de ? 'Stilles Intervall' : 'Silent interval');
+        for (const arrow of ['↑','↓']) el(head, 'span', 'stats-matrix-head-col', arrow);
+        for (const key of ['0:0', ...orderedIvKeys]) {
+          const sample = SILENT_EDGES.find(e => e.keys.intervals === 's:' + key);
+          if (!sample || sample.steps > stage.maxLink) continue;
+          const row = el(el(links, 'div', 'stats-iv-row'), 'div', 'stats-iv-main');
+          el(row, 'span', 'stats-iv-name', formatInterval(sample));
+          for (const direction of sample.steps ? ['up','down'] : ['same']) {
+            const results = skillResults(profile, 's:' + key + ':' + direction);
+            const hits = results.filter(v => v === 1).length, total = results.length;
+            const rate = total ? Math.round(100 * hits / total) : null;
+            const cell = el(row, 'span', 'stats-cell', !total ? '—' : total < 5 ? hits + '/' + total : fmtPct(rate));
+            cell.dataset.tier = statTier(rate, total);
+            if (!sample.steps) cell.style.gridColumn = '2 / 4';
+          }
+        }
       }
 
       // Later stages
@@ -14406,7 +14947,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       profile = replacement;
       training = new Training(profile);
       renderedStageKey = '';
-      sphere3d?.setMode(isChromaticMode(profile), { instant: true });
+      sphere3d?.setMode(profile.mode, { instant: true });
       render();
     }
 
@@ -14444,7 +14985,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
       if (audio && training.current) training.current.timeInvalid=true;
     });
-    sphere3d?.setMode(isChromaticMode(profile), { instant: true });
+    sphere3d?.setMode(profile.mode, { instant: true });
     setLanguage(lang, false);
 
     const paypalBtn = get('paypal-support');

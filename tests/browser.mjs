@@ -181,7 +181,7 @@ function installMicrophone({
     state.cues.push({ midi, start: metadata.start, end: metadata.end, responseAt: metadata.responseAt });
     for (const pulse of pulses) {
       if (pulse.cue !== index) continue;
-      playPulse(index, pulse.midi, metadata.start + pulse.offset, pulse.duration, pulse.volume ?? .09);
+      playPulse(index, pulse.midi, metadata.start + pulse.offset, pulse.duration, pulse.volume ?? .09, pulse.instrument);
     }
     return metadata;
   };
@@ -269,7 +269,7 @@ try {
     }
   }
 
-  async function boot({ diagnostic = false, strictEcho = false, aec = false, piano = false, immediate = false, ...options } = {}) {
+  async function boot({ diagnostic = false, strictEcho = false, aec = false, piano = false, pairs = false, immediate = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -279,6 +279,7 @@ try {
     assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
     assert.equal(await page.evaluate('get("welcome").open'), false);
+    if (pairs) await page.evaluate('switchTrainingMode("pairs", { instant: true, announce: false })');
     if (aec) await page.evaluate('get("echo-canceller").click()');
     if (strictEcho) await page.evaluate('get("strict-echo").click()');
     // Measure detection latency separately from the intentional pause before the next cue.
@@ -414,6 +415,19 @@ try {
       });
       assertClean(await untilTime(cue.end + .48), 0, [firstTarget]);
       assertClean(await untilTime(cue.start + 2.4), 20, [firstTarget, nextTarget]);
+    }]);
+  }
+  if (html.includes('id="mode-pairs"')) {
+    cases.push(['note pairs capture an early opening note and require a second attack', async () => {
+      const { cues: [cue] } = await boot({ pairs: true, pulses: [
+        { cue: 0, midi: 60, offset: .24, duration: .32, instrument: true },
+        { cue: 0, midi: 62, offset: .74, duration: .25, instrument: true },
+      ] });
+      assert.ok(Math.abs(cue.end - cue.start - .4) < .001);
+      assert.ok(Math.abs(cue.responseAt - cue.start - .2) < .001);
+      assertClean(await untilTime(cue.start + .62), 0, [60]);
+      assert.equal(await page.evaluate('training.current.index'), 1);
+      assertClean(await untilTime(cue.start + 1.55), 20, [60,62]);
     }]);
   }
   for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
@@ -627,6 +641,44 @@ try {
     await eventually(() => page.evaluate('get("suite-modal").hidden && !document.querySelector(".shell").inert'),
       'Audio check backdrop did not dismiss');
     console.log('PASS | later interval focus, restored range, reduced labels and outside dismissal');
+
+    if (html.includes('id="mode-pairs"')) {
+      await click('#settings-toggle');
+      assert.equal(await page.evaluate('[...document.querySelectorAll(".mode-option")].every(b => b.scrollWidth <= b.clientWidth + 1)'), true);
+      await click('#mode-pairs');
+      await eventually(() => page.evaluate('training.paired && sphere3d?.getModeState().paired && !sphere3d.getModeState().morphActive'), 'Pair mode switch');
+      assert.equal(await page.evaluate('document.body.dataset.mode'), 'pairs');
+      assert.deepEqual(await enabled(), [60,62,64,65,67]);
+      assert.deepEqual(await keyLayout(), defaultLayout);
+      await click('#session');
+      const ready = () => eventually(() => page.evaluate('Boolean(answerableKeyTask())'), 'No playable pair');
+      await ready();
+      await tap(60);
+      await delay(190);
+      assert.equal(await page.evaluate('document.querySelector(".piano-key.held")?.dataset.midi'), '60');
+      assert.equal(await page.evaluate('get("status").textContent'), 'Second note');
+      assert.equal((await snapshot()).points, 123);
+      await tap(62);
+      assert.equal((await snapshot()).points, 143);
+      assert.equal(await page.evaluate('document.querySelector(".piano-key.held")'), null);
+      await ready();
+      await tap(62);
+      await page.evaluate('get("replay").click()');
+      assert.equal(await page.evaluate('training.current.index'), 0);
+      assert.equal(await page.evaluate('document.querySelector(".piano-key.held")'), null);
+      await ready();
+      await tap(62);
+      await tap(62);
+      assert.equal(await page.evaluate('training.current.index'), 0);
+      assert.equal((await snapshot()).points, 143);
+      assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'pairs');
+      await page.evaluate('get("stats-open").click()');
+      assert.equal(await page.evaluate('document.querySelector(".stats-links .stats-iv-name").textContent'), 'Unison');
+      assert.equal(await page.evaluate('document.querySelector(".stats-stage-tag").textContent'), 'Stage 1 · Steps within a fifth');
+      await click('#stats-close');
+      await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
+      console.log('PASS | paired mode, held piano key, retry and replay, independent statistics');
+    }
 
     async function applyRange(low, high) {
       await click('#settings-toggle');

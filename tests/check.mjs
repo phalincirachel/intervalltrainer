@@ -47,6 +47,115 @@ function playRound(game, fails = () => false, seen = () => {}) {
   return game.takeEvents();
 }
 
+test('note pairs keep both intervals independent, traverse every stage and survive profile reload', () => {
+  const p = createProfile();
+  p.mode = 'pairs';
+  const g = new Training(p, randomSource());
+  const original = JSON.stringify([p.skills, p.stageLog, p.chromatic]);
+  const stages = new Set();
+  let last = null;
+  for (let i = 0; i < 2500 && !p.pairs.completed; i++) {
+    const task = g.current;
+    stages.add(task.stage);
+    if (last) {
+      assert.equal(task.link.from, last);
+      assert.ok(task.link.steps <= g.stage.maxLink);
+      if (task.stage <= 5) assert.equal(task.notes[0], last);
+    }
+    assert.ok(g.stage.moves.get(task.notes[0]).some(e => e.to === task.notes[1]));
+    const before = p.points;
+    assert.equal(g.submit(task.notes[0].midi, .08, .3), 'partial');
+    assert.equal(p.points, before);
+    assert.equal(g.submit(task.notes[1].midi, .08, .2), 'correct');
+    last = task.notes[1];
+    if (g.review) g.nextRound();
+  }
+  assert.equal(stages.size, 20, 'stuck in stage ' + g.stage.number);
+  assert.ok(p.pairs.completed);
+  assert.equal(overallProgress(p), 1);
+  assert.equal(JSON.stringify([p.skills, p.stageLog, p.chromatic]), original);
+  assert.equal(p.rounds, 0);
+  assert.ok(p.pairs.skills['s:1:2:up'] && p.pairs.skills['1:2:up']);
+  const restored = parseProfile(JSON.stringify(p));
+  assert.equal(restored.mode, 'pairs');
+  assert.equal(overallProgress(restored), 1);
+  assert.equal(restored.pairs.rounds, p.pairs.rounds);
+  p.pairs.stage = 21;
+  assert.throws(() => parseProfile(JSON.stringify(p)));
+});
+
+test('note pairs require order, repeat both after errors, and isolate previews', () => {
+  const p = createProfile();
+  p.mode = 'pairs';
+  const g = new Training(p, randomSource());
+  const t = g.current, [a, b] = t.notes;
+  assert.equal(g.submitKey(b.midi, .3), 'wrong');
+  assert.equal(g.submitKey(a.midi, .3), 'partial');
+  assert.equal(g.submitKey(a.midi, .3), 'wrong');
+  assert.equal(g.current.note, a);
+  assert.equal(g.submitKey(a.midi, .3), 'partial');
+  assert.equal(g.submitKey(b.midi, .3), 'correct');
+  assert.equal(p.points, 8);
+  assert.deepEqual([...p.pairs.stageLog], [0]);
+  assert.equal(p.pairs.attempts.length, 0);
+  const second = g.current;
+  assert.equal(g.submitKey(b.midi % 12, .3, true), 'partial');
+  assert.equal(g.submitKey(b.midi, .3), 'wrong');
+  assert.equal(p.pairs.skills['s:0:0:same'][0], 1);
+  assert.equal(p.pairs.skills[second.heard.keys.directions][0], 0);
+  const before = JSON.stringify([p.pairs.skills, p.pairs.stageLog, p.pairs.memory]);
+  assert.ok(toggleIntervalBoost(p, '4:7'));
+  g.syncBoosts();
+  assert.ok(g.preview);
+  for (let i = 0; i < 5; i++) {
+    const [x, y] = g.current.notes;
+    assert.equal(g.current.heard.keys.intervals, '4:7');
+    if (i) assert.equal(g.current.link.steps, 0);
+    assert.equal(g.submitKey(x.midi, .2), 'partial');
+    assert.equal(g.submitKey(y.midi, .2), 'correct');
+  }
+  g.nextRound();
+  clearIntervalBoosts(p);
+  g.syncBoosts();
+  assert.equal(g.current, second);
+  assert.equal(JSON.stringify([p.pairs.skills, p.pairs.stageLog, p.pairs.memory]), before);
+});
+
+test('paired lessons isolate silent errors, recover from slips and respect narrow ranges', () => {
+  const p = createProfile();
+  p.mode = 'pairs';
+  p.pairs.stage = 6;
+  const game = new Training(p, randomSource(91));
+  const solve = () => {
+    const [a,b] = game.current.notes;
+    assert.equal(game.submitKey(a.midi, .35), 'partial');
+    assert.equal(game.submitKey(b.midi, .24), 'correct');
+    if (game.review) game.nextRound();
+  };
+  solve();
+  const link = game.current.link;
+  assert.equal(game.submitKey(game.current.notes[1].midi, .5), 'wrong');
+  assert.equal(p.pairs.skills[link.keys.directions][0], 0);
+  assert.equal(p.pairs.focus[0].pos, link.position);
+  solve();
+  for (let i=0; i<180 && game.stage.number === 6; i++) solve();
+  assert.ok(game.stage.number > 6);
+  assert.equal(p.pairs.focus.length, 0);
+  assert.equal(Object.keys(p.skills).length, 0);
+  assert.equal(p.chromatic.attempts.length, 0);
+  p.range = {low:64, high:65};
+  const limited = new Training(parseProfile(JSON.stringify(p)),randomSource());
+  assert.ok(stageStatus(limited.profile).restricted);
+  for (let i=0; i<25; i++) {
+    const [a,b] = limited.current.notes;
+    assert.deepEqual([a.midi,b.midi].sort(), [64,65]);
+    limited.submitKey(a.midi,.3);
+    limited.submitKey(b.midi,.25);
+    limited.nextRound();
+  }
+  assert.equal(limited.stage.number, 1);
+});
+
 test('requires the prompted register at both ends of the scale and within the tuning tolerance', () => {
   for (const target of [45, 60, 62, 72, 74, 76]) {
     assert.equal(checkAnswer(target, target - .42), 'correct');
@@ -708,6 +817,73 @@ test('quiet missing fundamentals survive low rumble even when the third partial 
   }
 });
 
+test('paired legato cues keep both pitches stable on either side of the join', () => {
+  for (const [a,b] of [[60,62], [65,64], [55,71]]) {
+    const ref = renderReference(midiToHz(a), SOUND.pure, rate, .2, .045, null, midiToHz(b));
+    assert.equal(ref.length, Math.ceil(rate * .4));
+    const yin = new Yin(rate);
+    for (const [start, midi] of [[.06,a], [.24,b]]) {
+      const pitch = yin.estimate(ref.slice(Math.round(rate*start), Math.round(rate*start)+FRAME_SIZE));
+      assert.ok(Math.abs(pitch.midi - midi) < .1);
+    }
+    const join = ref.slice(Math.round(rate*.193), Math.round(rate*.207));
+    assert.ok(Math.max(...join) > .55 && Math.min(...join) < -.55);
+    const maxSlope = 1.5 * 2 * Math.PI * midiToHz(Math.max(a,b)) / rate;
+    assert.ok(join.every((v,i) => !i || Math.abs(v - join[i - 1]) < maxSlope));
+  }
+});
+
+function hearPair(a, b, delay, attacks, options = {}) {
+  const tracker = new PitchTracker(rate);
+  tracker.configure({...createProfile().preferences, ...options});
+  const base = midiToHz(a), secondBase = midiToHz(b), start = .25;
+  const ref = renderReference(base, SOUND.pure, rate, .2, .045, null, secondBase);
+  const prompt = tracker.cue({start, end: start + .4, base, secondBase, frequencies:[base], pureCue:true,
+    reference:ref, referenceRate:rate, latency:delay, strictEcho:options.strictEcho, listenGapMs:220});
+  const mic = Float32Array.from({ length: rate * 1.65 }, (_, i) => {
+    const j = i - Math.round((start + delay) * rate);
+    const echo = (ref[j] || 0) + .27 * (ref[j - Math.round(.071 * rate)] || 0) -
+        .12 * (ref[j - Math.round(.163 * rate)] || 0);
+    return .025 * Math.tanh(1.7 * echo) +
+      attacks.reduce((v, [note, offset], n) => v + piano(note, start + offset, n ? .085 : .11, i / rate), 0);
+  });
+  const events = [];
+  for (let i = CAPTURE_SIZE; i <= mic.length; i += Math.round(ANALYSIS_INTERVAL * rate)) {
+    const obs = tracker.process(mic.subarray(i - CAPTURE_SIZE, i), i / rate);
+    if (prompt.gateOpen && obs.stableFor >= .05) {
+      events.push({ time:i / rate - start, midi:Math.round(obs.midi) });
+      tracker.commit(obs.midi);
+      if (events.length === 2) break; // The app replaces the prompt after the second commit.
+    }
+  }
+  return events;
+}
+
+test('pair speaker guard rejects both notes, the slide, and reflected playback alone', () => {
+  for (const [a,b,delay] of [[60,62,.045],[64,65,.1],[67,60,.15],[55,67,.05],[71,72,.17],[60,59,.024]]) {
+    const events = hearPair(a,b,delay,[]);
+    assert.equal(events.length, 0, JSON.stringify({a,b,delay,events}));
+  }
+  for (const options of [{strictEcho:true}, {echoCanceller:true}]) {
+    assert.deepEqual(hearPair(60,62,.055,[],options), [], JSON.stringify(options));
+  }
+});
+
+test('pair recognition hears an early first attack and a softer second attack over its tail', () => {
+  const held = hearPair(60,62,.055,[[60,.24]]);
+  assert.deepEqual(held.map(e => e.midi), [60], JSON.stringify(held));
+  const wrong = hearPair(60,62,.055,[[60,.48],[64,.79]]);
+  assert.deepEqual(wrong.map(e => e.midi), [60,64], 'Do not bend wrong notes toward the target');
+  const strict = hearPair(60,62,.055,[[60,.68],[62,1]],{strictEcho:true});
+  assert.deepEqual(strict.map(e => e.midi), [60,62]);
+  assert.ok(strict[0].time > .62);
+  for (const [a,b,first,second] of [[60,62,.24,.55],[64,65,.29,.72],[67,60,.55,.84]]) {
+    const events = hearPair(a,b,.055,[[a,first],[b,second]]);
+    assert.deepEqual(events.map(e => e.midi), [a,b], JSON.stringify({a,b,events}));
+    assert.ok(events[0].time > first && events[0].time < first + .2, JSON.stringify(events));
+  }
+});
+
 test('default speaker guard rejects cue-only playback and preserves a real semitone error', () => {
   for (const [midi, level, delay] of [[52, .002, .045], [63, .03, .10], [70, .16, .15]]) {
     const tracker = new PitchTracker(rate);
@@ -1306,11 +1482,12 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
     return { tracker, strictEcho };
   };
 
-  const simulateCue = ({ cueMidi, strictEcho = false, listenGapMs = 220, playerFn = () => 0, preRingFn = () => 0, previousMidi = null, duration = 1.75 }) => {
+  const simulateCue = ({ cueMidi, secondMidi, strictEcho = false, listenGapMs = 220, playerFn = () => 0, preRingFn = () => 0, previousMidi = null, duration = 1.75 }) => {
     const { tracker } = makeCalibratedTracker(strictEcho);
     const cueStart = .12;
-    const cueDur = .32;
-    const cue48 = renderReference(midiToHz(cueMidi), SOUND.pure, fs, cueDur, .045, { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] });
+    const cueDur = secondMidi ? .2 : .32;
+    const secondBase = secondMidi ? midiToHz(secondMidi) : null;
+    const cue48 = renderReference(midiToHz(cueMidi), SOUND.pure, fs, cueDur, .045, { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] }, secondBase);
     const total48 = Math.ceil(duration * fs);
     const raw48 = new Float32Array(total48);
     const mic12 = new Float32Array(Math.ceil(duration * aRate));
@@ -1340,7 +1517,7 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
       if (!cued && time >= cueStart) {
         if (previousMidi !== null) tracker.commit(previousMidi);
         tracker.cue({
-          start: cueStart, end: cueStart + cueDur, base: midiToHz(cueMidi),
+          start: cueStart, end: cueStart + cue48.length / fs, base: midiToHz(cueMidi), secondBase,
           frequencies: [midiToHz(cueMidi)], latency: .02, referenceGain: gain,
           strictEcho, listenGapMs, echoCanceller: false, pureCue: true,
         });
@@ -1360,6 +1537,17 @@ test('speaker guard with pure cue + pilot blocks delayed distorting echo and cat
   // 1. Silence with heavy speaker distortion + 160 ms unexpected latency + reverb -> NEVER self-triggers!
   assert.deepEqual(simulateCue({ cueMidi: 64, strictEcho: false }), []);
   assert.deepEqual(simulateCue({ cueMidi: 64, strictEcho: true, listenGapMs: 80 }), []);
+  for (const [cueMidi, secondMidi] of [[60,62], [64,65], [67,60], [48,60]]) {
+    assert.deepEqual(simulateCue({cueMidi, secondMidi}), [], 'Pair echo: ' + cueMidi + ' to ' + secondMidi);
+  }
+  const earlyPair = simulateCue({cueMidi:60, secondMidi:62, playerFn:t => piano(60,.52,.085,t)});
+  assert.ok(earlyPair.length === 1 && Math.round(earlyPair[0].midi) === 60 &&
+    earlyPair[0].time > .52 && earlyPair[0].time < .78, JSON.stringify(earlyPair));
+  const shared = {cueMidi:60, secondMidi:62, previousMidi:60, preRingFn:t => piano(60,0,.085,t)};
+  assert.deepEqual(simulateCue(shared), [], 'A carried-over note cannot open the next pair');
+  const repeated = simulateCue({...shared, playerFn:t => piano(60,.64,.11,t)});
+  assert.ok(repeated.length === 1 && Math.round(repeated[0].midi) === 60 && repeated[0].time > .64,
+    'Shared note must be re-attacked: ' + JSON.stringify(repeated));
 
   // 2. Player strikes the RIGHT piano note EARLY (during cue + pilot!) -> recovered cleanly without a second strike!
   const earlyRight = simulateCue({ cueMidi: 64, strictEcho: false, playerFn: (t) => piano(64, .34, .075, t) });
