@@ -178,8 +178,8 @@ test('starter seconds are never announced and thirds are introduced as a family'
   for (const [from, to] of [[62, 65], [60, 64], [65, 62], [64, 60]]) {
     game.addTask(note(to), makeInterval(note(from), note(to)));
   }
-  assert.deepEqual(Array.from(game.takeEvents(), ({ type, title }) => [type, title]), [
-    ['intro', 'Alle Terzen'],
+  assert.deepEqual(Array.from(game.takeEvents(), ({ type, steps, title }) => [type, steps, title]), [
+    ['intro', 2, 'Alle Terzen'],
   ]);
 });
 
@@ -371,6 +371,17 @@ test('Changing the range filters known positions without losing their history',(
   assert.deepEqual([...skillResults(copy,k)],[0,1]);
   copy.skillPositions[k][0]='unknown';
   assert.throws(()=>parseProfile(JSON.stringify(copy)));
+});
+
+test('English audio check labels use scientific pitch notation, including accidentals and octave boundaries', () => {
+  const { englishNote, segmentRecordedScale } = runInContext('({englishNote,segmentRecordedScale})', context);
+  const sequence = [53, 58, 59, 60, 61, 84];
+  const expected = ['F3', 'Bb3', 'B3', 'C4', 'C#4', 'C6'];
+  assert.deepEqual(sequence.map(englishNote), expected);
+  const mic = new Float32Array(24000);
+  const segment = formatter => segmentRecordedScale(mic, 12000, 0, mic.length, 'legato', undefined, sequence, formatter);
+  assert.deepEqual(Array.from(segment(englishNote).notes, n => n.label), expected);
+  assert.deepEqual(Array.from(segment(germanNote).notes, n => n.label), sequence.map(midi => germanNote(midi)));
 });
 
 test('German ranges, restricted practice and v3 migration preserve the usable course',()=>{

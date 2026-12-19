@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
-  <title>Interval Trainer</title>
+  <title>The Ear</title>
   <style>
     :root {
       color-scheme: light;
@@ -88,7 +88,7 @@
     .brand {
       gap: 10px;
       font-family: var(--font-display); font-size: .82rem; font-weight: 500;
-      letter-spacing: .24em; text-transform: uppercase; color: var(--ink);
+      letter-spacing: .24em; color: var(--ink);
     }
     .top-actions { gap: clamp(12px, 2.5vw, 24px); }
     .score {
@@ -151,12 +151,6 @@
     .stage-title {
       display: grid; grid-template-columns: minmax(0, 1fr) auto;
       align-items: end; gap: 10px;
-    }
-    .stage-meta { display: grid; gap: 3px; }
-    .round-label {
-      margin: 0;
-      font-family: var(--font-display); font-size: .68rem; font-weight: 500;
-      letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
     }
     .stage-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
     .boost-badge {
@@ -1170,7 +1164,6 @@
       }
       .stage-title { left: 0; z-index: 1; grid-template-columns: 1fr; }
       .stage-title h1 { font-size: 1.15rem; }
-      .stage-title .round-label { font-size: .62rem; letter-spacing: .12em; }
       .round-slots { right: 0; --slot-size: clamp(22px, 3.8vw, 32px); gap: 1.4vw; margin: 0; }
       .round-slots::before { left: 14%; right: 14%; }
       .dial #session { font-size: .56rem; letter-spacing: .12em; row-gap: 0; }
@@ -1185,7 +1178,7 @@
 <body>
   <div class="shell">
     <header class="topbar">
-      <div class="brand" data-i18n="brand">Interval Trainer</div>
+      <div class="brand" data-i18n="brand">The Ear</div>
       <div class="top-actions">
         <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small data-i18n="points">Points</small></div>
           <button class="control" id="piano-toggle" type="button" aria-label="Piano keyboard" title="Piano keyboard" data-i18n-aria="piano.label" data-i18n-title="piano.label" aria-expanded="false" aria-controls="piano">
@@ -1205,12 +1198,9 @@
     <main class="layout">
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
-          <div class="stage-meta">
-            <p class="round-label" id="round">Seconds · Round 1</p>
-            <div class="stage-heading">
-              <h1 id="level-name">Stage 1</h1>
-              <button type="button" class="boost-badge" id="boost-badge" hidden></button>
-            </div>
+          <div class="stage-heading">
+            <h1 id="level-name">Stage 1</h1>
+            <button type="button" class="boost-badge" id="boost-badge" hidden></button>
           </div>
           <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
         </div>
@@ -1455,9 +1445,9 @@
     </main>
   </div>
   <dialog id="welcome" aria-labelledby="welcome-title">
-    <h2 id="welcome-title" data-i18n="welcome.title">Interval Trainer</h2>
+    <h2 id="welcome-title" data-i18n="brand">The Ear</h2>
     <p data-i18n="welcome.p1">Listen to the note and play it back. You will need your microphone for training.</p>
-    <p class="welcome-support" id="welcome-support" data-i18n="welcome.support">Interval Trainer is free to use. If it helps your practice, you are welcome to support me via PayPal by buying me a coffee.</p>
+    <p class="welcome-support" id="welcome-support" data-i18n="welcome.support">The Ear is free to use. If it helps your practice, you are welcome to support me via PayPal by buying me a coffee.</p>
     <div class="actions"><button class="suite-btn primary" id="direct" data-i18n="welcome.direct">Start training</button>
       <a class="control" id="paypal-support" href="#" target="_blank" rel="noopener noreferrer" data-i18n="welcome.paypal" hidden>Buy me a coffee (PayPal)</a></div>
   </dialog>
@@ -1477,7 +1467,7 @@
 
       <button class="suite-btn" id="suite-training" data-i18n="suite.startTraining">Start training</button>
       <section class="suite-view" id="suite-step-intro">
-        <p id="suite-desc" data-i18n="suite.desc">Measures room noise, speaker echo, and four notes on your instrument in about 15 seconds. Only recommends changes that measurably improve safety or accuracy.</p>
+        <p id="suite-desc" data-i18n="suite.desc">Measures room noise, speaker echo, and four notes on your instrument in about 15 seconds.</p>
         <div class="suite-form">
           <label class="suite-field">
             <span><span data-i18n="suite.outputVolume">Output volume</span> (<output id="suite-vol-val">70%</output>)</span>
@@ -1601,6 +1591,12 @@
         return ['großes','kleines','eingestrichenes','zweigestrichenes','dreigestrichenes'][octave + 1] + ' ' + name;
       return octave < 0 ? name.toUpperCase() + '͵'.repeat(-1 - octave) :
         name + (['','′','″','‴'][octave] ?? '′'.repeat(octave));
+    }
+    function englishNote(midi) {
+      const n = Math.round(midi);
+      const octave = Math.floor(n / 12) - 1;
+      const name = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][mod(n, 12)];
+      return name + octave;
     }
     const INPUT_RANGE = { low: 48, high: 1850 };
     const INTERVAL_FAMILIES = ['Sekunde', 'Terz', 'Quarte', 'Quinte', 'Sexte', 'Septime', 'Oktave', 'None', 'Dezime'];
@@ -2968,7 +2964,7 @@
         const family = interval.steps;
         if (family > 1 && !this.introduced.has(family) && !Object.keys(this.profile.skills).some(k => k.startsWith(family + ':'))) {
           this.introduced.add(family);
-          this.events.push({ type: 'intro', title: stageNames[[0, 0, 3, 6, 7, 10, 11, 12, 13, 14][family]] });
+          this.events.push({ type: 'intro', steps: family, title: stageNames[[0, 0, 3, 6, 7, 10, 11, 12, 13, 14][family]] });
         }
       }
 
@@ -8516,7 +8512,6 @@
 
     const SUITE_CHECK_SEQ = [60, 64, 65, 67];
     const SUITE_SCALE_SEQ = SUITE_CHECK_SEQ;
-    const suiteNoteName = germanNote;
 
     function suiteNowMs() {
       return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
@@ -8679,7 +8674,7 @@
       return (bestLag * block) / fs;
     }
 
-    function segmentRecordedScale(mic, fs, startSample, endSample, mode = 'legato', ambientRms = MIN_SIGNAL, sequence = SUITE_SCALE_SEQ) {
+    function segmentRecordedScale(mic, fs, startSample, endSample, mode = 'legato', ambientRms = MIN_SIGNAL, sequence = SUITE_SCALE_SEQ, noteName = germanNote) {
       const pitches=unique(sequence).sort((a,b)=>a-b);
       const sStart = clamp(Math.floor(startSample), 0, mic.length);
       const sEnd = clamp(Math.floor(endSample), sStart, mic.length);
@@ -8879,7 +8874,7 @@
         const hz = midiToHz(midi) * tuningMul;
         const b = bounds[i];
         if (b.startF < 0 || b.endF <= b.startF) {
-          notes.push({ index: i, midi, label: germanNote(midi), valid: false, reason: 'not-found' });
+          notes.push({ index: i, midi, label: noteName(midi), valid: false, reason: 'not-found' });
           continue;
         }
         const roughStart = sStart + b.startF * hop + (winLen >> 1);
@@ -8980,7 +8975,7 @@
         }
 
         notes.push({
-          index: i, midi, label: germanNote(midi), valid,
+          index: i, midi, label: noteName(midi), valid,
           onsetSample, endSample: bodyEnd, onsetSec: Number(((onsetSample - sStart) / fs).toFixed(3)),
           durationMs, snrDb, attackDb: suiteAmpDb(attackRms), sustainDb: suiteAmpDb(sustainRms),
           attackRms, sustainRms, measuredMidi: Number(measuredMidi.toFixed(3)), centsError,
@@ -9030,7 +9025,7 @@
       };
     }
 
-    function analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg) {
+    function analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg, noteName = germanNote) {
       const { mic, ref, analysisRate: fs, hopSamples, pilotFrames, plan, phase1StartSample, meta } = recording;
       const p1 = phase1StartSample || 0;
       const idxRel = (sec) => clamp(p1 + Math.round(sec * fs), 0, mic.length);
@@ -9146,7 +9141,7 @@
         }
 
         cueAnalyses.push({
-          id: ev.id, role: ev.role, midi: ev.midi, label: suiteNoteName(ev.midi),
+          id: ev.id, role: ev.role, midi: ev.midi, label: noteName(ev.midi),
           timbre: ev.timbre, volume: ev.volume, durationMs: Math.round(ev.duration * 1000),
           delayMs: estDelay !== null ? Number((estDelay * 1000).toFixed(1)) : null,
           rmsDb: suiteAmpDb(harm.rms), h1Db: suiteAmpDb(harm.h1),
@@ -9190,7 +9185,7 @@
           delayMs: Number(((speakerProfile.delay || 0) * 1000).toFixed(1)),
           tailMs: Math.round((speakerProfile.tailSec || 0) * 1000),
           anchors: speakerProfile.anchors.map((a) => ({
-            midi: a.midi, label: suiteNoteName(a.midi), delayMs: Number((a.delay * 1000).toFixed(1)),
+            midi: a.midi, label: noteName(a.midi), delayMs: Number((a.delay * 1000).toFixed(1)),
             tailMs: Math.round(a.tailSec * 1000), h2Ratio: Number(a.h2Ratio.toFixed(3)),
             h3Ratio: Number(a.h3Ratio.toFixed(3)), upperRatio: Number(a.upperRatio.toFixed(3)),
           })),
@@ -9985,8 +9980,9 @@
         (recording.phase1StartSample || 0) + Math.round(.15 * recording.analysisRate),
         (recording.phase1StartSample || 0) + Math.round(((plan.silenceEndRel || 1.5) - .08) * recording.analysisRate),
       ));
-      const legatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.legatoStartSample, recording.legatoEndSample, 'legato', ambRmsApprox, seq);
-      const staccatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.staccatoStartSample, recording.staccatoEndSample, 'staccato', ambRmsApprox, [...seq].reverse());
+      const noteName = en ? englishNote : germanNote;
+      const legatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.legatoStartSample, recording.legatoEndSample, 'legato', ambRmsApprox, seq, noteName);
+      const staccatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.staccatoStartSample, recording.staccatoEndSample, 'staccato', ambRmsApprox, [...seq].reverse(), noteName);
       timed('segment');
 
       emit('acoustics', .14, {
@@ -9995,7 +9991,7 @@
           : `Töne erkannt (Legato ${legatoSeg.validCount}/${seq.length}, Staccato ${staccatoSeg.validCount}/${seq.length}). Analysiere Raum & Lautsprecher…`,
         legatoFound: legatoSeg.validCount, staccatoFound: staccatoSeg.validCount,
       });
-      const acoustics = analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg);
+      const acoustics = analyzeDeviceAcoustics(recording, legatoSeg, staccatoSeg, noteName);
       const suite = buildScenarioSuite(recording, legatoSeg, staccatoSeg, acoustics);
       timed('acoustics');
 
@@ -10278,7 +10274,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
-      'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
+      'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'level-name',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
       'piano-toggle', 'piano', 'piano-keys', 'piano-sound',
       'timing-summary', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
@@ -10353,7 +10349,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     const INTERVAL_FAMILIES_EN = ['Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Octave', 'Ninth', 'Tenth'];
     const I18N = {
       en: {
-        brand: 'Interval Trainer',
+        brand: 'The Ear',
         points: 'Points',
         'common.close': 'Close',
         'common.cancel': 'Cancel',
@@ -10459,15 +10455,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'timbre.felt': 'Felt (soft)',
         'timbre.bell': 'Bell (soft)',
         'timbre.wood': 'Wood (soft)',
-        'welcome.title': 'Interval Trainer',
         'welcome.p1': 'Listen to the note and play it back. You will need your microphone for training.',
-        'welcome.support': 'Interval Trainer is free to use. If it helps your practice, you are welcome to support me via PayPal by buying me a coffee.',
+        'welcome.support': 'The Ear is free to use. If it helps your practice, you are welcome to support me via PayPal by buying me a coffee.',
         'welcome.direct': 'Start training',
         'welcome.paypal': 'Buy me a coffee (PayPal)',
         'suite.title': 'Audio check',
         'suite.localNotice': 'All recordings stay on this device.',
         'suite.startTraining': 'Start training',
-        'suite.desc': 'Measures room noise, speaker echo, and four notes on your instrument in about 15 seconds. Only recommends changes that measurably improve safety or accuracy.',
+        'suite.desc': 'Measures room noise, speaker echo, and four notes on your instrument in about 15 seconds.',
         'suite.outputVolume': 'Output volume',
         'suite.outputVolumeHint': 'Use your normal practice volume.',
         'suite.browserProc': 'Browser microphone filters (AEC/AGC/NR)',
@@ -10531,7 +10526,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'achievement.firstTry': 'First try',
       },
       de: {
-        brand: 'Intervalltrainer',
+        brand: 'The Ear',
         points: 'Punkte',
         'common.close': 'Schließen',
         'common.cancel': 'Abbrechen',
@@ -10637,15 +10632,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'timbre.felt': 'Filz (sanft)',
         'timbre.bell': 'Glocke (sanft)',
         'timbre.wood': 'Holz (sanft)',
-        'welcome.title': 'Intervalltrainer',
         'welcome.p1': 'Höre den Ton und spiele ihn nach. Für das Training brauchst du dein Mikrofon.',
-        'welcome.support': 'Der Intervalltrainer ist kostenlos. Wenn er dir beim Üben hilft, kannst du mich gerne über PayPal unterstützen und mir einen Kaffee ausgeben.',
+        'welcome.support': 'The Ear ist kostenlos. Wenn dir die App beim Üben hilft, kannst du mich gerne über PayPal unterstützen und mir einen Kaffee ausgeben.',
         'welcome.direct': 'Loslegen',
         'welcome.paypal': 'Einen Kaffee ausgeben (PayPal)',
         'suite.title': 'Audiocheck',
         'suite.localNotice': 'Alle Aufnahmen bleiben auf diesem Gerät.',
         'suite.startTraining': 'Training starten',
-        'suite.desc': 'Prüft in ca. 15 Sekunden Raumrauschen, Lautsprecher-Echo und vier Töne auf deinem Instrument. Schlägt nur Änderungen vor, die nachweislich sicherer oder genauer sind.',
+        'suite.desc': 'Prüft in ca. 15 Sekunden Raumrauschen, Lautsprecher-Echo und vier Töne auf deinem Instrument.',
         'suite.outputVolume': 'Ausgangs-Lautstärke',
         'suite.outputVolumeHint': 'Mit deiner üblichen Übungs-Lautstärke prüfen.',
         'suite.browserProc': 'Browser-Mikrofonfilter (AEC/AGC/NR)',
@@ -10716,28 +10710,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     const isDe = () => lang === 'de';
     const t = (key) => I18N[lang][key] ?? I18N.en[key] ?? key;
     const numberFormats = { en: new Intl.NumberFormat('en-US'), de: new Intl.NumberFormat('de-DE') };
-    const fmtNum = (n) => numberFormats[lang].format(n);
+    const fmtPoints = points => numberFormats[lang].format(BigInt(points) * 10n);
     const fmtDec = (n, digits = 1) => isDe() ? n.toFixed(digits).replace('.', ',') : n.toFixed(digits);
     const fmtPct = (n) => isDe() ? `${n} %` : `${n}%`;
-    function englishNote(midi) {
-      const n = Math.round(midi);
-      const octave = Math.floor(n / 12) - 1;
-      const name = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][mod(n, 12)];
-      return name + octave;
-    }
     const formatNote = (midi, spoken = false) => isDe() ? germanNote(midi, spoken) : englishNote(midi);
     const midiToNoteName = formatNote;
-    function formatStageTitle(stageOrTitle) {
-      if (typeof stageOrTitle === 'string') {
-        const cIdx = chromaticStageNames.indexOf(stageOrTitle);
-        if (cIdx >= 0) return isDe() ? stageOrTitle : CHROMATIC_STAGE_NAMES_EN[cIdx];
-        const idx = stageNames.indexOf(stageOrTitle);
-        return idx >= 0 && !isDe() ? STAGE_NAMES_EN[idx] : stageOrTitle;
-      }
-      if (stageOrTitle?.chromatic) {
-        return isDe() ? stageOrTitle.title : (CHROMATIC_STAGE_NAMES_EN[stageOrTitle.number - 1] ?? stageOrTitle.title);
-      }
-      return isDe() ? stageOrTitle.title : (STAGE_NAMES_EN[stageOrTitle.number - 1] ?? stageOrTitle.title);
+    function formatStageTitle(stage) {
+      const titles = stage.chromatic ? CHROMATIC_STAGE_NAMES_EN : STAGE_NAMES_EN;
+      return isDe() ? stage.title : (titles[stage.number - 1] ?? stage.title);
     }
     const formatIntervalFamily = (steps) => isDe() ? INTERVAL_FAMILIES[steps - 1] : INTERVAL_FAMILIES_EN[steps - 1];
     function formatIntervalEn(interval) {
@@ -13202,7 +13182,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const isChrom = isChromaticMode(profile);
       document.body.dataset.mode = isChrom ? 'chromatic' : 'diatonic';
       if (pianoOpen) renderPiano();
-      ui.points.textContent = fmtNum(profile.points);
+      ui.points.textContent = fmtPoints(profile.points);
       ui['level-name'].textContent = `${de ? 'Stufe' : 'Stage'} ${training.stage.number}`;
       if (ui['boost-badge']) {
         const activeBoosts = activeBoostKeys(profile);
@@ -13214,9 +13194,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           ui['boost-badge'].title = de ? 'Intervall-Fokus aktiv – klicken zum Anpassen' : 'Interval focus active – click to adjust';
         }
       }
-      const round = training.state.rounds + (training.review ? 0 : 1);
-      const topic = training.preview ? formatInterval(training.preview.interval) : formatStageTitle(training.stage);
-      ui.round.textContent = `${topic} · ${de ? 'Runde' : 'Round'} ${fmtNum(round)}`;
       const progress = overallProgress(profile);
       const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
       const percent = Math.floor(fill);
@@ -13551,11 +13528,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           }
         }
         if (event.type === 'intro') {
-          const introLabel = event.chromatic ? translateIntervalTitle(event.title) : formatStageTitle(event.title);
+          const introLabel = event.chromatic ? translateIntervalTitle(event.title) : formatIntervalFamily(event.steps);
           announceAchievement({ title: `${isDe() ? 'Neu' : 'New'}: ${introLabel}` });
         }
         if (event.type === 'advance') {
-          announceAchievement({ title: `${isDe() ? 'Stufe' : 'Stage'} ${event.stage}: ${formatStageTitle(event.title)}` });
+          announceAchievement({ title: `${isDe() ? 'Stufe' : 'Stage'} ${event.stage}` });
           sphere3d?.pulseAdvance();
         }
       }
@@ -13811,9 +13788,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         ? (de ? 'Bitte mindestens zwei verschiedene Töne wählen.' : 'Please choose at least two different notes.')
         : (de
           ? 'Stufe ' + stage.number + ' · ' + formatNote(stage.low) + ' bis ' + formatNote(stage.high) +
-            (blocked ? ' · Eingeschränktes Üben. Für „' + formatStageTitle(blocked) + '“ fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.' : '')
+            (blocked ? ' · Eingeschränktes Üben. Für Stufe ' + blocked.number + ' fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.' : '')
           : 'Stage ' + stage.number + ' · ' + formatNote(stage.low) + ' to ' + formatNote(stage.high) +
-            (blocked ? ' · Restricted practice. "' + formatStageTitle(blocked) + '" lacks positions or variants. Expand the pitch range for the full course.' : ''));
+            (blocked ? ' · Restricted practice. Stage ' + blocked.number + ' lacks positions or variants. Expand the pitch range for the full course.' : ''));
       return range;
     }
     function showRange(range) {
@@ -13995,8 +13972,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         pillText = de ? '✦ Vollendet' : '✦ Mastered'; pillTone = 'good';
       } else if (st.ready) {
         pillText = de ? '↑ Aufstieg bereit' : '↑ Ready to advance'; pillTone = 'good';
-      } else if (st.pending.length) {
-        pillText = de ? 'Kontrolle offen' : 'Check pending'; pillTone = 'mid';
       } else if (nextEdge) {
         pillText = `${de ? 'Ziel' : 'Next'}: ${formatInterval(nextEdge)} ${dirArrow(nextEdge)}`;
         const nr = skillResults(profile, nextKey);
@@ -14222,7 +14197,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function showStatistics() {
       if (audio) stopSession();
       renderStatisticsContent();
-      get('stats').showModal();
+      const dialog = get('stats');
+      dialog.showModal();
+      dialog.scrollTop = 0;
     }
     get('stats-open').onclick=showStatistics;
     ui['boost-badge']?.addEventListener('click', showStatistics);
@@ -14974,7 +14951,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const fs = activeSession.analysisRate, mic = activeSession.micBuf;
         const seq = mode === 'legato' ? recPlan.sequence : [...recPlan.sequence].reverse();
         const noise = suiteRms(mic, phase1StartSample + Math.round(.15 * fs), phase1StartSample + Math.round(((recPlan.silenceEndRel || 1.5) - .08) * fs));
-        const part = segmentRecordedScale(mic, fs, start, end, mode, noise, seq);
+        const part = segmentRecordedScale(mic, fs, start, end, mode, noise, seq, formatNote);
         if (part.validCount === seq.length) return false;
         recState = 'retry_' + mode;
         sui.recBanner.dataset.tone = 'prep';

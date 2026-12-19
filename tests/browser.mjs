@@ -197,7 +197,8 @@ function readPage() {
   const buttons = ['#session', '#replay'];
   return {
     phase: document.querySelector('#card').dataset.phase,
-    points: Number(document.querySelector('#points').textContent),
+    points: profile.points,
+    displayedPoints: document.querySelector('#points').textContent,
     status: document.querySelector('#status').textContent,
     capturePath: worklet ? 'AudioWorklet' : analyser ? 'AnalyserNode' : null,
     time: audio?.context.currentTime,
@@ -301,6 +302,7 @@ try {
 
   function assertClean(state, points, expectedCues) {
     assert.equal(state.points, points, JSON.stringify(state));
+    assert.equal(state.displayedPoints, (points * 10).toLocaleString('en-US'), JSON.stringify(state));
     assert.deepEqual(state.cues.map(cue => cue.midi), expectedCues, JSON.stringify(state));
     assert.ok(!state.transitions.includes('wrong'), JSON.stringify(state));
   }
@@ -497,6 +499,7 @@ try {
     await untilTime(retry.cues[1].end + .05);
     await tap(60, 1.14); // Just across the seam on D, inside C's portrait tolerance.
     assert.equal((await snapshot()).points, 8);
+    assert.equal((await snapshot()).displayedPoints, '80');
     await click('#piano-toggle');
     await untilTime((await snapshot()).cues[2].start + .05);
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'D', code: 'KeyD' });
@@ -560,6 +563,9 @@ try {
     console.log('PASS | portrait white and black key tolerance, landscape strip and piano sustain');
 
     await page.evaluate('get("stats-open").click()');
+    assert.equal(await page.evaluate('document.querySelector("#statistics .stats-stage-tag").textContent'), 'Stage 1 · Chromatic steps');
+    assert.equal(await page.evaluate('get("level-name").textContent'), 'Stage 1');
+    assert.equal(await page.evaluate('get("round")'), null);
     assert.equal(await page.evaluate('document.querySelectorAll(".stats-context-card,.stats-drills").length'), 0);
     await click('.stats-later summary');
     await click('.stats-later-chip[data-boost-key="12"]');
@@ -570,11 +576,29 @@ try {
     await touch({ x: 2, y: 2 });
     await eventually(() => page.evaluate('!get("stats").open'), 'Stats backdrop did not dismiss');
     await page.evaluate('get("boost-badge").click()');
+    assert.equal(await page.evaluate('get("stats").scrollTop'), 0);
     await click('.stats-boost-clear');
     assert.equal(await page.evaluate('training.preview'), null);
     assert.equal((await enabled()).length, 13);
     await click('#stats-close');
+    await page.evaluate('profile.points = 123; saveProfile(); render()');
     await click('#settings-toggle');
+    const labels = () => page.evaluate(`[
+      document.title, document.querySelector(".brand").textContent, get("level-name").textContent,
+      get("points").textContent, JSON.parse(localStorage.getItem(PROFILE_STORAGE)).points,
+      get("range-start").textContent, get("range-end").textContent,
+      get("low").getAttribute("aria-valuetext"), get("high").getAttribute("aria-valuetext"),
+      document.querySelector('.piano-key[data-midi="60"]').textContent,
+      document.querySelector('.piano-key[data-midi="70"]').getAttribute("aria-label")
+    ]`);
+    const english = ['The Ear', 'The Ear', 'Stage 1', '1,230', 123, 'F3', 'C6', 'F3', 'C6', 'C4', 'Bb4'];
+    assert.deepEqual(await labels(), english);
+    await click('#lang-toggle');
+    assert.deepEqual(await labels(), ['The Ear', 'The Ear', 'Stufe 1', '1.230', 123,
+      'f', 'c‴', 'kleines f', 'dreigestrichenes c', 'c′', 'eingestrichenes b']);
+    await click('#lang-toggle');
+    assert.deepEqual(await labels(), english);
+    console.log('PASS | localized note names, statistics heading and tenfold displayed points with original saved score');
     await click('#advanced summary');
     await click('#reset-settings');
     assert.equal(await page.evaluate('get("notice").textContent'), '');
