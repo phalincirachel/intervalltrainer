@@ -389,11 +389,16 @@ try {
     }],
   ];
   if (html.includes('id="piano-toggle"')) {
-    cases.push(['letter keys answer with the piano hidden during microphone training', async () => {
-      const { cues: [cue] } = await boot();
+    cases.push(['letter keys answer with the piano hidden without scoring their own echo', async () => {
+      const { cues: [cue] } = await boot({ echoDelay: .085, immediate: true });
       await untilTime(cue.start + .05);
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'c', code: 'KeyC' });
       assertClean(await snapshot(), 20, [firstTarget, nextTarget]);
+      assertClean(await untilTime(cue.start + .65), 20, [firstTarget, nextTarget]);
+      await page.evaluate('smoke.play()');
+      const resumed = await untilTime(cue.start + 1.2);
+      assert.equal(resumed.points, 40, JSON.stringify(resumed));
+      assert.equal(resumed.cues.length, 3, JSON.stringify(resumed));
     }]);
   }
   if (html.includes('id="strict-echo"')) {
@@ -441,6 +446,26 @@ try {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     const { cues: [cue] } = await boot({ piano: true });
     assert.equal(await page.evaluate('!!smoke.microphone'), false);
+    if (html.includes('id="piano-sound"')) {
+      const report = await page.evaluate(`(() => {
+        const samples = pianoSound.notes.map(note => note.getChannelData(0));
+        const onsets = samples.map((s, i) => s.findIndex(v => Math.abs(v) > .04) / pianoSound.notes[i].sampleRate);
+        const played = smoke.played = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (when) {
+          const index = pianoSound.notes.indexOf(this.buffer);
+          if (index >= 0) played.push({
+            midi: Math.round(44 + 4 * index + 12 * Math.log2(this.playbackRate.value)),
+            delay: Math.max(0, (when ?? 0) - this.context.currentTime),
+          });
+          return start.apply(this, arguments);
+        };
+        return { onsets, enabled: get('piano-sound').checked };
+      })()`);
+      assert.equal(report.enabled, true);
+      assert.equal(report.onsets.length, 11);
+      assert.ok(report.onsets.every(t => t >= 0 && t < .002), JSON.stringify(report));
+    }
     const enabled = () => page.evaluate('[...document.querySelectorAll(".piano-key:enabled")].map(k => +k.dataset.midi)');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67]);
     assert.equal(await page.evaluate('document.querySelectorAll(".piano-key").length'), 32);
@@ -467,6 +492,9 @@ try {
     await untilTime((await snapshot()).cues[2].start + .05);
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'D', code: 'KeyD' });
     assert.equal((await snapshot()).points, 28);
+    if (html.includes('id="piano-sound"')) {
+      assert.deepEqual(await page.evaluate('smoke.played'), [62, 60, 62].map(midi => ({ midi, delay: 0 })));
+    }
     await page.evaluate('get("session").click(); get("piano-toggle").click(); profile.stage = 2; render()');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
 
@@ -490,6 +518,19 @@ try {
     assert.deepEqual(await notes('en', chords), [71,71,70,70,70,66,68,69]);
     await page.evaluate('profile.range = {low: 61, high: 63}; training = new Training(profile); render()');
     assert.deepEqual(await enabled(), [61,62,63]);
+    if (html.includes('id="piano-sound"')) {
+      await page.evaluate('smoke.played.length = 0');
+      await tap(62);
+      assert.deepEqual(await page.evaluate('smoke.played'), [{ midi: 62, delay: 0 }]);
+      await click('#settings-toggle');
+      await click('#piano-sound');
+      await click('#settings-close');
+      assert.equal(await page.evaluate('JSON.parse(localStorage.getItem(PROFILE_STORAGE)).preferences.pianoSound'), false);
+      await tap(62);
+      await page.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", {key: "d"}))');
+      assert.equal(await page.evaluate('smoke.played.length'), 1);
+      console.log('PASS | immediate sampled piano on touch and letter keys, muted independently of scoring');
+    }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride');
     console.log('PASS | piano touch, range, stage, retry, octave and localized keyboard shortcuts');

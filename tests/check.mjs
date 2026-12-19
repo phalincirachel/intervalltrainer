@@ -58,6 +58,16 @@ test('requires the prompted register at both ends of the scale and within the tu
   }
 });
 
+test('piano sound defaults on for existing profiles and remembers an explicit mute', () => {
+  const profile = createProfile();
+  assert.equal(profile.preferences.pianoSound, true);
+  for (const value of [undefined, 'false', false, true]) {
+    profile.preferences.pianoSound = value;
+    const restored = parseProfile(JSON.stringify(profile));
+    assert.equal(restored.preferences.pianoSound, value !== false);
+  }
+});
+
 test('piano keys score exact notes and letter keys score pitch classes, including octaves', () => {
   const profile = createProfile();
   profile.preferences.octaveIndependent = true;
