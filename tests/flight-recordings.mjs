@@ -13,6 +13,14 @@ function assertClose(actual, expected, message) {
     message + ': ' + actual + ' != ' + expected);
 }
 
+function replayCue(engine, tracker, event) {
+  // Older recordings used two equal note lengths.
+  const { base, timbre, referenceRate, pairExtraSec = 0 } = event;
+  const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,
+    event.cueDurationMs / 1000, event.releaseSec, event.pilot, event.secondBase, pairExtraSec);
+  tracker.cue({ ...event, pairExtraSec, reference });
+}
+
 export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindows }, engine = loadTrainer(trainerHtml)) {
   assert.equal(meta?.format, 'intervalltrainer-flight', 'Expected a flight recording from index.html?debug=1');
   assert.equal(meta.version, 1, 'Unsupported flight recording version');
@@ -51,10 +59,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       }
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
       if (event.type !== 'cue') continue;
-      const { base, timbre, referenceRate } = event;
-      const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,
-        event.cueDurationMs/1000,event.releaseSec,event.pilot,event.secondBase);
-      tracker.cue({ ...event, reference });
+      replayCue(engine, tracker, event);
       target = event.midi;
       second = event.secondMidi;
     }
@@ -170,9 +175,7 @@ export function replayCapturedAudio(recording, {
       }
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
       if (event.type !== 'cue') continue;
-      const { base, timbre, referenceRate } = event;
-      tracker.cue({ ...event, reference: engine.renderReference(base, engine.SOUND[timbre], referenceRate,
-        event.cueDurationMs/1000, event.releaseSec, event.pilot, event.secondBase) });
+      replayCue(engine, tracker, event);
       target = event.midi;
       second = event.secondMidi;
     }

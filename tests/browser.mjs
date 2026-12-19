@@ -269,7 +269,7 @@ try {
     }
   }
 
-  async function boot({ diagnostic = false, strictEcho = false, aec = false, piano = false, pairs = false, immediate = false, ...options } = {}) {
+  async function boot({ diagnostic = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -279,7 +279,8 @@ try {
     assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
     assert.equal(await page.evaluate('get("welcome").open'), false);
-    if (pairs) await page.evaluate('switchTrainingMode("pairs", { instant: true, announce: false })');
+    if (pairMode === 'chromaticPairs') await page.evaluate('profile.range = {low:60, high:61}');
+    if (pairMode) await page.evaluate(`switchTrainingMode("${pairMode}", { instant: true, announce: false })`);
     if (aec) await page.evaluate('get("echo-canceller").click()');
     if (strictEcho) await page.evaluate('get("strict-echo").click()');
     // Measure detection latency separately from the intentional pause before the next cue.
@@ -419,15 +420,24 @@ try {
   }
   if (html.includes('id="mode-pairs"')) {
     cases.push(['note pairs capture an early opening note and require a second attack', async () => {
-      const { cues: [cue] } = await boot({ pairs: true, pulses: [
-        { cue: 0, midi: 60, offset: .24, duration: .32, instrument: true },
+      const { cues: [cue] } = await boot({ pairMode: 'pairs', pulses: [
+        { cue: 0, midi: 60, offset: .325, duration: .32, instrument: true },
         { cue: 0, midi: 62, offset: .74, duration: .25, instrument: true },
       ] });
-      assert.ok(Math.abs(cue.end - cue.start - .4) < .001);
-      assert.ok(Math.abs(cue.responseAt - cue.start - .2) < .001);
+      assert.ok(Math.abs(cue.end - cue.start - .485) < .001);
+      assert.ok(Math.abs(cue.responseAt - cue.start - .285) < .001);
       assertClean(await untilTime(cue.start + .62), 0, [60]);
       assert.equal(await page.evaluate('training.current.index'), 1);
       assertClean(await untilTime(cue.start + 1.55), 20, [60,62]);
+    }]);
+    cases.push(['chromatic pairs distinguish two notes a semitone apart', async () => {
+      const { cues: [cue] } = await boot({ pairMode: 'chromaticPairs', pulses: [
+        { cue: 0, midi: 60, offset: .325, duration: .32, instrument: true },
+        { cue: 0, midi: 61, offset: .74, duration: .25, instrument: true },
+      ] });
+      assertClean(await untilTime(cue.start + .62), 0, [60]);
+      assert.equal(await page.evaluate('training.current.index'), 1);
+      assertClean(await untilTime(cue.start + 1.55), 20, [60,61]);
     }]);
   }
   for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
@@ -676,8 +686,43 @@ try {
       assert.equal(await page.evaluate('document.querySelector(".stats-links .stats-iv-name").textContent'), 'Unison');
       assert.equal(await page.evaluate('document.querySelector(".stats-stage-tag").textContent'), 'Stage 1 · Steps within a fifth');
       await click('#stats-close');
-      await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
       console.log('PASS | paired mode, held piano key, retry and replay, independent statistics');
+
+      await click('#settings-toggle');
+      await click('#mode-chromatic-pairs');
+      await eventually(() => page.evaluate(`training.paired && training.chromatic &&
+        sphere3d.getModeState().chromatic && sphere3d.getModeState().paired &&
+        !sphere3d.getModeState().morphActive`), 'Chromatic pair mode switch');
+      assert.deepEqual(await enabled(), Array.from({ length: 13 }, (_, i) => 60 + i));
+      assert.deepEqual(await keyLayout(), defaultLayout);
+      assert.deepEqual(await notes('de', chords), [70,71,70,70,70,66,68,69]);
+      assert.deepEqual(await notes('en', chords), [71,71,70,70,70,66,68,69]);
+      await applyRange(61, 62);
+      assert.deepEqual(await enabled(), [61,62]);
+      await click('#session');
+      await ready();
+      await tap(62);
+      assert.equal(await page.evaluate('document.querySelector(".piano-key.held")?.dataset.midi'), '62');
+      assert.equal((await snapshot()).points, 143);
+      await tap(61);
+      assert.equal((await snapshot()).points, 163);
+      assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'chromaticPairs');
+      await page.evaluate('get("stats-open").click()');
+      assert.equal(await page.evaluate('document.querySelector(".stats-stage-tag").textContent'), 'Stage 1 · Half and whole steps');
+      assert.equal(await page.evaluate('document.querySelector(".stats-links .stats-iv-name").textContent'), 'Unison');
+      await click('#stats-close');
+      await applyRange(53, 84);
+      console.log('PASS | chromatic pairs on white and black keys, accidentals and isolated statistics');
+
+      await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
+      assert.equal(await page.evaluate('sphere3d.getModeState().paired'), false);
+      await page.evaluate('training.events.push({ type:"complete", mode:"chromatic" }); handleAnswer("correct", 0)');
+      assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'pairs');
+      await eventually(() => page.evaluate(`profile.mode === "pairs" && training.paired && !training.chromatic &&
+        !sphere3d.getModeState().morphActive`), 'Chromatic completion did not advance to diatonic pairs', 10000);
+      assert.deepEqual(await enabled(), [60,62,64,65,67]);
+      await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
+      console.log('PASS | chromatic completion advances to diatonic pairs and persists through the animation');
     }
 
     async function applyRange(low, high) {

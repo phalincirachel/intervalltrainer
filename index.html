@@ -662,7 +662,7 @@
     }
     .mode-fieldset { margin-top: 12px; }
     .mode-switch {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
     }
     .mode-option {
       display: grid; justify-items: start; gap: 2px; width: 100%;
@@ -679,13 +679,14 @@
     }
     .mode-option-title {
       font-family: var(--font-display); font-size: .78rem; font-weight: 600;
+      text-wrap: balance;
       letter-spacing: .12em; text-transform: uppercase; color: var(--ink);
     }
     .mode-option[aria-pressed="true"] .mode-option-title { color: var(--accent); }
     @media (max-width: 540px) {
       .mode-switch { gap: 5px; }
       .mode-switch .mode-option { padding: 8px 5px; justify-items: center; }
-      .mode-switch .mode-option-title { font-size: clamp(.55rem, 2.45vw, .73rem); letter-spacing: .035em; }
+      .mode-switch .mode-option-title { font-size: clamp(.64rem, 2.9vw, .73rem); letter-spacing: .06em; text-align: center; }
     }
     .mode-option-meta {
       font-family: var(--font-mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums;
@@ -1277,11 +1278,15 @@
                   <small class="mode-option-meta" id="mode-chromatic-meta">0%</small>
                 </button>
                 <button type="button" class="mode-option" id="mode-pairs" aria-pressed="false">
-                  <span class="mode-option-title" data-i18n="mode.pairs">Note pairs</span>
+                  <span class="mode-option-title" data-i18n="mode.pairs">Diatonic pairs</span>
                   <small class="mode-option-meta" id="mode-pairs-meta">0%</small>
                 </button>
+                <button type="button" class="mode-option" id="mode-chromatic-pairs" aria-pressed="false">
+                  <span class="mode-option-title" data-i18n="mode.chromaticPairs">Chromatic pairs</span>
+                  <small class="mode-option-meta" id="mode-chromatic-pairs-meta">0%</small>
+                </button>
               </div>
-              <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Note pairs · Play both notes back in order on the white keys.</p>
+              <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Note pairs · Play both notes back in order.</p>
             </fieldset>
             <fieldset class="settings-group">
               <legend data-i18n="settings.rangeLegend">Pitch range</legend>
@@ -1596,6 +1601,7 @@
     'use strict';
 
     const ROUND_SIZE = 5;
+    const PAIR_EXTRA_SEC = .085; // Extra time on the first note only.
     const TUNING_TOLERANCE = 42;
     const TONALITY = { id: 'C-major', tonic: 60, degrees: [0, 2, 4, 5, 7, 9, 11] };
     const TARGET_RANGE = { low: 53, high: 84 };
@@ -1902,7 +1908,7 @@
     function makeChromaticInterval(from, to, previous = null, tonalState = null) {
       const delta = to.midi - from.midi;
       const span = Math.abs(delta);
-      const direction = delta > 0 ? 'up' : 'down';
+      const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
       const surface = (from.natural ? 'w' : 'b') + (to.natural ? 'w' : 'b');
       let regime = 'floating';
       let relDegrees = null;
@@ -1968,20 +1974,23 @@
       'Vollkommene Chromatik',
     ];
 
-    function chromaticCurriculum(range) {
+    function chromaticCurriculum(range, paired = false) {
       if (!validChromaticRange(range)) throw Error('Ungültiger Tonraum');
       const notes = CHROMATIC_SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
-      const win = (low, high) => {
+      const win = (low, high, previous) => {
         if (!low) return notes;
         const choices = [0, 12, -12, 24, -24].map(offset =>
           notes.filter(n => n.midi >= low + offset && n.midi <= high + offset));
-        const best = choices.sort((a, b) => b.length - a.length)[0];
-        return best.length >= 2 ? best : notes;
+        const best = choices.sort((a, b) => b.length - a.length)
+          .find(set => !paired || !previous || previous.every(n => set.includes(n)));
+        return best?.length >= 2 ? best : notes;
       };
+      // In pairs, the previous ending must remain available as a silent unison
+      // even across stage boundaries and shifted practice ranges.
       const oct = win(60, 72);
-      const mid15 = win(57, 75);
-      const mid45 = win(55, 76);
-      const windows = [oct, mid15, notes, mid45, notes, notes, notes, notes, notes, notes, notes, notes];
+      const mid15 = win(57, 75, oct);
+      const mid45 = win(55, 76, mid15);
+      const windows = [oct, mid15, paired ? mid45 : notes, mid45];
       const outside = set => e => !set.includes(e.from) || !set.includes(e.to);
       const maxSpans = [2, 4, 4, 7, 7, 9, 11, 12, 14, 16, 16, 16];
       const contextPrefs = ['gentle', 'gentle', 'modulating', 'gentle', 'alien', 'modulating', 'modulating', 'modulating', 'modulating', 'modulating', 'floating', 'balanced'];
@@ -2030,6 +2039,7 @@
 
     function curriculum(range, tonality = TONALITY, mode = 'diatonic') {
       if (mode === 'chromatic') return chromaticCurriculum(range);
+      if (mode === 'chromaticPairs') return pairCurriculum(chromaticCurriculum(range, true));
       if (mode === 'pairs') return pairCurriculum(curriculum(range, tonality));
       if (!validRange(range) || mode !== 'diatonic' || tonality.id !== TONALITY.id) throw Error('Ungültiger Tonraum');
       const notes = SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
@@ -2069,14 +2079,14 @@
       });
     }
     const STAGES = curriculum(TARGET_RANGE);
-    // Each row changes one demand. The first column selects an existing diatonic
-    // note window and vocabulary. The second limits the silent step into the pair.
+    // Diatonic lesson, maximum silent step, new pairs required, titles, and
+    // optional share of silent seconds before their dedicated lesson.
     const PAIR_LESSONS = [
-      [1, 0, 20, 'Sekunden in der Quinte', 'Steps within a fifth'],
-      [2, 0, 16, 'Sekunden in der Oktave', 'Steps within an octave'],
-      [3, 0, 16, 'Dreiklangsterzen', 'Triad thirds'],
-      [4, 0, 18, 'Freie Terzen', 'All thirds'],
-      [7, 0, 20, 'Quarten mit gleichem Anfangston', 'Fourths with a shared note'],
+      [1, 1, 20, 'Sekunden in der Quinte', 'Steps within a fifth', .25],
+      [2, 1, 16, 'Sekunden in der Oktave', 'Steps within an octave', .30],
+      [3, 1, 16, 'Dreiklangsterzen', 'Triad thirds', .35],
+      [4, 1, 18, 'Freie Terzen', 'All thirds', .40],
+      [7, 1, 20, 'Quarten', 'Fourths', .50],
       [7, 1, 24, 'Stille Sekunden', 'Silent seconds'],
       [8, 1, 20, 'Quinten', 'Fifths'],
       [9, 1, 20, 'Wechsel der Lage', 'Register changes'],
@@ -2093,16 +2103,51 @@
       [15, 7, 24, 'Stille Oktaven', 'Silent octaves'],
       [16, 7, 30, 'Freie Tonpaare', 'Mixed note pairs'],
     ];
-    const TRAINING_MODES = ['diatonic', 'chromatic', 'pairs'];
-    function silentInterval(from, to, previous = null) {
-      const e = makeInterval(from, to, previous);
+    // Silent limits here are semitones. Introduce both sizes of a second
+    // early, then give tritones and octaves their own entry lessons.
+    const CHROMATIC_PAIR_LESSONS = [
+      [1, 2, 24, 'Halb- und Ganztonschritte', 'Half and whole steps', .25],
+      [2, 2, 20, 'Chromatische Terzen', 'Chromatic thirds', .30],
+      [3, 2, 20, 'Neue Tonarten', 'Changing keys', .35],
+      [4, 2, 24, 'Quarte, Tritonus und Quinte', 'Fourth, tritone and fifth', .40],
+      [5, 2, 24, 'Sprünge in freier Lage', 'Leaps across registers', .50],
+      [5, 2, 24, 'Stille Sekunden', 'Silent seconds'],
+      [6, 2, 20, 'Chromatische Sexten', 'Chromatic sixths'],
+      [7, 2, 20, 'Chromatische Septimen', 'Chromatic sevenths'],
+      [7, 4, 24, 'Stille Terzen', 'Silent thirds'],
+      [8, 4, 20, 'Oktaven im Tonartwechsel', 'Octaves across keys'],
+      [8, 5, 20, 'Stille Quarten', 'Silent fourths'],
+      [8, 6, 20, 'Stiller Tritonus', 'Silent tritones'],
+      [9, 6, 20, 'Chromatische Nonen', 'Chromatic ninths'],
+      [9, 7, 20, 'Stille Quinten', 'Silent fifths'],
+      [10, 7, 20, 'Chromatische Dezimen', 'Chromatic tenths'],
+      [10, 9, 24, 'Stille Sexten', 'Silent sixths'],
+      [10, 11, 24, 'Stille Septimen', 'Silent sevenths'],
+      [10, 12, 20, 'Stille Oktaven', 'Silent octaves'],
+      [11, 12, 24, 'Schwebende Tonalität', 'Floating tonality'],
+      [12, 12, 35, 'Freie chromatische Tonpaare', 'Mixed chromatic pairs'],
+    ];
+    const TRAINING_MODES = ['diatonic', 'chromatic', 'pairs', 'chromaticPairs'];
+    const usesChromaticScale = mode => mode === 'chromatic' || mode === 'chromaticPairs';
+    const isPairMode = mode => mode === 'pairs' || mode === 'chromaticPairs';
+    function completionTarget(event) {
+      if (event.type !== 'complete') return null;
+      if (event.mode === 'diatonic' && event.unlockedChromatic) return 'chromatic';
+      if (event.mode === 'chromatic') return 'pairs';
+      if (event.mode === 'pairs') return 'chromaticPairs';
+      return null;
+    }
+
+    function silentInterval(from, to, previous = null, tonalState = null) {
+      const e = from.natural !== undefined ? makeChromaticInterval(from, to, previous, tonalState)
+        : makeInterval(from, to, previous);
       e.silent = true;
       e.position = 's:' + e.position;
       e.pair = 's:' + e.pair;
-      for (const k of MEMORY_TYPES) if (e.keys[k]) e.keys[k] = 's:' + e.keys[k];
+      for (const k of Object.keys(e.keys)) if (e.keys[k]) e.keys[k] = 's:' + e.keys[k];
       if (!e.steps) {
         e.direction = 'same';
-        e.keys.directions = 's:0:0:same';
+        e.keys.directions = e.keys.intervals + ':same';
       }
       return e;
     }
@@ -2110,38 +2155,50 @@
       ...INTERVALS_FROM_NOTE.get(n).filter(e => e.steps <= 7).map(e => silentInterval(n, e.to))]);
     const pairPositions = new Map([...positions, ...SILENT_EDGES.map(e => [e.position, e])]);
     const PAIR_SKILLS = unique([...SKILL_KEYS, ...SILENT_EDGES.map(e => e.keys.directions)]);
+    const CHROMATIC_SILENT_EDGES = CHROMATIC_SCALE.flatMap(n => [silentInterval(n, n),
+      ...CHROMATIC_INTERVALS_FROM_NOTE.get(n).filter(e => e.span <= 12).map(e => silentInterval(n, e.to))]);
+    const chromaticPairPositions = new Map([...chromaticPositions, ...CHROMATIC_SILENT_EDGES.map(e => [e.position, e])]);
+    const CHROMATIC_PAIR_SKILLS = unique([...CHROMATIC_SKILL_KEYS, ...CHROMATIC_SILENT_EDGES.map(e => e.keys.directions)]);
     function pairCurriculum(stages) {
-      return PAIR_LESSONS.map(([base, maxLink, minNew, title, titleEn], i) => {
+      const chromatic = stages[0].chromatic;
+      const lessons = chromatic ? CHROMATIC_PAIR_LESSONS : PAIR_LESSONS;
+      const silentEdges = chromatic ? CHROMATIC_SILENT_EDGES : SILENT_EDGES;
+      return lessons.map(([base, maxLink, minNew, title, titleEn, stepShare], i) => {
         const source = stages[base - 1];
-        const links = SILENT_EDGES.filter(e => e.steps <= maxLink && source.contains(e.from) && source.contains(e.to));
+        const links = silentEdges.filter(e => e.steps <= maxLink && source.contains(e.from) && source.contains(e.to));
         const entries = new Map([...source.moves.keys()].map(n => [n, links.filter(e => e.from === n)]));
         const edges = [...source.edges, ...links];
-        const linkLesson = i > 0 && maxLink > PAIR_LESSONS[i - 1][1];
-        const goals = source.final ? edges : linkLesson ? links.filter(e => e.steps === maxLink) : source.goals;
+        // Repeating the same audible vocabulary shifts the goal to the silent interval.
+        const linkLesson = i > 0 && base === lessons[i - 1][0];
+        const previousLimit = i > 0 && lessons[i - 1][1] < maxLink ? lessons[i - 1][1] : 0;
+        const goals = source.final ? edges : linkLesson ? links.filter(e => e.steps > previousLimit) : source.goals;
         const goalPositions = new Set(goals.map(e => e.position));
         const keys = list => unique(list.map(e => e.keys.directions));
         const skills = keys(goals);
         const bySkill = new Map(skills.map(k => [k, goals.filter(e => e.keys.directions === k)]));
-        return { ...source, paired: true, number: i + 1, title, titleEn, maxLink, linkLesson, minNew,
+        return { ...source, paired: true, number: i + 1, title, titleEn, maxLink, stepShare, linkLesson, minNew,
           entries, edges, goals, skills, goalPositions, bySkill, pool: keys(edges),
           isNew: e => goalPositions.has(e.position), pairs: unique(goals.map(e => e.pair)) };
       });
     }
     const PAIR_STAGES = pairCurriculum(STAGES);
+    const CHROMATIC_PAIR_STAGES = curriculum(TARGET_RANGE, TONALITY, 'chromaticPairs');
     const pairCourses = new WeakMap();
     const courses = new WeakMap();
     const chromaticCourses = new WeakMap();
-    const isChromaticMode = (profile) => profile?.mode === 'chromatic';
+    const isChromaticMode = (profile) => usesChromaticScale(profile?.mode);
     function modeState(profile, mode = profile?.mode || 'diatonic') {
       return mode === 'diatonic' ? profile : profile[mode];
     }
     function course(profile, mode = profile?.mode || 'diatonic') {
-      if (mode === 'pairs') {
-        const base = course(profile, 'diatonic');
+      if (isPairMode(mode)) {
+        const chromatic = usesChromaticScale(mode);
+        const base = course(profile, chromatic ? 'chromatic' : 'diatonic');
         if (!pairCourses.has(base)) {
-          const stages = pairCurriculum(base.stages);
-          const blocked = stages.find((s, i) => !s.goals.length || PAIR_STAGES[i].skills.some(k => !s.skills.includes(k)));
-          pairCourses.set(base, { low: base.low, high: base.high, stages, blocked, paired: true });
+          const stages = chromatic ? curriculum(base, TONALITY, mode) : pairCurriculum(base.stages);
+          const full = chromatic ? CHROMATIC_PAIR_STAGES : PAIR_STAGES;
+          const blocked = stages.find((s, i) => !s.goals.length || full[i].skills.some(k => !s.skills.includes(k)));
+          pairCourses.set(base, { low: base.low, high: base.high, stages, blocked, paired: true, chromatic });
         }
         return pairCourses.get(base);
       }
@@ -2239,6 +2296,7 @@
         ...createDiatonicState(),
         pairs: createDiatonicState(),
         chromatic: createChromaticState(),
+        chromaticPairs: createChromaticState(),
       };
     }
 
@@ -2292,6 +2350,7 @@
         profile.mode = data.mode;
         profile.chromaticUnlocked = data.chromaticUnlocked || profile.completed;
         if (data.chromatic !== undefined) validateChromaticState(data.chromatic, profile.chromatic);
+        if (data.chromaticPairs !== undefined) validateChromaticState(data.chromaticPairs, profile.chromaticPairs, true);
         if (data.pairs !== undefined) {
           if (!Number.isSafeInteger(data.pairs?.rounds) || data.pairs.rounds < 0 || !data.pairs.memory)
             throw new Error('Ungültiger Lernstand für Tonpaare');
@@ -2348,13 +2407,16 @@
       st.stageNew = 0;
     }
 
-    function validateChromaticState(d, c) {
+    function validateChromaticState(d, c, paired = false) {
+      const posMap = paired ? chromaticPairPositions : chromaticPositions;
+      const stageCount = (paired ? CHROMATIC_PAIR_STAGES : CHROMATIC_STAGES).length;
+      const skills = paired ? CHROMATIC_PAIR_SKILLS : CHROMATIC_SKILL_KEYS;
       const check = valid => { if (!valid) throw Error('Ungültige Chromatik-Historie'); };
       const count = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
       const list = (a, max) => Array.isArray(a) && a.length <= max;
       const object = o => o && typeof o === 'object' && !Array.isArray(o);
       const lead = n => n === null || CHROMATIC_BY_MIDI.has(n);
-      check(object(d) && Number.isInteger(d.stage) && d.stage >= 1 && d.stage <= CHROMATIC_STAGES.length &&
+      check(object(d) && Number.isInteger(d.stage) && d.stage >= 1 && d.stage <= stageCount &&
         typeof d.completed === 'boolean' && Number.isInteger(d.rounds) && d.rounds >= 0 &&
         count(d.stageNew, 999) && validResults(d.stageLog, STAGE_WINDOW) && validResults(d.newLog, NEW_WINDOW) &&
         list(d.attempts, 600) && list(d.focus, 4) && object(d.skills) && object(d.memory) &&
@@ -2366,14 +2428,14 @@
       c.stageLog = [...d.stageLog];
       c.newLog = [...d.newLog];
       for (const [key, results] of Object.entries(d.skills)) {
-        check(CHROMATIC_SKILL_KEYS.includes(key) && validResults(results, SKILL_HISTORY));
+        check(skills.includes(key) && validResults(results, SKILL_HISTORY));
         c.skills[key] = [...results];
       }
       if (d.skillPositions !== undefined) {
         check(object(d.skillPositions));
         for (const [k, locs] of Object.entries(d.skillPositions)) {
-          check(CHROMATIC_SKILL_KEYS.includes(k) && list(locs, SKILL_HISTORY) && locs.length === (c.skills[k]?.length ?? 0) &&
-            locs.every(pos => pos === null || chromaticPositions.get(pos)?.keys.directions === k));
+          check(skills.includes(k) && list(locs, SKILL_HISTORY) && locs.length === (c.skills[k]?.length ?? 0) &&
+            locs.every(pos => pos === null || posMap.get(pos)?.keys.directions === k));
           c.skillPositions[k] = [...locs];
         }
       }
@@ -2393,8 +2455,8 @@
       }
       const roles = ['new', 'review', 'control', 'transfer', 'relief', 'route', 'correction', 'return', 'boost'];
       for (const a of d.attempts) {
-        check(chromaticPositions.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value], 1) &&
-          count(a.stage, CHROMATIC_STAGES.length) && a.stage >= 1 && typeof a.help === 'boolean' &&
+        check(posMap.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value], 1) &&
+          count(a.stage, stageCount) && a.stage >= 1 && typeof a.help === 'boolean' &&
           (a.regime === undefined || CHROMATIC_REGIMES.includes(a.regime)) &&
           (a.errorType === undefined || a.errorType === null || CHROMATIC_ERROR_TYPES.includes(a.errorType)) &&
           (a.played === undefined || a.played === null || (Number.isInteger(a.played) && a.played >= 0 && a.played <= 127)));
@@ -2404,10 +2466,10 @@
         });
       }
       for (const [k, v] of Object.entries(d.evidence)) {
-        check(/^(?:[1-9]|1[0-2]|all)$/.test(k) && object(v));
+        check((k === 'all' || /^[1-9]\d?$/.test(k) && +k <= stageCount) && object(v));
         const entries = c.evidence[k] = {};
         for (const [pos, leads] of Object.entries(v)) {
-          check(chromaticPositions.has(pos) && list(leads, 24) && leads.length && leads.every(lead));
+          check(posMap.has(pos) && list(leads, CHROMATIC_SCALE.length + 1) && leads.length && leads.every(lead));
           entries[pos] = unique(leads);
         }
       }
@@ -2419,7 +2481,7 @@
         }
       }
       for (const f of d.focus) {
-        check(chromaticPositions.has(f?.pos) && count(f.wait, 12) && count(f.misses, 99) && count(f.tries, 2) &&
+        check(posMap.has(f?.pos) && count(f.wait, 12) && count(f.misses, 99) && count(f.tries, 2) &&
           list(f.hits, 3) && f.hits.every(n => n === false || lead(n)) && typeof f.control === 'boolean' &&
           (f.errorType === undefined || f.errorType === null || CHROMATIC_ERROR_TYPES.includes(f.errorType)));
         c.focus.push({
@@ -2428,7 +2490,7 @@
         });
       }
       for (const [pos, n] of Object.entries(d.pausedTimes)) {
-        check(chromaticPositions.has(pos) && count(n, 3));
+        check(posMap.has(pos) && count(n, 3));
         c.pausedTimes[pos] = n;
       }
       check(Object.keys(d.timing).length <= 6);
@@ -2436,9 +2498,9 @@
         check(/^[01]{4}-(?:speaker|headphones|unknown)$/.test(mode) && object(series));
         const group = c.timing[mode] = {};
         for (const [key, samples] of Object.entries(series)) {
-          check(CHROMATIC_SKILL_KEYS.includes(key) && list(samples, 20));
+          check(skills.includes(key) && list(samples, 20));
           group[key] = samples.map(t => {
-            check(Number.isFinite(t?.sec) && t.sec > 0 && t.sec <= 15 && chromaticPositions.get(t.pos)?.keys.directions === key);
+            check(Number.isFinite(t?.sec) && t.sec > 0 && t.sec <= 15 && posMap.get(t.pos)?.keys.directions === key);
             return { pos: t.pos, sec: t.sec };
           });
         }
@@ -2485,7 +2547,7 @@
       const lead = n => n === null || SCALE.some(note => note.midi === n);
       if (!paired) {
         // The shared range may retain black endpoints after leaving chromatic mode.
-        const chromaticRange = d.version >= 5 && (d.mode === 'chromatic' || d.range?.chromatic === true);
+        const chromaticRange = d.version >= 5 && (isChromaticMode(d) || d.range?.chromatic === true);
         check(chromaticRange ? validChromaticRange(d.range) : validRange(d.range));
         p.range = { low:d.range.low, high:d.range.high };
         if (d.range.chromatic === true) p.range.chromatic = true;
@@ -2552,13 +2614,18 @@
     }
 
     function edgeByPosition(pos, mode = 'diatonic') {
+      if (mode === 'chromaticPairs') return chromaticPairPositions.get(pos);
       if (mode === 'pairs') return pairPositions.get(pos);
       return mode === 'chromatic' ? chromaticPositions.get(pos) : positions.get(pos);
     }
 
-    function recordAttempt(profile, interval, value, regular = true, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic'), memoryScale = 1) {
+    function intervalMode(profile, interval) {
+      return interval?.chromatic && !isChromaticMode(profile) ? 'chromatic' : profile?.mode || 'diatonic';
+    }
+
+    function recordAttempt(profile, interval, value, regular = true, mode = intervalMode(profile, interval), memoryScale = 1) {
       const st = modeState(profile, mode);
-      const memTypes = mode === 'chromatic' ? CHROMATIC_MEMORY_TYPES : MEMORY_TYPES;
+      const memTypes = usesChromaticScale(mode) ? CHROMATIC_MEMORY_TYPES : MEMORY_TYPES;
       if (regular) {
         const k = interval.keys.directions;
         const values = st.skills[k] ||= [];
@@ -2619,7 +2686,7 @@
       return `${difference === 0 ? 'Große' : 'Kleine'} ${family}`;
     }
 
-    function recordAccuracyMilestone(profile, interval, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic')) {
+    function recordAccuracyMilestone(profile, interval, mode = intervalMode(profile, interval)) {
       if (!interval) return null;
       const st = modeState(profile, mode);
       const key = interval.keys.intervals;
@@ -2631,7 +2698,7 @@
       const rate = results.filter(v => v === 1).length / results.length;
       if (rate < ACCURACY_MILESTONE) return null;
       st.accuracyMilestones.push(key);
-      return { title: intervalName(interval), percent: Math.round(rate * 100), chromatic: mode === 'chromatic' };
+      return { title: intervalName(interval), percent: Math.round(rate * 100), chromatic: usesChromaticScale(mode) };
     }
 
     const practiceRole = role => ['relief','route','correction','return','boost'].includes(role);
@@ -2730,7 +2797,7 @@
     }
 
     function chromaticCoverage(profile, stage) {
-      const c = profile.chromatic;
+      const c = stage.paired ? profile.chromaticPairs : profile.chromatic;
       const known = c.evidence[stage.final ? 'all' : stage.number] || {};
       const missingPositions = new Set(), missingKeys = [], missingPairs = [];
       const satisfied = e => known[e.position]?.length > 0;
@@ -2754,7 +2821,7 @@
           }
         }
       }
-      // On Stage 12, also require tonal-friction regime breadth per interval span (not only anchored!)
+      // Require varied tonal contexts for each sounding interval in the final lesson.
       const missingRegimeSpans = [];
       if (stage.final) {
         for (const spanKey of CHROMATIC_INTERVAL_KEYS) {
@@ -2871,8 +2938,9 @@
       const samples = stage.pool.map(k => skillResults(profile, k, mode));
       const enough = mean(samples.map(s => Math.min(1, s.length / FULL_ATTEMPTS)));
       const accuracy = mean(samples.map(mean));
-      const phraseMastery = stage.paired ? Math.min(1, profile.pairs.stageNew / stage.minNew,
-        mean(profile.pairs.stageLog) / FULL_ACCURACY) : 1;
+      const st = modeState(profile, mode);
+      const phraseMastery = stage.paired ? Math.min(1, st.stageNew / stage.minNew,
+        mean(st.stageLog) / FULL_ACCURACY) : 1;
       return Math.min(enough, accuracy >= FULL_ACCURACY - 1e-10 ? 1 : accuracy / FULL_ACCURACY,
         coverage(profile, stage).fraction, c.blocked ? .98 : 1, phraseMastery);
     }
@@ -2926,9 +2994,9 @@
       return values.slice(-6).filter(t => t > limit).length >= 4 ? (st.completed ? 1.2 : 1.05) : 1;
     }
 
-    function estimateSuccess(profile, interval, mode = interval?.chromatic ? 'chromatic' : (profile?.mode || 'diatonic')) {
+    function estimateSuccess(profile, interval, mode = intervalMode(profile, interval)) {
       const st = modeState(profile, mode);
-      if (mode === 'chromatic') {
+      if (usesChromaticScale(mode)) {
         const regimePenalty = { anchored: 0, inflected: .06, floating: .09, alien: .13 }[interval.regime || 'floating'] ?? .08;
         const surfPenalty = interval.surface === 'ww' ? 0 : interval.surface === 'bb' ? .04 : .02;
         let probability = clamp(.91 - .018 * Math.max(1, interval.span - 1) - regimePenalty - surfPenalty, .25, .96);
@@ -2996,8 +3064,8 @@
       constructor(profile, random = Math.random) {
         this.profile = profile;
         this.trainingMode = profile.mode || 'diatonic';
-        this.chromatic = this.trainingMode === 'chromatic';
-        this.paired = this.trainingMode === 'pairs';
+        this.chromatic = usesChromaticScale(this.trainingMode);
+        this.paired = isPairMode(this.trainingMode);
         this.random = random;
         this.history = [];
         this.review = null;
@@ -3017,9 +3085,9 @@
           const midNotes = [...this.stage.moves.keys()].filter(n => n.midi >= 57 && n.midi <= 72);
           if (midNotes.length) startNote = midNotes[Math.floor(this.random() * midNotes.length)];
         }
-        if (this.chromatic) this.tonal.reset(startNote.midi);
+        if (this.chromatic && !this.paired) this.tonal.reset(startNote.midi);
         this.preview = null;
-        if (this.paired) this.addPair();
+        if (this.paired) this.addPair(startNote);
         else this.addTask(startNote);
         this.syncBoosts();
       }
@@ -3121,6 +3189,42 @@
           const ctxEdge = makeChromaticInterval(e.from, e.to, previous, this.tonal.state);
           return { e, n: estimateSuccess(this.profile, ctxEdge, 'chromatic') - (e.to === previous ? .14 : 0) + this.random() * .08 };
         }).sort((a, b) => b.n - a.n)[0].e;
+      }
+
+      chromaticPriority(e, s, missingRegimeSet, tonal = this.tonal) {
+        const st = this.state;
+        let contextBonus = 0, regimeUrgent = false;
+        const reg = tonal.classifyRegime(e.from.midi, e.to.midi);
+        const pref = s.contextPref;
+        if (pref === 'gentle') {
+          contextBonus += reg === 'anchored' ? .9 : reg === 'inflected' ? .55 : reg === 'floating' ? .1 : -.45;
+        } else if (pref === 'modulating') {
+          contextBonus += reg === 'inflected' ? .85 : reg === 'alien' ? .65 : reg === 'floating' ? .45 : .15;
+          if (!e.from.natural || !e.to.natural) contextBonus += .35;
+        } else if (pref === 'alien') {
+          const stT = tonal.state;
+          const toOut = stT.clarity >= TONAL_CLARITY_THRESHOLD && !isDiatonicInKey(e.to.pc, stT.tonic, stT.mode);
+          contextBonus += reg === 'alien' ? 2.4 : (reg === 'inflected' && toOut ? 1.35 : reg === 'inflected' ? .7 : reg === 'floating' ? .3 : -.3);
+        } else if (pref === 'floating') {
+          const nextClar = tonal.peekNextClarity(e.to.midi);
+          contextBonus += (reg === 'floating' ? 1.9 : reg === 'alien' ? 1.4 : reg === 'inflected' ? .6 : -.35) +
+            clamp(.52 - nextClar, -.4, .52) * 1.6;
+        } else if (pref === 'balanced') {
+          if (missingRegimeSet.has(e.keys.intervals)) {
+            const regs = st.regimeEvidence[e.keys.intervals] || [];
+            const needsFriction = !regs.some(r => r !== 'anchored');
+            const needsNovel = !regs.includes(reg);
+            if ((needsFriction && reg !== 'anchored') || (!needsFriction && needsNovel)) {
+              contextBonus += 3.2;
+              regimeUrgent = true;
+            }
+          }
+          if (!e.from.natural) contextBonus += .2;
+        }
+        // Prefer drilling weak tonal-context regimes for this skill
+        const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
+        if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) contextBonus += .9;
+        return { contextBonus, regimeUrgent };
       }
 
       // Goals persist across round boundaries. A lead-in is an actual edge, never a jump.
@@ -3314,36 +3418,7 @@
           let contextBonus = 0;
           let regimeUrgent = false;
           if (this.chromatic) {
-            const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
-            const pref = s.contextPref;
-            if (pref === 'gentle') {
-              contextBonus += reg === 'anchored' ? .9 : reg === 'inflected' ? .55 : reg === 'floating' ? .1 : -.45;
-            } else if (pref === 'modulating') {
-              contextBonus += reg === 'inflected' ? .85 : reg === 'alien' ? .65 : reg === 'floating' ? .45 : .15;
-              if (!e.from.natural || !e.to.natural) contextBonus += .35;
-            } else if (pref === 'alien') {
-              const stT = this.tonal.state;
-              const toOut = stT.clarity >= TONAL_CLARITY_THRESHOLD && !isDiatonicInKey(e.to.pc, stT.tonic, stT.mode);
-              contextBonus += reg === 'alien' ? 2.4 : (reg === 'inflected' && toOut ? 1.35 : reg === 'inflected' ? .7 : reg === 'floating' ? .3 : -.3);
-            } else if (pref === 'floating') {
-              const nextClar = this.tonal.peekNextClarity(e.to.midi);
-              contextBonus += (reg === 'floating' ? 1.9 : reg === 'alien' ? 1.4 : reg === 'inflected' ? .6 : -.35) +
-                clamp(.52 - nextClar, -.4, .52) * 1.6;
-            } else if (pref === 'balanced') {
-              if (missingRegimeSet.has(e.keys.intervals)) {
-                const regs = st.regimeEvidence[e.keys.intervals] || [];
-                const needsFriction = !regs.some(r => r !== 'anchored');
-                const needsNovel = !regs.includes(reg);
-                if ((needsFriction && reg !== 'anchored') || (!needsFriction && needsNovel)) {
-                  contextBonus += 3.2;
-                  regimeUrgent = true;
-                }
-              }
-              if (!e.from.natural) contextBonus += .2;
-            }
-            // Prefer drilling weak tonal-context regimes for this skill
-            const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
-            if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) contextBonus += .9;
+            ({ contextBonus, regimeUrgent } = this.chromaticPriority(e, s, missingRegimeSet));
           } else {
             const c = makeInterval(e.from, e.to, e.from === from ? previous : null).keys.contexts;
             const matching = c ? recent.filter(a => a.lead !== null && positions.get(a.pos).keys.degrees === e.keys.degrees &&
@@ -3391,14 +3466,14 @@
         }
         const focus = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
         if (focus && this.lastTask?.role !== 'correction') {
-          return { edge: pairPositions.get(focus.pos), role: focus.control ? 'control' : 'correction' };
+          return { edge: edgeByPosition(focus.pos, this.trainingMode), role: focus.control ? 'control' : 'correction' };
         }
         if (this.lastTask?.status === 'miss' || this.round.filter(t => t.status === 'miss').length >= 2 && this.random() < .6) {
           return { edge: pick(s.moves.get(last ?? s.first).filter(e => e.steps === 1)), role: 'review' };
         }
         const transfer = st.focus.find(f => f.control && f.wait === 3);
         if (transfer) {
-          const original = pairPositions.get(transfer.pos);
+          const original = edgeByPosition(transfer.pos, this.trainingMode);
           const options = s.edges.filter(e => e.position !== transfer.pos && e.keys.directions === original.keys.directions);
           if (options.length) return { edge: pick(options), role: 'transfer' };
         }
@@ -3409,8 +3484,11 @@
         const status = stageStatus(this.profile);
         const fresh = s.final || this.random() < this.newShare();
         const revisitLinks = last && s.maxLink && this.random() < .28;
-        const candidates = fresh && s.goals.length ? s.goals : revisitLinks ? s.entries.get(last) : audible;
+        const candidates = fresh && s.goals.length ? s.goals :
+          revisitLinks ? s.entries.get(last).filter(e => starts.includes(e.to)) : audible;
         const weights = new Map();
+        const missingRegimes = new Set(status.missingRegimeSpans);
+        const afterFirst = new Map();
         const recent = this.history.slice(-4);
         let best = -Infinity, edge = null;
         for (const e of candidates) {
@@ -3421,10 +3499,26 @@
               : 1 - skillReadiness(this.profile, k);
             weights.set(k, 4 * need + tempoWeight(this.profile, this.mode, k));
           }
-          const context = !reachable(e) ? e : e.silent
-            ? silentInterval(e.from, e.to, this.history.at(-2)) : makeInterval(e.from, e.to, last);
-          const score = weights.get(k) + (status.missingPositions.has(e.position) ? 4 : 0) +
-            (status.missingPairs.includes(e.pair) ? 2 : 0) + (reachable(e) ? 1.8 : 0) +
+          const direct = reachable(e);
+          let context = e, bonus = 0;
+          if (direct) {
+            // A sounding interval is heard in the key suggested by its opening
+            // note. Simulate that note once per candidate start, without committing it.
+            let tonal = this.tonal;
+            if (this.chromatic && !e.silent) {
+              if (!afterFirst.has(e.from)) {
+                const next = this.tonal.clone();
+                next.observe(e.from.midi);
+                afterFirst.set(e.from, next);
+              }
+              tonal = afterFirst.get(e.from);
+            }
+            context = e.silent ? silentInterval(e.from, e.to, this.history.at(-2), tonal.state)
+              : this.chromatic ? makeChromaticInterval(e.from, e.to, last, tonal.state) : makeInterval(e.from, e.to, last);
+            if (this.chromatic) bonus = this.chromaticPriority(context, s, missingRegimes, tonal).contextBonus;
+          }
+          const score = weights.get(k) + bonus + (status.missingPositions.has(e.position) ? 4 : 0) +
+            (status.missingPairs.includes(e.pair) ? 2 : 0) + (direct ? 1.8 : 0) +
             (1 - estimateSuccess(this.profile, context)) * 2 - (recent.includes(e.to) ? .65 : 0) +
             this.random() * 1.5;
           if (score > best) { best = score; edge = e; }
@@ -3432,12 +3526,21 @@
         return { edge, role: fresh ? 'new' : 'review' };
       }
 
-      addPair() {
+      addPair(startNote = null) {
         const s = this.playableStage;
         const prior = this.preview ? this.round.at(-1)?.notes[1] : this.history.at(-1);
         const last = s.contains(prior) ? prior : null;
-        const starts = last ? s.entries.get(last).filter(e => e.steps <= this.stage.maxLink).map(e => e.to)
-          : this.preview ? [...s.moves.keys()] : [s.first];
+        let starts = last ? s.entries.get(last).filter(e => e.steps <= this.stage.maxLink).map(e => e.to)
+          : this.preview ? [...s.moves.keys()] : [startNote ?? s.first];
+        if (last && s.stepShare && !this.preview) {
+          // Keep the first transition familiar. Balance the mix within each round
+          // so even the opening round introduces a step, without a fixed pattern.
+          const used = this.round.filter(t => t.link?.steps > 0).length;
+          const due = (this.round.length + 1) * s.stepShare - used;
+          const step = this.lastTask?.link && this.lastTask.status !== 'miss' &&
+            (due >= 1 || this.goal?.edge.from !== last && this.random() < due);
+          starts = step ? starts.filter(n => n !== last) : [last];
+        }
         const goal = (!this.preview && this.goal) || this.planPair(last, starts);
         const { edge } = goal;
         let first, second, role = goal.role;
@@ -3445,7 +3548,7 @@
           first = edge.to;
           // Give the new silent jump a familiar, usually small, sounding answer.
           const pool = s.moves.get(first);
-          const limit = this.random() < .75 ? 2 : 9;
+          const limit = this.random() < .75 ? 2 : Infinity;
           const choices = pool.filter(e => e.steps <= limit);
           second = choices[Math.floor(this.random() * choices.length)].to;
         } else if (!edge.silent && starts.includes(edge.from)) {
@@ -3461,8 +3564,10 @@
           }
           role = this.preview || goal.role === 'boost' ? 'boost' : 'review';
         }
-        const link = last ? silentInterval(last, first, this.preview ? null : this.history.at(-2)) : null;
-        const heard = makeInterval(first, second, last);
+        const link = last ? silentInterval(last, first, this.preview ? null : this.history.at(-2), this.tonal.state) : null;
+        const heard = this.chromatic
+          ? makeChromaticInterval(first, second, last, this.tonal.clone().observe(first.midi))
+          : makeInterval(first, second, last);
         const reached = (edge.silent ? link : heard)?.position === edge.position;
         if (!this.preview) this.goal = reached ? null : goal;
         const fresh = s.isNew(heard) || Boolean(link && s.isNew(link));
@@ -3479,7 +3584,7 @@
         this.lastPlayedMidi = task.beforePair;
       }
 
-      recordPair(task, value, elapsed) {
+      recordPair(task, value, elapsed, playedMidi = null) {
         if (this.preview) return;
         const st = this.state, p = this.profile;
         const regular = !practiceRole(task.role);
@@ -3487,12 +3592,31 @@
         // nothing about the second interval, and retries cannot turn a miss into a hit.
         const recordPart = (e, result, sec) => {
           if (!e) return;
-          recordAttempt(p, e, result, regular, 'pairs', task.role === 'boost' ? BOOST_MEMORY_WEIGHT : 1);
+          recordAttempt(p, e, result, regular, this.trainingMode, task.role === 'boost' ? BOOST_MEMORY_WEIGHT : 1);
           const lead = e.previous?.midi ?? null;
-          pushLimited(st.attempts, { pos: e.position, lead, role: task.role, value: result,
-            stage: task.stage, help: task.replays > 0 }, 600);
+          const attempt = { pos: e.position, lead, role: task.role, value: result,
+            stage: task.stage, help: task.replays > 0 };
+          if (this.chromatic) {
+            attempt.regime = e.regime;
+            attempt.errorType = null;
+            attempt.played = result === 0 ? playedMidi : null;
+            if (result === 0) {
+              const context = e.silent ? this.tonal.state : this.tonal.clone().observe(e.from.midi);
+              attempt.errorType = diagnoseChromaticError(e.to.midi, playedMidi, context);
+              if (task.role !== 'boost') st.errorStats[attempt.errorType]++;
+            }
+            if (regular) {
+              st.regimeStats[e.regime][1]++;
+              if (result === 1) st.regimeStats[e.regime][0]++;
+              if (!e.silent && value === 1) {
+                const regs = st.regimeEvidence[e.keys.intervals] ||= [];
+                if (!regs.includes(e.regime)) regs.push(e.regime);
+              }
+            }
+          }
+          pushLimited(st.attempts, attempt, 600);
           if (task.role !== 'boost' && (!result || st.focus.some(f => f.pos === e.position))) {
-            this.updateFocus({ interval: e, role: task.role }, result);
+            this.updateFocus({ interval: e, role: task.role }, result, attempt.errorType);
           }
           if (!regular) return;
           if (result === 1) {
@@ -3524,14 +3648,14 @@
         }
         if (!st.completed && this.stage.final && finalMastery(p) === 1) {
           st.completed = true;
-          this.events.push({ type: 'complete', mode: 'pairs' });
+          this.events.push({ type: 'complete', mode: this.trainingMode });
         }
       }
 
       answerPair(task, midi, elapsed, answer) {
         const missed = task.status === 'miss';
         if (answer === 'wrong') {
-          if (!missed) this.recordPair(task, 0, null);
+          if (!missed) this.recordPair(task, 0, null, midi);
           task.status = 'miss';
           task.timeInvalid = true;
           this.resetPair();
@@ -3551,6 +3675,7 @@
           this.recordPair(task, task.replays ? ASSISTED : 1, elapsed);
         }
         if (!this.preview) {
+          if (this.chromatic) for (const note of task.notes) this.tonal.observe(note.midi);
           this.history.push(...task.notes);
           if (this.history.length > 6) this.history.splice(0, 2);
           this.lastTask = task;
@@ -3814,7 +3939,7 @@
 
       changeStage(stage, type) {
         const st = this.state;
-        const stageList = this.paired ? PAIR_STAGES : this.chromatic ? CHROMATIC_STAGES : STAGES;
+        const stageList = course(this.profile, this.trainingMode).stages;
         st.stage = stage;
         st.stageLog = [];
         st.newLog = [];
@@ -6355,7 +6480,7 @@
 
       cue({ start, end = start, frequencies = [], latency = 0, base = frequencies[0], reference = null, referenceRate = null,
         referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller, pureCue = false,
-        secondBase = null }) {
+        secondBase = null, pairExtraSec = PAIR_EXTRA_SEC }) {
         // A fast follow-up replaces the prompt before the microphone has
         // finished hearing the preceding cue. Keep its acoustic end time.
         const previous = this.prompt;
@@ -6377,13 +6502,13 @@
         if (secondBase) {
           prompt.firstBase = base;
           prompt.secondBase = secondBase;
-          prompt.join = (start + end) / 2;
+          prompt.join = (start + end + pairExtraSec) / 2;
           if (!strictEcho) prompt.responseAt = prompt.join;
         }
         this.prompt = prompt;
         this.preCueSpectrum.set(this.previousSpectrum);
         if (echoCanceller && secondBase) {
-          const split = Math.round((reference?.length || 0) / 2);
+          const split = Math.round((prompt.join - start) * (referenceRate || this.yin.sampleRate));
           this.canceller.begin(start, prompt.join, frequencies, latency, base, reference?.subarray(0, split), referenceRate, referenceGain);
           this.canceller.begin(prompt.join, end, frequencies.map(f => f * secondBase / base), latency, secondBase,
             reference?.subarray(split), referenceRate, referenceGain, true);
@@ -7963,16 +8088,18 @@
       return p <= 0 ? 0 : p ** 1.45;
     }
 
-    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null, pilot = null, secondBase = null) {
+    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null, pilot = null,
+      secondBase = null, pairExtraSec = PAIR_EXTRA_SEC) {
       const activeSound = sound || SOUND.pure;
       const validDuration = durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 && durationSec <= 10;
       const noteDuration = validDuration ? durationSec : activeSound.partials[0][2];
-      const duration = secondBase ? 2 * noteDuration : noteDuration;
+      const firstDuration = noteDuration + pairExtraSec;
+      const duration = secondBase ? firstDuration + noteDuration : noteDuration;
       const glide = Math.min(.028, noteDuration * .24);
       let cycles = 0;
       const attackTime = Math.min(activeSound.attack, duration * .28);
       const releaseTime = Math.min(releaseSec ?? Math.min(CUE_RELEASE, duration * .35), Math.max(.005, duration - attackTime));
-      const samples = new Float32Array(Math.ceil(sampleRate * duration));
+      const samples = new Float32Array(secondBase ? Math.round(sampleRate * duration) : Math.ceil(sampleRate * duration));
       const lowness = clamp((340 - base) / 190, 0, 1);
       const pitchBoost = 1 + .10 * clamp((440 - base) / 260, 0, 1);
       const hasH2 = activeSound.partials.some(([multiple]) => multiple === 2);
@@ -7991,11 +8118,11 @@
         // Only the middle 28 ms glide. The rest of each note is pitch-stable.
         let articulation = 1, toneAge = age;
         if (secondBase) {
-          const x = clamp((age - noteDuration) / glide + .5, 0, 1);
+          const x = clamp((age - firstDuration) / glide + .5, 0, 1);
           const bend = x * x * (3 - 2 * x);
           cycles += base * (secondBase / base) ** bend / sampleRate;
-          articulation -= .13 * Math.max(0, 1 - Math.abs(age - noteDuration) / .028) ** 2;
-          toneAge -= noteDuration * bend;
+          articulation -= .13 * Math.max(0, 1 - Math.abs(age - firstDuration) / .028) ** 2;
+          toneAge -= firstDuration * bend;
         }
         const phase = secondBase ? cycles : base * age;
         let value = 0;
@@ -8625,7 +8752,8 @@
         oscillator.start(start);
         const end = start + buffer.duration;
         if (!this.tracker) {
-          return { start, end, strictEcho, responseAt: strictEcho ? end + listenGapMs / 1000 : secondBase ? start + durationSec : start };
+          const responseAt = secondBase ? start + durationSec + PAIR_EXTRA_SEC : start;
+          return { start, end, strictEcho, responseAt: strictEcho ? end + listenGapMs / 1000 : responseAt };
         }
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         this.reportedLatency = latency;
@@ -8639,6 +8767,7 @@
         if (this.recorder?.active) {
           this.recorder.event('cue', now, {
             midi, secondMidi: opts.secondMidi, secondBase, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain,
+            pairExtraSec: secondBase ? PAIR_EXTRA_SEC : undefined,
             strictEcho, listenGapMs, cueDurationMs: Math.round(durationSec * 1000),releaseSec,pilot, pureCue:true, echoCanceller, pilotFreq: pilot?.freq || 0,
           });
           this.recorder.beginQuiet(start);
@@ -10707,6 +10836,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'diag-latency', 'diag-anchor', 'diag-pilot', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
       'boost-badge', 'mode-banner', 'mode-banner-title',
       'mode-diatonic', 'mode-chromatic', 'mode-pairs', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-pairs-meta', 'mode-hint',
+      'mode-chromatic-pairs', 'mode-chromatic-pairs-meta',
     ].map((id) => [id, get(id)]));
     const roundSlotsEl = document.querySelector('.round-slots');
     const slots = [...document.querySelectorAll('.slot')];
@@ -10793,8 +10923,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'flight.finished': 'Recording finished. If needed, download the WAV file again.',
         'settings.title': 'Settings',
         'settings.modeLegend': 'Training mode',
-        'settings.modeHint': 'Note pairs · Play both notes back in order on the white keys.',
-        'mode.pairs': 'Note pairs',
+        'settings.modeHint': 'Note pairs · Play both notes back in order.',
+        'mode.pairs': 'Diatonic pairs',
+        'mode.chromaticPairs': 'Chromatic pairs',
         'status.second': 'Second note',
         'piano.label': 'Piano keyboard',
         'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. In chromatic mode, hold # to raise a note or * or + to lower it.',
@@ -10802,7 +10933,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.chromatic': 'Chromatic',
         'mode.bannerChromaticTitle': 'Chromatic Mode',
         'mode.bannerDiatonicTitle': 'Diatonic Mode',
-        'mode.bannerChromaticDoneTitle': 'Full Chromatic Mastery',
+        'mode.bannerDoneTitle': 'Chromatic pairs mastered',
         'settings.rangeLegend': 'Pitch range',
         'settings.lowAria': 'Lowest note',
         'settings.highAria': 'Highest note',
@@ -10972,8 +11103,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'flight.finished': 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.',
         'settings.title': 'Einstellungen',
         'settings.modeLegend': 'Trainingsmodus',
-        'settings.modeHint': 'Tonpaare · Beide Töne der Reihe nach auf den weißen Tasten nachspielen.',
-        'mode.pairs': 'Tonpaare',
+        'settings.modeHint': 'Tonpaare · Beide Töne in der gehörten Reihenfolge spielen.',
+        'mode.pairs': 'Diatonische Tonpaare',
+        'mode.chromaticPairs': 'Chromatische Tonpaare',
         'status.second': 'Zweiter Ton',
         'piano.label': 'Klaviatur',
         'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. Diatonisch sind B und H gleich. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
@@ -10981,7 +11113,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.chromatic': 'Chromatisch',
         'mode.bannerChromaticTitle': 'Chromatischer Modus',
         'mode.bannerDiatonicTitle': 'Diatonischer Modus',
-        'mode.bannerChromaticDoneTitle': 'Vollkommene Chromatik',
+        'mode.bannerDoneTitle': 'Chromatische Tonpaare gemeistert',
         'settings.rangeLegend': 'Tonraum',
         'settings.lowAria': 'Tiefster Ton',
         'settings.highAria': 'Höchster Ton',
@@ -11247,9 +11379,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
-    function saveProfile({ discardLegacy = false } = {}) {
+    function saveProfile({ discardLegacy = false, mode = profile.mode } = {}) {
       try {
-        const text=JSON.stringify(profile);
+        const text = JSON.stringify(mode === profile.mode ? profile : { ...profile, mode });
         localStorage.setItem(PROFILE_STORAGE,text);
         if (localStorage.getItem(PROFILE_STORAGE)!==text) throw Error('Speicherfehler');
         if (discardLegacy) LEGACY_PROFILE_STORAGES.forEach((key) => localStorage.removeItem(key));
@@ -11262,12 +11394,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       audio?.tracker?.configure(profile.preferences);
     }
 
+    const modeId = mode => mode === 'chromaticPairs' ? 'mode-chromatic-pairs' : 'mode-' + mode;
     function renderSettings() {
       const p = profile.preferences;
       for (const mode of TRAINING_MODES) {
         const progress = overallProgress(profile, mode);
-        ui['mode-' + mode].setAttribute('aria-pressed', String(profile.mode === mode));
-        ui['mode-' + mode + '-meta'].textContent = modeState(profile, mode).completed
+        ui[modeId(mode)].setAttribute('aria-pressed', String(profile.mode === mode));
+        ui[modeId(mode) + '-meta'].textContent = modeState(profile, mode).completed
           ? `${fmtPct(100)} ✦` : fmtPct(Math.floor(progress >= 1 ? 100 : Math.min(99, progress * 100)));
       }
       ui.timbre.value = p.timbre;
@@ -12102,7 +12235,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const mSpinBoost = state.morph.active ? state.morph.spinBoost : 0.0;
 
         // Ring 1 (Outer) / Chromatic 12-Gon Crown: dignified slow 3D spatial tilt/precession + interactive 3D spin
-        const oRx = state.paired ? -.54 + .10 * Math.sin(t * .21)
+        const twins = state.paired && !state.chromatic;
+        const oRx = twins ? -.54 + .10 * Math.sin(t * .21)
           : -0.14 + 0.20 * Math.sin(t * 0.21) + 0.05 * Math.cos(t * 0.09);
         const oRy = 0.12 + 0.24 * Math.cos(t * 0.16) + state.impulse * 0.32 + mSpinBoost * 0.85;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
@@ -12111,8 +12245,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
         // Ring 2 (Middle) / Chromatic 3D Dodecahedron + rigidly mounted Replay Orb:
         const prec = t * 0.14;
-        const tilt = (state.paired ? .68 : .385) + 0.040 * Math.sin(t * 0.15);
-        matRotZ(mTmp, prec + (state.paired ? 1.18 : 0));
+        const tilt = (twins ? .68 : .385) + 0.040 * Math.sin(t * 0.15);
+        matRotZ(mTmp, prec + (twins ? 1.18 : 0));
         matRotX(mTmp2, tilt);
         matMul(mTmp3, mTmp, mTmp2);
         matRotZ(mTmp, state.midSpin - prec + state.impulse * 0.35 + mSpinBoost * 1.25);
@@ -12122,7 +12256,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         scaleMat3(mMid, (1 + 0.014 * hitEnv - 0.092 * missContract) * mScale);
 
         // Rigidly mount 3D Replay Orb at Ring 2's (0,-0.76,0) or Dodecahedron vertex 0 at (0,-0.78,0)
-        const orbDist = state.chromatic ? 0.78 : 0.76;
+        const orbDist = state.chromatic && state.paired ? 0.78 : 0.76;
         mReplay.set(mMid);
         mReplay[12] = mMid[12] - orbDist * mMid[4];
         mReplay[13] = mMid[13] - orbDist * mMid[5];
@@ -12148,7 +12282,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
         matMul(mInner, mBaseSpin, matEuler(mTmp, iRx, iRy, iRz));
         scaleMat3(mInner, (1 + 0.015 * hitEnv - 0.115 * missContract) * mScale);
-        if (state.paired) {
+        if (twins) {
           matMul(mTwinOuter, mOuter, crossOuter);
           matMul(mTwinMid, mMid, crossMid);
           matMul(mTwinInner, mInner, crossInner);
@@ -12590,7 +12724,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const twinOuter = meridian(.99, .029), twinMid = meridian(.76, .023), twinInner = meridian(.56, .017);
         const meshOuterPoly = uploadMesh(buildPolyRingGeometry(0.965, 12, outerProfile, 3));
 
-        const meshMid = uploadMesh(buildRingGeometry(0.76, [
+        const midProfile = [
           [ 0.038, -0.032, 0.0],
           [ 0.038,  0.032, 0.0],
           [ 0.020,  0.048, 0.0],
@@ -12607,10 +12741,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           [ 0.008, -0.040, 2.0],
           [ 0.011, -0.048, 0.0],
           [ 0.020, -0.048, 0.0],
-        ], 112));
+        ];
+        const meshMid = uploadMesh(buildRingGeometry(0.76, midProfile, 112));
+        const meshMidPoly = uploadMesh(buildPolyRingGeometry(0.76 * Math.cos(Math.PI / 12), 12, midProfile, 3));
         const meshDodec = uploadMesh(buildStrutPolyhedron(dodecData.points, dodecData.edges, 0.021, 0.031, 2.0, 0.0));
 
-        const meshInner = uploadMesh(buildRingGeometry(0.56, [
+        const innerProfile = [
           [ 0.026, -0.018, 0.0],
           [ 0.026,  0.018, 0.0],
           [ 0.006,  0.034, 0.0],
@@ -12619,7 +12755,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           [-0.026, -0.008, 0.0],
           [-0.014, -0.024, 0.0],
           [ 0.006, -0.034, 0.0],
-        ], 96));
+        ];
+        const meshInner = uploadMesh(buildRingGeometry(0.56, innerProfile, 96));
+        const meshInnerPoly = uploadMesh(buildPolyRingGeometry(0.56 * Math.cos(Math.PI / 12), 12, innerProfile, 3));
         const meshIcosa = uploadMesh(buildStrutPolyhedron(icosaData.points, icosaData.edges, 0.0125, 0.020, 3.0, 0.0));
 
         const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
@@ -12715,6 +12853,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           drawSolid(meshIcosa, mTmp, state.metalB);
           drawSolid(meshDodec, mTmp, state.metalB);
           drawSolid(meshOuterPoly, mTmp, state.metalA);
+          drawSolid(meshMidPoly, mTmp, state.metalB);
+          drawSolid(meshInnerPoly, mTmp, metalC);
           gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
           gl.disableVertexAttribArray(loc.ang);
@@ -12802,11 +12942,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform1f(loc.mflash, state.morphFlash);
 
           drawSolid(state.chromatic ? meshSphereChromatic : meshSphere, mSphere, state.metalA);
-          drawSolid(state.chromatic ? meshIcosa : meshInner, mInner, metalC);
-          drawSolid(state.chromatic ? meshDodec : meshMid, mMid, state.metalB);
+          drawSolid(state.chromatic ? (state.paired ? meshIcosa : meshInnerPoly) : meshInner, mInner, metalC);
+          drawSolid(state.chromatic ? (state.paired ? meshDodec : meshMidPoly) : meshMid, mMid, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           drawSolid(state.chromatic ? meshOuterPoly : meshOuter, mOuter, state.metalA);
-          if (state.paired) {
+          if (state.paired && !state.chromatic) {
             drawSolid(twinOuter, mTwinOuter, state.metalA);
             drawSolid(twinMid, mTwinMid, state.metalB);
             drawSolid(twinInner, mTwinInner, metalC);
@@ -12873,7 +13013,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const toCss = (rgb, a = 1) => `rgba(${Math.round(rgb[0]*255)},${Math.round(rgb[1]*255)},${Math.round(rgb[2]*255)},${a})`;
         const segs = [];
         const pushRing = (R, mat, thickness, rgb, isOuter) => {
-          const N = 72;
+          const N = state.chromatic ? 12 : 72;
           for (let i = 0; i < N; i++) {
             const u0 = i / N, u1 = (i + 1) / N;
             const a0 = u0 * Math.PI * 2, a1 = u1 * Math.PI * 2;
@@ -12911,26 +13051,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             });
           }
         };
-        if (state.chromatic) {
-          const N = 12, Rc = 0.965 / Math.cos(Math.PI / N);
-          for (let i = 0; i < N; i++) {
-            const u0 = i / N, a0 = u0 * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
-            const x0 = Rc * Math.sin(a0), y0 = Rc * Math.cos(a0), x1 = Rc * Math.sin(a1), y1 = Rc * Math.cos(a1);
-            const wx0 = mOuter[0] * x0 + mOuter[4] * y0 + mOuter[12], wy0 = mOuter[1] * x0 + mOuter[5] * y0 + mOuter[13], wz0 = mOuter[2] * x0 + mOuter[6] * y0 + mOuter[14];
-            const wx1 = mOuter[0] * x1 + mOuter[4] * y1 + mOuter[12], wy1 = mOuter[1] * x1 + mOuter[5] * y1 + mOuter[13], wz1 = mOuter[2] * x1 + mOuter[6] * y1 + mOuter[14];
-            const p0 = CAM_Z / (CAM_Z - wz0), p1 = CAM_Z / (CAM_Z - wz1);
-            segs.push({
-              z: (wz0 + wz1) * 0.5, kind: 'seg',
-              x0: cx + wx0 * p0 * scale, y0: cy - wy0 * p0 * scale,
-              x1: cx + wx1 * p1 * scale, y1: cy - wy1 * p1 * scale,
-              w: 15 * ((p0 + p1) * 0.5) * (w / 460),
-              rgb: state.metalA, lit: state.progress > 0.001 && u0 <= state.progress,
-            });
-          }
+        pushRing(state.chromatic ? 0.965 / Math.cos(Math.PI / 12) : 0.99, mOuter, 15, state.metalA, true);
+        if (state.chromatic && state.paired) {
           pushPoly(dodecData, mMid, 8.5, state.metalB);
           pushPoly(icosaData, mInner, 5.5, state.metalB);
         } else {
-          pushRing(0.99, mOuter, 15, state.metalA, true);
           pushRing(0.76, mMid, 10, state.metalB, false);
           pushRing(0.56, mInner, 7, state.metalB, false);
           if (state.paired) {
@@ -13466,7 +13591,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           syncPalette();
         },
         setMode(mode, { instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
-          const next = mode === 'chromatic', paired = mode === 'pairs';
+          const next = usesChromaticScale(mode), paired = isPairMode(mode);
           if (instant) {
             state.morph.active = false;
             state.morph.scale = 1;
@@ -13579,7 +13704,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function applySphereTheme(stageNumber, chromatic = isChromaticMode(profile)) {
       try {
         const pal = chromatic ? SPHERES_CHROMATIC : SPHERES;
-        const normalized = training.paired ? (stageNumber - 1) * (pal.length - 1) / (PAIR_STAGES.length - 1) : stageNumber - 1;
+        const normalized = training.paired ? (stageNumber - 1) * (pal.length - 1) / (course(profile).stages.length - 1) : stageNumber - 1;
         const idx = clamp(Math.round(normalized), 0, pal.length - 1);
         const key = `${chromatic ? 'c' : 'd'}:${idx}`;
         if (key === renderedStageKey) return;
@@ -13616,6 +13741,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     function switchTrainingMode(nextMode, { celebration = false, instant = false, announce = true } = {}) {
       const target = TRAINING_MODES.includes(nextMode) ? nextMode : 'diatonic';
+      if (isChromaticMode(profile) && !validRange(profile.range)) profile.range.chromatic = true;
       const flushSave = () => {
         if (!pendingModeSave) return;
         pendingModeSave = false;
@@ -13624,14 +13750,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const applySwap = () => {
         if (audio) stopSession('idle', 'status.ready');
         clearRoundDrop();
-        if (profile.mode === 'chromatic' && !validRange(profile.range)) profile.range.chromatic = true;
         profile.mode = target;
         training = new Training(profile);
         renderedStageKey = '';
         if (instant || !sphere3d) saveProfile();
         else pendingModeSave = true;
         render();
-        if (announce) showModeBanner(t(target === 'pairs' ? 'mode.pairs' :
+        if (announce) showModeBanner(t(isPairMode(target) ? 'mode.' + target :
           target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'));
       };
       if (sphere3d) {
@@ -13673,7 +13798,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!ui['settings-panel'].hidden) {
         renderSettings();
       } else {
-        for (const mode of TRAINING_MODES) ui['mode-' + mode].setAttribute('aria-pressed', String(profile.mode === mode));
+        for (const mode of TRAINING_MODES) ui[modeId(mode)].setAttribute('aria-pressed', String(profile.mode === mode));
       }
 
       for (let i = 0; i < slots.length; i++) {
@@ -14023,19 +14148,16 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function showTeacherEvents(events = training.takeEvents()) {
-      let triggeredUnlock = false;
       for (const event of events) {
         if (event.type === 'accuracy') announceAchievement({ ...event, title: translateIntervalTitle(event.title) });
         if (event.type === 'complete') {
-          if (event.mode === 'diatonic' && event.unlockedChromatic) {
-            triggeredUnlock = true;
+          const target = completionTarget(event);
+          if (target) {
             if (audio) stopSession('idle', 'status.ready');
-            switchTrainingMode('chromatic', { celebration: true, announce: true });
-          } else if (event.mode === 'chromatic') {
-            sphere3d?.pulseComplete();
-            showModeBanner(t('mode.bannerChromaticDoneTitle'), 3200);
+            switchTrainingMode(target, { celebration: true, announce: true });
           } else {
             sphere3d?.pulseComplete();
+            if (event.mode === 'chromaticPairs') showModeBanner(t('mode.bannerDoneTitle'), 3200);
           }
         }
         if (event.type === 'intro') {
@@ -14047,7 +14169,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           sphere3d?.pulseAdvance();
         }
       }
-      return triggeredUnlock;
     }
 
     function handleFrame(observation, time, trace) {
@@ -14130,11 +14251,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       } else {
         const review = training.review;
         const events = training.takeEvents();
-        const unlocksChromatic = events.some((e) => e.type === 'complete' && e.mode === 'diatonic' && e.unlockedChromatic);
+        const nextMode = events.map(completionTarget).find(Boolean);
         sphere3d?.pulseHit(Boolean(review));
-        if (unlocksChromatic) {
+        if (nextMode) {
           render();
           showTeacherEvents(events);
+          // A reload during the celebration should already open the next lesson.
+          saveProfile({ mode: nextMode });
+          return;
         } else {
           const completedRound = review ? training.round.map((t) => t.status) : null;
           if (review) training.nextRound();
@@ -14356,7 +14480,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       panel.close();
       switchTrainingMode(nextMode, { celebration: false, announce: true });
     };
-    for (const mode of TRAINING_MODES) ui['mode-' + mode].addEventListener('click', () => onModeSelect(mode));
+    for (const mode of TRAINING_MODES) ui[modeId(mode)].addEventListener('click', () => onModeSelect(mode));
     ui['settings-toggle'].onclick=()=>{
       if (audio) stopSession();
       panel.hidden=false;
@@ -14427,7 +14551,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const pctText = ui['progress-value'].textContent;
       const pctNum = clamp(Number(pctText) || 0, 0, 100);
       const roundUnit = de ? 'R.' : 'r';
-      const posMap = isChrom ? chromaticPositions : stage.paired ? pairPositions : positions;
+      const posMap = isChrom ? (stage.paired ? chromaticPairPositions : chromaticPositions) : stage.paired ? pairPositions : positions;
       const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
       const tMode = timeMode(profile, training.mode.split('-')[1]);
       const fmtSec = (sec) => fmtDec(sec, 2) + ' s';
@@ -14708,8 +14832,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const head = el(el(links, 'div', 'stats-matrix-head'), 'div', 'stats-matrix-head-main');
         el(head, 'span', '', de ? 'Stilles Intervall' : 'Silent interval');
         for (const arrow of ['↑','↓']) el(head, 'span', 'stats-matrix-head-col', arrow);
-        for (const key of ['0:0', ...orderedIvKeys]) {
-          const sample = SILENT_EDGES.find(e => e.keys.intervals === 's:' + key);
+        const silentEdges = isChrom ? CHROMATIC_SILENT_EDGES : SILENT_EDGES;
+        for (const key of [isChrom ? '0' : '0:0', ...orderedIvKeys]) {
+          const sample = silentEdges.find(e => e.keys.intervals === 's:' + key);
           if (!sample || sample.steps > stage.maxLink) continue;
           const row = el(el(links, 'div', 'stats-iv-row'), 'div', 'stats-iv-main');
           el(row, 'span', 'stats-iv-name', formatInterval(sample));
@@ -14881,7 +15006,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     });
 
     ui.export.addEventListener('click', () => {
-      const file = new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' });
+      const file = new Blob([JSON.stringify(profile)], { type: 'application/json' });
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
@@ -14910,7 +15035,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const file = input.files[0];
       if (!file) return;
       try {
-        if (file.size > 1_000_000) throw new Error('Datei ist zu groß');
+        if (file.size > 4_000_000) throw new Error('Datei ist zu groß');
         const content = await file.text();
         if (input.files[0] !== file) return;
         const imported = parseProfile(content);
