@@ -127,12 +127,19 @@
     }
     .profile-menu .reset-profile { color: var(--wrong); }
     .profile-menu .reset-profile:hover { background: var(--wrong-light); }
-    #settings-toggle {
+    #settings-toggle, #piano-toggle {
       min-width: 38px; min-height: 38px; padding: 8px;
       display: grid; place-items: center; border-radius: 2px;
       background: transparent;
     }
     #settings-toggle svg { display: block; width: 19px; height: 19px; }
+    #piano-toggle { margin-right: clamp(-16px, -1.6vw, -5px); }
+    #piano-toggle:hover, #settings-toggle:hover { background: var(--accent-light); }
+    #piano-toggle[aria-expanded="true"] { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+    .keyboard-hint {
+      margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line);
+      font-size: .79rem; line-height: 1.55; color: var(--muted);
+    }
 
     /* ── Main Monumental Stage (Open Space, Zero Card Box) ── */
     .layout {
@@ -236,7 +243,10 @@
     /* Open training stage — zero card, zero border-radius, zero corner clutter */
     .training-stage {
       position: relative;
-      display: grid; justify-items: center;
+      display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
+      --slide: .48s cubic-bezier(.22,.75,.22,1);
+      --dial-side: max(220px, min(82vw, 52vh, 410px));
+      --dial-scale: 1;
     }
     .station {
       position: relative;
@@ -247,9 +257,15 @@
     /* ── True 3D WebGL Armillary Sphere Container ── */
     .dial {
       position: relative; isolation: isolate;
-      width: min(82vw, 52vh, 410px); min-width: 220px; aspect-ratio: 1;
+      width: var(--dial-side); aspect-ratio: 1;
       display: grid; place-items: center;
       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      transition: transform var(--slide), margin-block var(--slide);
+    }
+    /* Scale the existing WebGL surface without reallocating its buffer during the slide. */
+    .piano-open .dial {
+      transform: scale(var(--dial-scale));
+      margin-block: calc(var(--dial-side) * (var(--dial-scale) - 1) / 2);
     }
     .dial > * { grid-area: 1 / 1; }
     .dial[data-dragging="true"],
@@ -391,8 +407,12 @@
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
     }
 
-    .meter { display: flex; align-items: center; gap: 6px; height: 24px; margin-top: clamp(20px, 3.2vh, 30px); }
+    .meter {
+      display: flex; align-items: center; gap: 6px; height: 24px; margin-top: clamp(20px, 3.2vh, 30px);
+      transition: height var(--slide), margin-top var(--slide), opacity .24s ease .18s;
+    }
     [data-phase="error"] .meter { margin-top: 4px; }
+    .piano-open .meter { opacity: 0; margin-top: 0; height: 0; transition-delay: 0s; }
     .meter i {
       width: 1.5px; height: 22px;
       background: color-mix(in srgb, var(--metal) 46%, transparent);
@@ -474,6 +494,90 @@
     @keyframes round-fresh-slot {
       0% { opacity: 0; }
       100% { opacity: 1; }
+    }
+
+    /* Piano case, felt strip and key bed */
+    .piano {
+      --locked-unit: 1fr;
+      --case-height: clamp(110px, 20dvh, 176px);
+      --case-gap: clamp(14px, 2.4dvh, 26px);
+      width: min(100%, calc(var(--key-count) * 52px + 20px));
+      display: grid; grid-template-rows: 0fr;
+      opacity: 0; visibility: hidden; transform: translateY(12px);
+      transition: grid-template-rows var(--slide), transform var(--slide), opacity .2s ease, visibility 0s .48s;
+    }
+    .piano-open .piano {
+      grid-template-rows: 1fr; opacity: 1; visibility: visible; transform: none;
+      transition-delay: 0s, 0s, .12s, 0s;
+    }
+    .piano-reveal { min-height: 0; overflow: clip; overflow-clip-margin: 18px; }
+    .piano-case {
+      position: relative; margin-top: var(--case-gap); height: var(--case-height);
+      padding: 11px clamp(4px, 1vw, 9px) 7px;
+      background: linear-gradient(180deg, #555550, #292a29 4px, #141616 11px, #303130 70%, #161818);
+      border: 1px solid #131514; border-radius: 5px;
+      box-shadow: inset 0 1px 0 #ffffff35, inset 2px 0 2px #ffffff18, inset -2px 0 2px #0005,
+        0 2px 2px #131a1738, 0 8px 14px -5px #131a1740;
+    }
+    .piano-case::before {
+      content: ""; position: absolute; top: 5px; inset-inline: 5px; height: 1px;
+      background: linear-gradient(90deg, #756241, #ead7ac 32%, #ae8c55 68%, #6f6044);
+    }
+    .piano-keys {
+      display: grid; grid-template-rows: 100%; height: 100%; isolation: isolate;
+      background: linear-gradient(#767775, #a4a4a2 95%, #686864);
+      box-shadow: 0 -3px 0 #8e3436, 0 -4px 2px #000b, 0 1px 2px #000;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    .piano-key {
+      --shift: 0px;
+      appearance: none; position: relative; grid-row: 1; min-width: 0;
+      border: 0; padding: 0; opacity: 1; touch-action: none;
+      transform: translate(var(--shift), 0);
+      transition: transform .14s ease-out, box-shadow .14s ease-out, filter .14s ease-out;
+    }
+    .piano-key:disabled { opacity: 1; }
+    .piano-key.white {
+      display: flex; align-items: flex-end; justify-content: center;
+      padding-bottom: clamp(9px, 1.8dvh, 16px);
+      font: 500 clamp(8px, 1.8vw, 11px) var(--font-mono); color: var(--accent);
+      text-shadow: 0 1px #fff9;
+      background: linear-gradient(#aaa69c, #e1ded6 6%, #f6f4ee 28%, #fffef9 76%, #f7f5eb);
+      border-radius: 0 0 3px 3px;
+      box-shadow: inset 0 -1px 0 #413f39, inset 0 -4px 0 #c7c3bb, inset 0 -5px 0 #fff,
+        inset 1px 0 0 #fff9, inset -2px 0 2px #0002;
+      border-right: 1px solid #474541;
+    }
+    .piano-key.white:disabled {
+      color: #777a77; text-shadow: 0 1px #ffffff4d;
+      background: linear-gradient(#747772, #a0a39f 12%, #bec1bd 76%, #b4b6b3);
+      box-shadow: inset 0 -1px #414440, inset 0 -4px #888b87, inset 0 -5px #ffffff47, inset 1px 0 #ffffff42;
+    }
+    .piano-key.black {
+      z-index: 1; place-self: start end; width: 66%; height: 62%;
+      border-radius: 0 0 3px 3px; border: 1px solid #080909; border-top: 0;
+      background: linear-gradient(90deg, #181919, #3c3d3d 8%, #18191a 17% 83%, #080909 96%);
+      box-shadow: 1px 4px 3px #0006, 0 1px 1px #000a;
+    }
+    .piano-key.black::before {
+      content: ""; position: absolute; inset: 0 8% 8%; border-radius: 0 0 2px 2px;
+      background: linear-gradient(177deg, #070808 2%, #333536 22%, #1c1e1f 65%, #101112 95%, #343737);
+      box-shadow: inset 1px 0 #ffffff24, inset -1px 0 #0009, 0 1px #ffffff50, 0 2px 2px #0008;
+    }
+    .piano-key.black:disabled {
+      border-color: #3b3e3b; background: #414441;
+      box-shadow: 1px 3px 3px #0003, 0 1px 1px #0005;
+    }
+    .piano-key.black:disabled::before { background: linear-gradient(#333734, #686c69 24%, #494d4a 90%, #585b59); }
+    .piano-key.black.edge { width: 100%; }
+    .piano-key:enabled:is(:active, .pressed) {
+      transition-duration: .045s; transform: translate(var(--shift), 3px);
+      box-shadow: inset 0 0 0 1px var(--accent), inset 0 -10px 24px color-mix(in srgb, var(--glow) 34%, transparent);
+    }
+    .piano-key.black:enabled:is(:active, .pressed)::before { box-shadow: inset 0 -5px 14px var(--glow); }
+    .piano-key:focus-visible { outline: 2px solid var(--glow); outline-offset: -3px; }
+    @media (hover: hover) {
+      .piano-key:enabled:hover { filter: brightness(1.06); }
     }
 
     /* Feedback & Architectural Progress Pop-Ins (Einblendungen) */
@@ -1100,6 +1204,65 @@
       .score small { display: none; }
       .shell { padding-inline: 12px; }
     }
+    @media (max-width: 380px) {
+      .topbar { gap: 5px; }
+      .brand { font-size: .67rem; letter-spacing: .09em; }
+      .top-actions, .score { gap: 6px; }
+      #piano-toggle { margin-right: 0; }
+    }
+    @media (max-width: 600px) and (orientation: portrait) {
+      /* Give the playable span more space while keeping the entire range in view. */
+      .piano { --locked-unit: .52fr; width: min(calc(100vw - 10px), calc(var(--key-count) * 48px + 12px)); }
+      .piano-key.black:not(.edge) { width: 73%; }
+      .piano-key.black.boundary { width: 38%; }
+      .piano-open .mode-banner { top: 0; bottom: auto; }
+    }
+    @media (max-height: 880px) and (min-width: 481px) {
+      .training-stage { --dial-scale: .86; }
+      .piano { --case-height: clamp(100px, 18dvh, 160px); }
+    }
+    @media (max-height: 780px) {
+      .training-stage { --dial-scale: .8; }
+    }
+    @media (max-height: 700px) {
+      .training-stage { --dial-scale: .72; }
+      .piano { --case-height: clamp(100px, 18dvh, 132px); }
+    }
+    @media (max-height: 610px) {
+      .training-stage { --dial-scale: .66; }
+    }
+    @media (max-aspect-ratio: 3/5) and (min-height: 610px) and (max-height: 780px) {
+      .training-stage { --dial-scale: .88; }
+    }
+    @media (max-aspect-ratio: 3/5) and (max-height: 609px) {
+      .training-stage { --dial-scale: .79; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) {
+      .shell { padding: 0 12px 6px; }
+      .topbar { height: 46px; }
+      .layout { padding: 0; }
+      .training {
+        --compact-side: clamp(126px, min(32vw, 46dvh), 240px);
+        position: relative; gap: 0;
+      }
+      .training-stage { --dial-side: var(--compact-side); --dial-scale: 1; }
+      .station { padding: 20px 0 0; }
+      #stats-open span { top: -19px; font-size: .64rem; line-height: 1; }
+      #stats-open span::after { height: 5px; }
+      .stage-title, .round-slots {
+        position: absolute; top: calc(20px + var(--compact-side) / 2);
+        width: calc((100% - var(--compact-side)) / 2 - 12px);
+        transform: translateY(-50%);
+      }
+      .stage-title { left: 0; z-index: 1; grid-template-columns: 1fr; }
+      .stage-title h1 { font-size: 1.15rem; }
+      .stage-title .round-label { font-size: .62rem; letter-spacing: .12em; }
+      .round-slots { right: 0; --slot-size: clamp(22px, 3.8vw, 32px); gap: 1.4vw; margin: 0; }
+      .round-slots::before { left: 14%; right: 14%; }
+      .dial #session { font-size: .56rem; letter-spacing: .12em; row-gap: 0; }
+      .piano { --case-height: clamp(80px, 54dvh - 89px, 158px); --case-gap: 12px; }
+      .mode-banner { top: 0; bottom: auto; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
@@ -1111,6 +1274,13 @@
       <div class="brand" data-i18n="brand">Interval Trainer</div>
       <div class="top-actions">
         <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small data-i18n="points">Points</small></div>
+          <button class="control" id="piano-toggle" type="button" aria-label="Piano keyboard" title="Piano keyboard" data-i18n-aria="piano.label" data-i18n-title="piano.label" aria-expanded="false" aria-controls="piano">
+            <svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="21" height="15" rx="1.5"/>
+              <path d="M5.7 11v6.5M9.9 11v6.5M14.1 2.5v15M18.3 11v6.5" stroke-width="1.1"/>
+              <path d="M5.4 3v8.5M10.2 3v8.5M18 3v8.5" stroke-width="2.8"/>
+            </svg>
+          </button>
         <button class="control" id="settings-toggle" type="button" aria-label="Settings" data-i18n-aria="settings.title" aria-expanded="false" aria-controls="settings-panel">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M10 2h4l.6 2.6 2 .9L19 4.2l2.8 3-1.5 2.1.8 2.1 2 .6v3l-2.5.5-.9 1.8.9 2-2.6 2-2.1-1.4-2 .6L13 23h-3l-.5-2.6-2-.9-2.1 1-2.5-2.7 1.4-2.3-.7-2L1 13v-3l2.7-.7.8-1.9-1.1-2L6 3.2l2.2 1.5 1.4-.5Z"/><circle cx="12" cy="12" r="3.6"/>
@@ -1173,6 +1343,13 @@
             <span class="slot" role="listitem" aria-label="Note 3: open"></span>
             <span class="slot" role="listitem" aria-label="Note 4: open"></span>
             <span class="slot" role="listitem" aria-label="Note 5: open"></span>
+          </div>
+          <div class="piano" id="piano" role="group" aria-label="Piano keyboard" data-i18n-aria="piano.label" inert>
+            <div class="piano-reveal">
+              <div class="piano-case">
+                <div class="piano-keys" id="piano-keys"></div>
+              </div>
+            </div>
           </div>
           <dialog class="settings-panel" id="settings-panel" aria-label="Settings" data-i18n-aria="settings.title" hidden>
             <div class="suite-head"><h2 data-i18n="settings.title">Settings</h2><button class="control" id="settings-close" data-i18n="common.close">Close</button></div>
@@ -1355,6 +1532,7 @@
               </fieldset>
             </div>
             </details>
+            <p class="keyboard-hint" data-i18n="settings.keyboard">Play A–G in any octave with the letter keys. In chromatic mode, hold # for sharp or * or + for flat.</p>
           </dialog>
         </div>
         <div class="feedback">
@@ -3309,6 +3487,19 @@
         const task = this.current;
         if (!task) return null;
         const answer = responseDecision(task.note.midi, midi, stableFor, strongAttack, this.answerOptions(task));
+        return this.applyAnswer(task, midi, elapsed, answer);
+      }
+
+      submitKey(midi, elapsed, pitchClassOnly = false) {
+        const task = this.current;
+        if (!task || !Number.isInteger(midi)) return null;
+        // A letter carries no register. Use the nearest occurrence for the error history.
+        const target = task.note.midi;
+        if (pitchClassOnly) midi = target + mod(midi - target + 6, 12) - 6;
+        return this.applyAnswer(task, midi, elapsed, midi === target ? 'correct' : 'wrong');
+      }
+
+      applyAnswer(task, midi, elapsed, answer) {
         if (answer !== 'correct' && answer !== 'wrong') return null;
         if (answer === 'wrong') {
           const playedMidi = Math.round(midi);
@@ -7623,12 +7814,19 @@
 
       async open(options = {}) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext || !navigator.mediaDevices?.getUserMedia) throw new Error('insecure-context');
+        if (!AudioContext || (!options.playbackOnly && !navigator.mediaDevices?.getUserMedia)) throw new Error('insecure-context');
         this.context = new AudioContext({ latencyHint: 'interactive' });
         const context = this.context;
         const resume = context.resume();
         const browserProcessing = Boolean(options.browserProcessing);
         try {
+          this.output = context.createGain();
+          this.output.gain.value = 0;
+          this.output.connect(context.destination);
+          if (options.playbackOnly) {
+            await resume;
+            return;
+          }
           const permission = navigator.mediaDevices.getUserMedia({ audio: {
             channelCount: { ideal: 1 },
             autoGainControl: browserProcessing,
@@ -7645,10 +7843,6 @@
           for (const track of tracks) track.addEventListener('ended', this.onInterruption, { once: true });
           this.inputLatency = tracks[0]?.getSettings?.().latency || 0;
           this.reportedLatency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
-
-          this.output = context.createGain();
-          this.output.gain.value = 0;
-          this.output.connect(context.destination);
 
           const microphone = context.createMediaStreamSource(this.stream);
           const filterCutoff = Math.min(3900, context.sampleRate * .19);
@@ -7816,7 +8010,7 @@
         else gain.setValueAtTime(level, time);
         this.outputLevel = level;
         const smooth = Boolean(this.voice);
-        this.tracker.canceller.setVolume(time, level, smooth);
+        this.tracker?.canceller.setVolume(time, level, smooth);
         if (this.recorder?.active) this.recorder.event('volume', time, { percent, level, smooth });
       }
 
@@ -7930,14 +8124,14 @@
         const releaseMs = Number.isFinite(opts.cueReleaseMs) ? opts.cueReleaseMs : null;
         const listenGapMs = Number.isFinite(opts.listenGapMs) ? opts.listenGapMs : null;
         const startDelay = Number.isFinite(opts.startDelayMs) ? Math.max(0, opts.startDelayMs) / 1000 : 0;
-        const echoCanceller = opts.echoCanceller !== undefined ? Boolean(opts.echoCanceller) : this.tracker.settings.echoCanceller;
+        const echoCanceller = opts.echoCanceller !== undefined ? Boolean(opts.echoCanceller) : this.tracker?.settings.echoCanceller;
         const context = this.context;
         const sound = SOUND[timbre] || SOUND.pure;
         const base = midiToHz(midi);
         const durationSec = durationMs !== null ? durationMs / 1000 : sound.partials[0][2];
         const releaseSec = releaseMs !== null ? Math.min(releaseMs / 1000, durationSec * .6) : Math.min(CUE_RELEASE, durationSec * .35);
         let pilot = null;
-        if (this.tracker.settings.speakerGuard && this.tracker.settings.pilotSignal && context.sampleRate >= PILOT_MIN_SAMPLE_RATE) {
+        if (this.tracker?.settings.speakerGuard && this.tracker.settings.pilotSignal && context.sampleRate >= PILOT_MIN_SAMPLE_RATE) {
           const profile = this.tracker.speakerProfile;
           if (profile?.pilot) pilot = { freq: profile.pilot.freq, amp: profile.pilot.amp };
           else if (!profile || profile.mode === 'unknown') pilot = { freq: PILOT_CANDIDATES[0], amp: PILOT_AMPS[0] };
@@ -7967,6 +8161,9 @@
         const start = now + .012 + startDelay;
         oscillator.start(start);
         const end = start + buffer.duration;
+        if (!this.tracker) {
+          return { start, end, strictEcho, responseAt: strictEcho ? end + listenGapMs / 1000 : start };
+        }
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         this.reportedLatency = latency;
         const frequencies = sound.partials.map(([multiple]) => base * multiple);
@@ -10031,6 +10228,7 @@
     const ui = Object.fromEntries([
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
+      'piano-toggle', 'piano', 'piano-keys',
       'timing-summary', 'test-tone', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
       'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-detail', 'volume-value',
       'mic-threshold', 'mic-threshold-value', 'stable-correct', 'stable-correct-value', 'stable-wrong', 'stable-wrong-value',
@@ -10127,6 +10325,8 @@
         'settings.title': 'Settings',
         'settings.modeLegend': 'Training mode',
         'settings.modeHint': 'Unlocks automatically at 100% Diatonic, or switch directly anytime.',
+        'piano.label': 'Piano keyboard',
+        'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. In chromatic mode, hold # to raise a note or * or + to lower it.',
         'mode.diatonic': 'Diatonic',
         'mode.chromatic': 'Chromatic',
         'mode.badgeChromatic': '✦ Chromatic',
@@ -10311,6 +10511,8 @@
         'settings.title': 'Einstellungen',
         'settings.modeLegend': 'Trainingsmodus',
         'settings.modeHint': 'Wird bei 100 % Diatonik automatisch freigeschaltet oder kann hier direkt gewählt werden.',
+        'piano.label': 'Klaviatur',
+        'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. Diatonisch sind B und H gleich. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
         'mode.diatonic': 'Diatonisch',
         'mode.chromatic': 'Chromatisch',
         'mode.badgeChromatic': '✦ Chromatisch',
@@ -10567,6 +10769,11 @@
     let previewContext = null;
     let phase = 'idle';
     let cue = null;
+    let listenTimer = null;
+    let pianoOpen = false;
+    let pianoStage = null;
+    let pianoLang = null;
+    const heldAccidentals = new Map();
     let achievementTimer = null;
     let bonusTimer = null;
     let bannerTimer = null;
@@ -11531,16 +11738,17 @@
 
       function syncSize() {
         if (!sizeDirty && canvas.width > 2 && state.dialW > 0) return true;
-        const rect = canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return false;
+        // The canvas and overlay share the dial's CSS transform, including after rotation.
+        const width = canvas.clientWidth, height = canvas.clientHeight;
+        if (!width || !height) return false;
         if (dialEl) {
-          const dr = dialEl.getBoundingClientRect();
-          if (dr.width && dr.height) { state.dialW = dr.width; state.dialH = dr.height; }
+          state.dialW = dialEl.clientWidth;
+          state.dialH = dialEl.clientHeight;
         }
         const maxDpr = isCompactViewport() ? 1.35 : 1.75;
         const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-        const w = Math.max(2, Math.round(rect.width * dpr));
-        const h = Math.max(2, Math.round(rect.height * dpr));
+        const w = Math.max(2, Math.round(width * dpr));
+        const h = Math.max(2, Math.round(height * dpr));
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w; canvas.height = h;
           if (gl) gl.viewport(0, 0, w, h);
@@ -12974,6 +13182,7 @@
       const de = isDe();
       const isChrom = isChromaticMode(profile);
       document.body.dataset.mode = isChrom ? 'chromatic' : 'diatonic';
+      if (pianoOpen) renderPiano();
       ui.points.textContent = fmtNum(profile.points);
       ui['level-name'].textContent = `${de ? 'Stufe' : 'Stage'} ${training.stage.number}`;
       if (ui['mode-badge']) {
@@ -13021,6 +13230,105 @@
       }
     }
 
+    function renderPiano() {
+      const stage = training.stage;
+      if (stage === pianoStage && lang === pianoLang) return;
+      pianoStage = stage;
+      pianoLang = lang;
+      const { low, high } = course(profile);
+      const keys = ui['piano-keys'];
+      const columns = [];
+      const fragment = document.createDocumentFragment();
+      for (let midi = low; midi <= high; midi++) {
+        const pc = mod(midi, 12);
+        const natural = NATURAL_PCS.has(pc);
+        const edge = !natural && (midi === low || midi === high);
+        const key = document.createElement('button');
+        key.type = 'button';
+        key.dataset.midi = midi;
+        key.className = natural ? 'piano-key white' : 'piano-key black';
+        key.disabled = midi < stage.low || midi > stage.high || (!natural && !training.chromatic);
+        key.setAttribute('aria-label', formatNote(midi, true));
+        if (pc === 0) key.textContent = formatNote(midi);
+        // White keys form the grid. Accidentals overlap their joint, except at cut ends.
+        if (natural) {
+          columns.push(key.disabled ? 'var(--locked-unit)' : '1fr');
+        } else if (edge) {
+          columns.push('.7fr');
+          key.classList.add('edge');
+        } else {
+          if (midi === stage.high + 1) key.classList.add('boundary');
+          key.style.setProperty('--shift', pc === 1 || pc === 6 ? '42%' : pc === 3 || pc === 10 ? '58%' : '50%');
+        }
+        key.style.gridColumn = columns.length;
+        fragment.append(key);
+      }
+      keys.style.gridTemplateColumns = columns.join(' ');
+      ui.piano.style.setProperty('--key-count', columns.length);
+      keys.replaceChildren(fragment);
+    }
+
+    function togglePiano() {
+      pianoOpen = !pianoOpen;
+      if (pianoOpen) renderPiano();
+      ui['piano-toggle'].setAttribute('aria-expanded', String(pianoOpen));
+      ui.piano.inert = !pianoOpen;
+      ui.card.classList.toggle('piano-open', pianoOpen);
+      if (pianoOpen && phase === 'error') showPhase('idle', 'status.ready');
+    }
+
+    function playKey(midi, pitchClassOnly = false) {
+      if (pianoOpen) {
+        for (const key of ui['piano-keys'].children) {
+          const note = Number(key.dataset.midi);
+          if (key.disabled || (pitchClassOnly ? note % 12 !== midi : note !== midi)) continue;
+          key.classList.add('pressed');
+          setTimeout(() => key.classList.remove('pressed'), 135);
+        }
+      }
+      const task = training.current;
+      if (!audio || !cue || phase === 'opening' || cue.taskId !== task?.id) return;
+      const now = audio.context.currentTime;
+      if (now < cue.responseAt) return;
+      const elapsed = now - (cue.strictEcho ? cue.responseAt : task.firstStart);
+      const answer = training.submitKey(midi, elapsed, pitchClassOnly);
+      if (answer) handleAnswer(answer);
+    }
+
+    ui['piano-toggle'].addEventListener('click', togglePiano);
+    function pressPianoKey(event) {
+      const key = event.target.closest('button[data-midi]');
+      if (pianoOpen && key && !key.disabled) playKey(Number(key.dataset.midi));
+    }
+    ui['piano-keys'].addEventListener('pointerdown', event => {
+      if (event.button === 0 && event.isPrimary) pressPianoKey(event);
+    });
+    ui['piano-keys'].addEventListener('click', event => {
+      if (event.detail === 0) pressPianoKey(event); // Keyboard and assistive activation
+    });
+
+    const letterPitches = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11, h: 11 };
+    document.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+          event.target.isContentEditable || event.target.closest?.('input, select, textarea') ||
+          document.querySelector('dialog[open]') || !get('suite-modal').hidden) return;
+      const letter = event.key.toLowerCase();
+      if (training.chromatic && (letter === '#' || letter === '*' || letter === '+')) {
+        heldAccidentals.set(event.code || letter, letter === '#' ? 1 : -1);
+        return;
+      }
+      if (!Object.hasOwn(letterPitches, letter)) return;
+      let pitch = letterPitches[letter];
+      if (training.chromatic) {
+        const offset = [...heldAccidentals.values()].at(-1) ?? 0;
+        // German B already denotes B flat. Holding * or + must not flatten it twice.
+        pitch = isDe() && letter === 'b' ? 10 + Math.max(0, offset) : pitch + offset;
+      }
+      playKey(mod(pitch, 12), true);
+    });
+    document.addEventListener('keyup', event => heldAccidentals.delete(event.code || event.key));
+    window.addEventListener('blur', () => heldAccidentals.clear());
+
     function meter(energy) {
       const a = clamp(energy, 0, 1);
       const weights = [.32, .56, .85, 1, .74, .52, .31];
@@ -13035,6 +13343,7 @@
 
     function promptNote(reason = 'follow-up') {
       if (!audio || !training.current) return;
+      clearTimeout(listenTimer);
       const p = profile.preferences;
       const retry = reason === 'retry';
       const startDelayMs = reason === 'start'
@@ -13053,7 +13362,12 @@
       task.played = true;
       task.firstStart ??= cue.start;
       Object.assign(cue,{taskId:task.id,playbackId:++playbackSequence,reason});
-      if (cue.responseAt > cue.start) {
+      if (!audio.tracker) {
+        // Without capture there are no microphone frames to advance the listening phase.
+        showPhase(retry ? 'wrong' : 'cue', retry ? 'status.retry' : 'status.waitCue');
+        const listenAt = retry ? Math.max(cue.end, cue.responseAt) : cue.responseAt;
+        listenTimer = setTimeout(() => showPhase('listen', 'status.listen'), (listenAt - audio.context.currentTime) * 1000);
+      } else if (cue.responseAt > cue.start) {
         showPhase(retry ? 'wrong' : 'cue', retry ? 'status.retry' : 'status.waitCue');
       } else {
         showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : 'status.listen');
@@ -13194,6 +13508,7 @@
         updateDiagnostics(observation, time);
         lastMeterTime = time;
       }
+      if (pianoOpen && !audio.recorder) return;
       if (!cue.gateOpen || observation.midi === undefined) {
         if (trace) trace.decision = !cue.gateOpen ? 'before-listen' : 'no-pitch';
         return;
@@ -13214,6 +13529,10 @@
       }
       if (!answer) return;
       audio.tracker.commit(observation.midi);
+      handleAnswer(answer);
+    }
+
+    function handleAnswer(answer) {
       if (answer === 'wrong') {
         sphere3d?.pulseMiss();
         promptNote('retry');
@@ -13239,6 +13558,8 @@
     }
 
     function stopSession(value = 'paused', keyOrText = 'status.paused') {
+      clearTimeout(listenTimer);
+      heldAccidentals.clear();
       if (training.current?.played) training.current.timeInvalid=true;
       audio?.close();
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
@@ -13264,7 +13585,7 @@
 
     async function calibrateActiveSession() {
       const session = audio;
-      if (!session || phase === 'opening') return;
+      if (!session?.tracker || phase === 'opening') return;
       const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
       if (!runAnchors && !profile.preferences.echoCanceller) return;
       ui.card.dataset.calibrating = 'true';
@@ -13283,7 +13604,7 @@
       promptNote('settings');
     }
 
-    async function toggleSession() {
+    async function toggleSession({ calibrate = false } = {}) {
       if (audio) {
         stopSession(phase === 'opening' ? 'idle' : 'paused', phase === 'opening' ? 'status.ready' : 'status.paused');
         return;
@@ -13294,15 +13615,16 @@
         if (audio === session) stopSession('error', 'status.micDisconnected');
       }, flight?.active ? flight : null);
       audio = session;
-      showPhase('opening', 'status.mic');
+      const playbackOnly = pianoOpen && !session.recorder && !calibrate;
+      showPhase('opening', playbackOnly ? 'status.ready' : 'status.mic');
       try {
-        await session.open({ browserProcessing: profile.preferences.browserProcessing });
+        await session.open({ playbackOnly, browserProcessing: profile.preferences.browserProcessing });
         if (audio !== session) return;
         syncTrackerSettings();
         if (session.recorder?.active) session.recorder.event('preferences',session.context.currentTime,{prefs:{...profile.preferences}});
         session.volume(profile.preferences.volume);
         const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
-        if (runAnchors || profile.preferences.echoCanceller) {
+        if (!playbackOnly && (runAnchors || profile.preferences.echoCanceller)) {
           await session.waitForMic();
           if (audio !== session) return;
           ui.card.dataset.calibrating = 'true';
@@ -13318,7 +13640,7 @@
           }
           if (audio !== session) return;
         }
-        training.mode=timeMode(profile,session.tracker.speakerProfile.mode);
+        training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
         training.nextRound();
         render();
         promptNote('start');
@@ -13334,7 +13656,7 @@
       promptNote(reason);
     }
 
-    ui.session.addEventListener('click', toggleSession);
+    ui.session.addEventListener('click', () => toggleSession());
 
     if (flight) {
       flight.quietButton.addEventListener('click', () => {
@@ -13856,7 +14178,7 @@
 
     ui.recalibrate.addEventListener('click', () => {
       panel.close();
-      if (!audio) toggleSession();
+      if (!audio) toggleSession({ calibrate: true });
     });
 
     ui.timbre.addEventListener('change', () => {
@@ -13908,7 +14230,7 @@
       syncTrackerSettings();
       renderSettings();
       saveProfile();
-      if (profile.preferences.speakerGuard && audio && phase !== 'opening' && audio.tracker.speakerProfile.mode === 'unknown') {
+      if (profile.preferences.speakerGuard && audio?.tracker && phase !== 'opening' && audio.tracker.speakerProfile.mode === 'unknown') {
         calibrateActiveSession();
       }
     });
@@ -13939,7 +14261,7 @@
       syncTrackerSettings();
       renderSettings();
       saveProfile();
-      if (profile.preferences.echoCanceller && audio && phase !== 'opening' && audio.tracker.canceller.room.mode === 'unknown') {
+      if (profile.preferences.echoCanceller && audio?.tracker && phase !== 'opening' && audio.tracker.canceller.room.mode === 'unknown') {
         calibrateActiveSession();
       }
     });

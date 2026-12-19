@@ -58,6 +58,34 @@ test('requires the prompted register at both ends of the scale and within the tu
   }
 });
 
+test('piano keys score exact notes and letter keys score pitch classes, including octaves', () => {
+  const profile = createProfile();
+  profile.preferences.octaveIndependent = true;
+  const game = new Training(profile, randomSource());
+  assert.equal(game.submitKey(72, .4), 'wrong');
+  assert.equal(game.submitKey(60, .6), 'correct');
+  assert.equal(profile.points, 8);
+  assert.equal(game.submitKey(2, .3, true), 'correct');
+  assert.equal(game.lastPlayedMidi, 62);
+  assert.equal(profile.points, 28);
+  assert.equal(profile.attempts.length, 1);
+  assert.equal(game.lastTask.elapsed, .3);
+  while (game.current) assert.equal(game.submitKey(game.current.note.midi, .4), 'correct');
+  assert.ok(game.review);
+  assert.equal(game.submitKey(0, .4, true), null);
+
+  profile.stage = 13;
+  const octaves = new Training(profile, randomSource());
+  for (let i = 0; i < 60; i++) {
+    octaves.nextRound();
+    const task = octaves.current;
+    assert.equal(octaves.submitKey(task.note.midi % 12, .5, true), 'correct');
+    assert.equal(octaves.lastPlayedMidi, task.note.midi);
+    if (task.interval?.span === 12) return;
+  }
+  assert.fail('Expected an octave task');
+});
+
 test('only the first error updates the profile and a correction keeps the same mark', () => {
   const profile = createProfile();
   const game = new Training(profile, randomSource());

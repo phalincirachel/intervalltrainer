@@ -131,9 +131,14 @@ function installMicrophone({
     return state.microphone.stream;
   };
 
-  function playPulse(index, midi, start, duration, volume) {
+  function playPulse(index, midi, start, duration, volume, instrument = false) {
     const { context, microphone } = state;
     const oscillator = context.createOscillator();
+    if (instrument) {
+      // The speaker guard distinguishes the player's harmonics from the pure reference.
+      const partials = Float32Array.of(0, 1, .32, .18, .09);
+      oscillator.setPeriodicWave(context.createPeriodicWave(new Float32Array(partials.length), partials));
+    }
     const envelope = context.createGain();
     oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
     envelope.gain.setValueAtTime(0, start);
@@ -182,7 +187,7 @@ function installMicrophone({
   };
   state.play = (midi) => {
     const index = state.cues.length - 1;
-    playPulse(index, midi ?? state.cues[index].midi, state.context.currentTime + .06, .26, .12);
+    playPulse(index, midi ?? state.cues[index].midi, state.context.currentTime + .06, .26, .12, true);
   };
 }
 
@@ -263,7 +268,7 @@ try {
     }
   }
 
-  async function boot({ diagnostic = false, strictEcho = false, aec = false, ...options } = {}) {
+  async function boot({ diagnostic = false, strictEcho = false, aec = false, piano = false, immediate = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -275,6 +280,12 @@ try {
     assert.equal(await page.evaluate('get("welcome").open'), false);
     if (aec) await page.evaluate('get("echo-canceller").click()');
     if (strictEcho) await page.evaluate('get("strict-echo").click()');
+    // Measure detection latency separately from the intentional pause before the next cue.
+    if (immediate) await page.evaluate('get("next-delay").value = 0; get("next-delay").dispatchEvent(new Event("input"))');
+    if (piano) {
+      await click('#piano-toggle');
+      await delay(550);
+    }
     await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
       const state = await snapshot();
@@ -282,7 +293,7 @@ try {
     }, 'The microphone did not start or show an error');
     if (!options.denyPermission && !options.pendingPermission) {
       assert.notEqual(status.phase, 'error', JSON.stringify(status));
-      assert.equal(status.capturePath, capturePath, JSON.stringify(status));
+      assert.equal(status.capturePath, piano ? null : capturePath, JSON.stringify(status));
       assert.equal(status.cues[0]?.midi, firstTarget, JSON.stringify(status));
     }
     return status;
@@ -301,7 +312,7 @@ try {
 
   async function assertEarlyResponse(echoDelay) {
     const first = await boot({
-      echoDelay, aec:echoDelay!==null,
+      echoDelay, aec:echoDelay!==null, immediate: true,
       pulses: [{ cue: 0, midi: firstTarget, offset: earlyAttack, duration: 1.65 }],
     });
     const [firstCue] = first.cues;
@@ -361,7 +372,7 @@ try {
     ['held C4 mixed with 24 ms loudspeaker echo scores exactly once', () => assertEarlyResponse(.024)],
     ['a short answer during the preceding held note needs no repeat', async () => {
       const { cues: [cue] } = await boot({
-        echoDelay: .024, aec:true,
+        echoDelay: .024, aec:true, immediate: true,
         pulses: [
           { cue: 0, midi: firstTarget, offset: .058, duration: .44, volume: .11 },
           { cue: 1, midi: nextTarget, offset: .07, duration: .15, volume: .065 },
@@ -377,6 +388,14 @@ try {
       return Math.round(latency * 1000) + ' ms from short attack to next cue';
     }],
   ];
+  if (html.includes('id="piano-toggle"')) {
+    cases.push(['letter keys answer with the piano hidden during microphone training', async () => {
+      const { cues: [cue] } = await boot();
+      await untilTime(cue.start + .05);
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'c', code: 'KeyC' });
+      assertClean(await snapshot(), 20, [firstTarget, nextTarget]);
+    }]);
+  }
   if (html.includes('id="strict-echo"')) {
     cases.push(['strict mode waits for playback and room tail', async () => {
       const { cues: [cue] } = await boot({
@@ -415,6 +434,65 @@ try {
       console.error('FAIL | denied microphone permission\n' + error.stack);
       process.exitCode = 1;
     }
+  }
+
+  if (!flightOnly && html.includes('id="piano-toggle"')) {
+    await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const { cues: [cue] } = await boot({ piano: true });
+    assert.equal(await page.evaluate('!!smoke.microphone'), false);
+    const enabled = () => page.evaluate('[...document.querySelectorAll(".piano-key:enabled")].map(k => +k.dataset.midi)');
+    assert.deepEqual(await enabled(), [60, 62, 64, 65, 67]);
+    assert.equal(await page.evaluate('document.querySelectorAll(".piano-key").length'), 32);
+    async function tap(midi) {
+      const point = await page.evaluate(`(() => {
+        const key = document.querySelector('[data-midi="${midi}"]');
+        const rect = key.getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height * .8 };
+      })()`);
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await untilTime(cue.start + .05);
+    await tap(59);
+    await tap(61);
+    assertClean(await snapshot(), 0, [60]);
+    await tap(62);
+    const retry = await snapshot();
+    assert.equal(retry.slots[0], 'miss');
+    await untilTime(retry.cues[1].end + .05);
+    await tap(60);
+    assert.equal((await snapshot()).points, 8);
+    await click('#piano-toggle');
+    await untilTime((await snapshot()).cues[2].start + .05);
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'D', code: 'KeyD' });
+    assert.equal((await snapshot()).points, 28);
+    await page.evaluate('get("session").click(); get("piano-toggle").click(); profile.stage = 2; render()');
+    assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
+
+    // Read the visual feedback synchronously, before the pressed keys spring back.
+    function shortcuts(language, combinations) {
+      setLanguage(language, false);
+      const fire = (type, key) => document.dispatchEvent(new KeyboardEvent(type, { key }));
+      return combinations.map(chord => {
+        for (const k of document.querySelectorAll('.piano-key.pressed')) k.classList.remove('pressed');
+        for (const key of chord) fire('keydown', key);
+        for (const key of [...chord].reverse()) fire('keyup', key);
+        return +document.querySelector('.piano-key.pressed')?.dataset.midi;
+      });
+    }
+    const notes = (lang, list) => page.evaluate(`(${shortcuts})('${lang}', ${JSON.stringify(list)})`);
+    for (const lang of ['en', 'de']) assert.deepEqual(await notes(lang, ['B','h','#F','*A']), [71,71,65,69]);
+    await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
+    assert.deepEqual(await enabled(), Array.from({ length: 13 }, (_, i) => 60 + i));
+    const chords = ['B','h','*B','+b','*H','#F','+A','A'];
+    assert.deepEqual(await notes('de', chords), [70,71,70,70,70,66,68,69]);
+    assert.deepEqual(await notes('en', chords), [71,71,70,70,70,66,68,69]);
+    await page.evaluate('profile.range = {low: 61, high: 63}; training = new Training(profile); render()');
+    assert.deepEqual(await enabled(), [61,62,63]);
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await send('Emulation.clearDeviceMetricsOverride');
+    console.log('PASS | piano touch, range, stage, retry, octave and localized keyboard shortcuts');
   }
 
   if (flightOnly || html.includes('id="flight-panel"')) {
