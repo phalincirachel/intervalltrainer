@@ -72,7 +72,7 @@ test('note pairs keep both intervals independent, traverse every stage and survi
   }
   assert.equal(stages.size, 20, 'stuck in stage ' + g.stage.number);
   assert.ok(p.pairs.completed);
-  assert.equal(completionTarget(g.takeEvents().find(e => e.type === 'complete')), 'chromaticPairs');
+  assert.equal(completionTarget(g.takeEvents().find(e => e.type === 'complete')), 'triples');
   assert.equal(overallProgress(p), 1);
   assert.equal(JSON.stringify([p.skills, p.stageLog, p.chromatic]), original);
   assert.equal(p.rounds, 0);
@@ -85,33 +85,31 @@ test('note pairs keep both intervals independent, traverse every stage and survi
   assert.throws(() => parseProfile(JSON.stringify(p)));
 });
 
-test('silent seconds enter in the first round, increase gradually and remain the widest step until stage 9', () => {
-  for (let stage = 1; stage <= 5; stage++) {
+test('silent seconds start around 15% across rounds in both pair modes and increase gradually', () => {
+  for (const mode of ['pairs','chromaticPairs']) for (let stage = 1; stage <= 5; stage++) {
     let seconds = 0;
     const sizes = new Set();
     for (let seed = 1; seed <= 30; seed++) {
       const p = createProfile();
-      p.mode = 'pairs';
-      p.pairs.stage = stage;
+      p.mode = mode;
+      p[mode].stage = stage;
       const game = new Training(p, randomSource(seed));
-      let heardStep = false;
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 15; i++) {
         const { link, notes } = game.current;
         if (link) {
-          assert.ok(link.steps <= 1);
+          assert.ok(link.span <= 2);
           if (i === 1) assert.equal(link.steps, 0);
           sizes.add(link.span);
-          if (link.steps) { seconds++; heardStep = true; }
+          if (link.steps) seconds++;
         }
-        if (i === 4) assert.ok(heardStep, 'no early second in stage ' + stage + ' seed ' + seed);
         game.submitKey(notes[0].midi,.3);
         game.submitKey(notes[1].midi,.2);
         if (game.review) game.nextRound();
       }
     }
     assert.deepEqual([...sizes].sort(), [0,1,2]);
-    const share = seconds / (30 * 9);
-    assert.ok(Math.abs(share - [.25,.30,.35,.40,.50][stage-1]) < .08, 'stage ' + stage + ' share ' + share);
+    const share = seconds / (30 * 14);
+    assert.ok(Math.abs(share - [.15,.20,.25,.32,.40][stage-1]) < .035, mode + ' stage ' + stage + ' share ' + share);
   }
   for (const stage of [6,7,8,9]) {
     const p = createProfile();
@@ -120,6 +118,109 @@ test('silent seconds enter in the first round, increase gradually and remain the
     const lesson = new Training(p, randomSource()).stage;
     assert.equal(lesson.maxLink, stage === 9 ? 2 : 1);
     if (stage === 6 || stage === 9) assert.ok(lesson.goals.every(e => e.silent && e.steps === lesson.maxLink));
+  }
+});
+
+test('a microphone that hears note two first gets one neutral repeat, explicit keys still count', () => {
+  for (const mode of ['pairs','chromaticPairs','triples','chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    const g = new Training(p, randomSource());
+    const task = g.current, second = task.notes[1].midi;
+    const before = JSON.stringify(p);
+    assert.equal(g.submit(second,.01,.3),null);
+    assert.equal(g.submit(second,.2,.3),'repeat');
+    assert.equal(g.current,task);
+    assert.equal(task.index,0);
+    assert.equal(task.status,'open');
+    assert.equal(task.replays,0);
+    assert.equal(JSON.stringify(p),before);
+    assert.equal(g.submit(second,.2,.3),'wrong');
+    assert.deepEqual([...g.state.stageLog],[0]);
+    const next = new Training(p,randomSource());
+    assert.equal(next.submitKey(next.current.notes[1].midi,.3),'wrong');
+  }
+});
+
+test('triples graduate from unison through every silent span and preserve separate progress', () => {
+  const legacy = createProfile();
+  delete legacy.triples;
+  delete legacy.chromaticTriples;
+  const p = parseProfile(JSON.stringify(legacy));
+  for (const mode of ['triples','chromaticTriples']) {
+    p.mode = mode;
+    const game = new Training(p,randomSource());
+    const seen = new Set(), spans = new Set();
+    let last = null;
+    for (let i = 0; i < 1600 && !game.state.completed; i++) {
+      const task = game.current, [a,b,c] = task.notes;
+      seen.add(task.stage);
+      assert.equal(task.notes.length,3);
+      assert.equal(task.link?.from ?? null,last);
+      if (last) {
+        assert.ok(task.link.silent && task.link.span <= Math.min(16,task.stage-1));
+        spans.add(task.link.span);
+      }
+      assert.ok(game.stage.moves.get(a).some(e => e.to === b));
+      assert.ok(game.stage.moves.get(b).some(e => e.to === c));
+      const points = p.points;
+      assert.equal(game.submitKey(a.midi,.22),'partial');
+      assert.equal(game.submitKey(b.midi,.24),'partial');
+      assert.equal(p.points,points);
+      assert.equal(game.current.interval.from,b);
+      assert.equal(game.current.interval.previous,a);
+      assert.equal(game.submitKey(c.midi,.25),'correct');
+      last = c;
+      if (game.review) game.nextRound();
+    }
+    assert.ok(game.state.completed,mode + ' stuck at stage ' + game.stage.number);
+    assert.equal(seen.size,18);
+    assert.equal(spans.size,17);
+    assert.equal(completionTarget(game.takeEvents().find(e => e.type === 'complete')),
+      mode === 'triples' ? 'chromaticPairs' : null);
+    assert.equal(overallProgress(parseProfile(JSON.stringify(p))),1);
+    assert.equal(p.pairs.attempts.length + p.chromaticPairs.attempts.length,0);
+  }
+});
+
+test('a two-key range permits practice but cannot demonstrate varied triple entries', () => {
+  for (const mode of ['triples','chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    p.range = {low:60, high:mode === 'triples' ? 62 : 61};
+    const g = new Training(p,randomSource());
+    assert.ok(stageStatus(p).restricted);
+    for (let i=0; i<35; i++) {
+      assert.deepEqual(Array.from(g.current.notes,n=>n.midi),[60,p.range.high,60]);
+      assert.equal(g.goal,null);
+      for (const n of g.current.notes) g.submitKey(n.midi,.2);
+      if (g.review) g.nextRound();
+    }
+    assert.equal(g.state.stage,1);
+    p.range = {low:60, high:72};
+    assert.ok(!stageStatus(p).restricted);
+  }
+});
+
+test('a third-note miss records only that miss and resets the entire phrase', () => {
+  for (const mode of ['triples','chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    const game = new Training(p,randomSource());
+    for (const n of game.current.notes) game.submitKey(n.midi,.2);
+    const task = game.current, [a,b,c] = task.notes;
+    game.submitKey(a.midi,.2);
+    game.submitKey(b.midi,.2);
+    assert.equal(game.submitKey(c.midi+1,.2),'wrong');
+    assert.equal(task.index,0);
+    assert.equal(task.note,a);
+    assert.equal(game.lastPlayedMidi,a.midi);
+    assert.deepEqual(Array.from(game.state.attempts.slice(-3),a=>a.value),[1,1,0]);
+    assert.equal(game.state.focus[0].pos, task.intervals[2].position);
+    for (const n of task.notes) game.submitKey(n.midi,.2);
+    assert.deepEqual([...game.state.stageLog],[1,0]);
+    assert.equal(p.points,28);
+    parseProfile(JSON.stringify(p));
   }
 });
 
@@ -783,7 +884,7 @@ test('chromatic pairs cover 20 stages, both interval types and tonal contexts in
   assert.equal(overallProgress(p),1);
   assert.equal(completions.length,1);
   assert.equal(completions[0].mode,'chromaticPairs');
-  assert.equal(completionTarget(completions[0]),null);
+  assert.equal(completionTarget(completions[0]),'chromaticTriples');
   assert.ok(state.skills['s:0:same'] && state.skills['s:6:up'] && state.skills['s:12:down']);
   assert.ok(state.skills['6:up'] && state.skills['16:down']);
   assert.ok(Object.keys(state.memory.surface).some(k => k.endsWith(':bb')));
@@ -966,19 +1067,21 @@ test('paired legato cues keep both pitches stable on either side of the join', (
   }
 });
 
-function hearPair(a, b, delay, attacks, options = {}) {
+function hearPair(a, b, delay, attacks, options = {}, third = null) {
   const tracker = new PitchTracker(rate);
   tracker.configure({...createProfile().preferences, ...options});
   const base = midiToHz(a), secondBase = midiToHz(b), start = .25;
-  const ref = renderReference(base, SOUND.pure, rate, .2, .045, null, secondBase);
-  const prompt = tracker.cue({start, end: start + ref.length / rate, base, secondBase, frequencies:[base], pureCue:true,
+  const thirdBase = third && midiToHz(third);
+  const ref = renderReference(base, SOUND.pure, rate, .2, .045, null, secondBase, undefined, thirdBase);
+  const prompt = tracker.cue({start, end: start + ref.length / rate, base, secondBase, thirdBase, frequencies:[base], pureCue:true,
     reference:ref, referenceRate:rate, latency:delay, strictEcho:options.strictEcho, listenGapMs:220});
   assert.ok(Math.abs(prompt.join - start - .285) < 1e-6);
-  assert.ok(Math.abs(prompt.responseAt - start - (options.strictEcho ? .705 : .285)) < 1e-6);
+  assert.ok(Math.abs(prompt.responseAt - start - (options.strictEcho ? .705 : .285) - (third ? .285 : 0)) < 1e-6);
   if (options.echoCanceller) {
-    assert.deepEqual(Array.from(tracker.canceller.sources, s => s.reference.length), [.285, .2].map(sec => Math.round(sec * rate)));
+    const durations = third ? [.285,.285,.2] : [.285,.2];
+    assert.deepEqual(Array.from(tracker.canceller.sources, s => s.reference.length), durations.map(sec => Math.round(sec * rate)));
   }
-  const mic = Float32Array.from({ length: rate * 1.65 }, (_, i) => {
+  const mic = Float32Array.from({ length: rate * (third ? 2.25 : 1.65) }, (_, i) => {
     const j = i - Math.round((start + delay) * rate);
     const echo = (ref[j] || 0) + .27 * (ref[j - Math.round(.071 * rate)] || 0) -
         .12 * (ref[j - Math.round(.163 * rate)] || 0);
@@ -991,11 +1094,27 @@ function hearPair(a, b, delay, attacks, options = {}) {
     if (prompt.gateOpen && obs.stableFor >= .05) {
       events.push({ time:i / rate - start, midi:Math.round(obs.midi) });
       tracker.commit(obs.midi);
-      if (events.length === 2) break; // The app replaces the prompt after the second commit.
+      if (events.length === (third ? 3 : 2)) break;
     }
   }
   return events;
 }
+
+test('three-note prompts have two connected slides, reject playback and accept three real attacks', () => {
+  const ref = renderReference(midiToHz(60), SOUND.pure, rate, .2, .045, null, midiToHz(61), undefined, midiToHz(64));
+  assert.equal(ref.length,Math.round(.77*rate));
+  const yin = new Yin(rate);
+  for (const [t,midi] of [[.06,60],[.35,61],[.61,64]]) {
+    const sample = Math.round(t*rate);
+    assert.ok(Math.abs(yin.estimate(ref.slice(sample,sample+FRAME_SIZE)).midi-midi)<.1);
+  }
+  for (const options of [{}, {strictEcho:true}, {echoCanceller:true}]) {
+    assert.deepEqual(hearPair(60,61,.055,[],options,64),[]);
+  }
+  assert.deepEqual(hearPair(60,62,.075,[],{},60),[]);
+  const heard = hearPair(60,62,.055,[[60,.625],[62,1.02],[64,1.43]],{},64);
+  assert.deepEqual(heard.map(e=>e.midi),[60,62,64], JSON.stringify(heard));
+});
 
 test('pair speaker guard rejects both notes, the slide, and reflected playback alone', () => {
   for (const [a,b,delay] of [[60,62,.045],[64,65,.1],[67,60,.15],[55,67,.05],[71,72,.17],[60,59,.024]]) {

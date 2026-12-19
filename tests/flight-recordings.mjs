@@ -17,7 +17,7 @@ function replayCue(engine, tracker, event) {
   // Older recordings used two equal note lengths.
   const { base, timbre, referenceRate, pairExtraSec = 0 } = event;
   const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,
-    event.cueDurationMs / 1000, event.releaseSec, event.pilot, event.secondBase, pairExtraSec);
+    event.cueDurationMs / 1000, event.releaseSec, event.pilot, event.secondBase, pairExtraSec, event.thirdBase);
   tracker.cue({ ...event, pairExtraSec, reference });
 }
 
@@ -36,7 +36,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
   assert.equal(refWindowSize, tracker.canceller.refRingSize);
   let eventIndex = 0;
   let lastTime = -Infinity;
-  let target = null, second = null, prefs;
+  let target = null, second = null, third = null, prefs;
   const submissions = [];
 
   for (const [index, frame] of frames.entries()) {
@@ -62,6 +62,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       replayCue(engine, tracker, event);
       target = event.midi;
       second = event.secondMidi;
+      third = event.thirdMidi;
     }
 
     const worklet = frame.path === 'AudioWorklet';
@@ -135,8 +136,10 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
     if (decision === 'correct' || decision === 'wrong') {
       tracker.commit(observation.midi);
       const partial = decision === 'correct' && second != null;
-      submissions.push({ frame: index, time, target, midi: observation.midi, answer: partial ? 'partial' : decision });
-      if (partial) { target = second; second = null; }
+      const repeat = frame.allowRecovery && decision === 'wrong' && second != null &&
+        engine.checkAnswer(second, observation.midi, prefs?.tuningToleranceCents, prefs) === 'correct';
+      submissions.push({ frame: index, time, target, midi: observation.midi, answer: repeat ? 'repeat' : partial ? 'partial' : decision });
+      if (partial) { target = second; second = third; third = null; }
     }
   }
 
@@ -160,7 +163,7 @@ export function replayCapturedAudio(recording, {
   const { analysisRate, micWindowSize, refWindowSize } = meta.audio;
   const tracker = new engine.PitchTracker(analysisRate);
   let eventIndex = 0;
-  let target = null, second = null;
+  let target = null, second = null, third = null;
   let lastTime = -Infinity;
   const submissions = [];
   for (const frame of meta.frames) {
@@ -178,6 +181,7 @@ export function replayCapturedAudio(recording, {
       replayCue(engine, tracker, event);
       target = event.midi;
       second = event.secondMidi;
+      third = event.thirdMidi;
     }
 
     if (frame.time < from || frame.time <= lastTime || frame.time < (tracker.prompt?.start ?? -Infinity)) continue;
@@ -201,7 +205,7 @@ export function replayCapturedAudio(recording, {
     const partial = answer === 'correct' && second != null;
     submissions.push({ frame: frame.index, time: frame.time, target, midi: obs.midi,
       answer: partial ? 'partial' : answer, section: frame.section });
-    if (partial) { target = second; second = null; }
+    if (partial) { target = second; second = third; third = null; }
   }
   return submissions;
 }

@@ -279,7 +279,7 @@ try {
     assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
     assert.equal(await page.evaluate('get("welcome").open'), false);
-    if (pairMode === 'chromaticPairs') await page.evaluate('profile.range = {low:60, high:61}');
+    if (pairMode === 'chromaticPairs' || pairMode === 'chromaticTriples') await page.evaluate('profile.range = {low:60, high:61}');
     if (pairMode) await page.evaluate(`switchTrainingMode("${pairMode}", { instant: true, announce: false })`);
     if (aec) await page.evaluate('get("echo-canceller").click()');
     if (strictEcho) await page.evaluate('get("strict-echo").click()');
@@ -438,6 +438,26 @@ try {
       assertClean(await untilTime(cue.start + .62), 0, [60]);
       assert.equal(await page.evaluate('training.current.index'), 1);
       assertClean(await untilTime(cue.start + 1.55), 20, [60,61]);
+    }]);
+    cases.push(['a missed first attack repeats the same chromatic phrase without a penalty', async () => {
+      const { cues: [cue] } = await boot({ pairMode: 'chromaticPairs', pulses: [
+        { cue: 0, midi: 61, offset: .75, duration: .3, instrument: true },
+      ] });
+      assertClean(await untilTime(cue.start + 1.55), 0, [60,60]);
+      assert.equal(await page.evaluate('cue.reason'), 'recovery');
+      assert.equal(await page.evaluate('training.current.replays + training.state.stageLog.length'), 0);
+    }]);
+    cases.push(['three separate attacks including a return to the opening pitch', async () => {
+      const { cues: [cue] } = await boot({ pairMode: 'chromaticTriples', pulses: [
+        { cue: 0, midi: 60, offset: .92, duration: .26, instrument: true },
+        { cue: 0, midi: 61, offset: 1.32, duration: .26, instrument: true },
+        { cue: 0, midi: 60, offset: 1.72, duration: .26, instrument: true },
+      ] });
+      assert.ok(Math.abs(cue.end - cue.start - .77) < .001);
+      assert.ok(Math.abs(cue.responseAt - cue.start - .57) < .001);
+      assertClean(await untilTime(cue.start + 1.6), 0, [60]);
+      assert.equal(await page.evaluate('training.current.index'), 2);
+      assertClean(await untilTime(cue.start + 2.22), 20, [60,60]);
     }]);
   }
   for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
@@ -706,6 +726,40 @@ try {
       assert.equal((await snapshot()).points, 143);
       await tap(61);
       assert.equal((await snapshot()).points, 163);
+      await ready();
+      await tap(61);
+      await delay(225);
+      const heldBlack = () => page.evaluate(`(() => {
+        const key = document.querySelector('.piano-key.black.held');
+        return key && !key.classList.contains('pressed') && getComputedStyle(key, '::before').boxShadow;
+      })()`);
+      assert.match(await heldBlack(), /14px/);
+      const beforeReplay = (await snapshot()).cues.length;
+      const replayPoint = await page.evaluate(`(() => {
+        const r = get("replay").getBoundingClientRect();
+        return { x:r.left+r.width/2, y:r.top+r.height/2 };
+      })()`);
+      await touch(replayPoint);
+      await eventually(() => page.evaluate('training.current?.index === 0 && cue?.reason === "repeat"'), 'Touch replay did not reset the chromatic pair');
+      assert.equal((await snapshot()).cues.length, beforeReplay+1);
+      assert.equal(await heldBlack(),null);
+      await ready();
+      const center = await page.evaluate(`(() => {
+        const r = get("piano-keys").getBoundingClientRect();
+        return { x: r.x+r.width/2, y: r.y+r.height*.82 };
+      })()`);
+      for (let d=30; d<=110; d+=10) {
+        const touchPoints = [-1,1].map((s,id) => ({id,x:center.x+s*d,y:center.y}));
+        await send('Input.dispatchTouchEvent', {type:d===30?'touchStart':'touchMove', touchPoints});
+        await delay(20);
+      }
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await eventually(() => page.evaluate('visualViewport.scale > 1.1'), 'Pinch on the piano did not zoom');
+      assert.equal(await page.evaluate('training.current.index'),0);
+      assert.equal(await page.evaluate('training.current.status'),'open');
+      assert.equal((await snapshot()).points,163);
+      await send('Emulation.setPageScaleFactor', { pageScaleFactor:1 });
+      console.log('PASS | sustained black key, touch replay and pinch zoom without grading');
       assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'chromaticPairs');
       await page.evaluate('get("stats-open").click()');
       assert.equal(await page.evaluate('document.querySelector(".stats-stage-tag").textContent'), 'Stage 1 · Half and whole steps');
@@ -721,6 +775,31 @@ try {
       await eventually(() => page.evaluate(`profile.mode === "pairs" && training.paired && !training.chromatic &&
         !sphere3d.getModeState().morphActive`), 'Chromatic completion did not advance to diatonic pairs', 10000);
       assert.deepEqual(await enabled(), [60,62,64,65,67]);
+      await page.evaluate('training.events.push({ type:"complete", mode:"pairs" }); handleAnswer("correct", 0)');
+      await eventually(() => page.evaluate('sphere3d.getModeState().split > .1 && sphere3d.getModeState().split < .9'),
+        'Meridians did not split gradually', 8500);
+      await click('#session');
+      assert.equal(await page.evaluate('audio === null'),true);
+      await eventually(() => page.evaluate('profile.mode === "triples" && !sphere3d.getModeState().morphActive'),
+        'Triples did not start',10000);
+      assert.equal(await page.evaluate('sphere3d.getModeState().split'),1);
+      assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'),'triples');
+      await click('#session');
+      await ready();
+      const phrase = await page.evaluate('training.current.notes.map(n => n.midi)');
+      assert.equal(phrase.length,3);
+      await tap(phrase[0]);
+      await tap(phrase[1]);
+      assert.equal(await page.evaluate('document.querySelectorAll(".piano-key.held").length'),2);
+      assert.equal(await page.evaluate('get("status").textContent'),'Third note');
+      await click('#replay');
+      await ready();
+      assert.equal(await page.evaluate('training.current.index'),0);
+      for (const note of phrase) await tap(note);
+      assert.equal((await snapshot()).points,183);
+      assert.equal(await page.evaluate('document.querySelectorAll(".piano-key.held").length'),0);
+      await click('#session');
+      console.log('PASS | silent split to three rings, full replay and ordered three-note response');
       await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
       console.log('PASS | chromatic completion advances to diatonic pairs and persists through the animation');
     }
