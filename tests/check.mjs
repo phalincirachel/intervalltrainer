@@ -1494,11 +1494,91 @@ test('Octave-independent mode accepts any octave except repeating the same octav
   assert.ok(sawOctaveTask, 'Expected to encounter an octave interval task in Stage 13');
 });
 
+test('later intervals give ten rounds each without changing any lesson evidence or the interrupted task', () => {
+  for (const [mode, keys, regular] of [
+    ['diatonic', ['7:12', '3:6'], '1:2'],
+    ['chromatic', ['6', '16'], '2'],
+  ]) {
+    const profile = createProfile();
+    profile.mode = mode;
+    const game = new Training(profile, randomSource(3));
+    game.submitKey(game.current.note.midi, .4);
+    game.submitKey(game.current.note.midi, .4);
+    const previous = game.current, history = [...game.history], previousTone = game.lastPlayedMidi;
+    const expected = () => {
+      const { points, rounds, boosts, ...state } = game.state;
+      return JSON.stringify(state);
+    };
+    const saved = expected(), progress = overallProgress(profile);
+    for (const key of keys) assert.equal(toggleIntervalBoost(profile, key), true);
+    game.syncBoosts();
+    assert.equal(overallProgress(profile), progress);
+    const reloaded = new Training(parseProfile(JSON.stringify(profile)));
+    assert.equal(reloaded.preview.key, keys[0]);
+    assert.equal(toggleIntervalBoost(profile, regular), true);
+    for (let r = 0; r < BOOST_ROUNDS * keys.length; r++) {
+      const key = keys[r % 2];
+      assert.equal(game.preview.key, key);
+      const directions = new Set();
+      const events = playRound(game, () => r % 2 === 0, task => {
+        assert.ok(game.playableStage.contains(task.note));
+        if (task.interval?.keys.intervals === key) directions.add(task.interval.direction);
+        if (r % 2 === 0) assert.equal(game.submitKey(task.note.midi + 1, .2), 'wrong');
+      });
+      assert.equal(directions.size, 2);
+      assert.equal(events.length, 0);
+      assert.equal(expected(), saved);
+      assert.equal(game.state.boosts[regular], BOOST_ROUNDS);
+    }
+    assert.equal(game.preview, null);
+    assert.equal(game.current, previous);
+    assert.equal(game.lastPlayedMidi, previousTone);
+    assert.deepEqual([...game.history], history);
+    assert.equal(activeBoostKeys(profile).length, 1);
+    assert.ok(profile.points > 100);
+    clearIntervalBoosts(profile);
+    assert.equal(overallProgress(profile), progress);
+    assert.equal(game.submitKey(previous.note.midi, .4), 'correct');
+    assert.notEqual(expected(), saved);
+  }
+});
+
+test('all later intervals are playable within range and can be cancelled mid-round', () => {
+  for (const mode of ['diatonic', 'chromatic']) {
+    const p = createProfile();
+    p.mode = mode;
+    const game = new Training(p, randomSource(42));
+    const start = game.current;
+    const all = (mode === 'diatonic' ? STAGES : CHROMATIC_STAGES).at(-1);
+    const keys = new Set(all.edges.map(e => e.keys.intervals));
+    for (const key of keys) {
+      if (game.stage.pool.includes(key + ':up')) continue;
+      assert.equal(toggleIntervalBoost(p, key), true);
+      game.syncBoosts();
+      assert.equal(game.preview.key, key);
+      playRound(game, () => false, task => {
+        assert.ok(game.playableStage.contains(task.note));
+        assert.ok(!task.interval || game.playableStage.goalPositions.has(task.interval.position) ||
+          game.playableStage.edges.some(e => e.position === task.interval.position));
+      });
+      game.submitKey(game.current.note.midi, .4);
+      assert.equal(toggleIntervalBoost(p, key), false);
+      game.syncBoosts();
+      assert.equal(game.current, start);
+    }
+    p.range = {low: 60, high: 65};
+    assert.equal(toggleIntervalBoost(p, mode === 'diatonic' ? '7:12' : '12'), false);
+    assert.equal(toggleIntervalBoost(p, mode === 'diatonic' ? '2:4' : '4'), true);
+    game.syncBoosts();
+    playRound(game, () => false, task => assert.ok(task.note.midi >= 60 && task.note.midi <= 65));
+  }
+});
+
 test('Interval Focus-Boost raises frequency for 10 rounds without corrupting stats or stage advancement', () => {
   const p = createProfile();
   p.stage = 4; // All thirds + seconds in pool
-  // Cannot boost an interval outside the current stage pool
-  assert.equal(toggleIntervalBoost(p, '7:12'), false);
+  // Only whole intervals can be previewed ahead of the current stage.
+  assert.equal(toggleIntervalBoost(p, '7:12:up'), false);
   // Can boost multiple in-pool intervals (and split by direction)
   assert.equal(toggleIntervalBoost(p, '2:4'), true);
   assert.equal(p.boosts['2:4'], BOOST_ROUNDS);

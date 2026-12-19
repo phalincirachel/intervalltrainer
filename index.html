@@ -63,7 +63,7 @@
     input, select { accent-color: var(--accent); }
     button, select, summary, input[type="range"] { cursor: pointer; }
     button, summary, label, select, a,
-    .topbar, .stage-heading, .mode-badge, .boost-badge, .dots, .review,
+    .topbar, .stage-heading, .boost-badge, .dots, .review,
     .sheet-head, .stats-row, .stats-head, .stats-boost-bar, .suite-pill {
       user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     }
@@ -159,18 +159,6 @@
       letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
     }
     .stage-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
-    .mode-badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 2px 8px;
-      border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--line));
-      border-radius: 1px;
-      background: color-mix(in srgb, var(--accent-light) 60%, var(--surface) 40%);
-      color: var(--accent);
-      font-family: var(--font-display); font-size: .64rem; font-weight: 600;
-      letter-spacing: .2em; text-transform: uppercase;
-      vertical-align: middle;
-    }
-    .mode-badge[hidden] { display: none; }
     .boost-badge {
       display: inline-flex; align-items: center; gap: 5px;
       padding: 2px 8px;
@@ -189,29 +177,20 @@
     }
     .boost-badge[hidden] { display: none; }
     .mode-banner {
-      position: absolute; right: 0; top: -68px; z-index: 12;
-      display: grid; justify-items: end; gap: 2px; text-align: right;
-      min-width: min(82vw, 250px); max-width: min(90vw, 400px);
-      padding: 9px 18px 10px;
+      position: absolute; right: 0; top: -40px; z-index: 12;
+      width: max-content; max-width: 90vw; padding: 8px 14px;
       border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line-strong));
       border-right: 2px solid var(--accent); border-radius: 2px;
       background: color-mix(in srgb, var(--surface) 96%, var(--paper) 4%);
       box-shadow: 0 10px 24px color-mix(in srgb, var(--ink) 12%, transparent);
       pointer-events: none;
       will-change: transform, opacity;
-      animation: mode-banner-reveal var(--banner-duration, 4200ms) cubic-bezier(.2,.75,.25,1) both;
+      animation: mode-banner-reveal var(--banner-duration) cubic-bezier(.2,.75,.25,1) both;
     }
     .mode-banner[hidden] { display: none; }
-    .mode-banner-kicker {
-      font-family: var(--font-mono); font-size: .66rem; font-weight: 600;
-      letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
-    }
     .mode-banner strong {
       font-family: var(--font-display); font-size: .92rem; font-weight: 500;
       letter-spacing: .18em; text-transform: uppercase; color: var(--ink);
-    }
-    .mode-banner small {
-      font-size: .75rem; color: var(--muted); letter-spacing: .04em;
     }
     @keyframes mode-banner-reveal {
       0% { opacity: 0; transform: translateY(8px); }
@@ -221,7 +200,7 @@
     @media (max-width: 640px) {
       .mode-banner {
         left: 50%; right: auto; top: auto; bottom: -10px;
-        justify-items: center; text-align: center;
+        text-align: center;
         border-right: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line-strong));
         border-top: 2px solid var(--accent);
         transform: translateX(-50%);
@@ -523,10 +502,13 @@
       background: linear-gradient(90deg, #756241, #ead7ac 32%, #ae8c55 68%, #6f6044);
     }
     .piano-keys {
-      display: grid; grid-template-rows: 100%; height: 100%; isolation: isolate;
+      position: relative; display: grid; grid-template-rows: 100%; height: 100%; isolation: isolate;
       background: linear-gradient(#767775, #a4a4a2 95%, #686864);
       box-shadow: 0 -3px 0 #8e3436, 0 -4px 2px #000b, 0 1px 2px #000;
       touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    @media (orientation: landscape) {
+      .piano-keys::before { content: ""; position: absolute; inset: -25% 0 100%; }
     }
     .piano-key {
       --shift: 0px;
@@ -569,11 +551,11 @@
     }
     .piano-key.black:disabled::before { background: linear-gradient(#333734, #686c69 24%, #494d4a 90%, #585b59); }
     .piano-key.black.edge { width: 100%; }
-    .piano-key:enabled:is(:active, .pressed) {
+    .piano-key:enabled.pressed {
       transition-duration: .045s; transform: translate(var(--shift), 3px);
       box-shadow: inset 0 0 0 1px var(--accent), inset 0 -10px 24px color-mix(in srgb, var(--glow) 34%, transparent);
     }
-    .piano-key.black:enabled:is(:active, .pressed)::before { box-shadow: inset 0 -5px 14px var(--glow); }
+    .piano-key.black:enabled.pressed::before { box-shadow: inset 0 -5px 14px var(--glow); }
     .piano-key:focus-visible { outline: 2px solid var(--glow); outline-offset: -3px; }
     @media (hover: hover) {
       .piano-key:enabled:hover { filter: brightness(1.06); }
@@ -700,63 +682,6 @@
       font-family: var(--font-mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums;
     }
     .mode-hint { margin: 2px 0 0; font-size: .76rem; color: var(--muted); line-height: 1.4; }
-    .stats-context-card {
-      padding: 10px 12px;
-      border: 1px solid var(--line); border-radius: 2px;
-      background: color-mix(in srgb, var(--surface) 88%, var(--paper) 12%);
-      display: grid; gap: 8px;
-    }
-    .stats-context-head {
-      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px;
-    }
-    .stats-context-title {
-      font-family: var(--font-display); font-size: .68rem; font-weight: 600;
-      letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
-    }
-    .stats-error-pills {
-      display: inline-flex; flex-wrap: wrap; gap: 4px;
-    }
-    .stats-error-pill {
-      padding: 1px 6px; border-radius: 1px;
-      background: var(--stat-bad-bg); color: var(--stat-bad);
-      font-family: var(--font-mono); font-size: .66rem; font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    .stats-context-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-    }
-    @media (max-width: 560px) {
-      .stats-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    .stats-regime-cell {
-      position: relative; padding: 7px 9px 8px;
-      border: 1px solid var(--line); border-radius: 2px;
-      background: var(--stat-idle-bg); display: grid; gap: 2px; overflow: hidden;
-    }
-    .stats-regime-cell[data-tier="good"] { background: var(--stat-good-bg); border-color: color-mix(in srgb, var(--stat-good) 32%, var(--line)); }
-    .stats-regime-cell[data-tier="mid"]  { background: var(--stat-mid-bg);  border-color: color-mix(in srgb, var(--stat-mid) 34%, var(--line)); }
-    .stats-regime-cell[data-tier="bad"]  { background: var(--stat-bad-bg);  border-color: color-mix(in srgb, var(--stat-bad) 34%, var(--line)); }
-    .stats-regime-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 4px;
-      font-size: .72rem; color: var(--ink); font-weight: 500;
-    }
-    .stats-regime-head strong {
-      font-family: var(--font-mono); font-size: .78rem; color: var(--stat-idle); font-variant-numeric: tabular-nums;
-    }
-    .stats-regime-cell[data-tier="good"] .stats-regime-head strong { color: var(--stat-good); }
-    .stats-regime-cell[data-tier="mid"]  .stats-regime-head strong { color: var(--stat-mid); }
-    .stats-regime-cell[data-tier="bad"]  .stats-regime-head strong { color: var(--stat-bad); }
-    .stats-regime-sub {
-      font-family: var(--font-mono); font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums;
-    }
-    .stats-regime-bar {
-      position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
-      background: color-mix(in srgb, var(--ink) 8%, transparent);
-    }
-    .stats-regime-bar i { display: block; height: 100%; background: var(--stat-idle); }
-    .stats-regime-cell[data-tier="good"] .stats-regime-bar i { background: var(--stat-good); }
-    .stats-regime-cell[data-tier="mid"]  .stats-regime-bar i { background: var(--stat-mid); }
-    .stats-regime-cell[data-tier="bad"]  .stats-regime-bar i { background: var(--stat-bad); }
     .setting-slider { display: grid; gap: 3px; }
     .setting-slider.is-dimmed { opacity: .52; }
     .setting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .82rem; font-weight: 500; }
@@ -1071,30 +996,19 @@
       display: grid; gap: 6px;
     }
     .stats-later-list {
-      display: flex; flex-wrap: wrap; gap: 5px;
+      display: flex; flex-wrap: wrap; gap: 6px;
     }
     .stats-later-chip {
-      padding: 3px 8px; border: 1px solid var(--line); border-radius: 2px;
-      background: var(--stat-idle-bg); color: var(--muted);
-      font-size: .74rem;
+      padding: 6px 10px; min-height: 34px; border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); color: var(--ink); font-size: .78rem;
+      transition: background-color .15s, border-color .15s, color .15s;
     }
-    .stats-drill-list { display: grid; gap: 2px; }
-    .stats-drill-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 4px 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-      font-family: var(--font-mono); font-size: .73rem;
+    .stats-later-chip:enabled:hover {
+      border-color: var(--stat-focus); color: var(--stat-focus); background: var(--stat-focus-bg);
     }
-    .stats-drill-row:last-child { border-bottom: 0; }
-    .stats-drill-tags { display: inline-flex; align-items: center; gap: 4px; }
-    .stats-drill-tag {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 22px; padding: 1px 6px; border-radius: 2px;
-      font-family: var(--font-mono); font-size: .7rem; font-weight: 600;
+    .stats-later-chip[aria-pressed="true"], .stats-later-chip[aria-pressed="true"]:hover {
+      border-color: var(--stat-focus); color: white; background: var(--stat-focus);
     }
-    .stats-drill-tag[data-kind="hit"]   { background: var(--stat-good-bg);  color: var(--stat-good); }
-    .stats-drill-tag[data-kind="help"]  { background: var(--stat-mid-bg);   color: var(--stat-mid); }
-    .stats-drill-tag[data-kind="miss"]  { background: var(--stat-bad-bg);   color: var(--stat-bad); }
-    .stats-drill-tag[data-kind="boost"] { background: var(--stat-focus-bg); color: var(--stat-focus); }
     @media (max-width: 440px) {
       .stats-matrix-head-main, .stats-iv-main { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 4px; }
       .stats-matrix-head-boost, .stats-boost-btn { width: 40px; }
@@ -1295,7 +1209,6 @@
             <p class="round-label" id="round">Seconds · Round 1</p>
             <div class="stage-heading">
               <h1 id="level-name">Stage 1</h1>
-              <span class="mode-badge" id="mode-badge" hidden></span>
               <button type="button" class="boost-badge" id="boost-badge" hidden></button>
             </div>
           </div>
@@ -1314,9 +1227,7 @@
         </section>
         <div class="training-stage" id="card" data-phase="idle">
           <div class="mode-banner" id="mode-banner" role="status" aria-live="polite" hidden>
-            <span class="mode-banner-kicker" id="mode-banner-kicker"></span>
             <strong id="mode-banner-title"></strong>
-            <small id="mode-banner-sub"></small>
           </div>
           <div class="station">
             <div class="dial" id="dial">
@@ -1419,7 +1330,6 @@
                 <p class="settings-summary" id="timing-summary">Prompt: 200 ms · Immediate listening (Sine + pilot signal)</p>
               </div>
               <div class="settings-actions">
-                <button type="button" class="control control-sm" id="test-tone" data-i18n="settings.testTone">Test tone</button>
                 <button type="button" class="control control-sm" id="reset-settings" data-i18n="settings.defaults">Defaults</button>
               </div>
             </div>
@@ -2608,6 +2518,12 @@
     }
 
     const practiceRole = role => ['relief','route','correction','return','boost'].includes(role);
+    const boostInStage = (stage, key) => stage.pool.includes(key) ||
+      stage.pool.includes(`${key}:up`) || stage.pool.includes(`${key}:down`);
+    // Whole intervals can also be practised ahead of the course, within the selected range.
+    function previewStage(profile, key, mode = profile.mode) {
+      return course(profile, mode).stages.find(s => s.pool.includes(`${key}:up`) || s.pool.includes(`${key}:down`));
+    }
     function activeBoostKeys(profile, mode = profile?.mode || 'diatonic') {
       const st = modeState(profile, mode);
       const stage = activeStage(profile, mode);
@@ -2615,13 +2531,10 @@
       const valid = [];
       for (const [key, rounds] of Object.entries(boosts)) {
         if (!Number.isInteger(rounds) || rounds <= 0) continue;
-        const inPool = stage.pool.includes(key) ||
-          stage.pool.includes(`${key}:up`) || stage.pool.includes(`${key}:down`);
-        if (inPool) valid.push([key, rounds]);
+        if (boostInStage(stage, key) || previewStage(profile, key, mode)) valid.push([key, rounds]);
       }
       return valid;
     }
-    const hasActiveBoosts = (profile, mode = profile?.mode || 'diatonic') => activeBoostKeys(profile, mode).length > 0;
     function edgeMatchesBoost(edge, boosts) {
       if (!edge || !boosts) return false;
       return (boosts[edge.keys.intervals] || 0) > 0 || (boosts[edge.keys.directions] || 0) > 0;
@@ -2661,7 +2574,7 @@
         delete boosts[downKey];
         return false;
       }
-      if (!stage.pool.includes(upKey) && !stage.pool.includes(downKey)) return false;
+      if (!boostInStage(stage, key) && !previewStage(profile, key, mode)) return false;
       boosts[key] = BOOST_ROUNDS;
       return true;
     }
@@ -2743,7 +2656,8 @@
     // calibrated to ~3 solid rounds per stage (~4 rounds for chromatic Stage 1 seconds).
     function challengeStatus(profile, stage) {
       const mode = stage.chromatic ? 'chromatic' : 'diatonic';
-      if (stage.final || stage === course(profile, mode).blocked || hasActiveBoosts(profile, mode)) return null;
+      if (stage.final || stage === course(profile, mode).blocked ||
+          activeBoostKeys(profile, mode).some(([key]) => boostInStage(stage, key))) return null;
       const st = modeState(profile, mode);
       const recent = [], regular = [], testedCounts = new Map(), pairs = new Set();
       let freshHits = 0, stageRegular = 0, stageFrictionHits = 0;
@@ -2982,17 +2896,51 @@
         }
         if (this.chromatic) this.tonal.reset(startNote.midi);
         this.addTask(startNote);
+        this.preview = null;
+        this.syncBoosts();
       }
 
       get state() { return modeState(this.profile, this.trainingMode); }
 
       get stage() { return activeStage(this.profile, this.trainingMode); }
 
+      get playableStage() { return this.preview?.stage ?? this.stage; }
+
       get current() { return this.review ? null : this.round.at(-1); }
 
       get tonalState() { return this.tonal.state; }
 
       takeEvents() { return this.events.splice(0); }
+
+      // Suspend the actual lesson, including an unfinished round, while trying later intervals.
+      // Rotate multiple selections and charge a round only to the interval actually practised.
+      syncBoosts(nextRound = false) {
+        const boosts = activeBoostKeys(this.profile, this.trainingMode);
+        if (this.preview) {
+          if (!nextRound && boosts.some(([k]) => k === this.preview.key)) return;
+          this.round = this.preview.savedRound;
+          this.lastPlayedMidi = this.preview.savedMidi;
+          this.preview = null;
+        }
+        const later = boosts.filter(([key]) => !boostInStage(this.stage, key));
+        if (!later.length) return;
+        const [key] = later.sort((a, b) => b[1] - a[1])[0];
+        const stage = previewStage(this.profile, key, this.trainingMode);
+        const pick = list => list[Math.floor(this.random() * list.length)];
+        const intervals = stage.edges.filter(e => e.keys.intervals === key);
+        const step = note => stage.moves.get(note).filter(e => this.chromatic ? e.span <= 2 : e.steps === 1);
+        const first = pick(intervals);
+        const neighbors = step(first.to);
+        const next = intervals.filter(e => e.direction !== first.direction && neighbors.some(n => n.to === e.from));
+        const second = next.length ? pick(next) : null;
+        // For rare qualities with only one available pair, approach the return via a neighbour.
+        const notes = second
+          ? [first.from, first.to, second.from, second.to, this.random() < .5 ? second.from : pick(step(second.to)).to]
+          : [first.from, first.to, pick(neighbors).to, first.to, first.from];
+        this.preview = { key, stage, notes, interval: first, savedRound: this.round, savedMidi: this.lastPlayedMidi };
+        this.round = [];
+        this.addTask(first.from);
+      }
 
       buildEdge(from, to, previous) {
         return this.chromatic
@@ -3002,8 +2950,9 @@
 
       addTask(note, interval = null, role = 'start') {
         const stage = this.stage;
-        const fresh = Boolean(interval) && !stage.final && stage.isNew(interval);
+        const fresh = !this.preview && Boolean(interval) && !stage.final && stage.isNew(interval);
         this.round.push({ id: ++taskSequence, stage: stage.number, note, interval, role, fresh, status: 'open', replays: 0 });
+        if (this.preview) return;
         this.history.push(note);
         if (this.history.length > 6) this.history.shift();
         if (!interval) return;
@@ -3299,6 +3248,11 @@
       }
 
       addNextTask() {
+        if (this.preview) {
+          const from = this.round.at(-1).note, to = this.preview.notes[this.round.length];
+          this.addTask(to, this.buildEdge(from, to, this.round.at(-2)?.note), 'boost');
+          return;
+        }
         const s = this.stage, from = this.history.at(-1), previous = this.history.at(-2);
         const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
         if (!s.contains(from)) {
@@ -3395,7 +3349,7 @@
 
       record(task, value, elapsed, playedMidi = null) {
         const e = task.interval;
-        if (!e) return;
+        if (!e || this.preview) return;
         const p = this.profile, st = this.state, mode = this.trainingMode;
         const isBoost = task.role === 'boost';
         const regular = !practiceRole(task.role);
@@ -3507,8 +3461,8 @@
         if (answer === 'wrong') {
           const playedMidi = Math.round(midi);
           if (task.status !== 'miss') this.record(task, 0, null, playedMidi);
-          else if (task.interval) this.state.pausedTimes[task.interval.position] = 3;
-          if (this.chromatic) this.tonal.observe(playedMidi, 0.30);
+          else if (task.interval && !this.preview) this.state.pausedTimes[task.interval.position] = 3;
+          if (this.chromatic && !this.preview) this.tonal.observe(playedMidi, 0.30);
           task.status = 'miss';
           task.timeInvalid = true;
           return 'wrong';
@@ -3518,8 +3472,10 @@
           task.status = 'hit';
           this.record(task, task.replays ? ASSISTED : 1, elapsed);
         }
-        if (this.chromatic) this.tonal.observe(task.note.midi, 1.0);
-        this.lastTask = task;
+        if (!this.preview) {
+          if (this.chromatic) this.tonal.observe(task.note.midi, 1.0);
+          this.lastTask = task;
+        }
         this.lastPlayedMidi = Math.round(midi);
         this.addPoints(missed ? 8 : 20);
         if (this.round.length < ROUND_SIZE) this.addNextTask();
@@ -3552,9 +3508,7 @@
           st.focus = st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
           if (st.boosts) {
             for (const k of Object.keys(st.boosts)) {
-              const inPool = nextStage.pool.includes(k) ||
-                nextStage.pool.includes(`${k}:up`) || nextStage.pool.includes(`${k}:down`);
-              if (!inPool) delete st.boosts[k];
+              if (!boostInStage(nextStage, k)) delete st.boosts[k];
             }
           }
         }
@@ -3566,10 +3520,14 @@
       finishRound() {
         const st = this.state, mode = this.trainingMode;
         const hits = this.round.filter((task) => task.status === 'hit').length;
-        if (stageStatus(this.profile, mode).ready) this.changeStage(st.stage + 1, 'advance');
-        else if (st.stage > 1 && !stageStatus(this.profile, mode).restricted && this.struggling()) this.changeStage(st.stage - 1, 'retreat');
+        if (!this.preview) {
+          const status = stageStatus(this.profile, mode);
+          if (status.ready) this.changeStage(st.stage + 1, 'advance');
+          else if (st.stage > 1 && !status.restricted && this.struggling()) this.changeStage(st.stage - 1, 'retreat');
+        }
         if (st.boosts) {
           for (const [k, rem] of Object.entries(st.boosts)) {
+            if (this.preview && k !== this.preview.key) continue;
             if (rem <= 1) delete st.boosts[k];
             else st.boosts[k] = rem - 1;
           }
@@ -3583,6 +3541,10 @@
       nextRound() {
         if (!this.review) return;
         this.review = null;
+        if (this.preview) {
+          this.syncBoosts(true);
+          return;
+        }
         this.round = [];
         this.addNextTask();
       }
@@ -7818,8 +7780,20 @@
         const samples = bank.getChannelData(0);
         const length = Math.round(1.2 * bank.sampleRate);
         for (let i = 0; i + length <= samples.length; i += length) {
-          const note = decoder.createBuffer(1, length, bank.sampleRate);
-          note.copyToChannel(samples.subarray(i, i + length), 0);
+          // Extend the sustain once at decode time. Overlap whole pitch periods so the
+          // attack and the original release stay intact even for upward transposition.
+          const hz = midiToHz(44 + 4 * this.notes.length);
+          const extra = Math.round(Math.round(.14 * hz) * bank.sampleRate / hz);
+          const join = Math.round(.82 * bank.sampleRate);
+          const fade = Math.round(.08 * bank.sampleRate);
+          const note = decoder.createBuffer(1, length + extra, bank.sampleRate);
+          const wave = note.getChannelData(0);
+          wave.set(samples.subarray(i, i + join));
+          for (let j = 0; j < fade; j++) {
+            const a = i + join + j;
+            wave[join + j] = samples[a] + (samples[a - extra] - samples[a]) * (j / fade);
+          }
+          wave.set(samples.subarray(i + join + fade - extra, i + length), join + fade);
           this.notes.push(note);
         }
       }
@@ -7859,7 +7833,7 @@
           envelope.disconnect();
         };
         const now = context.currentTime;
-        const release = Math.min(.25, duration * .60);
+        const release = Math.min(.25, (duration - .1) * .60);
         envelope.gain.value = level;
         envelope.gain.setTargetAtTime(0, now + duration - release, release / 7);
         this.voice = { source, gain: envelope.gain };
@@ -10307,14 +10281,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'round', 'level-name',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
       'piano-toggle', 'piano', 'piano-keys', 'piano-sound',
-      'timing-summary', 'test-tone', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
+      'timing-summary', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
       'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-detail', 'volume-value',
       'mic-threshold', 'mic-threshold-value', 'stable-correct', 'stable-correct-value', 'stable-wrong', 'stable-wrong-value',
       'commit-cooldown', 'commit-cooldown-value', 'tuning-tolerance', 'tuning-tolerance-value', 'speaker-guard', 'pilot-signal',
       'strict-echo', 'ringing-protection', 'echo-canceller', 'browser-processing', 'octave-independent', 'recalibrate-row', 'recalibrate', 'diag-level',
       'diag-level-bar', 'diag-threshold-mark', 'diag-gate', 'diag-pitch', 'diag-floor', 'diag-rates', 'diag-path',
       'diag-latency', 'diag-anchor', 'diag-pilot', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
-      'mode-badge', 'boost-badge', 'mode-banner', 'mode-banner-kicker', 'mode-banner-title', 'mode-banner-sub',
+      'boost-badge', 'mode-banner', 'mode-banner-title',
       'mode-diatonic', 'mode-chromatic', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-hint',
     ].map((id) => [id, get(id)]));
     const roundSlotsEl = document.querySelector('.round-slots');
@@ -10407,17 +10381,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. In chromatic mode, hold # to raise a note or * or + to lower it.',
         'mode.diatonic': 'Diatonic',
         'mode.chromatic': 'Chromatic',
-        'mode.badgeChromatic': '✦ Chromatic',
         'mode.bannerChromaticTitle': 'Chromatic Mode',
         'mode.bannerDiatonicTitle': 'Diatonic Mode',
-        'mode.bannerUnlockKicker': '✦ 100% Diatonic Complete',
-        'mode.bannerUnlockSub': '12 chromatic stages · dynamic tonal context',
-        'mode.bannerSwitchKicker': 'Mode switched',
-        'mode.bannerChromaticSub': 'All 12 semitones · shifting tonal centers',
-        'mode.bannerDiatonicSub': 'C major · 16 progressive stages',
-        'mode.bannerChromaticDoneKicker': '✦ 100% Chromatic Complete',
         'mode.bannerChromaticDoneTitle': 'Full Chromatic Mastery',
-        'mode.bannerChromaticDoneSub': 'All 32 chromatic directions mastered across tonal contexts',
         'settings.rangeLegend': 'Pitch range',
         'settings.lowAria': 'Lowest note',
         'settings.highAria': 'Highest note',
@@ -10439,7 +10405,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.reset': 'Reset',
         'settings.advanced': 'Advanced audio settings',
         'settings.playbackHeading': 'Playback and detection',
-        'settings.testTone': 'Test tone',
         'settings.defaults': 'Defaults',
         'settings.groupCue': 'Prompt & listening gate',
         'settings.cueDuration': 'Note length (prompt)',
@@ -10556,7 +10521,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'notice.v3Migrated': 'Your stage is preserved. Positions are now tracked individually. Stage scoring restarts where goals changed.',
         'notice.profileUnavailable': 'Saved profile unavailable',
         'notice.saveFailed': 'Unable to save. Export your profile in Settings.',
-        'notice.settingsReset': 'Settings reset',
         'notice.browserFilterNext': 'Browser microphone filters take effect on next start',
         'notice.resetConfirm': 'Reset points, learning profile, and settings?',
         'notice.trainingReset': 'Training reset',
@@ -10595,17 +10559,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. Diatonisch sind B und H gleich. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
         'mode.diatonic': 'Diatonisch',
         'mode.chromatic': 'Chromatisch',
-        'mode.badgeChromatic': '✦ Chromatisch',
         'mode.bannerChromaticTitle': 'Chromatischer Modus',
         'mode.bannerDiatonicTitle': 'Diatonischer Modus',
-        'mode.bannerUnlockKicker': '✦ 100 % Diatonik vollendet',
-        'mode.bannerUnlockSub': '12 chromatische Stufen · dynamischer Grundton',
-        'mode.bannerSwitchKicker': 'Modus gewechselt',
-        'mode.bannerChromaticSub': 'Alle 12 Halbtöne · wechselnde Tonarten',
-        'mode.bannerDiatonicSub': 'C-Dur · 16 aufbauende Stufen',
-        'mode.bannerChromaticDoneKicker': '✦ 100 % Chromatik vollendet',
         'mode.bannerChromaticDoneTitle': 'Vollkommene Chromatik',
-        'mode.bannerChromaticDoneSub': 'Alle 32 chromatischen Richtungen in wechselnden Kontexten gemeistert',
         'settings.rangeLegend': 'Tonraum',
         'settings.lowAria': 'Tiefster Ton',
         'settings.highAria': 'Höchster Ton',
@@ -10627,7 +10583,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.reset': 'Zurücksetzen',
         'settings.advanced': 'Erweiterte Audioeinstellungen',
         'settings.playbackHeading': 'Wiedergabe und Erkennung',
-        'settings.testTone': 'Testton',
         'settings.defaults': 'Standard',
         'settings.groupCue': 'Vorgabeton & Freischaltung',
         'settings.cueDuration': 'Tonlänge (Vorgabe)',
@@ -10744,7 +10699,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'notice.v3Migrated': 'Deine Stufe bleibt erhalten. Lagen werden ab jetzt einzeln erfasst. Bei geänderten Lernzielen beginnt die Stufenwertung neu.',
         'notice.profileUnavailable': 'Gespeichertes Profil nicht verfügbar',
         'notice.saveFailed': 'Speichern nicht möglich. Exportiere dein Profil in den Einstellungen.',
-        'notice.settingsReset': 'Einstellungen zurückgesetzt',
         'notice.browserFilterNext': 'Browser-Mikrofonfilter wirkt ab nächstem Start',
         'notice.resetConfirm': 'Punkte, Lernprofil und Einstellungen zurücksetzen?',
         'notice.trainingReset': 'Training zurückgesetzt',
@@ -10802,10 +10756,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       ...CHROMATIC_INTERVAL_NAMES_DE.map((name, i) => [name, CHROMATIC_INTERVAL_NAMES_EN[i]]),
     ]);
     const translateIntervalTitle = (deTitle) => isDe() ? deTitle : (DE_INTERVAL_TO_EN.get(deTitle) ?? deTitle);
-    function formatRegimeLabel(regime) {
-      if (isDe()) return { anchored: 'Im Grundton', inflected: 'Farbton / Leitton', alien: 'Fremdtonart', floating: 'Schwebend' }[regime] ?? regime;
-      return { anchored: 'In-key anchor', inflected: 'Chromatic color', alien: 'Out-of-key', floating: 'Floating / atonal' }[regime] ?? regime;
-    }
 
     let lastStatusKey = 'status.ready';
     let lastNoticeKey = null;
@@ -13207,13 +13157,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     let pendingModeSave = false;
     window.addEventListener('pagehide', () => { if (pendingModeSave) { pendingModeSave = false; saveProfile(); } });
 
-    function showModeBanner({ kicker, title, sub, durationMs = 4200 }) {
+    function showModeBanner(title, durationMs = 1800) {
       const el = ui['mode-banner'];
       if (!el) return;
       clearTimeout(bannerTimer);
-      ui['mode-banner-kicker'].textContent = kicker || '';
-      ui['mode-banner-title'].textContent = title || '';
-      ui['mode-banner-sub'].textContent = sub || '';
+      ui['mode-banner-title'].textContent = title;
       el.style.setProperty('--banner-duration', `${durationMs}ms`);
       const wasVisible = !el.hidden;
       if (wasVisible) {
@@ -13240,23 +13188,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (instant || !sphere3d) saveProfile();
         else pendingModeSave = true;
         render();
-        if (announce) {
-          if (celebration && target === 'chromatic') {
-            showModeBanner({
-              kicker: t('mode.bannerUnlockKicker'),
-              title: t('mode.bannerChromaticTitle'),
-              sub: t('mode.bannerUnlockSub'),
-              durationMs: 5800,
-            });
-          } else {
-            showModeBanner({
-              kicker: t('mode.bannerSwitchKicker'),
-              title: t(target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'),
-              sub: t(target === 'chromatic' ? 'mode.bannerChromaticSub' : 'mode.bannerDiatonicSub'),
-              durationMs: 3600,
-            });
-          }
-        }
+        if (announce) showModeBanner(t(target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'));
       };
       if (sphere3d) {
         sphere3d.setMode(target === 'chromatic', { instant, celebration, onSwap: applySwap, onDone: flushSave });
@@ -13272,22 +13204,19 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (pianoOpen) renderPiano();
       ui.points.textContent = fmtNum(profile.points);
       ui['level-name'].textContent = `${de ? 'Stufe' : 'Stage'} ${training.stage.number}`;
-      if (ui['mode-badge']) {
-        ui['mode-badge'].hidden = !isChrom;
-        if (isChrom) ui['mode-badge'].textContent = t('mode.badgeChromatic');
-      }
       if (ui['boost-badge']) {
         const activeBoosts = activeBoostKeys(profile);
         ui['boost-badge'].hidden = activeBoosts.length === 0;
         if (activeBoosts.length) {
-          const maxRem = Math.max(...activeBoosts.map(([, r]) => r));
+          const maxRem = training.preview ? training.state.boosts[training.preview.key] : Math.max(...activeBoosts.map(([, r]) => r));
           const roundUnit = de ? 'R.' : 'r';
           ui['boost-badge'].textContent = `◎ ${de ? 'Fokus' : 'Focus'} · ${activeBoosts.length} · ${maxRem}${roundUnit}`;
           ui['boost-badge'].title = de ? 'Intervall-Fokus aktiv – klicken zum Anpassen' : 'Interval focus active – click to adjust';
         }
       }
       const round = training.state.rounds + (training.review ? 0 : 1);
-      ui.round.textContent = `${formatStageTitle(training.stage)} · ${de ? 'Runde' : 'Round'} ${fmtNum(round)}`;
+      const topic = training.preview ? formatInterval(training.preview.interval) : formatStageTitle(training.stage);
+      ui.round.textContent = `${topic} · ${de ? 'Runde' : 'Round'} ${fmtNum(round)}`;
       const progress = overallProgress(profile);
       const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
       const percent = Math.floor(fill);
@@ -13318,7 +13247,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function renderPiano() {
-      const stage = training.stage;
+      const stage = training.playableStage;
       if (stage === pianoStage && lang === pianoLang) return;
       pianoStage = stage;
       pianoLang = lang;
@@ -13374,19 +13303,25 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!context) return;
       if (pitchClassOnly) {
         // A matching letter sounds in the target octave. Prefer an unlocked key for other letters.
-        const {low, high} = training.stage;
+        const {low, high} = training.playableStage;
         const center = cue && training.current ? training.current.note.midi : clamp(66, low, high);
         const nearest = center + mod(midi - center + 6, 12) - 6;
         const first = low + mod(midi - low, 12);
         const last = high - mod(high - midi, 12);
         midi = first <= last ? clamp(nearest, first, last) : nearest;
       }
-      const duration = audio ? clamp(prefs.nextDelayMs / 1000, .14, .75) : 1.2;
+      const duration = audio ? clamp(prefs.nextDelayMs / 1000, .14, .75) + .1 : 1.3;
       pianoSound.strike(audio?.output ?? context.destination, midi, audio ? 1 : volumeGain(prefs.volume), duration);
       if (audio?.tracker) {
         // Ignore the key echo even when its tail reaches the microphone after the next cue.
         audio.pianoEchoUntil = context.currentTime + duration + audio.reportedLatency + .12;
       }
+    }
+
+    function answerableKeyTask() {
+      const task = training.current;
+      return audio && cue && phase !== 'opening' && cue.taskId === task?.id &&
+        audio.context.currentTime >= cue.responseAt ? task : null;
     }
 
     function playKey(midi, pitchClassOnly = false) {
@@ -13399,19 +13334,76 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           setTimeout(() => key.classList.remove('pressed'), 135);
         }
       }
-      const task = training.current;
-      if (!audio || !cue || phase === 'opening' || cue.taskId !== task?.id) return;
+      const task = answerableKeyTask();
+      if (!task) return;
       const now = audio.context.currentTime;
-      if (now < cue.responseAt) return;
       const elapsed = now - (cue.strictEcho ? cue.responseAt : task.firstStart);
       const answer = training.submitKey(midi, elapsed, pitchClassOnly);
       if (answer) handleAnswer(answer);
     }
 
     ui['piano-toggle'].addEventListener('click', togglePiano);
+    // Measure the exposed neck and front of a white key separately. Only the horizontal
+    // transform belongs to its footprint, the pressed animation moves the cap down.
+    function keyShape(key, top) {
+      const { left, right, width, height } = key.getBoundingClientRect();
+      const black = key.classList.contains('black');
+      const before = key.previousElementSibling, after = key.nextElementSibling;
+      const a = before?.classList.contains('black') ? before.getBoundingClientRect() : null;
+      const b = after?.classList.contains('black') ? after.getBoundingClientRect() : null;
+      const neckLeft = a ? Math.max(left, a.right) : left;
+      const neckRight = b ? Math.min(right, b.left) : right;
+      const shoulder = top + (a?.height || b?.height || 0);
+      return { left, right, width, bottom: top + height, black, neckLeft, neckRight, shoulder };
+    }
+
+    function portraitKey(hit, target, x, y, top) {
+      if (!target || target.disabled || target === hit) return hit;
+      const shape = keyShape(target, top);
+      const other = hit && keyShape(hit, top);
+      // Protect the centre of every neighbouring key, even between two accidentals.
+      const neighborWidth = !other ? shape.width : y < other.shoulder
+        ? other.neckRight - other.neckLeft : other.width;
+      if (neighborWidth <= 0) return hit;
+      const dx = Math.min(7, shape.width / 4, neighborWidth / 4);
+      const dy = Math.min(8, shape.width / 3);
+      const near = (left, right, gap) => {
+        const distance = Math.max(left - x, x - right, 0);
+        return (distance / dx) ** 2 + (gap / dy) ** 2 <= 1;
+      };
+      if (shape.black) {
+        if (other?.black) return hit;
+        return near(shape.left, shape.right, Math.max(0, y - shape.bottom)) ? target : hit;
+      }
+      const neck = near(shape.neckLeft, shape.neckRight, 0);
+      const front = near(shape.left, shape.right, Math.max(0, shape.shoulder - y));
+      return neck || front ? target : hit;
+    }
+
     function pressPianoKey(event) {
-      const key = event.target.closest('button[data-midi]');
-      if (pianoOpen && key && !key.disabled) playKey(Number(key.dataset.midi));
+      if (!pianoOpen) return;
+      let key = event.target.closest('button[data-midi]');
+      if (event.type === 'pointerdown') {
+        const keys = ui['piano-keys'];
+        const { clientX: x, clientY: y } = event;
+        const bed = keys.getBoundingClientRect();
+        const portrait = matchMedia('(orientation: portrait)').matches;
+        // Browsers may retarget a nearby touch to a button outside the physical contact point.
+        if (x < bed.left || x > bed.right || y < bed.top - (portrait ? 0 : bed.height / 4)) return;
+        if (y < bed.top) {
+          // Project the invisible strip onto the key tops. In diatonic mode only whites play.
+          const row = training.chromatic ? .2 : .8;
+          key = document.elementFromPoint(x, bed.top + bed.height * row)?.closest('button[data-midi]');
+        } else if (portrait) {
+          key = document.elementFromPoint(x, y)?.closest('button[data-midi]');
+          const task = answerableKeyTask();
+          if (task) {
+            const target = keys.querySelector(`[data-midi="${task.note.midi}"]`);
+            key = portraitKey(key, target, x, y, bed.top);
+          }
+        }
+      }
+      if (key && !key.disabled) playKey(Number(key.dataset.midi));
     }
     ui['piano-keys'].addEventListener('pointerdown', event => {
       if (event.button === 0) pressPianoKey(event);
@@ -13501,28 +13493,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
-    function playTestTone() {
-      if (audio && training.current && phase !== 'opening') {
-        promptNote('test');
-        return;
-      }
-      if (!getPreviewContext()) return;
-      const p = profile.preferences;
-      const sound = SOUND[currentTimbre()];
-      const durationSec = p.cueDurationMs / 1000;
-      const releaseSec = Math.min(p.cueReleaseMs / 1000, durationSec * .6);
-      const samples = renderReference(midiToHz(60), sound, previewContext.sampleRate, durationSec, releaseSec);
-      const buffer = previewContext.createBuffer(1, samples.length, previewContext.sampleRate);
-      buffer.copyToChannel(samples, 0);
-      const source = previewContext.createBufferSource();
-      source.buffer = buffer;
-      const gain = previewContext.createGain();
-      gain.gain.value = volumeGain(p.volume);
-      source.connect(gain).connect(previewContext.destination);
-      source.onended = () => { source.disconnect(); gain.disconnect(); };
-      source.start();
-    }
-
     function showNextAchievement() {
       const feed = ui['achievement-feed'];
       const achievement = pendingAchievements.shift();
@@ -13575,12 +13545,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             switchTrainingMode('chromatic', { celebration: true, announce: true });
           } else if (event.mode === 'chromatic') {
             sphere3d?.pulseComplete();
-            showModeBanner({
-              kicker: t('mode.bannerChromaticDoneKicker'),
-              title: t('mode.bannerChromaticDoneTitle'),
-              sub: t('mode.bannerChromaticDoneSub'),
-              durationMs: 4600,
-            });
+            showModeBanner(t('mode.bannerChromaticDoneTitle'), 3200);
           } else {
             sphere3d?.pulseComplete();
           }
@@ -13800,6 +13765,28 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     ui.replay.addEventListener('click', () => repeatPrompt());
 
     const panel=ui['settings-panel'];
+    // Native dialogs also receive backdrop clicks on the dialog element itself.
+    // Require both ends of a click outside so dragging a slider out never dismisses it.
+    function dismissOutside(overlay, sheet, close) {
+      const outside = event => {
+        if (event.target !== overlay) return false;
+        const r = sheet.getBoundingClientRect();
+        return event.clientX < r.left || event.clientX >= r.right ||
+          event.clientY < r.top || event.clientY >= r.bottom;
+      };
+      let startedOutside = false;
+      overlay.addEventListener('pointerdown', event => { startedOutside = event.button === 0 && outside(event); });
+      overlay.addEventListener('click', event => {
+        if (startedOutside && outside(event)) close();
+        startedOutside = false;
+      });
+    }
+    dismissOutside(panel, panel, () => panel.close());
+    dismissOutside(get('stats'), get('stats'), () => get('stats').close());
+    dismissOutside(get('welcome'), get('welcome'), () => closeWelcome(false));
+    panel.addEventListener('click', event => {
+      if (!ui['profile-menu'].contains(event.target)) ui['profile-menu'].open = false;
+    });
     function activeRangeScale() {
       return isChromaticMode(profile) ? CHROMATIC_SCALE : SCALE;
     }
@@ -13848,8 +13835,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!valid) return;
       if (range.low !== profile.range.low || range.high !== profile.range.high) {
         profile.range = range;
-        resetStageLogs(profile, 'diatonic');
-        resetStageLogs(profile, 'chromatic');
+        for (const mode of ['diatonic', 'chromatic']) {
+          resetStageLogs(profile, mode);
+          const boosts = activeBoostKeys(profile, mode);
+          modeState(profile, mode).boosts = Object.assign(Object.create(null), Object.fromEntries(boosts));
+        }
         clearRoundDrop();
         training = new Training(profile);
         saveProfile();
@@ -13913,19 +13903,26 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const onBoostAction = (fn) => {
         const dlg = get('stats');
         const scrollY = dlg.scrollTop;
+        const later = root.querySelector('.stats-later[open]');
+        const laterTop = later?.offsetTop;
+        const focusedKey = document.activeElement?.dataset.boostKey;
+        const wasPreview = training.preview;
         fn();
-        training.goal = null;
+        training.syncBoosts();
+        if (!wasPreview && !training.preview) training.goal = null;
         saveProfile();
         render();
         renderStatisticsContent();
-        dlg.scrollTop = scrollY;
+        const newLater = root.querySelector('.stats-later');
+        if (later && newLater) newLater.open = true;
+        if (focusedKey) root.querySelector(`[data-boost-key="${focusedKey}"]`)?.focus({ preventScroll: true });
+        dlg.scrollTop = scrollY + (later && newLater ? newLater.offsetTop - laterTop : 0);
       };
 
       const st = stageStatus(profile);
       const stage = st.stage;
       const pctText = ui['progress-value'].textContent;
       const pctNum = clamp(Number(pctText) || 0, 0, 100);
-      const modePrefix = isChrom ? (de ? 'Chromatisch · ' : 'Chromatic · ') : '';
       const roundUnit = de ? 'R.' : 'r';
       const posMap = isChrom ? chromaticPositions : positions;
       const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
@@ -13977,7 +13974,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       // 1. Compact Stage Telemetry Hero
       const hero = el(root, 'div', 'stats-hero');
       const heroTop = el(hero, 'div', 'stats-hero-top');
-      el(heroTop, 'span', 'stats-stage-tag', `${modePrefix}${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? ' · ✦' : ''));
+      el(heroTop, 'span', 'stats-stage-tag', `${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? ' · ✦' : ''));
       el(heroTop, 'span', 'stats-range-tag', `${formatNote(stage.low)} – ${formatNote(stage.high)}`);
 
       const heroMetric = el(hero, 'div', 'stats-hero-metric');
@@ -14033,52 +14030,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         el(dot, 'span', '', rangeTxt);
       }
 
-      // 2. Chromatic Tonal Context Strip (color-coded, minimal text)
-      if (isChrom) {
-        const ctxCard = el(root, 'div', 'stats-context-card');
-        const ctxHead = el(ctxCard, 'div', 'stats-context-head');
-        el(ctxHead, 'div', 'stats-context-title', de ? 'Tonale Kontexte' : 'Tonal contexts');
-        const ePull = mState.errorStats.tonal_pull || 0;
-        const eConf = mState.errorStats.interval_confusion || 0;
-        const eReg = mState.errorStats.register_error || 0;
-        if (ePull + eConf + eReg > 0) {
-          const errWrap = el(ctxHead, 'div', 'stats-error-pills');
-          if (ePull) {
-            const p = el(errWrap, 'span', 'stats-error-pill', `${de ? 'Sog' : 'Pull'} ${ePull}`);
-            p.title = de ? 'Tonaler Sog zum Grundton' : 'Tonal pull toward home key';
-          }
-          if (eConf) {
-            const p = el(errWrap, 'span', 'stats-error-pill', `${de ? 'Verw.' : 'Conf.'} ${eConf}`);
-            p.title = de ? 'Intervallverwechslung' : 'Interval confusion';
-          }
-          if (eReg) {
-            const p = el(errWrap, 'span', 'stats-error-pill', `${de ? 'Okt.' : 'Reg.'} ${eReg}`);
-            p.title = de ? 'Oktav-/Registerfehler' : 'Octave / register error';
-          }
-        }
-        const shortRegime = {
-          anchored: de ? 'Grundton' : 'Anchored',
-          inflected: de ? 'Farbton' : 'Color',
-          alien: de ? 'Fremd' : 'Out-of-key',
-          floating: de ? 'Schwebend' : 'Floating',
-        };
-        const grid = el(ctxCard, 'div', 'stats-context-grid');
-        for (const regime of CHROMATIC_REGIMES) {
-          const [hits, total] = mState.regimeStats[regime] || [0, 0];
-          const rate = total ? Math.round((hits / total) * 100) : null;
-          const cell = el(grid, 'div', 'stats-regime-cell');
-          cell.dataset.tier = statTier(rate, total);
-          cell.title = formatRegimeLabel(regime);
-          const head = el(cell, 'div', 'stats-regime-head');
-          el(head, 'span', '', shortRegime[regime] || regime);
-          el(head, 'strong', '', rate !== null ? fmtPct(rate) : '—');
-          el(cell, 'span', 'stats-regime-sub', total ? `${hits}/${total}` : '—');
-          const rBar = el(cell, 'span', 'stats-regime-bar');
-          el(rBar, 'i').style.width = rate !== null ? `${rate}%` : '0%';
-        }
-      }
-
-      // 3. Active Focus-Boost Strip (shown when ≥ 1 interval is boosted)
+      // Active interval focus
       const activeBoosts = activeBoostKeys(profile);
       const formatBoostKey = (bKey) => {
         const isDir = bKey.endsWith(':up') || bKey.endsWith(':down');
@@ -14091,9 +14043,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const bar = el(root, 'div', 'stats-boost-bar');
         const top = el(bar, 'div', 'stats-boost-top');
         const lbl = el(top, 'span', 'stats-boost-label', de ? '◎ Fokus aktiv' : '◎ Focus active');
-        lbl.title = de
-          ? 'Ausgewählte Intervalle erscheinen häufiger, zählen leicht in die Übung und überspringen keine Stufen.'
-          : 'Selected intervals appear more often with light stat weight and no stage skipping.';
+        const previewNote = de ? 'Spätere Intervalle ohne Stufenwertung' : 'Later intervals do not affect progress';
+        lbl.title = training.preview ? previewNote : (de
+          ? 'Ausgewählte Intervalle erscheinen häufiger und zählen weniger für den Lernfortschritt.'
+          : 'Selected intervals appear more often and carry less weight.');
         const clearBtn = el(top, 'button', 'stats-boost-clear', de ? 'Alle aus' : 'Clear');
         clearBtn.type = 'button';
         clearBtn.onclick = () => onBoostAction(() => clearIntervalBoosts(profile));
@@ -14107,11 +14060,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           chip.title = de ? 'Fokus entfernen' : 'Remove focus';
           chip.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, bKey));
         }
-        el(bar, 'span', 'stats-boost-note', de ? 'Leicht gewichtet · kein Stufensprung' : 'Light weight · no stage skip');
+        el(bar, 'span', 'stats-boost-note', training.preview ? previewNote :
+          (de ? 'Leicht gewichtet · kein Stufensprung' : 'Light weight · no stage skip'));
       }
 
-      // 4. Compact Color-Coded Interval Matrix
-      const boosts = mState.boosts || {};
+      // Interval matrix
+      const expandRange = de ? 'Tonraum für dieses Intervall erweitern' : 'Expand the range for this interval';
+      const boosts = Object.fromEntries(activeBoosts);
       const matrix = el(root, 'div', 'stats-matrix');
       const mHead = el(matrix, 'div', 'stats-matrix-head');
       const mHeadMain = el(mHead, 'div', 'stats-matrix-head-main');
@@ -14165,10 +14120,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         boostBtn.type = 'button';
         boostBtn.dataset.boostKey = item.ivKey;
         boostBtn.setAttribute('aria-pressed', String(anyRem > 0));
-        if (!item.inPool) {
+        if (!item.inPool && !previewStage(profile, item.ivKey)) {
           boostBtn.disabled = true;
           boostBtn.textContent = '—';
-          boostBtn.title = de ? 'Nicht in aktueller Stufe' : 'Not in current stage';
+          boostBtn.title = expandRange;
         } else if (anyRem > 0) {
           const dirMark = ivRem > 0 ? '' : (upRem > 0 && downRem > 0 ? '' : upRem > 0 ? '↑' : '↓');
           boostBtn.textContent = `${anyRem}${dirMark}`;
@@ -14241,40 +14196,26 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         };
       }
 
-      // 5. Collapsed Later Stages (upcoming intervals not yet in current stage)
+      // Later stages
       if (laterItems.length) {
         const laterDet = el(root, 'details', 'stats-later');
         const lSum = el(laterDet, 'summary');
         el(lSum, 'span', 'stats-sum-title', de ? 'Spätere Stufen' : 'Later stages');
         el(lSum, 'span', 'stats-sum-meta', String(laterItems.length));
         const lBody = el(laterDet, 'div', 'stats-family-body');
+        el(lBody, 'span', 'stats-boost-note', de
+          ? `◎ ${BOOST_ROUNDS} Runden pro Intervall · ohne Stufenwertung`
+          : `◎ ${BOOST_ROUNDS} rounds per interval · no effect on progress`);
         const list = el(lBody, 'div', 'stats-later-list');
-        for (const it of laterItems) el(list, 'span', 'stats-later-chip', it.label);
-      }
-
-      // 6. Collapsed Recent Drills & Focus Log (minimal symbols, no prose)
-      const drills = mState.attempts.filter(a => practiceRole(a.role));
-      if (drills.length) {
-        const d = el(root, 'details', 'stats-drills');
-        const dSum = el(d, 'summary');
-        el(dSum, 'span', 'stats-sum-title', de ? 'Übungen & Fokus' : 'Drills & focus');
-        el(dSum, 'span', 'stats-sum-meta', String(drills.length));
-        const dBody = el(d, 'div', 'stats-family-body');
-        const list = el(dBody, 'div', 'stats-drill-list');
-        for (const a of drills.slice(-24).reverse()) {
-          const e = posMap.get(a.pos);
-          if (!e) continue;
-          const row = el(list, 'div', 'stats-drill-row');
-          el(row, 'span', '', `${formatNote(e.from.midi)}→${formatNote(e.to.midi)} · ${formatInterval(e)}`);
-          const tags = el(row, 'span', 'stats-drill-tags');
-          if (a.role === 'boost') {
-            const bTag = el(tags, 'span', 'stats-drill-tag', '◎');
-            bTag.dataset.kind = 'boost';
-            bTag.title = de ? 'Fokus-Runde' : 'Focus boost';
-          }
-          const tag = el(tags, 'span', 'stats-drill-tag', a.value === 1 ? '✓' : a.value ? '↻' : '✕');
-          tag.dataset.kind = a.value === 1 ? 'hit' : a.value ? 'help' : 'miss';
-          tag.title = a.value === 1 ? (de ? 'Selbstständig' : 'Unassisted') : a.value ? (de ? 'Mit Hilfe' : 'With replay') : (de ? 'Fehler' : 'Miss');
+        for (const it of laterItems) {
+          const remaining = boosts[it.ivKey] || 0;
+          const btn = el(list, 'button', 'stats-later-chip', it.label + (remaining ? ` · ${remaining}${roundUnit}` : ''));
+          btn.type = 'button';
+          btn.dataset.boostKey = it.ivKey;
+          btn.setAttribute('aria-pressed', String(remaining > 0));
+          btn.disabled = !previewStage(profile, it.ivKey);
+          if (btn.disabled) btn.title = expandRange;
+          else btn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, it.ivKey));
         }
       }
     }
@@ -14291,8 +14232,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       get('stats-open').focus();
     };
 
-    ui['test-tone'].addEventListener('click', playTestTone);
-
     ui['reset-settings'].addEventListener('click', () => {
       const { octaveIndependent, pianoSound } = profile.preferences;
       profile.preferences = { ...DEFAULT_PREFERENCES, octaveIndependent, pianoSound };
@@ -14300,7 +14239,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       syncTrackerSettings();
       renderSettings();
       saveProfile();
-      setNotice('notice.settingsReset');
     });
 
     ui.recalibrate.addEventListener('click', () => {
@@ -15582,6 +15520,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         document.querySelector('.shell').inert = false;
         ui['settings-toggle'].focus();
       });
+      dismissOutside(sui.modal, sui.modal.querySelector('.suite-sheet'), () => sui.closeBtn.click());
       get('suite-training').onclick = () => { sui.closeBtn.click(); toggleSession(); };
       sui.startBtn.addEventListener('click', startGuidedRecording);
       sui.rerunCachedBtn.addEventListener('click', () => {

@@ -451,6 +451,12 @@ try {
         const samples = pianoSound.notes.map(note => note.getChannelData(0));
         const onsets = samples.map((s, i) => s.findIndex(v => Math.abs(v) > .04) / pianoSound.notes[i].sampleRate);
         const played = smoke.played = [];
+        smoke.durations = [];
+        const strike = pianoSound.strike.bind(pianoSound);
+        pianoSound.strike = (...args) => {
+          smoke.durations.push(args[3]);
+          return strike(...args);
+        };
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (when) {
           const index = pianoSound.notes.indexOf(this.buffer);
@@ -469,14 +475,17 @@ try {
     const enabled = () => page.evaluate('[...document.querySelectorAll(".piano-key:enabled")].map(k => +k.dataset.midi)');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67]);
     assert.equal(await page.evaluate('document.querySelectorAll(".piano-key").length'), 32);
-    async function tap(midi) {
+    async function touch(point) {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    async function tap(midi, x = .5, y = .8) {
       const point = await page.evaluate(`(() => {
         const key = document.querySelector('[data-midi="${midi}"]');
         const rect = key.getBoundingClientRect();
-        return { x: rect.x + rect.width / 2, y: rect.y + rect.height * .8 };
+        return { x: rect.x + rect.width * ${x}, y: rect.y + rect.height * ${y} };
       })()`);
-      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch(point);
     }
     await untilTime(cue.start + .05);
     await tap(59);
@@ -486,7 +495,7 @@ try {
     const retry = await snapshot();
     assert.equal(retry.slots[0], 'miss');
     await untilTime(retry.cues[1].end + .05);
-    await tap(60);
+    await tap(60, 1.14); // Just across the seam on D, inside C's portrait tolerance.
     assert.equal((await snapshot()).points, 8);
     await click('#piano-toggle');
     await untilTime((await snapshot()).cues[2].start + .05);
@@ -494,6 +503,7 @@ try {
     assert.equal((await snapshot()).points, 28);
     if (html.includes('id="piano-sound"')) {
       assert.deepEqual(await page.evaluate('smoke.played'), [62, 60, 62].map(midi => ({ midi, delay: 0 })));
+      assert.deepEqual(await page.evaluate('smoke.durations'), [.4, .4, .4]);
     }
     await page.evaluate('get("session").click(); get("piano-toggle").click(); profile.stage = 2; render()');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
@@ -511,11 +521,80 @@ try {
     }
     const notes = (lang, list) => page.evaluate(`(${shortcuts})('${lang}', ${JSON.stringify(list)})`);
     for (const lang of ['en', 'de']) assert.deepEqual(await notes(lang, ['B','h','#F','*A']), [71,71,65,69]);
-    await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
+    await page.evaluate('switchTrainingMode("chromatic", { instant: true })');
+    assert.equal(await page.evaluate('get("mode-banner").textContent.trim()'), 'Chromatischer Modus');
+    assert.equal(await page.evaluate('get("mode-badge")'), null);
     assert.deepEqual(await enabled(), Array.from({ length: 13 }, (_, i) => 60 + i));
     const chords = ['B','h','*B','+b','*H','#F','+A','A'];
     assert.deepEqual(await notes('de', chords), [70,71,70,70,70,66,68,69]);
     assert.deepEqual(await notes('en', chords), [71,71,70,70,70,66,68,69]);
+    await page.evaluate('training.current.note = CHROMATIC_BY_MIDI.get(61)');
+    await click('#session');
+    await eventually(() => page.evaluate('Boolean(answerableKeyTask())'), 'No chromatic cue');
+    assert.equal(await page.evaluate(`(() => {
+      const top = get('piano-keys').getBoundingClientRect().top;
+      const keys = [...document.querySelectorAll('.piano-key:enabled')];
+      return keys.every(key => {
+        const k = keyShape(key, top);
+        const y = top + (k.bottom - top) * (k.black ? .5 : .85);
+        const center = (k.left + k.right) / 2;
+        const neck = (k.neckLeft + k.neckRight) / 2;
+        return keys.every(target => portraitKey(key, target, center, y, top) === key &&
+          portraitKey(key, target, neck, top + 8, top) === key);
+      });
+    })()`), true, 'An adjacent target took over the centre of a key');
+    await tap(61, .5, 1.04); // Just below the lip of the black key.
+    assert.equal((await snapshot()).points, 48);
+    assert.equal(await page.evaluate('smoke.played.at(-1).midi'), 61);
+    await click('#session');
+    await send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true });
+    await delay(500);
+    await page.evaluate('smoke.played.length = 0');
+    await tap(60, .4, -.20);
+    await tap(61, .5, -.28);
+    await tap(62, .5, -.32);
+    assert.deepEqual(await page.evaluate('smoke.played.map(p => p.midi)'), [60, 61]);
+    assert.equal(await page.evaluate('smoke.durations.at(-1)'), 1.3);
+    await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+    await delay(500);
+    console.log('PASS | portrait white and black key tolerance, landscape strip and piano sustain');
+
+    await page.evaluate('get("stats-open").click()');
+    assert.equal(await page.evaluate('document.querySelectorAll(".stats-context-card,.stats-drills").length'), 0);
+    await click('.stats-later summary');
+    await click('.stats-later-chip[data-boost-key="12"]');
+    assert.equal(await page.evaluate('training.preview.key'), '12');
+    assert.equal(await page.evaluate('document.querySelector(".stats-later").open'), true);
+    assert.equal(await page.evaluate('training.state.boosts[12]'), 10);
+    assert.ok((await enabled()).length > 13);
+    await touch({ x: 2, y: 2 });
+    await eventually(() => page.evaluate('!get("stats").open'), 'Stats backdrop did not dismiss');
+    await page.evaluate('get("boost-badge").click()');
+    await click('.stats-boost-clear');
+    assert.equal(await page.evaluate('training.preview'), null);
+    assert.equal((await enabled()).length, 13);
+    await click('#stats-close');
+    await click('#settings-toggle');
+    await click('#advanced summary');
+    await click('#reset-settings');
+    assert.equal(await page.evaluate('get("notice").textContent'), '');
+    assert.equal(await page.evaluate('get("test-tone")'), null);
+    const padding = await page.evaluate(`(() => {
+      const box = get('settings-panel').getBoundingClientRect();
+      return { x: box.left + 5, y: box.top + 6 };
+    })()`);
+    await touch(padding);
+    assert.equal(await page.evaluate('get("settings-panel").open'), true);
+    await touch({ x: 2, y: 2 });
+    await eventually(() => page.evaluate('get("settings-panel").hidden'), 'Settings backdrop did not dismiss');
+    await click('#settings-toggle');
+    await click('#testsuite-open');
+    assert.equal(await page.evaluate('get("suite-modal").hidden'), false);
+    await touch({ x: 2, y: 2 });
+    await eventually(() => page.evaluate('get("suite-modal").hidden && !document.querySelector(".shell").inert'),
+      'Audio check backdrop did not dismiss');
+    console.log('PASS | later interval focus, restored range, reduced labels and outside dismissal');
+
     await page.evaluate('profile.range = {low: 61, high: 63}; training = new Training(profile); render()');
     assert.deepEqual(await enabled(), [61,62,63]);
     if (html.includes('id="piano-sound"')) {
