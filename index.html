@@ -472,7 +472,6 @@
     /* Piano case, felt strip and key bed */
     /* Only the reserved space changes height. The entire key bed fades as one surface. */
     .piano {
-      --locked-unit: 1fr;
       --case-height: clamp(110px, 20dvh, 176px);
       --case-gap: clamp(14px, 2.4dvh, 26px);
       width: min(100%, calc(var(--key-count) * 52px + 20px));
@@ -1119,10 +1118,8 @@
       #piano-toggle { margin-right: 0; }
     }
     @media (max-width: 600px) and (orientation: portrait) {
-      /* Give the playable span more space while keeping the entire range in view. */
-      .piano { --locked-unit: .52fr; width: min(calc(100vw - 10px), calc(var(--key-count) * 48px + 12px)); }
+      .piano { width: min(calc(100vw - 10px), calc(var(--key-count) * 48px + 12px)); }
       .piano-key.black:not(.edge) { width: 73%; }
-      .piano-key.black.boundary { width: 38%; }
       .piano-open .mode-banner { top: 0; bottom: auto; }
     }
     @media (max-height: 880px) and (min-width: 481px) {
@@ -10784,6 +10781,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     let listenTimer = null;
     let pianoOpen = false;
     let pianoStage = null;
+    let pianoRange = null;
     let pianoLang = null;
     const heldAccidentals = new Map();
     const pianoSound = new PianoSound();
@@ -13223,12 +13221,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
-    function renderPiano() {
-      const stage = training.playableStage;
-      if (stage === pianoStage && lang === pianoLang) return;
-      pianoStage = stage;
-      pianoLang = lang;
-      const { low, high } = course(profile);
+    // Key positions depend on the selected range alone, including any black end keys.
+    function buildPianoKeys(low, high) {
       const keys = ui['piano-keys'];
       const columns = [];
       const fragment = document.createDocumentFragment();
@@ -13240,17 +13234,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         key.type = 'button';
         key.dataset.midi = midi;
         key.className = natural ? 'piano-key white' : 'piano-key black';
-        key.disabled = midi < stage.low || midi > stage.high || (!natural && !training.chromatic);
-        key.setAttribute('aria-label', formatNote(midi, true));
-        if (pc === 0) key.textContent = formatNote(midi);
         // White keys form the grid. Accidentals overlap their joint, except at cut ends.
         if (natural) {
-          columns.push(key.disabled ? 'var(--locked-unit)' : '1fr');
+          columns.push('1fr');
         } else if (edge) {
           columns.push('.7fr');
           key.classList.add('edge');
         } else {
-          if (midi === stage.high + 1) key.classList.add('boundary');
           key.style.setProperty('--shift', pc === 1 || pc === 6 ? '42%' : pc === 3 || pc === 10 ? '58%' : '50%');
         }
         key.style.gridColumn = columns.length;
@@ -13259,6 +13249,28 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       keys.style.gridTemplateColumns = columns.join(' ');
       ui.piano.style.setProperty('--key-count', columns.length);
       keys.replaceChildren(fragment);
+    }
+
+    function renderPiano() {
+      const stage = training.playableStage;
+      if (stage === pianoStage && lang === pianoLang && profile.range === pianoRange) return;
+      // A chromatic selection with fewer than two white keys needs the course's diatonic fallback.
+      const bounds = course(profile);
+      const { low, high } = bounds.low < profile.range.low || bounds.high > profile.range.high ? bounds : profile.range;
+      const keys = ui['piano-keys'];
+      const rebuild = Number(keys.firstElementChild?.dataset.midi) !== low || Number(keys.lastElementChild?.dataset.midi) !== high;
+      if (rebuild) buildPianoKeys(low, high);
+      for (const key of keys.children) {
+        const midi = Number(key.dataset.midi);
+        key.disabled = midi < stage.low || midi > stage.high || (!training.chromatic && !NATURAL_PCS.has(midi % 12));
+        if (rebuild || lang !== pianoLang) {
+          key.setAttribute('aria-label', formatNote(midi, true));
+          if (midi % 12 === 0) key.textContent = formatNote(midi);
+        }
+      }
+      pianoStage = stage;
+      pianoRange = profile.range;
+      pianoLang = lang;
     }
 
     function togglePiano() {

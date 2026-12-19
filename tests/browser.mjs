@@ -475,8 +475,13 @@ try {
       assert.ok(report.onsets.every(t => t >= 0 && t < .002), JSON.stringify(report));
     }
     const enabled = () => page.evaluate('[...document.querySelectorAll(".piano-key:enabled")].map(k => +k.dataset.midi)');
+    const keyLayout = () => page.evaluate(`[...get("piano-keys").children].map(key => {
+      const { left, width } = key.getBoundingClientRect();
+      return [+key.dataset.midi, left, width];
+    })`);
+    const defaultLayout = await keyLayout();
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67]);
-    assert.equal(await page.evaluate('document.querySelectorAll(".piano-key").length'), 32);
+    assert.equal(defaultLayout.length, 32);
     async function touch(point) {
       await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
       await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -510,6 +515,7 @@ try {
     }
     await page.evaluate('get("session").click(); get("piano-toggle").click(); profile.stage = 2; render()');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
+    assert.deepEqual(await keyLayout(), defaultLayout, 'Advancing a stage moved keys');
 
     // Read the visual feedback synchronously, before the pressed keys spring back.
     function shortcuts(language, combinations) {
@@ -528,6 +534,7 @@ try {
     assert.equal(await page.evaluate('get("mode-banner").textContent.trim()'), 'Chromatischer Modus');
     assert.equal(await page.evaluate('get("mode-badge")'), null);
     assert.deepEqual(await enabled(), Array.from({ length: 13 }, (_, i) => 60 + i));
+    assert.deepEqual(await keyLayout(), defaultLayout, 'Changing mode moved keys');
     const chords = ['B','h','*B','+b','*H','#F','+A','A'];
     assert.deepEqual(await notes('de', chords), [70,71,70,70,70,66,68,69]);
     assert.deepEqual(await notes('en', chords), [71,71,70,70,70,66,68,69]);
@@ -573,6 +580,7 @@ try {
     assert.equal(await page.evaluate('document.querySelector(".stats-later").open'), true);
     assert.equal(await page.evaluate('training.state.boosts[12]'), 10);
     assert.ok((await enabled()).length > 13);
+    assert.deepEqual(await keyLayout(), defaultLayout, 'Previewing a later interval moved keys');
     await touch({ x: 2, y: 2 });
     await eventually(() => page.evaluate('!get("stats").open'), 'Stats backdrop did not dismiss');
     await page.evaluate('get("boost-badge").click()');
@@ -580,6 +588,7 @@ try {
     await click('.stats-boost-clear');
     assert.equal(await page.evaluate('training.preview'), null);
     assert.equal((await enabled()).length, 13);
+    assert.deepEqual(await keyLayout(), defaultLayout, 'Ending focus moved keys');
     await click('#stats-close');
     await page.evaluate('profile.points = 123; saveProfile(); render()');
     await click('#settings-toggle');
@@ -619,8 +628,24 @@ try {
       'Audio check backdrop did not dismiss');
     console.log('PASS | later interval focus, restored range, reduced labels and outside dismissal');
 
-    await page.evaluate('profile.range = {low: 61, high: 63}; training = new Training(profile); render()');
+    async function applyRange(low, high) {
+      await click('#settings-toggle');
+      await page.evaluate(`showRange({low: ${low}, high: ${high}})`);
+      await click('#range-apply');
+      await eventually(() => page.evaluate('get("settings-panel").hidden'), 'Range was not applied');
+    }
+    await applyRange(58, 73);
+    const customLayout = await keyLayout();
+    assert.equal(customLayout.length, 16);
+    assert.ok(customLayout[2][2] > defaultLayout[7][2], 'A shorter manual range should enlarge C4');
+    await page.evaluate('switchTrainingMode("diatonic", { instant: true })');
+    assert.deepEqual(await keyLayout(), customLayout, 'Diatonic mode moved the black end keys');
+    assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
+    await page.evaluate('switchTrainingMode("chromatic", { instant: true })');
+    await applyRange(61, 63);
     assert.deepEqual(await enabled(), [61,62,63]);
+    assert.deepEqual((await keyLayout()).map(([midi]) => midi), [61,62,63]);
+    console.log('PASS | stable key positions through stage, mode and focus changes, adjustable range in settings');
     if (html.includes('id="piano-sound"')) {
       await page.evaluate('smoke.played.length = 0');
       await tap(62);
