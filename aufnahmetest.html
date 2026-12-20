@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f4eb">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; worker-src data:; style-src 'unsafe-inline'; media-src blob:; form-action 'none'">
+  <title>Klangprobe · Intervalltrainer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f4eb;
+      --ink: #14332f;
+      --teal: #006453;
+      --dim: #53645e;
+      --line: #c9d0c7;
+      --amber: #854518;
+      font: 17px/1.36 system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    * { box-sizing: border-box }
+    body { margin: 0 }
+    main {
+      width: min(100% - 32px, 610px);
+      margin: auto;
+      padding: max(18px,env(safe-area-inset-top)) 0 max(20px,env(safe-area-inset-bottom));
+    }
+    [hidden] { display: none !important }
+    header, .row, .actions, .spread { display: flex; align-items: center; gap: 10px }
+    header, .spread { justify-content: space-between }
+    header { font-size: .79rem; margin-bottom: clamp(18px, 4vh, 40px); color: var(--dim) }
+    .brand { display: flex; align-items: center; gap: 8px; color: var(--teal); font-weight: 720 }
+    .brand svg { width: 31px; height: 24px }
+    h1, h2, p { margin: 0 0 .6rem }
+    h1, h2 { font: 500 clamp(2.2rem, 8vw, 3.45rem)/1.07 Georgia, serif; letter-spacing: -.04em }
+    .muted, small, summary { color: var(--dim); font-size: .88rem }
+    button, .button, input, select {
+      font: inherit;
+      color: inherit;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 48px;
+      min-width: 0;
+      background: #fffefa;
+    }
+    button, .button, summary, select { touch-action: manipulation; cursor: pointer }
+    button, .button { font-weight: 640; text-align: center; text-decoration: none }
+    .button, .primary { display: block; width: 100%; padding: 15px; background: var(--teal); border-color: var(--teal); color: white }
+    button:disabled { opacity: .48; cursor: default }
+    button:enabled:active, .button:active { transform: translateY(1px); filter: brightness(.92) }
+    :focus-visible { outline: 3px solid #ba6521; outline-offset: 3px }
+    .link { border: 0; color: var(--teal); background: transparent; padding: 9px 5px; font-size: .92rem }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px 10px; margin: 24px 0 12px }
+    .wide { grid-column: 1 / -1 }
+    .fields label { font-size: .85rem; font-weight: 600 }
+    .fields input, select { display: block; width: 100%; margin-top: 5px; font-size: 1rem; font-weight: 450 }
+    .choice { display: flex; gap: 10px; margin: 10px 0; align-items: center }
+    .choice input { accent-color: var(--teal); width: 21px; height: 21px; min-height: 0; margin: 0 }
+    details { margin: 10px 0 20px }
+    details .fields { margin-top: 10px }
+    .center { text-align: center }
+    .notice { margin: 12px 0; color: #983b19; font-weight: 600 }
+    .notice:empty { display: none }
+    #localHelp ol { padding-left: 1.3em; font-size: .9rem }
+    #localHelp li { margin: .4em 0 }
+    .box { padding: clamp(16px,4vw,27px); background: #fffefa; border: 1px solid var(--line); border-radius: 20px; margin: 20px 0 }
+    .meter, .rail { height: 7px; background: #dce1d8; border-radius: 8px; overflow: hidden }
+    .meter { margin: 14px 0 10px }
+    .meter div, .rail div { height: 100%; transform-origin: left; background: var(--teal); transform: scaleX(0) }
+    #checkNotes { font: 3.6rem/1.3 Georgia, serif }
+    .example { display: inline-block; background: var(--teal); color: white; padding: 2px 9px; font-weight: 650; border-radius: 7px }
+    .actions > * { flex: 1 }
+    #run { font-variant-numeric: tabular-nums }
+    #run .spread { font-weight: 650; margin-bottom: 10px }
+    #position { color: var(--dim); white-space: nowrap }
+    #signal {
+      display: flex; flex-direction: column; justify-content: center;
+      min-height: clamp(258px, 54svh, 510px);
+      margin: clamp(14px,3svh,32px) 0;
+      padding: 20px 6px;
+      background: #fffefa; border-radius: 24px;
+      border: 2px solid var(--line); position: relative; overflow: hidden;
+    }
+    #signal[data-phase="play"] { background: var(--teal); border-color: var(--teal); color: white }
+    #signal[data-phase="listen"] { background: #fae7c7; color: #6b380e; border-color: #efcf97 }
+    #action { font-size: clamp(1.7rem, 5svh, 2.6rem); font-weight: 750; line-height: 1.15 }
+    #notes {
+      display: flex; align-items: center; justify-content: center; gap: .09em;
+      min-height: 1.35em; margin: .10em 0 .15em;
+      font: 500 min(25vw, 17svh, 150px)/1.08 Georgia, serif; letter-spacing: -.04em;
+    }
+    #notes.trio { font-size: min(17vw, 15svh, 108px) }
+    #notes .arrow { font: 400 .4em/1 system-ui; opacity: .75; letter-spacing: 0 }
+    #notes .note { min-width: .8em }
+    #notes .note b { display: block; font: 650 clamp(20px, 6vw, 30px)/1.1 system-ui; letter-spacing: 0 }
+    #notes svg { width: 1.12em; height: 1em }
+    #how { font-size: clamp(1.08rem, 5.2vw, 1.7rem); font-weight: 600; padding: 0 4px }
+    #bar { position: absolute; bottom: 0; left: 0; right: 0; background: currentColor; height: 9px; transform-origin: left }
+    #run .actions button { padding: 13px 6px }
+    .mark { font-size: .76rem; letter-spacing: .12em; font-weight: 740; text-transform: uppercase; margin-bottom: 13px; color: var(--teal) }
+    .stack { display: grid; gap: 12px; margin: 20px 0 }
+    #filename { overflow-wrap: anywhere; display: block; margin: 0 0 15px }
+    audio { display: block; width: 100%; margin-top: 15px }
+    @media (max-width: 380px) {
+      :root { font-size: 16px }
+      .fields { margin-top: 14px; gap: 10px 8px }
+      input, select { padding: 10px }
+    }
+    @media (max-height: 600px) {
+      main { padding: 9px 0 }
+      header { margin-bottom: 8px }
+      #run .spread { margin-bottom: 4px }
+      #signal { min-height: 46svh; margin: 9px 0; padding: 12px 0 17px }
+      #notes { margin: 0; min-height: 1.1em }
+    }
+    @media (orientation: landscape) and (max-height: 480px) {
+      body:has(#run:not([hidden])) header { display: none }
+      #signal { display: grid; grid-template-columns: 1fr 1.12fr; align-items: center; min-height: 57svh }
+      #notes, #notes.trio { grid-area: 1 / 2 / 3; font-size: min(11vw,22svh) }
+      #how { font-size: 1.1rem }
+      #run .actions button { padding: 8px 4px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand"><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-13v16m5-11v6"/>
+      </svg>Intervalltrainer</span>
+      <span id="status">Lokale Aufnahme</span>
+    </header>
+    <section id="setup">
+      <h1>Klangprobe</h1>
+      <p class="muted" id="estimate"></p>
+      <form id="settings">
+        <div class="fields">
+          <label class="wide">Instrument
+            <select id="instrument">
+              <option>Roland</option>
+              <option>Steinberg</option>
+              <option>Nord Stage 2</option>
+              <option>Anderes</option>
+            </select>
+          </label>
+          <label id="otherField" class="wide" hidden>Instrumentenname
+            <input id="other" maxlength="45" placeholder="z. B. Gitarre">
+          </label>
+          <label class="wide" id="soundField">Klang
+            <input id="sound" list="sounds" value="Klavier" maxlength="45" required>
+            <datalist id="sounds"><option>Klavier</option><option>Rhodes</option><option>Gitarre</option></datalist>
+          </label>
+          <label>Gerät<input id="device" maxlength="36" required></label>
+          <label>Abstand in cm<input id="distance" type="number" inputmode="numeric" min="0" max="9999" placeholder="ca. 60" required></label>
+        </div>
+        <details>
+          <summary>Raum, Pedal &amp; weitere Angaben</summary>
+          <div class="fields">
+            <label class="wide">Notiz (optional)
+              <input id="note" maxlength="100" placeholder="z. B. großer Saal, auf dem Notenpult">
+            </label>
+          </div>
+          <label class="choice"><input type="checkbox" id="pedal" checked>Mit Pedaltest</label>
+        </details>
+        <p>Stell den Lautsprecher wie beim Üben ein.</p>
+        <p id="error" class="notice" role="alert"></p>
+        <details id="localHelp" hidden>
+          <summary>So geht’s auf Android ohne WLAN</summary>
+          <ol>
+            <li>Lege nur <b>aufnahmetest.html</b> in einen eigenen Ordner auf dem Handy.</li>
+            <li>Wähle den Ordner in einer lokalen Server-App. Starte sie mit <b>Localhost Only</b> und Port <b>8080</b>.</li>
+            <li>Tippe dann auf <a href="http://127.0.0.1:8080/aufnahmetest.html" rel="noreferrer">Klangprobe auf diesem Handy öffnen</a>.</li>
+          </ol>
+        </details>
+        <button id="open" class="primary">Mikrofon testen</button>
+      </form>
+      <p class="muted center" style="margin-top:12px">Eine WAV pro Durchgang · Kein Upload</p>
+    </section>
+    <section id="check" hidden>
+      <h2>Kurze Probe</h2>
+      <div class="box center">
+        <p>Spiel diese Töne nacheinander.</p>
+        <div id="checkNotes">e′ → f′</div>
+        <small>c′ ist das mittlere C.</small>
+        <div class="meter"><div id="level"></div></div>
+        <span class="muted" id="feedback" role="status">Warte auf ein Signal …</span>
+      </div>
+      <p>Gleich siehst du jede Folge vorab. Spiel sie bei <span class="example">Spielen</span> einmal von links nach rechts.</p>
+      <p class="muted">Ohne Pedal, bis es ausdrücklich angezeigt wird.</p>
+      <div class="stack">
+        <button id="start" class="primary" disabled>Aufnahme starten</button>
+        <button id="back" class="link">Zurück</button>
+      </div>
+    </section>
+    <section id="run" hidden>
+      <div class="spread"><span id="section"></span><span id="position"></span></div>
+      <div class="rail"><div id="progress"></div></div>
+      <div id="signal" class="center">
+        <div id="action"></div>
+        <div id="notes"></div>
+        <div id="how"></div>
+        <div id="bar"></div>
+      </div>
+      <div class="actions">
+        <button id="repeat">Nochmal</button>
+        <button id="pause">Pause</button>
+      </div>
+    </section>
+    <section id="break" hidden>
+      <p class="mark" id="breakTitle"></p>
+      <h2 id="breakLead"></h2>
+      <p id="breakText"></p>
+      <div class="stack">
+        <button id="resume" class="primary">Weiter</button>
+        <button id="previous"></button>
+        <button id="skip"></button>
+        <button id="partial" class="link">Bisherige Aufnahme speichern</button>
+        <button id="cancel" class="link">Zurück zum Start</button>
+      </div>
+    </section>
+    <section id="done" hidden>
+      <p class="mark" id="summary"></p>
+      <h2>Aufnahme fertig</h2>
+      <p id="reminder"></p>
+      <div class="box">
+        <p class="notice" id="warnings"></p>
+        <small id="filename"></small>
+        <a class="button" id="download" download>WAV speichern</a>
+        <audio id="playback" controls preload="none"></audio>
+      </div>
+      <button id="again" class="primary">Nächste Variante</button>
+      <p class="muted center" style="margin-top:12px">Speichere die Datei vor dem nächsten Durchgang.</p>
+    </section>
+    <noscript>Bitte öffne diese Datei in einem Browser mit JavaScript.</noscript>
+  </main>
+  <script>
+    'use strict';
+
+    // Match the trainer's default synthesis, anchors and high-frequency pilot.
+    const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+    const midiToHz = midi => 440 * 2 ** ((midi - 69) / 12);
+    const PAIR_EXTRA_SEC = .085;
+    const VOLUME = 70;
+    const DURATION = .20;
+    const RELEASE = .045;
+
+    const PILOT_CANDIDATES = [20200, 19600];
+    const PILOT_GUARD_OFFSET = 450;
+    const PILOT_WINDOW = 1024;
+    const PILOT_AMPS = [.018, .014];
+    const PILOT_MIN_SAMPLE_RATE = 44000;
+    const ANCHOR_PROBES = [
+      { midi: 52, hz: midiToHz(52), start: .12, end: .30, pilotIndex: 0 },
+      { midi: 60, hz: midiToHz(60), start: .46, end: .64, pilotIndex: 0 },
+      { midi: 69, hz: midiToHz(69), start: .80, end: .98, pilotIndex: 1 },
+    ];
+    const ANCHOR_CALIBRATION_END = 1.02;
+    const ANCHOR_CALIBRATION_CAPTURE = 1.56;
+    const CUE_RELEASE = .18;
+    const SOUND = {
+      pure: { attack: .026, lowH2: .22, partials: [[1, .88, 1.10]] },
+      felt: { attack: .028, lowH2: .18, partials: [[1, .80, 1.12], [2, .11, .98]] },
+      bell: { attack: .022, lowH2: .14, partials: [[1, .76, 1.22], [2, .14, 1.05]] },
+      wood: { attack: .024, lowH2: .16, partials: [[1, .78, 1.04], [2, .12, .94]] },
+    };
+
+    function volumeGain(percent) {
+      const p = clamp(percent, 0, 100) / 100;
+      return p <= 0 ? 0 : p ** 1.45;
+    }
+
+    function renderReference(base, sound, sampleRate, durationSec = null, releaseSec = null, pilot = null,
+      secondBase = null, pairExtraSec = PAIR_EXTRA_SEC, thirdBase = null) {
+      const activeSound = sound || SOUND.pure;
+      const validDuration = durationSec !== null && Number.isFinite(durationSec) && durationSec > 0 && durationSec <= 10;
+      const noteDuration = validDuration ? durationSec : activeSound.partials[0][2];
+      const firstDuration = noteDuration + pairExtraSec;
+      const duration = noteDuration + (thirdBase ? 2 : secondBase ? 1 : 0) * firstDuration;
+      const glide = Math.min(.028, noteDuration * .24);
+      let cycles = 0;
+      const attackTime = Math.min(activeSound.attack, duration * .28);
+      const releaseTime = Math.min(releaseSec ?? Math.min(CUE_RELEASE, duration * .35), Math.max(.005, duration - attackTime));
+      const samples = new Float32Array(secondBase ? Math.round(sampleRate * duration) : Math.ceil(sampleRate * duration));
+      const lowness = clamp((340 - base) / 190, 0, 1);
+      const pitchBoost = 1 + .10 * clamp((440 - base) / 260, 0, 1);
+      const hasH2 = activeSound.partials.some(([multiple]) => multiple === 2);
+      const extraH2 = !hasH2 && activeSound.lowH2 ? activeSound.lowH2 * lowness : 0;
+      const usePilot = Boolean(pilot && pilot.freq > 0 && pilot.amp > 0 && sampleRate >= PILOT_MIN_SAMPLE_RATE && pilot.freq < sampleRate * .475);
+      const pilotFade = Math.min(.020, duration * .25);
+      // Soft-attack, overtone-poor cue tone — clearly audible yet distinct from piano upper partials.
+      let peak = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const age = i / sampleRate;
+        const attackLinear = attackTime > 0 ? clamp(age / attackTime, 0, 1) : 1;
+        const attack = .5 - .5 * Math.cos(Math.PI * attackLinear);
+        const releaseLinear = releaseTime > 0 ? clamp((duration - age) / releaseTime, 0, 1) : 1;
+        const release = .5 - .5 * Math.cos(Math.PI * releaseLinear);
+        // A single continuous phase, with a small articulation at the join.
+        // Only the middle 28 ms glide. The rest of each note is pitch-stable.
+        let articulation = 1, toneAge = age;
+        if (secondBase) {
+          const lastLeg = thirdBase && age >= firstDuration * 1.5;
+          const from = lastLeg ? secondBase : base, to = lastLeg ? thirdBase : secondBase;
+          const localAge = lastLeg ? age - firstDuration : age;
+          const x = clamp((localAge - firstDuration) / glide + .5, 0, 1);
+          const bend = x * x * (3 - 2 * x);
+          cycles += from * (to / from) ** bend / sampleRate;
+          articulation -= .13 * Math.max(0, 1 - Math.abs(localAge - firstDuration) / .028) ** 2;
+          toneAge = localAge - firstDuration * bend;
+        }
+        const phase = secondBase ? cycles : base * age;
+        let value = 0;
+        for (const [multiple, amplitude, decay] of activeSound.partials) {
+          const boost = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
+          value += boost * Math.sin(2 * Math.PI * phase * multiple) *
+            (.60 + .40 * Math.exp(-toneAge * 1.2 / decay));
+        }
+        if (extraH2 > 0) {
+          value += extraH2 * Math.sin(2 * Math.PI * phase * 2) * (.60 + .40 * Math.exp(-toneAge * 1.4));
+        }
+        let sample = value * pitchBoost * attack * release * articulation;
+        if (usePilot) {
+          const pIn = pilotFade > 0 ? clamp(age / pilotFade, 0, 1) : 1;
+          const pOut = pilotFade > 0 ? clamp((duration - age) / pilotFade, 0, 1) : 1;
+          const pEnv = (.5 - .5 * Math.cos(Math.PI * pIn)) * (.5 - .5 * Math.cos(Math.PI * pOut));
+          sample += pilot.amp * pEnv * Math.sin(2 * Math.PI * pilot.freq * age);
+        }
+        samples[i] = sample;
+        const abs = Math.abs(sample);
+        if (abs > peak) peak = abs;
+      }
+      if (peak > .96) {
+        const norm = .96 / peak;
+        for (let i = 0; i < samples.length; i++) samples[i] *= norm;
+      }
+      return samples;
+    }
+
+    function renderAnchorCalibration(sampleRate, sound = SOUND.pure, usePilot = true) {
+      const totalSamples = Math.ceil(sampleRate * ANCHOR_CALIBRATION_END);
+      const samples = new Float32Array(totalSamples);
+      for (const probe of ANCHOR_PROBES) {
+        const duration = probe.end - probe.start;
+        const pilot = usePilot && sampleRate >= PILOT_MIN_SAMPLE_RATE
+          ? { freq: PILOT_CANDIDATES[probe.pilotIndex], amp: PILOT_AMPS[probe.pilotIndex] }
+          : null;
+        const tone = renderReference(probe.hz, sound, sampleRate, duration, .036, pilot);
+        const offset = Math.round(probe.start * sampleRate);
+        for (let i = 0; i < tone.length && offset + i < totalSamples; i++) {
+          samples[offset + i] += tone[i];
+        }
+      }
+      return samples;
+    }
+    function goertzelAmplitude(signal, start, length, frequency, sampleRate) {
+      if (length < 8 || frequency <= 0 || frequency >= sampleRate * .48) return 0;
+      const coeff = 2 * Math.cos(2 * Math.PI * frequency / sampleRate);
+      let q1 = 0;
+      let q2 = 0;
+      const denom = Math.max(1, length - 1);
+      for (let i = 0; i < length; i++) {
+        const win = .5 - .5 * Math.cos(2 * Math.PI * i / denom);
+        const q0 = coeff * q1 - q2 + (signal[start + i] || 0) * win;
+        q2 = q1;
+        q1 = q0;
+      }
+      return 4 * Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - coeff * q1 * q2)) / length;
+    }
+
+    function measurePilotBands(rawSamples, sampleRate, freqs = PILOT_CANDIDATES, guardOffset = PILOT_GUARD_OFFSET) {
+      if (!rawSamples || rawSamples.length < 256 || sampleRate < PILOT_MIN_SAMPLE_RATE) return null;
+      const length = Math.min(PILOT_WINDOW, rawSamples.length);
+      const offset = rawSamples.length - length;
+      const measure = (freq) => {
+        if (freq + guardOffset >= sampleRate * .48) return { mag: 0, guard: 0 };
+        const mag = goertzelAmplitude(rawSamples, offset, length, freq, sampleRate);
+        const lo = goertzelAmplitude(rawSamples, offset, length, freq - guardOffset, sampleRate);
+        const hi = goertzelAmplitude(rawSamples, offset, length, freq + guardOffset, sampleRate);
+        return { mag, guard: Math.max(lo, hi) };
+      };
+      return { c0: measure(freqs[0]), c1: measure(freqs[1]) };
+    }
+    // Same pilot selection as measureAnchorProfile, using the raw microphone channel.
+    function choosePilot(pilotFrames, safeGain, probes = ANCHOR_PROBES) {
+      let pilot = null;
+      if (pilotFrames?.length) {
+        const evalCandidate = (idx) => {
+          const key = idx === 0 ? 'c0' : 'c1';
+          const preAmbFrames = pilotFrames.filter((f) => f.tRel >= 0 && f.tRel <= .105 && f[key]);
+          const postAmbFrames = pilotFrames.filter((f) => f.tRel >= 1.30 && f.tRel <= 1.54 && f[key]);
+          const ambFrames = preAmbFrames.some((f) => f[key].mag > 1e-7) ? [...preAmbFrames, ...postAmbFrames] : postAmbFrames;
+          const ambMags = [];
+          let ambRatioSum = 0;
+          for (const f of ambFrames) {
+            const b = f[key];
+            ambMags.push(b.mag);
+            ambRatioSum += b.mag / Math.max(b.guard, 1e-7);
+          }
+          ambMags.sort((a, b) => a - b);
+          const ambMag = ambMags.length ? ambMags[Math.min(ambMags.length - 1, Math.floor(ambMags.length * .80))] : 0;
+          const ambRatio = ambFrames.length ? ambRatioSum / ambFrames.length : 1;
+          const activeProbes = probes.filter((p) => p.pilotIndex === idx);
+          let peakMag = 0;
+          let bestSnr = 0;
+          let strongFrames = 0;
+          const delays = [];
+          for (const p of activeProbes) {
+            const frames = pilotFrames.filter((f) => f.tRel >= p.start && f.tRel <= p.end + .40 && f[key]);
+            let probePeak = 0;
+            for (const f of frames) {
+              const b = f[key];
+              const snr = b.mag / Math.max(b.guard, ambMag * 1.4, 1e-6);
+              if (b.mag > probePeak) probePeak = b.mag;
+              if (b.mag > peakMag) peakMag = b.mag;
+              if (snr > bestSnr) bestSnr = snr;
+              if (b.mag > Math.max(ambMag * 2.8, 6.0e-6) && snr >= 2.8) strongFrames++;
+            }
+            const onset = frames.find((f) => {
+              const b = f[key];
+              return b.mag > Math.max(ambMag * 2.6, probePeak * .25, 6.0e-6) &&
+                b.mag / Math.max(b.guard, 1e-7) >= Math.max(2.8, ambRatio * 1.9);
+            });
+            if (onset) delays.push(clamp(onset.tRel - p.start - .010, .004, .38));
+          }
+          const minStrong = Math.max(4, activeProbes.length * 3);
+          const valid = strongFrames >= minStrong && bestSnr >= 4.5 && peakMag > Math.max(ambMag * 3.0, 8.0e-6) &&
+            (ambRatio < 3.2 || peakMag > ambMag * 3.5);
+          if (!valid) return null;
+          delays.sort((a, b) => a - b);
+          const delay = delays.length ? delays[Math.floor(delays.length / 2)] : null;
+          return {
+            index: idx,
+            freq: PILOT_CANDIDATES[idx],
+            amp: PILOT_AMPS[idx],
+            baseline: ambMag,
+            peakPerGain: peakMag / Math.max(safeGain, .01),
+            snr: bestSnr,
+            delay,
+          };
+        };
+        const p0 = evalCandidate(0);
+        const p1 = evalCandidate(1);
+        pilot = p0 && (!p1 || p0.snr >= 12 || p0.snr >= p1.snr * .85) ? p0 : (p1 || p0);
+      }
+      return pilot;
+    }
+
+    // playMidi is an instruction, never a measured onset or a pitch estimate.
+    // For negative controls the question, target and instruction deliberately differ.
+    function routine({ pedal, keys }) {
+      const plan = [];
+      function group(id, title, hint, rows, { kind = 'play', lead = 2.5, play = 3.2, tail = 0 } = {}) {
+        rows.forEach((row, i) => {
+          const spec = Array.isArray(row) ? { playMidi: row } : row;
+          const playMidi = spec.playMidi || [];
+          const cueMidi = spec.cueMidi || [];
+          plan.push({
+            id: id + '-' + (i + 1), group: id, title, hint, kind,
+            number: i + 1, count: rows.length, lead: lead + (i === 0 ? 3 : 0), play, tail,
+            cueMidi, playMidi, targetMidi: cueMidi.length ? cueMidi : playMidi,
+            ...spec
+          });
+        });
+      }
+      const ef = [64,65], fe = [65,64], hc = [71,72], ch = [72,71];
+      const de = [62,64], fg = [65,67], ee = [64,64], octave = [64,76];
+      group('room', 'Raum & Lautsprecher', 'Noch nicht spielen', [
+        { kind: 'silence', lead: 2, play: 3.5 },
+        { kind: 'anchors', lead: .4, play: 2.3 },
+        ...[ef, fe, hc, [60,67], [64]].map(cueMidi => ({ cueMidi, kind: 'cueOnly', lead: .35, play: 2.45 }))
+      ], { tail: 0 });
+      group('single', 'Einzeltöne', 'Kurz halten, dann loslassen',
+        [48,52,53,60,62,64,65,67,69,71,72,76,77,84].map(m => [m]),
+        { lead: 2.25, play: 2.55 });
+      group('normal', 'Zwei Töne', 'In deinem Tempo', [ef, fe, de, fg, hc, ch, ee, octave, [76,64], ef]);
+      group('slow', 'Langsam', 'Eine Sekunde Abstand', [ef, fe, hc, de], { play: 4 });
+      group('fast', 'Schnell', 'Zügig hintereinander', [ef, fe, ef, hc, ch, ee, fg, ef]);
+      group('touch', 'Anschlag wechseln', '', [
+        { playMidi: ef, dynamics: ['laut','leise'] }, { playMidi: ef, dynamics: ['leise','laut'] },
+        { playMidi: fe, dynamics: ['laut','leise'] }, { playMidi: fe, dynamics: ['leise','laut'] }
+      ]);
+      group('bound', 'Gebunden', 'Ohne Lücke verbinden', [ef, fe, [64,65,64], [71,72,71], [62,64,65]], { play: 3.7 });
+      if (pedal) group('pedal', 'Mit Pedal', 'Pedal bis »Loslassen« halten', [ef, fe, hc, [60,67]],
+        { play: 3.25, tail: 2.15 });
+      group('answer', 'Nachspielen', 'Ohne Pedal nachspielen',
+        [ef, fe, hc, ch, de, fg, ef].map(cueMidi => ({ cueMidi, playMidi: cueMidi })), { kind: 'answer' });
+      group('different', 'Absichtlich anders', 'Nur die Anzeige spielen', [
+        { cueMidi: ef, playMidi: [64,67] }, { cueMidi: ef, playMidi: [64,64] },
+        { cueMidi: fe, playMidi: [65,62] }, { cueMidi: ef, playMidi: [65,64] },
+        { cueMidi: ef, playMidi: [64], kind: 'omit', tail: 1.5 }
+      ], { kind: 'mismatch', lead: 3 });
+      if (keys) group('keys', 'Nur Tastengeräusch', 'Instrument stumm lassen', [
+        ef, fe, ee, { playMidi: [60,64,67], tail: 1.5 }
+      ], { kind: 'keys' });
+      return plan;
+    }
+
+    function german(midi) {
+      return ['c','cis','d','es','e','f','fis','g','as','a','b','h'][midi % 12]
+        + '′'.repeat(Math.floor(midi / 12) - 4);
+    }
+
+    function seconds(step) { return step.lead + step.play + step.tail; }
+    function clock(sec) {
+      const n = Math.ceil(sec);
+      return Math.floor(n / 60) + '∶' + String(n % 60).padStart(2, '0');
+    }
+
+    function renderCue(step, rate, pilot) {
+      if (step.kind === 'anchors') return renderAnchorCalibration(rate);
+      const [m, next] = step.cueMidi;
+      if (!m) return null;
+      return renderReference(midiToHz(m), SOUND.pure, rate, DURATION, RELEASE, pilot, next ? midiToHz(next) : null);
+    }
+
+    // One PCM blob per finished card. A repeat can replace the last card without
+    // duplicating labels or rebuilding the entire recording in phone memory.
+    function wav(parts, rate, meta) {
+      const dataSize = parts.reduce((n, p) => n + p.size, 0);
+      const json = new TextEncoder().encode(JSON.stringify(meta));
+      const padding = new Uint8Array(json.length % 2);
+      const header = new DataView(new ArrayBuffer(44));
+      const tag = new DataView(new ArrayBuffer(8));
+      const four = (v, i, name) => [...name].forEach((c, j) => v.setUint8(i + j, c.charCodeAt(0)));
+      four(header, 0, 'RIFF');
+      header.setUint32(4, 36 + dataSize + 8 + json.length + padding.length, true);
+      four(header, 8, 'WAVE');
+      four(header, 12, 'fmt ');
+      header.setUint32(16, 16, true);
+      header.setUint16(20, 1, true);
+      header.setUint16(22, 2, true);
+      header.setUint32(24, rate, true);
+      header.setUint32(28, rate * 4, true);
+      header.setUint16(32, 4, true);
+      header.setUint16(34, 16, true);
+      four(header, 36, 'data');
+      header.setUint32(40, dataSize, true);
+      four(tag, 0, 'JMET');
+      tag.setUint32(4, json.length, true);
+      return new Blob([header, ...parts, tag, json, padding], { type: 'audio/wav' });
+    }
+
+
+    // Send raw mono microphone and the actual post-gain speaker signal together.
+    function recorderModule() {
+      class StereoCapture extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          this.mic = new Float32Array(2048);
+          this.ref = new Float32Array(2048);
+          this.used = 0;
+          this.nextFrame = -1;
+          this.gaps = 0;
+        }
+        process(inputs, outputs) {
+          const a = inputs[0][0], b = inputs[1][0], n = outputs[0][0].length;
+          if (this.nextFrame >= 0 && currentFrame !== this.nextFrame) this.gaps++;
+          this.nextFrame = currentFrame + n;
+          for (let i = 0; i < n; i++) {
+            this.mic[this.used] = a ? a[i] : 0;
+            this.ref[this.used++] = b ? b[i] : 0;
+            if (this.used === this.mic.length) {
+              this.port.postMessage({
+                mic: this.mic, ref: this.ref, endFrame: currentFrame + i + 1, gaps: this.gaps
+              }, [this.mic.buffer, this.ref.buffer]);
+              this.mic = new Float32Array(2048);
+              this.ref = new Float32Array(2048);
+              this.used = 0;
+            }
+          }
+          return true;
+        }
+      }
+      registerProcessor('stereo-capture', StereoCapture);
+    }
+
+    class Capture {
+      async open() {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+        this.rate = this.ctx.sampleRate;
+        this.gaps = 0;
+        this.constraints = {
+          channelCount: { ideal: 1 }, autoGainControl: false, echoCancellation: false, noiseSuppression: false
+        };
+        const mic = navigator.mediaDevices.getUserMedia({ audio: this.constraints }).then(stream => {
+          if (this.closed) stream.getTracks().forEach(t => t.stop());
+          else this.stream = stream;
+        });
+        await Promise.all([this.ctx.resume(), mic]);
+        if (this.closed) return;
+        const ctx = this.ctx;
+        const track = this.stream.getAudioTracks()[0];
+        const { deviceId, groupId, ...settings } = track.getSettings?.() || {};
+        this.settings = settings;
+        this.track = track;
+        this.source = ctx.createMediaStreamSource(this.stream);
+        this.bus = ctx.createGain();
+        this.bus.gain.value = volumeGain(VOLUME);
+        this.bus.connect(ctx.destination);
+        const sink = ctx.createGain();
+        sink.gain.value = 0;
+        sink.connect(ctx.destination);
+        if (ctx.audioWorklet && window.AudioWorkletNode) {
+          // A blob from a local HTML file can have an opaque origin in Chrome.
+          const url = 'data:text/javascript;charset=utf-8,' + encodeURIComponent('(' + recorderModule.toString() + ')()');
+          try {
+            await ctx.audioWorklet.addModule(url);
+            if (this.closed) return;
+            const node = new AudioWorkletNode(ctx, 'stereo-capture', {
+              numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [1],
+              channelCount: 1, channelCountMode: 'explicit'
+            });
+            this.node = node;
+            node.port.onmessage = ({ data }) => this.receive(data);
+            node.onprocessorerror = () => interrupt('Die Aufnahme wurde unterbrochen.', true);
+            this.source.connect(node, 0, 0);
+            this.bus.connect(node, 0, 1);
+            node.connect(sink);
+            this.path = 'AudioWorklet';
+            return;
+          } catch {
+            if (this.closed) return;
+          }
+        }
+        const merger = ctx.createChannelMerger(2);
+        this.source.connect(merger, 0, 0);
+        this.bus.connect(merger, 0, 1);
+        this.node = ctx.createScriptProcessor(4096, 2, 1);
+        this.node.onaudioprocess = e => {
+          const mic = e.inputBuffer.getChannelData(0), ref = e.inputBuffer.getChannelData(1);
+          // playbackTime refers to future output. Main-thread callbacks jitter,
+          // so count only suspected whole missing buffers in this fallback.
+          const endFrame = Math.round(e.playbackTime * this.rate) - mic.length;
+          if (this.lastEnd && endFrame - this.lastEnd > mic.length * 1.75) this.gaps++;
+          this.receive({ mic, ref, endFrame, gaps: this.gaps });
+        };
+        merger.connect(this.node);
+        this.node.connect(sink);
+        this.path = 'ScriptProcessor';
+      }
+
+      receive(data) {
+        if (this.closed) return;
+        this.lastEnd = data.endFrame;
+        this.lastFlow = performance.now();
+        this.gaps = data.gaps;
+        onAudio(data);
+      }
+
+      schedule(samples, when) {
+        const buf = this.ctx.createBuffer(1, samples.length, this.rate);
+        buf.copyToChannel(samples, 0);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.bus);
+        src.onended = () => src.disconnect();
+        src.start(Math.round(when * this.rate) / this.rate);
+        this.voice = src;
+      }
+
+      stopSound() {
+        if (this.voice) {
+          try { this.voice.stop(); } catch {}
+          this.voice = null;
+        }
+      }
+
+      close() {
+        this.closed = true;
+        this.stopSound();
+        this.stream?.getTracks().forEach(track => track.stop());
+        this.node?.port?.close();
+        this.node?.disconnect();
+        this.ctx?.close().catch(() => {});
+      }
+    }
+
+    // Locate the same edge in the rendered buffer and recorded channel. Tiny
+    // interpolation residues before the attack must not shift the label.
+    const REF_EDGE = .001;
+    function append(card, { mic, ref, endFrame, gaps }) {
+      if (!card.length) card.firstFrame = endFrame - mic.length;
+      const bytes = new DataView(new ArrayBuffer(mic.length * 4));
+      for (let i = 0; i < mic.length; i++) {
+        const x = clamp(mic[i], -1, 1);
+        const y = clamp(ref[i], -1, 1);
+        const peak = Math.abs(x);
+        if (peak > card.peak) card.peak = peak;
+        if (peak >= .999) card.clipped++;
+        if (Math.abs(y) >= REF_EDGE && card.firstRef < 0 && endFrame - mic.length + i >= card.searchFrom) {
+          card.firstRef = card.length + i;
+        }
+        if (card.firstRef >= 0) {
+          const pos = card.length + i - card.firstRef + card.refOffset;
+          if (pos < card.refLength) {
+            const diff = y - card.reference[pos] * card.gain;
+            card.refError += diff * diff;
+          }
+        }
+        bytes.setInt16(i * 4, Math.round(x * (x < 0 ? 32768 : 32767)), true);
+        bytes.setInt16(i * 4 + 2, Math.round(y * (y < 0 ? 32768 : 32767)), true);
+      }
+      if (card.anchors) card.anchors.set(mic, card.length);
+      card.chunks.push(bytes);
+      card.length += mic.length;
+      card.gaps = gaps - card.initialGaps;
+    }
+
+
+    const $ = id => document.getElementById(id);
+    const views = ['setup', 'check', 'run', 'break', 'done'];
+    let view = 'setup';
+    let audio, plan, meta, current, pilot, url, wakeLock;
+    let takes = [], total = 0, attempt = 0, animation = 0, loudAt = -Infinity;
+    let breakMode, busy = false, downloaded = false, left = 0;
+    const field = id => $(id).value.trim();
+    const label = step => step.playMidi.map(german).join(' → ') || 'Zuhören';
+
+    function show(id) {
+      view = id;
+      for (const name of views) $(name).hidden = name !== id;
+      $('status').textContent = ({
+        setup: 'Lokale Aufnahme', check: 'Mikrofontest', run: 'Aufnahme',
+        break: 'Pause', done: 'Export'
+      })[id];
+      window.scrollTo(0, 0);
+    }
+
+    function options() {
+      const instrument = field('instrument');
+      return { pedal: $('pedal').checked, keys: ['Roland', 'Nord Stage 2'].includes(instrument) };
+    }
+    function settings() {
+      return {
+        instrument: field('instrument') === 'Anderes' ? field('other') : field('instrument'),
+        sound: field('instrument') === 'Steinberg' ? 'Akustisch' : field('sound'),
+        device: field('device'), distanceCm: Number(field('distance')), note: field('note'),
+        appVolume: VOLUME, ...options()
+      };
+    }
+    function updateSetup() {
+      $('otherField').hidden = field('instrument') !== 'Anderes';
+      $('other').required = !$('otherField').hidden;
+      $('soundField').hidden = field('instrument') === 'Steinberg';
+      $('sound').required = !$('soundField').hidden;
+      const duration = routine(options()).reduce((sum, s) => sum + seconds(s), 0);
+      $('estimate').textContent = 'Etwa ' + Math.round(duration / 60) + ' Minuten · ca. ' +
+        Math.ceil(duration * 48000 * 4 / 1e6) + ' MB';
+    }
+
+    $('device').value = /Android/.test(navigator.userAgent) ? 'Android'
+      : /CrOS/.test(navigator.userAgent) ? 'Chromebook'
+      : /iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : 'Laptop';
+    $('instrument').onchange = $('pedal').onchange = updateSetup;
+    updateSetup();
+
+    async function stayAwake() {
+      if (!navigator.wakeLock || wakeLock) return;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (view === 'run') {
+          wakeLock = lock;
+          lock.onrelease = () => { if (wakeLock === lock) wakeLock = null; };
+        } else await lock.release();
+      } catch {}
+    }
+    function releaseScreen() {
+      wakeLock?.release().catch(() => {});
+      wakeLock = null;
+    }
+    function reset(error = '') {
+      cancelAnimationFrame(animation);
+      current = null;
+      releaseScreen();
+      audio?.close();
+      audio = null;
+      if (url) {
+        $('playback').removeAttribute('src');
+        $('playback').load();
+        $('download').removeAttribute('href');
+        URL.revokeObjectURL(url);
+        url = null;
+      }
+      takes = [];
+      total = 0;
+      attempt = 0;
+      pilot = null;
+      downloaded = false;
+      breakMode = null;
+      show('setup');
+      $('localHelp').hidden = true;
+      $('error').textContent = error;
+      updateSetup();
+    }
+
+    function showMicError(error) {
+      // Local documents can be denied before the user ever sees a permission prompt.
+      const local = ['content:', 'file:'].includes(location.protocol);
+      const blocked = !error || ['NotAllowedError', 'SecurityError'].includes(error.name);
+      const android = /Android/.test(navigator.userAgent);
+      $('localHelp').hidden = !(blocked && local && android);
+      let message;
+      if (blocked && local) {
+        message = 'Bei einer lokalen Datei kann die Mikrofonabfrage ausbleiben. Öffne die Klangprobe über HTTPS oder localhost.';
+      } else if (blocked && (window.top !== window || !window.isSecureContext || location.origin === 'null')) {
+        message = 'Öffne die Klangprobe direkt im Browser über HTTPS oder localhost.';
+      } else if (!error) {
+        message = 'Dieser Browser bietet hier keinen Mikrofonzugriff an. Öffne die Seite in Chrome.';
+      } else if (blocked) {
+        message = 'Mikrofon gesperrt. Prüfe das Mikrofon in den Website-Einstellungen des Browsers.';
+        if (android) message += ' Prüfe auch Android → Apps → Browser → Berechtigungen → Mikrofon.';
+      } else if (error.name === 'NotFoundError') {
+        message = 'Der Browser findet kein Mikrofon. Prüfe den Audioeingang.';
+      } else {
+        message = 'Mikrofon nicht verfügbar. Schließe andere Audio-Apps und versuche es erneut. (' + error.name + ')';
+      }
+      $('error').textContent = message;
+      $('error').scrollIntoView({ block: 'center' });
+    }
+
+    $('settings').onsubmit = async event => {
+      event.preventDefault();
+      if (busy) return;
+      if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+        showMicError();
+        return;
+      }
+      busy = true;
+      $('open').disabled = true;
+      $('open').textContent = 'Mikrofon wird geöffnet …';
+      $('localHelp').hidden = true;
+      $('error').textContent = '';
+      audio = new Capture();
+      try {
+        await audio.open();
+        $('start').disabled = true;
+        $('level').style.transform = 'scaleX(0)';
+        $('feedback').textContent = 'Warte auf ein Signal …';
+        loudAt = -Infinity;
+        audio.lastFlow = performance.now();
+        audio.track.onended = () => interrupt('Das Mikrofon wurde getrennt.', true);
+        audio.track.onmute = () => interrupt('Das Mikrofon ist stumm.');
+        audio.ctx.onstatechange = () => {
+          if (audio && audio.ctx.state !== 'running' && view === 'run') interrupt('Die Aufnahme wurde unterbrochen.');
+        };
+        show('check');
+      } catch (e) {
+        reset();
+        showMicError(e);
+      } finally {
+        busy = false;
+        $('open').disabled = false;
+        $('open').textContent = 'Mikrofon testen';
+      }
+    };
+    $('back').onclick = () => reset();
+    $('start').onclick = () => {
+      const tags = settings();
+      plan = routine(tags);
+      meta = {
+        testType: 'klangprobe-v1', createdAt: new Date().toISOString(), tags,
+        userAgent: navigator.userAgent, sampleRate: audio.rate, capturePath: audio.path,
+        constraints: audio.constraints, trackSettings: audio.settings,
+        baseLatency: audio.ctx.baseLatency, outputLatency: audio.ctx.outputLatency,
+        channelOrder: ['microphone', 'reference'], volumePercent: VOLUME,
+        durationSec: DURATION, releaseSec: RELEASE, pairExtraSec: PAIR_EXTRA_SEC,
+        timbre: 'pure', plannedCards: plan.length
+      };
+      resume();
+    };
+
+    function begin(restart = false) {
+      if (takes.length === plan.length) return finish();
+      const step = plan[takes.length];
+      if (step.group === 'keys' && step.number === 1 && breakMode !== 'muted') return pause('keys');
+      breakMode = null;
+      const rate = audio.rate;
+      const samples = renderCue(step, rate, pilot);
+      const lead = Math.max(step.lead, view === 'run' && !restart ? 0 : 4);
+      const start = audio.ctx.currentTime;
+      const go = start + lead;
+      // The response window opens with the end of the question. No click track.
+      const cueAt = step.kind === 'anchors' || !step.playMidi.length ? go : go - (samples?.length || 0) / rate;
+      const end = go + step.play + step.tail;
+      current = {
+        step, start, go, end, cueAt, firstFrame: null, firstRef: -1,
+        searchFrom: Math.round((cueAt - .15) * rate), reference: samples, refError: 0, gain: audio.bus.gain.value,
+        refOffset: samples ? samples.findIndex(x => Math.abs(x * audio.bus.gain.value) >= REF_EDGE) : 0,
+        refLength: samples?.length || 0,
+        anchors: step.kind === 'anchors' ? new Float32Array(Math.ceil((end - start + 2) * rate)) : null,
+        length: 0, chunks: [], peak: 0, clipped: 0, initialGaps: audio.gaps,
+        attempt: ++attempt, shown: null, phase: '', tail: step.group === 'pedal' ? step.tail : 0
+      };
+      if (samples) audio.schedule(samples, cueAt);
+      if (view !== 'run') {
+        show('run');
+        stayAwake();
+      }
+      left = plan.slice(takes.length + 1).reduce((sum, item) => sum + seconds(item), 0);
+      $('section').textContent = step.title;
+      $('position').textContent = step.number + ' / ' + step.count;
+      $('notes').className = step.playMidi.length > 2 ? 'trio' : '';
+      $('notes').replaceChildren();
+      if (!step.playMidi.length) {
+        $('notes').innerHTML = '<svg viewBox="0 0 96 84" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M12 37v10m12-21v32m12-42v52m12-60v68m12-52v36m12-30v24m12-17v10"/></svg>';
+      }
+      step.playMidi.forEach((m, i) => {
+        if (i) {
+          const arrow = document.createElement('span');
+          arrow.className = 'arrow';
+          arrow.textContent = '→';
+          $('notes').append(arrow);
+        }
+        const note = document.createElement('span');
+        note.className = 'note';
+        note.textContent = german(m);
+        if (step.dynamics) {
+          const mark = document.createElement('b');
+          mark.textContent = step.dynamics[i];
+          note.append(mark);
+        }
+        $('notes').append(note);
+      });
+      cancelAnimationFrame(animation);
+      paint();
+    }
+
+    function paint() {
+      const c = current;
+      if (!c) return;
+      const time = audio.ctx.currentTime;
+      const s = c.step;
+      const phase = !s.playMidi.length ? 'listen' : time >= c.end - c.tail && c.tail ? 'release'
+        : time >= c.go ? 'play' : s.cueMidi.length && time >= c.cueAt ? 'listen' : 'ready';
+      if (phase !== c.phase) {
+        c.phase = phase;
+        if (phase === 'play') c.shown = time;
+        $('signal').dataset.phase = phase;
+        $('action').textContent = ({ ready: 'Gleich', play: 'Spielen', listen: s.kind === 'silence' ? 'Stille' : 'Zuhören', release: 'Loslassen' })[phase];
+        $('how').textContent = phase === 'release' ? 'Pedal lösen' : s.hint;
+        $('repeat').disabled = !s.playMidi.length;
+        $('repeat').textContent = previousOnRepeat() ? 'Eine zurück' : 'Wiederholen';
+      }
+      if (phase === 'ready') {
+        const title = 'Gleich · ' + Math.ceil(c.go - time);
+        if ($('action').textContent !== title) $('action').textContent = title;
+      }
+      const remaining = Math.max(0, c.end - time);
+      const status = 'Noch ' + clock(left + remaining);
+      if ($('status').textContent !== status) $('status').textContent = status;
+      const progress = (takes.length + 1 - remaining / (c.end - c.start)) / plan.length;
+      $('progress').style.transform = 'scaleX(' + clamp(progress, 0, 1) + ')';
+      const ratio = !s.playMidi.length ? remaining / (c.end - c.start)
+        : phase === 'release' ? remaining / c.tail
+        : time < c.go ? (c.go - time) / (c.go - c.start) : (remaining - c.tail) / (c.end - c.tail - c.go);
+      $('bar').style.transform = 'scaleX(' + clamp(ratio, 0, 1) + ')';
+      animation = requestAnimationFrame(paint);
+    }
+
+
+    function onAudio(data) {
+      if (view === 'check') {
+        let peak = 0;
+        for (const x of data.mic) peak = Math.max(peak, Math.abs(x));
+        const level = clamp(1 + Math.log10(Math.max(peak, 1e-6)) / 4.5, 0, 1);
+        $('level').style.transform = 'scaleX(' + level + ')';
+        if (peak >= .999) loudAt = performance.now();
+        if (peak > .0001) $('start').disabled = false;
+        const hot = performance.now() - loudAt < 2000;
+        $('level').style.background = hot ? 'var(--amber)' : '';
+        const msg = hot ? 'Sehr laut. Rück das Mikro etwas weg.'
+          : $('start').disabled ? 'Warte auf ein Signal …' : 'Signal da. Bewegt sich der Balken beim Spielen?';
+        if ($('feedback').textContent !== msg) $('feedback').textContent = msg;
+        return;
+      }
+      const c = current;
+      if (!c) return;
+      const rate = audio.rate;
+      if (c.anchors && c.length + data.mic.length > c.anchors.length) return interrupt('Bitte die Raumprobe wiederholen.');
+      append(c, data);
+      if (data.endFrame < Math.round(c.end * rate) || audio.ctx.currentTime < c.end) return;
+      if (c.step.playMidi.length && c.shown === null) return interrupt('Die Anzeige war unterbrochen.');
+      if (c.refLength && (c.firstRef < c.refOffset || c.firstRef - c.refOffset + c.refLength > c.length ||
+          c.refError > c.refLength * .03 ** 2)) {
+        return interrupt('Der Frageton war unterbrochen. Wir wiederholen diese Folge.');
+      }
+      const at = time => clamp(Math.round(time * rate) - c.firstFrame, 0, c.length);
+      const cuePos = c.firstRef - c.refOffset;
+      if (c.anchors) {
+        const frames = [];
+        for (let i = cuePos; i <= cuePos + ANCHOR_CALIBRATION_CAPTURE * rate; i += Math.round(.018 * rate)) {
+          if (i < PILOT_WINDOW || i > c.length) continue;
+          const bands = measurePilotBands(c.anchors.subarray(i - PILOT_WINDOW, i), rate);
+          if (bands) frames.push({ tRel: (i - cuePos) / rate, ...bands });
+        }
+        pilot = choosePilot(frames, volumeGain(VOLUME));
+        meta.pilot = pilot;
+      }
+      const event = {
+        ...c.step, lead: c.go - c.start, attempt: c.attempt, windowStartSample: total, windowEndSample: total + c.length,
+        startSample: total + (c.refLength ? cuePos : at(c.go)),
+        endSample: total + (c.refLength ? cuePos + c.refLength : c.length),
+        playSignalSample: c.shown === null ? null : total + at(c.shown),
+        releaseSignalSample: c.tail ? total + at(c.end - c.tail) : null,
+        peak: c.peak, clippedSamples: c.clipped, dropouts: c.gaps
+      };
+      if (c.refLength) {
+        event.volume = VOLUME;
+        event.pilotHz = c.step.kind === 'anchors' ? null : pilot?.freq || 0;
+      }
+      takes.push({ event, data: new Blob(c.chunks) });
+      total += c.length;
+      current = null;
+      begin();
+    }
+
+    function canGoBack() {
+      const prev = takes.at(-1)?.event;
+      return prev?.playMidi.length && (prev.group === 'keys') === (plan[takes.length]?.group === 'keys');
+    }
+    function previousOnRepeat() {
+      return current?.phase === 'ready' && canGoBack();
+    }
+    function rewind() {
+      if (!canGoBack()) return;
+      total = takes.pop().event.windowStartSample;
+    }
+    function discard() {
+      current = null;
+      cancelAnimationFrame(animation);
+      audio.stopSound();
+    }
+
+    function pause(mode, reason = '') {
+      discard();
+      releaseScreen();
+      breakMode = mode;
+      const step = plan[takes.length];
+      const keys = mode === 'keys';
+      const fatal = mode === 'fatal';
+      show('break');
+      $('breakTitle').textContent = keys ? 'Optional · Letzter Test' : 'Pause';
+      $('breakLead').textContent = keys ? 'Instrument stummschalten' : fatal ? 'Aufnahme gestoppt' : label(step);
+      $('breakText').textContent = keys ? 'Dreh nur das Instrument auf null. Wir nehmen vier Folgen mit Tastengeräuschen auf.'
+        : reason || (step.group === 'keys' ? 'Lass das Instrument stumm.' : 'Weiter geht es mit dieser Folge.');
+      $('resume').hidden = fatal;
+      $('resume').textContent = keys ? 'Instrument ist stumm · Start' : 'Weiter';
+      $('previous').hidden = fatal || !canGoBack();
+      if (!$('previous').hidden) $('previous').textContent = 'Zurück zu ' + label(takes.at(-1).event);
+      $('skip').hidden = !keys;
+      $('skip').textContent = 'Ohne Tastengeräusche abschließen';
+      $('partial').hidden = !takes.length || keys;
+      $('cancel').hidden = !!takes.length;
+    }
+
+    async function resume() {
+      if (busy) return;
+      busy = true;
+      try {
+        await audio.ctx.resume();
+        if (audio.track.readyState === 'ended') return pause('fatal', 'Das Mikrofon wurde getrennt.');
+        if (audio.track.muted || audio.ctx.state !== 'running') return pause('pause', 'Bitte gib das Mikrofon wieder frei.');
+        if (breakMode === 'keys' || plan[takes.length].group === 'keys') breakMode = 'muted';
+        audio.lastFlow = performance.now();
+        begin();
+      } catch {
+        pause('fatal', 'Die Aufnahme konnte nicht fortgesetzt werden.');
+      } finally { busy = false; }
+    }
+
+    function interrupt(message, fatal = false) {
+      if (view === 'check' && fatal) reset(message);
+      else if (view === 'run' || (view === 'break' && fatal)) pause(fatal ? 'fatal' : 'pause', message);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && view === 'run') pause('pause', 'Anzeige unterbrochen. Wir wiederholen diese Folge.');
+    });
+    setInterval(() => {
+      if ((view === 'run' || view === 'check') && performance.now() - audio.lastFlow > 5000) {
+        interrupt('Das Mikrofon liefert keine Daten mehr.', true);
+      }
+    }, 1000);
+
+    $('pause').onclick = () => pause('pause');
+    $('repeat').onclick = () => {
+      if (previousOnRepeat()) rewind();
+      discard();
+      if (plan[takes.length].group === 'keys') breakMode = 'muted';
+      begin(true);
+    };
+    $('resume').onclick = resume;
+    $('previous').onclick = () => { rewind(); resume(); };
+    $('cancel').onclick = () => reset();
+    $('partial').onclick = () => finish('partial');
+    $('skip').onclick = () => finish('without-keys');
+
+    function slug(name) {
+      return name.normalize('NFKD').replace(/ß/g, 'ss').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 42);
+    }
+    function finish(result = 'complete') {
+      discard();
+      releaseScreen();
+      const rate = audio.rate;
+      audio.close();
+      const tags = meta.tags;
+      const stamp = meta.createdAt.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+      meta.result = result;
+      meta.events = takes.map(t => t.event);
+      meta.samples = total;
+      meta.filename = ['klangprobe', tags.instrument, tags.sound, tags.device, tags.distanceCm + 'cm',
+        tags.note, result === 'partial' ? 'Teil' : '', stamp].map(slug).filter(Boolean).join('_') + '.wav';
+      const file = wav(takes.map(t => t.data), rate, meta);
+      url = URL.createObjectURL(file);
+      $('filename').textContent = meta.filename;
+      $('download').download = meta.filename;
+      $('download').href = url;
+      $('playback').src = url;
+      $('summary').textContent = (result === 'partial' ? 'Teilaufnahme · ' : '') +
+        clock(total / rate) + ' min · ' + (file.size / 1e6).toFixed(1).replace('.', ',') + ' MB';
+      const problems = [];
+      const active = meta.events.filter(e => e.playMidi.length && e.kind !== 'keys');
+      if (active.length && active.every(e => e.peak < .0005)) problems.push('Sehr leises Mikrofon. Bitte hör kurz rein.');
+      if (meta.events.some(e => e.dropouts)) problems.push('Mögliche Tonaussetzer. Bitte trotzdem speichern.');
+      if (meta.events.some(e => e.clippedSamples > rate * .001)) problems.push('Einige Stellen sind übersteuert.');
+      $('warnings').textContent = problems.join(' ');
+      $('reminder').textContent = meta.events.some(e => e.kind === 'keys') ? 'Dreh dein Instrument wieder auf.' : '';
+      show('done');
+    }
+    $('download').onclick = () => { downloaded = true; };
+    $('again').onclick = () => {
+      if (downloaded || confirm('Die Aufnahme wurde noch nicht gespeichert. Trotzdem neu beginnen?')) reset();
+    };
+    window.addEventListener('beforeunload', e => {
+      if (takes.length && !downloaded) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  </script>
+</body>
+</html>
