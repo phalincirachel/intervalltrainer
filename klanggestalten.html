@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klanggestalten · Intervalltrainer</title>
+<style>
+  :root {
+    --paper:#f6f5ee; --ink:#19392f; --green:#156048; --light:#e5ebe2;
+    --fine:#d6d9cd; --mute:#586b61; --brass:#92682f;
+    --serif: Georgia, 'Times New Roman', serif;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.5 'Segoe UI',system-ui,sans-serif }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer }
+  button:focus-visible { outline:2px solid var(--green); outline-offset:3px }
+  button:hover { color:var(--green) }
+  [hidden] { display:none !important }
+  svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.55 }
+  main { width:min(1130px,93%); margin:auto; padding:clamp(18px,3.8vh,48px) 0 42px }
+  header,.brand,.controls,.bar,.action,.icon,.nav,.options { display:flex; align-items:center }
+  header,.bar,.nav { justify-content:space-between }
+  .brand { gap:16px }
+  .brand svg { width:58px; height:58px; stroke-width:1.35; color:var(--green) }
+  .label,.count,.number,.name small { font:600 11px/1.3 'Segoe UI',sans-serif; letter-spacing:.16em; text-transform:uppercase }
+  .label { color:var(--green) }
+  h1,h2,p { margin:0 }
+  h1 { margin-top:3px; font:normal clamp(30px,3.5vw,44px)/1.04 var(--serif); letter-spacing:-.04em }
+  .action,.icon { justify-content:center; gap:9px; font-weight:500; font-size:14px; min-height:38px; border-radius:24px; padding:6px 15px; border:1px solid #bec9bd }
+  .icon { width:38px; padding:0; flex-shrink:0 }
+  .action:hover,.icon:hover,.options button:hover { background:#e9ede4 }
+  .action[aria-pressed=true] { background:var(--ink); color:var(--paper); border-color:var(--ink) }
+  .tabs { margin-top:clamp(18px,3vh,36px); display:grid; grid-template-columns:repeat(3,1fr); border-bottom:1px solid #bcc8ba }
+  .tabs button,.chapter { font:normal clamp(20px,2.1vw,27px)/1.3 var(--serif); letter-spacing:-.02em; text-align:center }
+  .tabs button { padding:10px 0 13px; color:#5d6b60; position:relative }
+  .tabs button::after { content:""; position:absolute; inset:auto 0 -1px; height:3px; background:transparent }
+  .tabs button[aria-pressed=true] { color:var(--green) }
+  .tabs button[aria-pressed=true]::after { background:var(--green) }
+  .tabs button:hover { background:#eaeee6 }
+  .number { display:inline-block; margin-right:12px; vertical-align:middle; font-size:12px; color:var(--brass) }
+  .intro { max-width:860px; color:#40584c; font-size:clamp(15px,1.3vw,17px); text-align:center; text-wrap:balance; margin:clamp(16px,2.6vh,28px) auto }
+  .plate { display:grid; grid-template-columns:16% repeat(3,1fr); align-items:center }
+  .plate > * { min-width:0 }
+  .count { color:var(--mute); text-align:center; padding-bottom:10px; font-size:12px }
+  .name { padding-left:clamp(6px,1.6vw,24px); font:normal clamp(18px,1.8vw,23px)/1.2 var(--serif) }
+  .name svg { display:block; width:33px; height:33px; margin-bottom:10px; stroke-width:1.45; color:var(--brass) }
+  .name small { display:block; margin-top:6px; font-size:10px; color:var(--mute) }
+  .line { height:1px; background:var(--fine); grid-column:1/-1 }
+  .object { display:grid; position:relative; justify-items:center; align-items:center; cursor:zoom-in; touch-action:pan-y; user-select:none; isolation:isolate }
+  .plate .object { padding:clamp(8px,1.4vh,18px) 0 }
+  canvas { width:100%; aspect-ratio:1; display:block; pointer-events:none }
+  .plate canvas { width:min(100%,clamp(184px,26vh,285px)) }
+  .object::before,.object::after { content:""; position:absolute; pointer-events:none; z-index:-1 }
+  .object::before { width:min(100%,310px); height:100%; background:radial-gradient(ellipse closest-side,#cddcce77,transparent) }
+  .object::after { width:52%; height:6%; bottom:3%; background:radial-gradient(ellipse closest-side,#2f493c24,transparent) }
+  .object:hover::before { background:radial-gradient(ellipse closest-side,#c2d8ca99,transparent) }
+  .zoom { visibility:hidden; position:absolute; right:6%; top:8%; color:var(--mute) }
+  .object:hover .zoom,.object:focus-visible .zoom { visibility:visible }
+  .bar { padding:14px 0; border-top:1px solid var(--fine); font-size:14px; color:var(--mute); gap:15px }
+  .controls { gap:8px; color:var(--ink) }
+  .bar .hint { display:flex; align-items:center; gap:10px }
+  .bar .hint svg { flex:none }
+  .options { gap:2px; padding:3px; border:1px solid #bec9bd; border-radius:28px }
+  .options button { padding:5px 13px; border-radius:20px; font-size:14px }
+  .options [aria-pressed=true],.options [aria-pressed=true]:hover { color:white; background:var(--green) }
+  .note { border-left:2px solid #ad8b54; padding:1px 0 1px 19px; margin:18px auto 0; font-size:16px; max-width:815px; color:#40564c }
+  .note h2 { font:normal 23px/1.25 var(--serif); margin-bottom:6px; color:var(--ink) }
+  .chapter { margin:28px 0 0 }
+  .all .intro { margin:9px auto 18px }
+  .all .plate canvas { width:min(100%,178px) }
+  .all .plate .object { padding:5px 0 }
+  .all .bar { position:sticky; top:0; z-index:2; background:var(--paper); margin-top:18px; border-bottom:1px solid var(--fine) }
+  .all .sheet { margin-bottom:32px }
+  .all .sheet + .sheet { border-top:1px solid #bdc9bc }
+  dialog { width:min(94vw,700px); max-height:96dvh; padding:20px clamp(14px,3vw,32px) 24px; background:var(--paper); color:inherit; border:1px solid #bec9bd; border-radius:16px }
+  dialog::backdrop { background:#0b211cc4 }
+  body:has(dialog[open]) { overflow:hidden }
+  dialog h2 { font:normal clamp(24px,3vw,31px)/1.25 var(--serif); margin-top:4px }
+  .stage { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; margin:10px auto 16px; gap:3px }
+  #model { cursor:grab; touch-action:none }
+  #model:active { cursor:grabbing }
+  #model canvas { width:min(100%,49vh) }
+  #model::before { width:100% }
+  dialog p { text-align:center; color:var(--mute); max-width:510px; margin:auto }
+  dialog .bar { flex-direction:column; padding:16px 0 0; margin-top:17px }
+  dialog .options { justify-content:center }
+  .steps { display:flex; justify-content:center; flex-wrap:wrap; gap:9px; align-items:center }
+  #transition { color:var(--green) }
+  #error { margin:2em auto; color:#7e3626; text-align:center }
+  @media(min-width:761px) and (max-height:870px) {
+    main { padding-top:18px }
+    .tabs { margin-top:14px }
+    .tabs button { padding:7px 0 10px }
+    .intro { margin:14px auto }
+    .bar { padding:10px 0 }
+  }
+  @media(min-width:761px) and (max-height:745px) {
+    h1 { font-size:34px }
+    .plate .object { padding:5px 0 }
+    .plate canvas { width:min(100%,max(148px,25vh)) }
+    dialog .bar { gap:8px; margin-top:8px; padding-top:10px }
+    #model canvas { width:min(100%,44vh) }
+  }
+  @media(max-width:760px) {
+    .name { font-size:16px; padding-left:0 }
+    .name small { display:none }
+    .plate { grid-template-columns:19% repeat(3,1fr) }
+    .bar { flex-wrap:wrap; justify-content:center }
+    .brand { gap:9px }
+    .brand svg { width:40px; height:40px }
+    .action { font-size:13px; padding:6px 11px; gap:6px }
+    .number { margin-right:6px }
+  }
+  @media(max-width:570px) {
+    main { width:94% }
+    .brand svg { display:none }
+    .label { font-size:9px }
+    h1 { font-size:28px }
+    .tabs button { font-size:clamp(15px,4.2vw,20px); padding:7px 0 9px }
+    .tabs .number { display:block; margin:0 0 2px; font-size:10px }
+    .plate { grid-template-columns:repeat(3,1fr) }
+    .empty { display:none }
+    .name { display:flex; align-items:center; gap:7px; grid-column:1/-1; margin:12px 0 4px; justify-content:center; font-size:18px }
+    .name svg { width:21px; height:21px; margin:0 }
+    .count { font-size:10px; padding-bottom:8px }
+    .bar { font-size:13px; gap:10px; text-align:center }
+    .bar .hint svg { display:none }
+    .intro,.note,dialog p { font-size:14px }
+    .intro { margin:14px 4px 18px }
+    .controls { gap:6px }
+    .action { padding:6px 10px }
+    .options button { padding:5px 10px }
+    .zoom { display:none }
+    .stage .icon { width:32px; min-height:32px }
+    .all .bar .hint { display:none }
+  }
+  @media(max-width:385px) {
+    #compare svg,.action svg { display:none }
+    h1 { font-size:24px }
+    .options button { font-size:13px; padding:5px 8px }
+    .tabs button { font-size:14px }
+  }
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+  <symbol id="turn" viewBox="0 0 24 24"><path d="M15 19c4-.7 7-2.6 7-5 0-3.1-4.5-5.5-10-5.5S2 11 2 14c0 2.8 4 5 9 5.3L8 16m3 3.3L7.5 22M12 3v11"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+<main>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26"/><ellipse cx="30" cy="30" rx="13" ry="26" transform="rotate(38 30 30)"/><ellipse cx="30" cy="30" rx="26" ry="10" transform="rotate(22 30 30)" stroke="#a27c42"/><circle cx="30" cy="30" r="4" fill="currentColor"/></svg>
+    <div><div class="label">Intervalltrainer</div><h1>Klanggestalten</h1></div>
+  </div>
+  <button class="action" id="compare" aria-pressed="false"><svg><use href="#grid"/></svg><span>Alle 18 vergleichen</span></button>
+</header>
+<nav class="tabs" aria-label="Entwürfe"></nav>
+<p id="error" hidden>Die 3D-Ansicht konnte nicht starten. Bitte öffne die Datei in Chrome oder Edge mit aktivierter Grafikbeschleunigung.</p>
+<div id="gallery"></div>
+<div class="bar" id="toolbar">
+  <div class="hint"><svg><use href="#turn"/></svg>Ziehen zum Drehen · Anklicken zum Vergrößern</div>
+  <div class="controls" id="controls">
+    <div class="options" aria-label="Kugel" role="group">
+      <button data-core="1">Mit Kugel</button><button data-core="0">Ohne</button>
+    </div>
+    <button class="action" id="spin" aria-pressed="false"><svg><use href="#play"/></svg><span>Drehen</span></button>
+    <button class="icon" id="home" title="Ausgangsansicht wiederherstellen" aria-label="Ausgangsansicht wiederherstellen"><svg><use href="#reset"/></svg></button>
+  </div>
+</div>
+<aside class="note">
+  <h2>Mein Favorit sind die Meridiane</h2>
+  <p>Ich würde die dunkle Kugel behalten. Vor ihr ist sofort zu sehen, welcher Bogen vorn liegt. Der feste Außenring bleibt für den Fortschritt frei. Besonders gut gefällt mir der Übergang zum dritten Ton, wenn sich der zweite Ring in zwei Bahnen auffächert. In der Großansicht kannst du das mit „Übergang 2 → 3“ ausprobieren.</p>
+</aside>
+</main>
+<dialog aria-labelledby="detailTitle">
+  <div class="nav">
+    <div><div id="detailLabel" class="label"></div><h2 id="detailTitle"></h2></div>
+    <button id="dismiss" class="icon" aria-label="Schließen"><svg><use href="#close"/></svg></button>
+  </div>
+  <div class="stage">
+    <button id="back" class="icon" aria-label="Vorige Gestalt"><svg><use href="#prev"/></svg></button>
+    <div class="object" id="model"><canvas></canvas></div>
+    <button id="forward" class="icon" aria-label="Nächste Gestalt"><svg><use href="#next"/></svg></button>
+  </div>
+  <p id="description"></p>
+  <div class="bar" id="detailBar">
+    <div class="steps">
+      <div class="options" id="tones" role="group" aria-label="Tonzahl"></div>
+      <button class="action" id="transition"><svg><use href="#play"/></svg>Übergang 2 → 3</button>
+    </div>
+  </div>
+</dialog>
+<script>
+'use strict';
+// Ein gemeinsamer WebGL-Kontext zeichnet alle Ansichten auch direkt unter file://.
+const surface = document.createElement('canvas');
+const gl = surface.getContext('webgl', {alpha:true,antialias:true,preserveDrawingBuffer:false});
+const $ = s => document.querySelector(s);
+const pi = Math.PI, tau = pi*2, {cos,sin} = Math;
+function renderer() {
+  const program = gl.createProgram();
+  function shader(type,source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(program,s);
+  }
+  shader(gl.VERTEX_SHADER,`
+    attribute vec3 pos, normal, origin, originNormal;
+    attribute vec2 data;
+    uniform mat3 view;
+    uniform float blend, scale;
+    varying vec3 p,n;
+    varying vec2 info;
+    void main() {
+      p=view*mix(origin,pos,blend)*scale;
+      n=view*mix(originNormal,normal,blend);
+      info=data;
+      gl_Position=vec4(p.xy*.895,-p.z*.5,1.-p.z*.116);
+    }`);
+  shader(gl.FRAGMENT_SHADER,`
+    precision highp float;
+    varying vec3 p,n;
+    varying vec2 info;
+    uniform float core, trim;
+    float band(float a,float b,float x) {
+      return smoothstep(a-.045,a+.045,x)*(1.-smoothstep(b-.045,b+.045,x));
+    }
+    void main(){
+      if(trim>0. && abs(info.x-2.)>.1 && info.x<4.5 && abs(fract(info.y)-.5)<trim) discard;
+      vec3 N=normalize(n), V=normalize(vec3(0.,0.,8.62)-p);
+      vec3 R=reflect(-V,N);
+      float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
+      vec3 L=normalize(vec3(-.6,.76,.58));
+      float key=max(dot(N,L),0.);
+      float spark=pow(max(dot(R,L),0.),44.);
+      float bounce=max(dot(N,normalize(vec3(.8,-.4,.15))),0.);
+      float sky=smoothstep(.04,.84,R.y);
+      float blind=band(.26,.64,R.y)*(.24+.76*smoothstep(-.27,.14,-R.x));
+      float strip=band(-.82,-.68,R.x+.14*R.y)+band(.48,.65,R.x-.25*R.y);
+      float horizon=band(-.34,-.16,R.y);
+      float env=.055+.47*sky+.53*blind+.54*strip+.34*horizon+.21*smoothstep(.5,.85,-R.y);
+      float m=info.x;
+      vec3 c;
+      if (m>4.5) {
+        // Dunkler, polierter Stein.
+        float windowLight=band(.47,.86,R.y-.24*R.x)*band(-.74,-.08,R.x+.14*R.y)*smoothstep(.0,.45,R.z);
+        vec3 edge=vec3(.11,.7,.5);
+        c=vec3(.016,.054,.048)+vec3(.035,.105,.093)*key;
+        c+=vec3(.82,.93,.91)*(.11*sky+.045*horizon+.24*windowLight+.58*spark);
+        c+=edge*(.78*fres+.12*bounce*bounce)+env*.25*fres;
+      } else {
+        vec3 metal=vec3(.76,.80,.77);
+        if(m>.5) metal=vec3(.90,.66,.315);
+        if(m>1.5) metal=vec3(.095,.21,.18);
+        if(m>2.5) metal=vec3(.50,.54,.50);
+        float fine=.016*sin(info.y*1440.);
+        float shade=.20+.38*key+.15*bounce+.76*env+fine;
+        c=metal*shade+vec3(1.,.98,.91)*(.64*spark+.11*strip+.13*fres+.16*pow(env,3.));
+        if(m>1.5 && m<2.5) c+=vec3(.01,.06,.044)*key;
+        if(m>3.5) {
+          float lit=1.-smoothstep(.302,.305,info.y);
+          c=mix(vec3(.018,.074,.066)+.09*env, vec3(.08,.88,.57)+vec3(.42,.19,.3)*env,lit);
+        }
+        c*=1.-core*.32*(1.-smoothstep(.36,.63,length(p)));
+        c*=.84+.16*smoothstep(-.72,.42,p.z);
+      }
+      gl_FragColor=vec4(c,1.);
+    }`);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  const view=gl.getUniformLocation(program,'view'), core=gl.getUniformLocation(program,'core');
+  const blend=gl.getUniformLocation(program,'blend'), trim=gl.getUniformLocation(program,'trim'), scale=gl.getUniformLocation(program,'scale');
+  const attrs=['pos','normal','data','origin','originNormal'].map(k=>gl.getAttribLocation(program,k));
+  for (const a of attrs) gl.enableVertexAttribArray(a);
+  const models=new Map();
+  function meshFor(key) {
+    if (!models.has(key)) {
+      const vertices=new Float32Array(geometry(key%18,key>=18));
+      const buffer=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+      models.set(key,{buffer,count:vertices.length/8});
+    }
+    return models.get(key);
+  }
+  function draw(key,fraction=1,cut=0,zoom=1) {
+    const mesh=meshFor(key);
+    const source=fraction<1?meshFor(key+18):mesh;
+    gl.uniform1f(blend,fraction);
+    gl.uniform1f(trim,cut);
+    gl.uniform1f(scale,zoom);
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
+    gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,32,0);
+    gl.vertexAttribPointer(attrs[1],3,gl.FLOAT,false,32,12);
+    gl.vertexAttribPointer(attrs[2],2,gl.FLOAT,false,32,24);
+    gl.bindBuffer(gl.ARRAY_BUFFER,source.buffer);
+    gl.vertexAttribPointer(attrs[3],3,gl.FLOAT,false,32,0);
+    gl.vertexAttribPointer(attrs[4],3,gl.FLOAT,false,32,12);
+    gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  }
+  return (ctx,index,size,matrix,showCore,phase)=>{
+    if (surface.width!==size) {
+      surface.width=surface.height=size;
+      gl.viewport(0,0,size,size);
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix3fv(view,false,matrix);
+    gl.uniform1f(core,showCore?1:0);
+    if(phase===null) draw(index);
+    else if(index!==17) draw(index,phase);
+    else if(phase<.2) draw(16,1,phase*2.51);
+    else if(phase<.8) draw(17,(phase-.2)/.6,.51);
+    else draw(17,1,(1-phase)*2.51);
+    if(showCore) draw(-1,1,0,index>=6 && index<12 ? .79 : 1);
+    ctx.clearRect(0,0,size,size);
+    ctx.drawImage(surface,0,0);
+  };
+}
+const add=(a,b)=>a.map((v,i)=>v+b[i]);
+const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const mult=(a,f)=>a.map(v=>v*f);
+const unit=a=>mult(a,1/Math.hypot(...a));
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function rotate(x=0,y=0,z=0) {
+  const a=cos(x),b=sin(x),c=cos(y),d=sin(y),e=cos(z),f=sin(z);
+  return ([X,Y,Z])=>{
+    const u=X*c+Z*d,v=Z*c-X*d,w=Y*a-v*b;
+    return [u*e-w*f,u*f+w*e,Y*b+v*a];
+  };
+}
+const polar=(t,r,z=0)=>[sin(t)*r,cos(t)*r,z];
+function geometry(id,fromTwo) {
+  const set=Math.floor(id/6), chrom=id%6>=3, count=id%3+1;
+  const out=[], silver=0,gold=1,enamel=2,steel=3,channel=4,stone=5;
+  function vertex(p,n,m,u=0) { out.push(...p,...n,m,u) }
+  function ball(center,r,m,steps=16) {
+    function point(i,j) {
+      const t=pi*(j/steps-.5), n=polar(i*pi/steps,cos(t),sin(t));
+      vertex(add(center,mult(n,r)),n,m);
+    }
+    for(let i=0;i<steps*2;i++) for(let j=0;j<steps;j++){
+      point(i,j);point(i+1,j);point(i,j+1);
+      point(i,j+1);point(i+1,j);point(i+1,j+1);
+    }
+  }
+  function rod(a,b,r,m) {
+    const axis=unit(sub(b,a)), U=unit(cross(axis,Math.abs(axis[2])<.95?[0,0,1]:[0,1,0])), W=cross(axis,U);
+    function end(p,i) {
+      const t=i*tau/10,n=add(mult(U,cos(t)),mult(W,sin(t)));
+      vertex(add(p,mult(n,r)),n,m,p===a?0:1);
+    }
+    for(let j=0;j<10;j++) {
+      end(a,j);end(a,j+1);end(b,j);
+      end(b,j);end(a,j+1);end(b,j+1);
+    }
+  }
+  // Profilpunkte enthalten Radius, Tiefe und Material der anschließenden Fläche.
+  function band(radius,width,depth,edges,transform,profile) {
+    const steps=edges||144, half=edges?pi/edges:0;
+    for(let i=0;i<steps;i++) {
+      const t=i*tau/steps,v=(i+1)*tau/steps;
+      for(let j=0;j<profile.length;j++){
+        const a=profile[j], b=profile[(j+1)%profile.length];
+        const dr=(b[0]-a[0])*width*cos(half), dz=(b[1]-a[1])*depth;
+        function at(k,angle,u) {
+          const normal=unit(polar(edges?t+half:angle,-dz,dr));
+          vertex(transform(polar(angle,radius+k[0]*width,k[1]*depth)),transform(normal,true),a[2],set===2?u:u/steps);
+        }
+        at(a,t,i);at(b,t,i);at(a,v,i+1);
+        at(b,t,i);at(a,v,i+1);at(b,v,i+1);
+      }
+    }
+  }
+  function bevel(m,side=m) {
+    return [[-.78,1,m],[.78,1,m],[1,.64,side],[1,-.64,m],[.78,-1,m],[-.78,-1,m],[-1,-.64,side],[-1,.64,m]];
+  }
+  if(id===-1) {
+    ball([0,0,0],.367,stone,48);
+  } else if(set===0) {
+    const frame=rotate(-.13,.26,-.04), axis=rotate(.49,.21,-.48);
+    const rim=[[-.78,1,silver],[-.45,1,steel],[-.35,.76,channel],[.35,.76,steel],[.45,1,silver],[.78,1,silver],[1,.65,steel],[1,-.65,silver],[.78,-1,silver],[-.78,-1,silver],[-1,-.65,steel],[-1,.65,silver]];
+    band(.987,.055,.063,chrom?12:0,frame,rim);
+    for(let i=0;i<count;i++) {
+      const meridian=rotate(0,fromTwo&&i>0?pi/2:i*pi/count);
+      band(.755,.032,.041,chrom?12:0,p=>axis(meridian(p)),bevel(gold));
+    }
+    for(const s of [-1,1]) {
+      const p=axis([0,.755*s,0]);
+      ball(p,.064,gold);
+    }
+  } else if(set===1) {
+    // Die dunkle Einlage wandert von der Mitte auf die Bänder.
+    const inset=[[-.84,1,gold],[-.57,1,steel],[-.49,.91,enamel],[.49,.91,gold],[.57,1,gold],[.84,1,gold],[1,.72,enamel],[1,-.72,gold],[.84,-1,gold],[.52,-1,enamel],[-.52,-1,gold],[-.84,-1,gold],[-1,-.72,enamel],[-1,.72,gold]];
+    const views=[rotate(-.19,.25,.04),rotate(.62,.44,-.55),rotate(-.75,-.4,-.17)];
+    for(let j=0;j<count;j++) {
+      const i=fromTwo&&j===2?1:j;
+      band([.966,.702,.445][i],[.067,.057,.044][i],.061-i*.009,chrom?12:0,views[i],inset);
+    }
+  } else {
+    // Die zwölf markierten Ecken bleiben erhalten. Nur ihre Verteilung wechselt.
+    const group=rotate(fromTwo?1.08:[0,.52,1.08,1.28][count],0,-.31);
+    const sides=12/count;
+    const rings=[];
+    for(let i=0;i<count;i++) {
+      const z=fromTwo?[-.39,-.3899,.39][i]:(i-(count-1)*.5)*(count===2 ? .78 : .58);
+      const r=fromTwo||count===2 ? .91 : count===3&&i!==1 ? .753 : .98;
+      const phase=chrom?(.19+(i%2)*pi/sides):0;
+      const spin=rotate(0,0,-phase);
+      const plane=(p,normal)=>group(add(spin(p),[0,0,normal?0:z]));
+      band(r,.037,.046,chrom?sides:0,plane,bevel(gold));
+      const points=[];
+      for(let j=0;j<(chrom?sides:4);j++){
+        const point=plane(polar(tau*j/(chrom?sides:4),r));
+        points.push(point);
+        if(chrom && fromTwo) {
+          // Je zwei gegenüberliegende Ecken beider Sechsecke bilden das mittlere Quadrat.
+          const k=[0,2,3,5, 1,8,4,11, 6,7,9,10][i*4+j];
+          ball(group(polar(.19+k*pi/3+(k>=6?pi/6:0),.91,k>=6 ? .39 : -.39)),.059,enamel);
+        } else if(chrom) ball(point,.059,enamel);
+      }
+      rings.push(points);
+      if(!i) continue;
+      for(let j=0;j<points.length;j++){
+        if(chrom) {
+          rod(points[j],rings[i-1][j],.0125,steel);
+          rod(points[j],rings[i-1][(j+(i===1?1:sides-1))%sides],.0125,steel);
+        } else {
+          const from=rings[i-1][j],to=points[j];
+          let last=from;
+          for(let k=1;k<=12;k++) {
+            const u=k/12, p=mult(unit(add(mult(from,1-u),mult(to,u))),Math.hypot(...from)*(1-u)+Math.hypot(...to)*u);
+            rod(last,p,.013,steel);
+            last=p;
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+const studies=[
+  {
+    title:'Meridiane',core:true,
+    intro:'Ein goldener Ring je Ton, alle durch dieselben zwei Pole. Der silberne Rahmen zeigt den Fortschritt. Chromatisch wird jeder Kreis zum Zwölfeck.',
+    details:[
+      'Ein goldener Kreis um die dunkle Kugel. Der silberne Außenring bleibt in allen drei Stufen gleich.',
+      'Der zweite Kreis steht senkrecht zum ersten. An den beiden goldenen Polen treffen sie sich.',
+      'Der erste Kreis bleibt stehen. Der zweite weicht um 30° aus und macht dem dritten Platz. Zwischen den Ebenen liegen nun je 60°.',
+      'Die zwölf Seiten stehen für die zwölf Halbtöne der Oktave. Ein goldener Ring zählt als ein Ton.',
+      'Ein zweites Zwölfeck dreht sich um die gemeinsame Achse um 90°. Beide teilen sich zwei gegenüberliegende Ecken.',
+      'Das zweite Zwölfeck dreht sich von 90° auf 60°. Das dritte kommt bei 120° dazu. Alle drei treffen sich an denselben zwei Ecken.'
+    ]
+  },
+  {
+    title:'Offene Mitte',core:false,
+    intro:'Jeder neue Ton bekommt eine kleinere, anders geneigte Bahn. Die dunkle Einlage im Metall übernimmt den Kontrast der Kugel. Die Mitte bleibt offen.',
+    details:[
+      'Ein einzelner Reif mit dunkler Einlage. Hier könnte der Fortschritt direkt auf dem ersten Tonring laufen.',
+      'Der zweite Reif neigt sich nach vorn. Der erste bleibt an seinem Platz und fasst die Gestalt ein.',
+      'Ein dritter, schmalerer Reif kippt in die Gegenrichtung. Zwischen den drei Bahnen bleibt Luft.',
+      'Ein Zwölfeck genügt. Die dunkle Einlage folgt jeder Kante und betont die Knicke.',
+      'Das zweite Zwölfeck ist kleiner und stärker geneigt. Beide zeigen dieselbe Teilung der Oktave.',
+      'Das dritte Zwölfeck setzt die Reihe nach innen fort. Die abnehmende Breite hält die Mitte offen.'
+    ]
+  },
+  {
+    title:'Zwölf Ecken',core:true,
+    intro:'Diatonisch liegen die Kreise wie Breitengrade übereinander. Chromatisch verteilen sich zwölf Ecken auf ein Zwölfeck, zwei Sechsecke oder drei Quadrate.',
+    details:[
+      'Ein goldener Kreis bildet den Äquator. Mit dem zweiten Ton öffnet sich die Form entlang ihrer Achse.',
+      'Zwei Kreise rücken nach oben und unten. Vier gebogene Streben zeichnen die Rundung dazwischen nach.',
+      'Der dritte Kreis kommt als Äquator zwischen die beiden anderen. Die äußeren Kreise wandern zu den Polen.',
+      'Ein Ring mit zwölf markierten Ecken. Alle zwölf liegen noch auf einer Ebene.',
+      'Jede zweite Ecke hebt sich, die übrigen sinken ab. Die alten Kanten bilden das Zickzack zwischen zwei versetzten Sechsecken.',
+      'Je zwei gegenüberliegende Ecken der beiden Sechsecke wandern zur Mitte. Sie bilden dort ein drittes Quadrat, um 45° zu den beiden äußeren gedreht.'
+    ]
+  }
+];
+const counts=['Ein Ton','Zwei Töne','Drei Töne'], modes=['Diatonisch','Chromatisch'];
+const dialog=$('dialog'), gallery=$('#gallery'), bar=$('#toolbar'), controls=$('#controls'), tabs=$('.tabs');
+let current=0,all=false,detail=0,playing=false,angle=0,tilt=0,raf=0,previous=0;
+let change=null;
+let cores=studies.map(s=>s.core), visible=[],render;
+function typeLogo(chromatic) {
+  return '<svg viewBox="0 0 36 36" aria-hidden="true">'+(chromatic?
+    '<path d="M18 2L26 4.14 31.86 10 34 18 31.86 26 26 31.86 18 34 10 31.86 4.14 26 2 18 4.14 10 10 4.14Z"/>':
+    '<circle cx="18" cy="18" r="16"/>')+'</svg>';
+}
+const title=i=>modes[Math.floor(i/3)%2]+' · '+counts[i%3];
+const heading=s=>'<span class="number">0'+(s+1)+'</span>'+studies[s].title;
+function sheet(s) {
+  let html='<section class="sheet" aria-label="'+studies[s].title+'">'+(all?'<h2 class="chapter">'+heading(s)+'</h2>':'')+
+    '<p class="intro">'+studies[s].intro+'</p><div class="plate"><div class="empty"></div>';
+  for(const count of counts) html+='<div class="count">'+count+'</div>';
+  for(let mode=0;mode<2;mode++) {
+    const label=mode===0?'Kreise':s===2?'Vielecke':'Zwölfecke';
+    html+='<div class="line"></div><div class="name">'+typeLogo(mode)+modes[mode]+'<small>'+label+'</small></div>';
+    for(let n=0;n<3;n++) {
+      const i=s*6+mode*3+n;
+      html+='<button class="object" data-index="'+i+'" aria-label="'+studies[s].title+' · '+title(i)+' vergrößern"><canvas></canvas><svg class="zoom"><use href="#expand"/></svg></button>';
+    }
+  }
+  return html+'</div></section>';
+}
+const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on));
+function sync() {
+  const values=dialog.open?[cores[Math.floor(detail/6)]]:all?cores:[cores[current]];
+  for(const b of controls.querySelectorAll('[data-core]')) pressed(b,values.every(v=>Number(v)===Number(b.dataset.core)));
+  pressed($('#spin'),playing);
+  $('#spin span').textContent=playing?'Pause':'Drehen';
+  $('#spin use').setAttribute('href',playing?'#stop':'#play');
+  invalidate();
+}
+function layout(){
+  $('main').classList.toggle('all',all);
+  tabs.hidden=all;
+  pressed($('#compare'),all);
+  $('#compare span').textContent=all?'Einzelansicht':'Alle 18 vergleichen';
+  for(const b of tabs.children) pressed(b,Number(b.dataset.set)===current);
+  if(all) gallery.before(bar); else gallery.after(bar);
+  gallery.innerHTML=all?studies.map((_,s)=>sheet(s)).join(''):sheet(current);
+  visible=Array.from(gallery.querySelectorAll('canvas'),canvas=>({canvas,i:Number(canvas.parentNode.dataset.index)}));
+  sync();
+}
+function show(i){
+  const first=all?0:current*6, total=all?18:6;
+  const before=detail;
+  detail=first+(i-first+total)%total;
+  const pair=before%3+detail%3===3 && Math.floor(before/3)===Math.floor(detail/3);
+  change=dialog.open && pair && !matchMedia('(prefers-reduced-motion: reduce)').matches ?
+    {index:Math.max(before,detail),start:performance.now(),reverse:detail<before} : null;
+  const s=Math.floor(detail/6);
+  $('#detailLabel').textContent='0'+(s+1)+' · '+studies[s].title;
+  $('#detailTitle').textContent=title(detail);
+  $('#description').textContent=studies[s].details[detail%6];
+  for(const b of $('#tones').children) pressed(b,Number(b.dataset.tone)===detail%3);
+  if(!dialog.open) {
+    $('#detailBar').append(controls);
+    dialog.showModal();
+  }
+  sync();
+}
+function invalidate() {
+  if(!raf) raf=requestAnimationFrame(paint);
+}
+const matrix=new Float32Array(9);
+function paint(now) {
+  raf=0;
+  if(playing && previous) angle+=Math.min(now-previous,80)*.00046;
+  previous=playing?now:0;
+  const a=cos(tilt),b=sin(tilt),c=cos(angle),d=sin(angle);
+  matrix[0]=c; matrix[1]=b*d; matrix[2]=-a*d;
+  matrix[3]=0; matrix[4]=a; matrix[5]=b;
+  matrix[6]=d; matrix[7]=-b*c; matrix[8]=a*c;
+  if(dialog.open && change) {
+    const t=Math.max(0,Math.min(1,(now-change.start)/1500));
+    const u=t*t*(3-2*t);
+    paintOne($('#model canvas'),change.index,true,change.reverse?1-u:u);
+    if(t===1) change=null;
+    invalidate();
+  } else if(dialog.open) paintOne($('#model canvas'),detail,true);
+  else for(const item of visible) paintOne(item.canvas,item.i,false);
+  if(playing) invalidate();
+}
+function paintOne(canvas,i,large,phase=null) {
+  const box=canvas.getBoundingClientRect();
+  if(!large && all && (box.top>innerHeight+160 || box.bottom<-160)) return;
+  const size=large?Math.min(1400,Math.ceil(box.width*2.35)):all?400:Math.max(500,Math.ceil(box.width*2.15));
+  if(canvas.width!==size) canvas.width=canvas.height=size;
+  render(canvas.getContext('2d'),i,size,matrix,cores[Math.floor(i/6)],phase);
+}
+let drag=null,moved=false;
+document.addEventListener('pointerdown',e=>{
+  const target=e.target.closest('.object');
+  if(!target||!e.isPrimary||e.button!==0) return;
+  moved=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:angle,b:tilt,scale:3/target.querySelector('canvas').getBoundingClientRect().width};
+  target.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId) return;
+  const x=e.clientX-drag.x,y=e.clientY-drag.y;
+  if(!moved && Math.hypot(x,y)<5) return;
+  moved=true;
+  playing=false;
+  angle=drag.a+x*drag.scale;
+  tilt=drag.b-y*drag.scale;
+  invalidate();
+});
+document.addEventListener('lostpointercapture',()=>{drag=null;sync()});
+tabs.innerHTML=studies.map((_,i)=>'<button data-set="'+i+'">'+heading(i)+'</button>').join('');
+$('#tones').innerHTML=counts.map((name,i)=>'<button data-tone="'+i+'">'+name+'</button>').join('');
+tabs.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(btn){current=Number(btn.dataset.set);layout()}
+};
+$('#compare').onclick=()=>{all=!all;layout()};
+gallery.onclick=e=>{
+  const button=e.target.closest('[data-index]');
+  if(button && (!moved||!e.detail)) show(Number(button.dataset.index));
+};
+$('#tones').onclick=e=>{if(e.target.dataset.tone!==undefined) show(detail-detail%3+Number(e.target.dataset.tone))};
+$('#transition').onclick=()=>{
+  playing=false;
+  show(detail-detail%3+2);
+  change={index:detail,start:performance.now()+240,reverse:false};
+};
+$('#back').onclick=()=>show(detail-1);
+$('#forward').onclick=()=>show(detail+1);
+$('#dismiss').onclick=()=>dialog.close();
+dialog.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft') {
+    e.preventDefault();
+    show(detail+(e.key==='ArrowRight'?1:-1));
+  }
+};
+dialog.onclose=()=>{change=null;bar.append(controls);sync()};
+$('#spin').onclick=()=>{playing=!playing;sync()};
+$('#home').onclick=()=>{
+  playing=false;
+  change=null;
+  angle=tilt=0;
+  cores=studies.map(s=>s.core);
+  sync();
+};
+for(const b of controls.querySelectorAll('[data-core]')) b.onclick=()=>{
+  const value=Boolean(Number(b.dataset.core));
+  if(dialog.open) cores[Math.floor(detail/6)]=value;
+  else if(all) cores.fill(value);
+  else cores[current]=value;
+  sync();
+};
+window.addEventListener('resize',invalidate);
+window.addEventListener('scroll',()=>{if(all&&!dialog.open) invalidate()},{passive:true});
+surface.addEventListener('webglcontextlost',event=>{event.preventDefault();playing=false;$('#error').hidden=false});
+surface.addEventListener('webglcontextrestored',()=>{render=renderer();$('#error').hidden=true;sync()});
+try {render=renderer();layout()} catch(error) {$('#error').hidden=false;console.error(error)}
+</script>
+</body>
+</html>

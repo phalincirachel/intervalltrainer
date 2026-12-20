@@ -19,7 +19,7 @@
       --accent-deep: color-mix(in srgb, var(--accent) 68%, #09130f 32%);
       --accent-light: #dcebdd;
       --accent-light: color-mix(in srgb, var(--surface) 80%, var(--accent) 20%);
-      --glow: #0ec978;
+      --glow: #73ba9d;
       --line: #d4dad0;
       --line: color-mix(in srgb, var(--paper) 68%, var(--accent) 32%);
       --line-strong: color-mix(in srgb, var(--paper) 46%, var(--accent) 54%);
@@ -324,6 +324,10 @@
     }
     body[data-mode="triples"] .dial #session {
       background: radial-gradient(circle, #061712b0 12%, #06171282 32%, transparent 61%);
+      text-shadow: 0 1px 3px #000, 0 0 6px #000;
+    }
+    body[data-mode^="chromatic"] .dial #session {
+      background: radial-gradient(ellipse 42% 34%, #061216a6 18%, #06121670 56%, transparent);
       text-shadow: 0 1px 3px #000, 0 0 6px #000;
     }
     .dial #session:active { transform: scale(.96); }
@@ -11703,38 +11707,39 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       sphere3d?.setPhase(value, Boolean(ui.card.dataset.calibrating));
     }
 
+    // Stage light follows the accent's OKLCH hue, L = .734, C capped at .112.
     const SPHERES = [
-      { paper: '#f3f2ea', accent: '#245c47', glow: '#0ec978', metalA: '#adb5ac', metalB: '#b59d6e', motto: 'Erde und Mond' },
-      { paper: '#edf3f1', accent: '#205f61', glow: '#0ec4ce', metalA: '#a8b5b4', metalB: '#ad9f76', motto: 'Merkur' },
-      { paper: '#eaf0f5', accent: '#3e5779', glow: '#3b82f2', metalA: '#aab3c2', metalB: '#a49880', motto: 'Dreiklangsterzen' },
-      { paper: '#f0edf7', accent: '#57477d', glow: '#855ef2', metalA: '#b2adc2', metalB: '#b39d7e', motto: 'Jupiter und Saturn' },
-      { paper: '#f3eaf1', accent: '#734367', glow: '#cc4cad', metalA: '#baadb7', metalB: '#ba997e', motto: 'Weiter Tonraum' },
-      { paper: '#f6ebe6', accent: '#874139', glow: '#e0533d', metalA: '#bdb0aa', metalB: '#c0936d', motto: 'Hohe und tiefe Lage' },
-      { paper: '#f8eedd', accent: '#805024', glow: '#e68c1e', metalA: '#bfb3a0', metalB: '#c6985a', motto: 'Quadrant' },
-      { paper: '#faf1d8', accent: '#774b12', glow: '#eba218', metalA: '#c4b89c', metalB: '#cc9f52', motto: 'Mars und Erde' },
-      { paper: '#f1f1dc', accent: '#546120', glow: '#8cbd1a', metalA: '#b5b8a0', metalB: '#b99f60', motto: 'Quarten und Quinten' },
-      { paper: '#e3f1e7', accent: '#246348', glow: '#12cc7e', metalA: '#a7b8ad', metalB: '#b0a272', motto: 'Wechsel und Umkehrung' },
-      { paper: '#e5f3f3', accent: '#165c6a', glow: '#0bc4db', metalA: '#a5b7ba', metalB: '#ad9f78', motto: 'Erde und Venus' },
-      { paper: '#e7effa', accent: '#2a5186', glow: '#357ef5', metalA: '#a7b3c4', metalB: '#a89c80', motto: 'Offene Bahn' },
-      { paper: '#edecf9', accent: '#50488d', glow: '#7164f5', metalA: '#b0afc6', metalB: '#b29e78', motto: 'Wiederkehr' },
-      { paper: '#f5eaf6', accent: '#73447a', glow: '#bf52dc', metalA: '#baaebe', metalB: '#b99c7c', motto: 'Nächster Schritt' },
-      { paper: '#f9eae8', accent: '#883b52', glow: '#e54574', metalA: '#c0aeb0', metalB: '#c29776', motto: 'Jupiter und Mars' },
-      { paper: '#f8f1de', accent: '#684b1b', glow: '#ebab1c', metalA: '#c9b78a', metalB: '#d4a648', motto: 'Acht Stimmen' },
+      { paper: '#f3f2ea', accent: '#245c47', glow: '#73ba9d', metalA: '#adb5ac', metalB: '#b59d6e', motto: 'Erde und Mond' },
+      { paper: '#edf3f1', accent: '#205f61', glow: '#6bb8ba', metalA: '#a8b5b4', metalB: '#ad9f76', motto: 'Merkur' },
+      { paper: '#eaf0f5', accent: '#3e5779', glow: '#89abda', metalA: '#aab3c2', metalB: '#a49880', motto: 'Dreiklangsterzen' },
+      { paper: '#f0edf7', accent: '#57477d', glow: '#af9be5', metalA: '#b2adc2', metalB: '#b39d7e', motto: 'Jupiter und Saturn' },
+      { paper: '#f3eaf1', accent: '#734367', glow: '#d290c1', metalA: '#baadb7', metalB: '#ba997e', motto: 'Weiter Tonraum' },
+      { paper: '#f6ebe6', accent: '#874139', glow: '#e78d81', metalA: '#bdb0aa', metalB: '#c0936d', motto: 'Hohe und tiefe Lage' },
+      { paper: '#f8eedd', accent: '#805024', glow: '#da9961', metalA: '#bfb3a0', metalB: '#c6985a', motto: 'Quadrant' },
+      { paper: '#faf1d8', accent: '#774b12', glow: '#d79b58', metalA: '#c4b89c', metalB: '#cc9f52', motto: 'Mars und Erde' },
+      { paper: '#f1f1dc', accent: '#546120', glow: '#a0b361', metalA: '#b5b8a0', metalB: '#b99f60', motto: 'Quarten und Quinten' },
+      { paper: '#e3f1e7', accent: '#246348', glow: '#6dbc97', metalA: '#a7b8ad', metalB: '#b0a272', motto: 'Wechsel und Umkehrung' },
+      { paper: '#e5f3f3', accent: '#165c6a', glow: '#64b7ca', metalA: '#a5b7ba', metalB: '#ad9f78', motto: 'Erde und Venus' },
+      { paper: '#e7effa', accent: '#2a5186', glow: '#7aabef', metalA: '#a7b3c4', metalB: '#a89c80', motto: 'Offene Bahn' },
+      { paper: '#edecf9', accent: '#50488d', glow: '#a39eec', metalA: '#b0afc6', metalB: '#b29e78', motto: 'Wiederkehr' },
+      { paper: '#f5eaf6', accent: '#73447a', glow: '#ca91d3', metalA: '#baaebe', metalB: '#b99c7c', motto: 'Nächster Schritt' },
+      { paper: '#f9eae8', accent: '#883b52', glow: '#e48aa1', metalA: '#c0aeb0', metalB: '#c29776', motto: 'Jupiter und Mars' },
+      { paper: '#f8f1de', accent: '#684b1b', glow: '#c9a265', metalA: '#c9b78a', metalB: '#d4a648', motto: 'Acht Stimmen' },
     ];
 
     const SPHERES_CHROMATIC = [
-      { paper: '#edf3ef', accent: '#1d5e4c', glow: '#14d48c', metalA: '#a7b5b0', metalB: '#b9a068', motto: 'Chromatische Schritte' },
-      { paper: '#e9f2f3', accent: '#1b5a69', glow: '#10c6de', metalA: '#a3b3b8', metalB: '#b39e72', motto: 'Chromatische Terzen' },
-      { paper: '#e9eff8', accent: '#2c4f86', glow: '#3b82f6', metalA: '#a6b1c4', metalB: '#ad9c7b', motto: 'Freie Tonarten' },
-      { paper: '#eeecfa', accent: '#4d418c', glow: '#7b61ff', metalA: '#aeaec7', metalB: '#b49e7c', motto: 'Quarte, Tritonus & Quinte' },
-      { paper: '#f4ebf8', accent: '#6d3c80', glow: '#c452ea', metalA: '#b9adc2', metalB: '#bc9b7b', motto: 'Fremde Quarten & Quinten' },
-      { paper: '#f7e9f1', accent: '#83355c', glow: '#e84591', metalA: '#beaab5', metalB: '#c29778', motto: 'Chromatische Sexten' },
-      { paper: '#f8eae7', accent: '#8b3a34', glow: '#eb523b', metalA: '#c0aeaa', metalB: '#c6956c', motto: 'Chromatische Septimen' },
-      { paper: '#f9efe0', accent: '#824d1e', glow: '#ef8f1c', metalA: '#c2b49d', metalB: '#cc9c58', motto: 'Oktave im Tonartwechsel' },
-      { paper: '#faf2da', accent: '#755013', glow: '#f0b018', metalA: '#c5b899', metalB: '#d1a450', motto: 'Chromatische Nonen' },
-      { paper: '#f0f2dc', accent: '#4d611d', glow: '#8cc71a', metalA: '#b4b89f', metalB: '#bca25e', motto: 'Chromatische Dezimen' },
-      { paper: '#e5f2ee', accent: '#186258', glow: '#0fd4a8', metalA: '#a6b8b5', metalB: '#b8a576', motto: 'Schwebende Tonalität' },
-      { paper: '#f7f1e0', accent: '#634818', glow: '#f2b724', metalA: '#ccc09d', metalB: '#dab052', motto: 'Vollkommene Chromatik' },
+      { paper: '#edf3ef', accent: '#1d5e4c', glow: '#6cbba2', metalA: '#a7b5b0', metalB: '#b9a068', motto: 'Chromatische Schritte' },
+      { paper: '#e9f2f3', accent: '#1b5a69', glow: '#69b6ca', metalA: '#a3b3b8', metalB: '#b39e72', motto: 'Chromatische Terzen' },
+      { paper: '#e9eff8', accent: '#2c4f86', glow: '#7eaaef', metalA: '#a6b1c4', metalB: '#ad9c7b', motto: 'Freie Tonarten' },
+      { paper: '#eeecfa', accent: '#4d418c', glow: '#a59eec', metalA: '#aeaec7', metalB: '#b49e7c', motto: 'Quarte, Tritonus & Quinte' },
+      { paper: '#f4ebf8', accent: '#6d3c80', glow: '#c493d9', metalA: '#b9adc2', metalB: '#bc9b7b', motto: 'Fremde Quarten & Quinten' },
+      { paper: '#f7e9f1', accent: '#83355c', glow: '#df8bb1', metalA: '#beaab5', metalB: '#c29778', motto: 'Chromatische Sexten' },
+      { paper: '#f8eae7', accent: '#8b3a34', glow: '#e78d83', metalA: '#c0aeaa', metalB: '#c6956c', motto: 'Chromatische Septimen' },
+      { paper: '#f9efe0', accent: '#824d1e', glow: '#dd975e', metalA: '#c2b49d', metalB: '#cc9c58', motto: 'Oktave im Tonartwechsel' },
+      { paper: '#faf2da', accent: '#755013', glow: '#d19f57', metalA: '#c5b899', metalB: '#d1a450', motto: 'Chromatische Nonen' },
+      { paper: '#f0f2dc', accent: '#4d611d', glow: '#9ab564', metalA: '#b4b89f', metalB: '#bca25e', motto: 'Chromatische Dezimen' },
+      { paper: '#e5f2ee', accent: '#186258', glow: '#64bbad', metalA: '#a6b8b5', metalB: '#b8a576', motto: 'Schwebende Tonalität' },
+      { paper: '#f7f1e0', accent: '#634818', glow: '#c8a266', metalA: '#ccc09d', metalB: '#dab052', motto: 'Vollkommene Chromatik' },
     ];
 
     function hexRgb(hex) {
@@ -11742,12 +11747,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
 
-    /* ── Real 3D WebGL Armillary Sphere & Chromatic Dodecahedral Orrery Engine ── */
+    // A common progress bezel around meridians or a twelve-vertex wireframe.
     function createArmillary3D(canvas, dialEl) {
       const replayBtn = get('replay');
       const auraEl = get('sphere-aura');
       const state = {
-        progress: 0, targetProgress: 0,
+        progress: 0, targetProgress: 0, progressDelay: 0,
         energy: 0, targetEnergy: 0,
         active: 0, targetActive: 0,
         replayActive: 0, targetReplayActive: 0,
@@ -11759,12 +11764,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         hover: 0, targetHover: 0,
         px: 0, py: 0, tpx: 0, tpy: 0,
         calibrating: false,
-        chromatic: false, paired: false, triple: false, split: 0,
+        chromatic: false, paired: false, triple: false,
+        fan: 0, split: 0, facets: 0, kite: 0, star: 0,
         tonalClarity: 0.72, targetTonalClarity: 0.72,
         morphFlash: 0,
         morph: {
           active: false, started: false, elapsed: 0, duration: 5.16, celebration: false,
-          targetChromatic: false, targetPaired: false, targetTriple: false, dividing: false,
+          targetChromatic: false, targetPaired: false, targetTriple: false,
           swapped: false, scale: 1, spinBoost: 0,
           auraBoost: 0, auraScale: 1, onSwap: null, onDone: null,
         },
@@ -11816,12 +11822,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const c = Math.cos(a), s = Math.sin(a);
         out.fill(0);
         out[0] = c; out[1] = s; out[4] = -s; out[5] = c; out[10] = 1; out[15] = 1;
-        return out;
-      }
-      function matRotX(out, a) {
-        const c = Math.cos(a), s = Math.sin(a);
-        out.fill(0);
-        out[0] = 1; out[5] = c; out[6] = s; out[9] = -s; out[10] = c; out[15] = 1;
         return out;
       }
       function matMul(out, a, b) {
@@ -11903,7 +11903,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
 
       // Interactive 3D rotational physics: v = ω·R gives natural differential angular velocity
-      // across Outer (R=0.99), Middle (R=0.76 -> 1.30x), Inner (R=0.56 -> 1.77x), and Core Sphere.
+      // across the bezel, the common polar axis and the core.
       // Velocity-coupled inertia eliminates startup/release jumps and gives weighty metallic response.
       const DRAG_GAIN = 0.78;
       const MAX_SPIN_OMEGA = 7.2;
@@ -11911,7 +11911,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         bodies: [
           { q: Q(), w: V3(), spinRatio: 1.00, coupling: 7.5,  viscous: 0.56, dry: 0.032 }, // Outer
           { q: Q(), w: V3(), spinRatio: 1.30, coupling: 9.0,  viscous: 0.48, dry: 0.028 }, // Middle
-          { q: Q(), w: V3(), spinRatio: 1.77, coupling: 10.8, viscous: 0.40, dry: 0.024 }, // Inner
           { q: Q(), w: V3(), spinRatio: 0.42, coupling: 6.0,  viscous: 0.80, dry: 0.040 }, // Core sphere
         ],
         driftBlend: 1,
@@ -12046,265 +12045,126 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // Continuous mitered 12-gon dual-channel neon sheen dome matching buildPolyRingGeometry 1:1 with smooth corner normals.
-      function buildChannelGlowPoly(rApothem, sides, subSegs, W, zBase, H, crossSegs = 6) {
+      // Each octant has its own normals. The vertex shader rounds this same
+      // triangulation into the diatonic sphere without changing its topology.
+      const octants = [];
+      for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+        octants.push([x, y, z]);
+      }
+      const coreRadius = .406;
+      function buildCore(n) {
         const verts = [], idx = [];
-        const invCos = 1 / Math.cos(Math.PI / sides);
-        const Rc = rApothem * invCos;
-        const corners = [], miters = [];
-        for (let s = 0; s <= sides; s++) {
-          const th = (s / sides) * Math.PI * 2;
-          const st = Math.sin(th), ct = Math.cos(th);
-          corners.push([Rc * st, Rc * ct]);
-          miters.push([st * invCos, ct * invCos]);
-        }
-        const totalSegs = sides * subSegs;
-        const stride = crossSegs + 1;
-        for (let face = 0; face < 2; face++) {
-          const zSign = face === 0 ? 1 : -1;
-          const base = verts.length / 8;
-          for (let i = 0; i <= totalSegs; i++) {
-            const side = Math.min(sides - 1, Math.floor(i / subSegs));
-            const f = (i - side * subSegs) / subSegs;
-            const u = i / totalSegs;
-            const [cx0, cy0] = corners[side], [cx1, cy1] = corners[side + 1];
-            const [mx0, my0] = miters[side], [mx1, my1] = miters[side + 1];
-            const px = cx0 + (cx1 - cx0) * f;
-            const py = cy0 + (cy1 - cy0) * f;
-            const mx = mx0 + (mx1 - mx0) * f;
-            const my = my0 + (my1 - my0) * f;
-            const ml = Math.hypot(mx, my) || 1;
-            const rx = mx / ml, ry = my / ml;
-            for (let k = 0; k <= crossSegs; k++) {
-              const t = -1 + 2 * (k / crossSegs);
-              const r = W * t;
-              const z = zSign * (zBase + H * (1 - t * t));
-              const nrRaw = 2 * H * t, nzRaw = zSign * W;
-              const nl = Math.hypot(nrRaw, nzRaw) || 1;
-              const nr = nrRaw / nl, nz = nzRaw / nl;
-              verts.push(px + r * mx, py + r * my, z, nr * rx, nr * ry, nz, u, t);
-            }
-          }
-          for (let i = 0; i < totalSegs; i++) {
-            for (let k = 0; k < crossSegs; k++) {
-              const a = base + i * stride + k;
-              const b = a + stride;
-              const c = a + 1;
-              const d = b + 1;
-              if (face === 0) idx.push(a, b, c, b, d, c);
-              else idx.push(a, c, b, b, c, d);
+        for (const [x, y, z] of octants) {
+          for (let i = 0; i <= n; i++) {
+            for (let j = 0; j <= n - i; j++) {
+              const k = n - i - j, a = verts.length / 8, b = a + k + j + 1;
+              verts.push(x*i/n, y*j/n, z*k/n, x, y, z, 0, 4);
+              if (k > 0) {
+                if (x*y*z > 0) idx.push(a, b, a+1);
+                else idx.push(a, a+1, b);
+              }
+              if (k > 1) {
+                if (x*y*z > 0) idx.push(b, b+1, a+1);
+                else idx.push(b, a+1, b+1);
+              }
             }
           }
         }
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // Precision 12-faceted architectural dodecagonal outer progress crown (Chromatic Body 0)
-      function buildPolyRingGeometry(rApothem, sides, profile, subSegs = 4) {
-        const verts = [], idx = [];
-        const pCount = profile.length;
-        const invCos = 1 / Math.cos(Math.PI / sides);
-        const Rc = rApothem * invCos;
-        const corners = [];
-        const miters = [];
-        for (let k = 0; k <= sides; k++) {
-          const th = (k / sides) * Math.PI * 2;
-          const s = Math.sin(th), c = Math.cos(th);
-          corners.push([Rc * s, Rc * c]);
-          miters.push([s * invCos, c * invCos]);
+      // Poles 0/1 and two staggered pentagons 2..11 keep their identities.
+      // The D10 retains the ten spokes and ten zigzag edges. For the great
+      // dodecahedron, the 30 true edges coincide with the icosahedron's.
+      // A separate set of fine lines traces the intersecting pentagon planes.
+      const cage = {
+        points: Array.from({ length: 32 }, () => new Float32Array(3)),
+        edges: [], folds: [], widths: new Float32Array(90),
+        facets: -1, kite: -1, star: -1, dirty: true,
+      };
+      for (let i = 0; i < 10; i++) {
+        const a = i + 2, b = 2 + (i + 1) % 10, c = 2 + (i + 2) % 10;
+        cage.edges.push([i % 2, a], [a, b]);
+        cage.folds.push([i % 2, a, c], [a, b, c]);
+      }
+      for (let i = 0; i < 10; i++) cage.edges.push([i+2, 2+(i+2)%10]);
+      for (let i = 0; i < 20; i++) {
+        for (const v of cage.folds[i]) cage.edges.push([v, 12+i]);
+      }
+      const smooth = t => t*t*(3-2*t);
+      function shapeCage() {
+        const { facets, kite, star } = state;
+        if (facets === cage.facets && kite === cage.kite && star === cage.star) return;
+        cage.facets = facets; cage.kite = kite; cage.star = star;
+        cage.dirty = true;
+        const p = cage.points;
+        const radius = .755 + .039 * facets;
+        p[0][1] = radius; p[1][1] = -radius;
+        // h/H = tan²(18°) makes all four corners of each kite coplanar.
+        const h = radius * lerp(1 / Math.sqrt(5), Math.tan(Math.PI/10)**2, kite);
+        const r = lerp(radius * 2 / Math.sqrt(5), .626, kite);
+        for (let i = 0; i < 10; i++) {
+          const v = p[2+i], a = (i+.5) * Math.PI / 5;
+          v[0] = r * Math.cos(a); v[2] = r * Math.sin(a);
+          v[1] = i % 2 ? -h : h;
         }
-        for (let side = 0; side < sides; side++) {
-          const thMid = ((side + 0.5) / sides) * Math.PI * 2;
-          const sx = Math.sin(thMid), sy = Math.cos(thMid);
-          const [cx0, cy0] = corners[side], [cx1, cy1] = corners[side + 1];
-          const [mx0, my0] = miters[side], [mx1, my1] = miters[side + 1];
-          for (let p = 0; p < pCount; p++) {
-            const [r0, z0, tag] = profile[p];
-            const [r1, z1] = profile[(p + 1) % pCount];
-            const dr = r1 - r0, dz = z1 - z0;
-            const len = Math.hypot(dr, dz) || 1;
-            const nr = dz / len, nz = -dr / len;
-            const nx = nr * sx, ny = nr * sy;
-            const base = verts.length / 8;
-            for (let j = 0; j <= subSegs; j++) {
-              const f = j / subSegs;
-              const u = (side + f) / sides;
-              const px = cx0 + (cx1 - cx0) * f;
-              const py = cy0 + (cy1 - cy0) * f;
-              const mx = mx0 + (mx1 - mx0) * f;
-              const my = my0 + (my1 - my0) * f;
-              verts.push(px + r0 * mx, py + r0 * my, z0, nx, ny, nz, u, tag);
-              verts.push(px + r1 * mx, py + r1 * my, z1, nx, ny, nz, u, tag);
+        // Three pentagon planes meet on each triangular face normal at
+        // R / (sqrt(5) * cos(face-normal,vertex)), leaving the core clear.
+        const depth = 1 / Math.sqrt(1 + 2/Math.sqrt(5)) * Math.sqrt(3/5);
+        for (let i = 0; i < 20; i++) {
+          const f = cage.folds[i], v = p[12+i];
+          for (let k = 0; k < 3; k++) v[k] = (p[f[0]][k]+p[f[1]][k]+p[f[2]][k])/3;
+          const s = lerp(1, radius * depth / Math.hypot(v[0],v[1],v[2]), star);
+          for (let k = 0; k < 3; k++) v[k] *= s;
+        }
+        const wire = facets * (.015 + .002*kite - .005*star);
+        cage.widths.fill(wire, 0, 20);
+        cage.widths.fill(wire * (1-smooth(kite)), 20, 30);
+        cage.widths.fill(.0046 * facets * smooth(star), 30);
+      }
+
+      // One reusable buffer for the entire cage. Only update during a morph.
+      const sides = 8;
+      const wireVerts = new Float32Array(cage.edges.length * sides * 2 * 8);
+      function wireGeometry() {
+        const idx = [];
+        for (let i = 0; i < cage.edges.length; i++) {
+          for (let j = 0; j < sides; j++) {
+            const a = 2*(i*sides+j), b = 2*(i*sides+(j+1)%sides);
+            idx.push(a,b,a+1, a+1,b,b+1);
+          }
+        }
+        return { verts: wireVerts, idx: new Uint16Array(idx) };
+      }
+      const cosines = Float32Array.from({ length: sides }, (_,i) => Math.cos(i*Math.PI/4));
+      const sines = Float32Array.from({ length: sides }, (_,i) => Math.sin(i*Math.PI/4));
+      function writeWires() {
+        let n = 0;
+        for (let i = 0; i < cage.edges.length; i++) {
+          const r = cage.widths[i];
+          if (r < .00004) continue;
+          const e = cage.edges[i], a = cage.points[e[0]], b = cage.points[e[1]];
+          let x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
+          const len = Math.hypot(x,y,z);
+          x /= len; y /= len; z /= len;
+          let ux = y*a[2]-z*a[1], uy = z*a[0]-x*a[2], uz = x*a[1]-y*a[0];
+          const d = Math.hypot(ux,uy,uz);
+          ux /= d; uy /= d; uz /= d;
+          const vx = y*uz-z*uy, vy = z*ux-x*uz, vz = x*uy-y*ux;
+          for (let j = 0; j < sides; j++) {
+            const c = cosines[j], s = sines[j];
+            const nx = ux*c+vx*s, ny = uy*c+vy*s, nz = uz*c+vz*s;
+            for (let end = 0; end < 2; end++) {
+              const p = end ? b : a;
+              wireVerts[n++] = p[0]+nx*r; wireVerts[n++] = p[1]+ny*r; wireVerts[n++] = p[2]+nz*r;
+              wireVerts[n++] = nx; wireVerts[n++] = ny; wireVerts[n++] = nz;
+              wireVerts[n++] = end + i*.317;
+              wireVerts[n++] = i < 30 ? 0 : 3;
             }
-            for (let j = 0; j < subSegs; j++) {
-              const a0 = base + j * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
-              idx.push(a0, b0, a1, a1, b0, b1);
-            }
           }
         }
-        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+        return n / 16 * 6;
       }
-
-      // Machined 3D skeletal Platonic polyhedron builder (chamfered 6-sided struts + faceted vertex hubs)
-      function buildStrutPolyhedron(points, edges, strutR, hubR, innerTag = 2.0, outerTag = 0.0) {
-        const verts = [], idx = [];
-        const norm3 = (v) => {
-          const l = Math.hypot(v[0], v[1], v[2]) || 1;
-          return [v[0] / l, v[1] / l, v[2] / l];
-        };
-        const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-        const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-        const sides = 6;
-        for (let ei = 0; ei < edges.length; ei++) {
-          const A = points[edges[ei][0]], B = points[edges[ei][1]];
-          const dir = norm3([B[0] - A[0], B[1] - A[1], B[2] - A[2]]);
-          const mid = norm3([A[0] + B[0], A[1] + B[1], A[2] + B[2]]);
-          const proj = dot3(mid, dir);
-          let uVec = [mid[0] - dir[0] * proj, mid[1] - dir[1] * proj, mid[2] - dir[2] * proj];
-          if (Math.hypot(uVec[0], uVec[1], uVec[2]) < 1e-4) uVec = Math.abs(dir[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
-          uVec = norm3(uVec);
-          const vVec = norm3(cross3(dir, uVec));
-          const uCoord = ei / edges.length;
-          for (let k = 0; k < sides; k++) {
-            const a0 = (k / sides) * Math.PI * 2;
-            const a1 = ((k + 1) / sides) * Math.PI * 2;
-            const am = (a0 + a1) * 0.5;
-            const c0 = [Math.cos(a0) * uVec[0] + Math.sin(a0) * vVec[0], Math.cos(a0) * uVec[1] + Math.sin(a0) * vVec[1], Math.cos(a0) * uVec[2] + Math.sin(a0) * vVec[2]];
-            const c1 = [Math.cos(a1) * uVec[0] + Math.sin(a1) * vVec[0], Math.cos(a1) * uVec[1] + Math.sin(a1) * vVec[1], Math.cos(a1) * uVec[2] + Math.sin(a1) * vVec[2]];
-            const n = norm3([c0[0] + c1[0], c0[1] + c1[1], c0[2] + c1[2]]);
-            const tag = Math.cos(am) < -0.35 ? innerTag : outerTag;
-            const base = verts.length / 8;
-            verts.push(A[0] + c0[0] * strutR, A[1] + c0[1] * strutR, A[2] + c0[2] * strutR, n[0], n[1], n[2], uCoord, tag);
-            verts.push(A[0] + c1[0] * strutR, A[1] + c1[1] * strutR, A[2] + c1[2] * strutR, n[0], n[1], n[2], uCoord, tag);
-            verts.push(B[0] + c0[0] * strutR, B[1] + c0[1] * strutR, B[2] + c0[2] * strutR, n[0], n[1], n[2], uCoord, tag);
-            verts.push(B[0] + c1[0] * strutR, B[1] + c1[1] * strutR, B[2] + c1[2] * strutR, n[0], n[1], n[2], uCoord, tag);
-            idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
-          }
-        }
-        // Machined octahedral vertex caps fusing the 3 struts seamlessly at each corner
-        const octV = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-        const octF = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]];
-        for (let vi = 0; vi < points.length; vi++) {
-          const P = points[vi];
-          const uCoord = vi / points.length;
-          for (const [f0, f1, f2] of octF) {
-            const p0 = octV[f0], p1 = octV[f1], p2 = octV[f2];
-            const n = norm3([p0[0] + p1[0] + p2[0], p0[1] + p1[1] + p2[1], p0[2] + p1[2] + p2[2]]);
-            const base = verts.length / 8;
-            for (const q of [p0, p1, p2]) {
-              verts.push(P[0] + q[0] * hubR, P[1] + q[1] * hubR, P[2] + q[2] * hubR, n[0], n[1], n[2], uCoord, outerTag);
-            }
-            idx.push(base, base + 1, base + 2);
-          }
-        }
-        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
-      }
-
-      // Regular Dodecahedron (20 vertices, 30 edges) oriented so vertex 0 sits at exact (0, -R, 0) for the Replay Orb
-      function makeDodecahedronData(R) {
-        const phi = (1 + Math.sqrt(5)) * 0.5;
-        const invPhi = 1 / phi;
-        const raw = [];
-        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) raw.push([sx, sy, sz]);
-        for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) {
-          raw.push([0, s1 * invPhi, s2 * phi]);
-          raw.push([s1 * invPhi, s2 * phi, 0]);
-          raw.push([s2 * phi, 0, s1 * invPhi]);
-        }
-        const invSqrt3 = 1 / Math.sqrt(3);
-        const cosT = invPhi * invSqrt3;
-        const sinT = phi * invSqrt3;
-        const points = raw.map(([x, y, z]) => {
-          const ry = y * cosT - z * sinT;
-          const rz = y * sinT + z * cosT;
-          return [x * invSqrt3 * R, ry * invSqrt3 * R, rz * invSqrt3 * R];
-        });
-        const targetLen = (2 * invPhi) * invSqrt3 * R;
-        const edges = [];
-        for (let i = 0; i < points.length; i++) {
-          for (let j = i + 1; j < points.length; j++) {
-            const d = Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1], points[i][2] - points[j][2]);
-            if (Math.abs(d - targetLen) < targetLen * 0.08) edges.push([i, j]);
-          }
-        }
-        return { points, edges };
-      }
-
-      // Regular Icosahedron (12 vertices, 30 edges) — Platonic dual inscribed cleanly inside the dodecahedron around the core sphere
-      function makeIcosahedronData(R) {
-        const phi = (1 + Math.sqrt(5)) * 0.5;
-        const scale = R / Math.hypot(1, phi);
-        const raw = [
-          [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
-          [0, -1,  phi], [0,  1,  phi], [0, -1, -phi], [0,  1, -phi],
-          [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1],
-        ];
-        const points = raw.map(([x, y, z]) => [x * scale, y * scale, z * scale]);
-        const targetLen = 2 * scale;
-        const edges = [];
-        for (let i = 0; i < points.length; i++) {
-          for (let j = i + 1; j < points.length; j++) {
-            const d = Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1], points[i][2] - points[j][2]);
-            if (Math.abs(d - targetLen) < targetLen * 0.08) edges.push([i, j]);
-          }
-        }
-        return { points, edges };
-      }
-
-      // Geodesic crystalline-obsidian core sphere (subdivided icosahedron with facet-edge proximity in aAngle)
-      function buildGeodesicCore(R, tag = 4.0) {
-        const t = (1 + Math.sqrt(5)) * 0.5;
-        const norm = (v) => {
-          const l = Math.hypot(v[0], v[1], v[2]) || 1;
-          return [v[0] / l, v[1] / l, v[2] / l];
-        };
-        const baseV = [
-          [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
-          [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
-          [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1],
-        ].map(norm);
-        let faces = [
-          [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-          [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-          [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-          [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
-        ].map(([a, b, c]) => [baseV[a], baseV[b], baseV[c]]);
-        for (let sub = 0; sub < 2; sub++) {
-          const next = [];
-          for (const [a, b, c] of faces) {
-            const ab = norm([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5]);
-            const bc = norm([(b[0] + c[0]) * 0.5, (b[1] + c[1]) * 0.5, (b[2] + c[2]) * 0.5]);
-            const ca = norm([(c[0] + a[0]) * 0.5, (c[1] + a[1]) * 0.5, (c[2] + a[2]) * 0.5]);
-            next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
-          }
-          faces = next;
-        }
-        const verts = [], idx = [];
-        for (const [a, b, c] of faces) {
-          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-          const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-          let fn = norm([uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]);
-          const cent = norm([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]);
-          const flip = fn[0] * cent[0] + fn[1] * cent[1] + fn[2] * cent[2] < 0;
-          const p0 = a, p1 = flip ? c : b, p2 = flip ? b : c;
-          if (flip) fn = [-fn[0], -fn[1], -fn[2]];
-          const n0 = norm([p0[0] * 0.74 + fn[0] * 0.26, p0[1] * 0.74 + fn[1] * 0.26, p0[2] * 0.74 + fn[2] * 0.26]);
-          const n1 = norm([p1[0] * 0.74 + fn[0] * 0.26, p1[1] * 0.74 + fn[1] * 0.26, p1[2] * 0.74 + fn[2] * 0.26]);
-          const n2 = norm([p2[0] * 0.74 + fn[0] * 0.26, p2[1] * 0.74 + fn[1] * 0.26, p2[2] * 0.74 + fn[2] * 0.26]);
-          const nc = norm([cent[0] * 0.65 + fn[0] * 0.35, cent[1] * 0.65 + fn[1] * 0.35, cent[2] * 0.65 + fn[2] * 0.35]);
-          const base = verts.length / 8;
-          // 3 sub-triangles meeting at centroid: aAngle = 0 on facet edges, 1 at facet center
-          verts.push(p0[0] * R, p0[1] * R, p0[2] * R, n0[0], n0[1], n0[2], 0.0, tag);
-          verts.push(p1[0] * R, p1[1] * R, p1[2] * R, n1[0], n1[1], n1[2], 0.0, tag);
-          verts.push(p2[0] * R, p2[1] * R, p2[2] * R, n2[0], n2[1], n2[2], 0.0, tag);
-          verts.push(cent[0] * R, cent[1] * R, cent[2] * R, nc[0], nc[1], nc[2], 1.0, tag);
-          idx.push(base, base + 1, base + 3, base + 1, base + 2, base + 3, base + 2, base, base + 3);
-        }
-        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
-      }
-
-      const dodecData = makeDodecahedronData(0.78);
-      const icosaData = makeIcosahedronData(0.57);
 
       const gl = canvas.getContext('webgl', {
         alpha: true, antialias: true, depth: true,
@@ -12315,20 +12175,100 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const proj = matPerspective(M(), 30 * Math.PI / 180, 1, 0.5, 20);
       const view = matTranslateZ(M(), -CAM_Z);
       const vp = matMul(M(), proj, view);
-      const mOuter = M(), mMid = M(), mInner = M(), mSphere = M(), mReplay = M();
-      // The second meridian shares its parent ring's centre, spin and scale.
-      // Different local axes keep the three projected crossings distinct.
-      const mTwinOuter = M(), mTwinMid = M(), mTwinInner = M();
-      const mThirdOuter = M(), mThirdMid = M(), mThirdInner = M();
-      function meridians(angle, outer, mid, inner) {
-        matRotX(mTmp, angle);
-        matMul(outer, mOuter, mTmp);
-        matMul(mid, mMid, mTmp);
-        matMul(inner, mInner, matEuler(mTmp, 0, angle, 0));
+      const mOuter = M(), mMid = M(), mSphere = M(), mReplay = M(), mNorth = M();
+      const mTwinMid = M(), mThirdMid = M(), mHub = M();
+      const meridians = [mMid, mTwinMid, mThirdMid];
+      function mount(out, mat, x, y, z) {
+        out.set(mat);
+        for (let k = 0; k < 3; k++) out[12+k] += mat[k]*x + mat[k+4]*y + mat[k+8]*z;
       }
       const mBase = M(), mSpin = M(), mBaseSpin = M(), mTmp = M(), mTmp2 = M(), mTmp3 = M(), mvp = M();
 
-      let hitEnv = 0;
+      let hitEnv = 0, middleLight = 0, ringLight = 0;
+      // Independent packets let quick phrases overlap without restarting the
+      // previous note's journey. Contacts stay attached even during a drag.
+      const packets = Array.from({ length: 10 }, () => ({
+        age: Infinity, power: 1, contact: -1, u: 0, score: 0,
+      }));
+      let packetIndex = 0, pointCount = 0;
+      const trail = new Float32Array(packets.length * 12 * 4);
+      const touchTime = .32, arrivalTime = .63;
+      function afterglow(age) {
+        return age < 0 ? 0 : smooth(Math.min(1, age/.075)) * Math.exp(-5.4*age);
+      }
+      function advancePackets(dt) {
+        middleLight = ringLight = 0;
+        for (let i = 0; i < packets.length; i++) {
+          const p = packets[i];
+          if (p.age > 1.6) continue;
+          p.age += dt;
+          middleLight = Math.max(middleLight, p.power * afterglow(p.age-touchTime+.026));
+          ringLight = Math.max(ringLight, p.power * afterglow(p.age-arrivalTime+.026));
+        }
+      }
+      const contact = new Float32Array(3), tip = new Float32Array(3);
+      const sparkContact = new Float32Array(3);
+      function world(out, m, x, y, z) {
+        for (let k = 0; k < 3; k++) out[k] = m[12+k] + x*m[k] + y*m[4+k] + z*m[8+k];
+      }
+      function contactAt(id, u) {
+        if (id < 3) {
+          world(contact, meridians[id], .755*Math.sin(u), .755*Math.cos(u), 0);
+        } else {
+          const e = cage.edges[id-3], a = cage.points[e[0]], b = cage.points[e[1]];
+          world(contact, mMid, lerp(a[0],b[0],u), lerp(a[1],b[1],u), lerp(a[2],b[2],u));
+        }
+      }
+      function findContact(p) {
+        p.score = Infinity;
+        const poly = state.facets > .5;
+        const end = poly ? 33 : state.split ? 3 : state.fan ? 2 : 1;
+        const samples = poly ? 8 : 80;
+        for (let i = poly ? 3 : 0; i < end; i++) {
+          if (poly && !cage.widths[i-3]) continue;
+          for (let j = 0; j < samples; j++) {
+            const u = j/samples * (poly ? 1 : Math.PI*2);
+            contactAt(i,u);
+            const dx = contact[0] - tip[0]*.69, dy = contact[1] - tip[1]*.69;
+            const score = dx*dx + dy*dy + .09*contact[2]*contact[2];
+            if (score < p.score) { p.score = score; p.contact = i; p.u = u; }
+          }
+        }
+      }
+      function tracePackets() {
+        pointCount = 0;
+        const calm = reducedMotion();
+        let strongest = 0;
+        const a = 2*Math.PI*state.progress;
+        world(tip, mOuter, .99*Math.sin(a), .99*Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
+        for (let i = 0; i < packets.length; i++) {
+          const p = packets[i];
+          if (p.age > 1.6) continue;
+          if (p.contact < 0) findContact(p);
+          contactAt(p.contact, p.u);
+          const light = p.power * afterglow(p.age-touchTime+.026);
+          if (light > strongest) {
+            strongest = light;
+            sparkContact.set(contact);
+          }
+          if (p.age > arrivalTime+.17) continue;
+          const fade = smooth(Math.min(1, p.age/.065)) * smooth(clamp((arrivalTime+.17-p.age)/.17,0,1));
+          for (let j = calm ? 0 : 11; j >= 0; j--) {
+            const age = Math.max(0, p.age-j*.010);
+            const inside = age < touchTime;
+            const u = smooth(inside ? age/touchTime : Math.min(1,(age-touchTime)/(arrivalTime-touchTime)));
+            const offset = pointCount++ * 4;
+            for (let k = 0; k < 3; k++) {
+              const origin = mSphere[12+k] + (k === 2 ? .31 : 0);
+              trail[offset+k] = inside ? lerp(origin,contact[k],u) : lerp(contact[k],tip[k],u);
+            }
+            const curl = calm ? 0 : .30*u*(1-u);
+            trail[offset] -= contact[1]*curl;
+            trail[offset+1] += contact[0]*curl;
+            trail[offset+3] = fade * (1-j/12)**2 * p.power * (calm ? .84 : 1);
+          }
+        }
+      }
       let missContract = 0;
       let orbScreenX = 0.5, orbScreenY = 0.818, orbScreenScale = 1.0, orbScreenVis = 1.0;
 
@@ -12367,33 +12307,29 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const mScale = state.morph.active ? state.morph.scale : 1.0;
         const mSpinBoost = state.morph.active ? state.morph.spinBoost : 0.0;
 
-        // Ring 1 (Outer) / Chromatic 12-Gon Crown: dignified slow 3D spatial tilt/precession + interactive 3D spin
-        const twins = state.paired && !state.chromatic;
-        const oRx = twins ? -.54 + .46 * state.split + .10 * Math.sin(t * .21)
-          : -0.14 + 0.20 * Math.sin(t * 0.21) + 0.05 * Math.cos(t * 0.09);
-        const oRy = 0.12 + 0.24 * Math.cos(t * 0.16) + state.impulse * 0.32 + mSpinBoost * 0.85;
+        // Same gentle precession and clock angle at every tone count.
+        const oRx = -.13 + .085 * Math.sin(t * .21);
+        const oRy = .16 + .10 * Math.cos(t * .16) + state.impulse * .08;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
         matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
-        scaleMat3(mOuter, (1 + 0.012 * hitEnv - 0.072 * missContract) * mScale);
+        scaleMat3(mOuter, (1 + .009 * ringLight - .072 * missContract) * mScale);
 
-        // Ring 2 (Middle) / Chromatic 3D Dodecahedron + rigidly mounted Replay Orb:
-        const prec = t * 0.14;
-        const tilt = (twins ? .68 - .53 * state.split : .385) + 0.040 * Math.sin(t * 0.15);
-        matRotZ(mTmp, prec + (twins ? 1.18 : 0));
-        matRotX(mTmp2, tilt);
+        shapeCage();
+        const prec = state.midSpin - .43;
+        matRotZ(mTmp, prec);
+        const yaw = .30 + .31*state.fan - .61*state.split + .25*state.star - .14*state.kite;
+        matEuler(mTmp2, -.43 + .085*Math.sin(t*.21), yaw + .09*Math.sin(.28*t) + mSpinBoost, 0);
         matMul(mTmp3, mTmp, mTmp2);
-        matRotZ(mTmp, state.midSpin - prec + state.impulse * 0.35 + mSpinBoost * 1.25);
-        matMul(mTmp2, mTmp3, mTmp);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[1].q));
-        matMul(mMid, mBaseSpin, mTmp2);
-        scaleMat3(mMid, (1 + 0.014 * hitEnv - 0.092 * missContract) * mScale);
-
-        // Rigidly mount 3D Replay Orb at Ring 2's (0,-0.76,0) or Dodecahedron vertex 0 at (0,-0.78,0)
-        const orbDist = state.chromatic && state.paired ? 0.78 : 0.76;
-        mReplay.set(mMid);
-        mReplay[12] = mMid[12] - orbDist * mMid[4];
-        mReplay[13] = mMid[13] - orbDist * mMid[5];
-        mReplay[14] = mMid[14] - orbDist * mMid[6];
+        matMul(mMid, mBaseSpin, mTmp3);
+        scaleMat3(mMid, (1 + .012 * middleLight - .092 * missContract) * mScale);
+        const spread = state.split * Math.PI / 6;
+        const axis = state.fan * Math.PI / 2;
+        matMul(mTwinMid, mMid, matEuler(mTmp, 0, axis-spread, 0));
+        matMul(mThirdMid, mMid, matEuler(mTmp, 0, axis+spread, 0));
+        const orbDist = cage.points[0][1];
+        mount(mNorth, mMid, 0, orbDist, 0);
+        mount(mReplay, mMid, 0, -orbDist, 0);
 
         // Project Replay Orb center into .dial normalized coordinates + smooth occlusion behind core sphere
         const owx = mReplay[12], owy = mReplay[13], owz = mReplay[14];
@@ -12402,31 +12338,15 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const ndcY = (vp[5] * owy) / cw;
         orbScreenX = 0.5 + 0.64 * ndcX;
         orbScreenY = 0.5 - 0.64 * ndcY;
-        orbScreenScale = clamp((CAM_Z / cw) * (1 + 0.014 * hitEnv - 0.092 * missContract) * mScale, 0.50, 1.22);
+        orbScreenScale = clamp((CAM_Z / cw) * (1 + .012 * middleLight - .092 * missContract) * mScale, .50, 1.22);
         const orbCenterDist = Math.hypot(orbScreenX - 0.5, orbScreenY - 0.5);
         orbScreenVis = (owz < -0.05 && orbCenterDist < 0.235)
           ? clamp((orbCenterDist - 0.165) / 0.07, 0, 1)
           : (state.morph.active ? clamp((mScale - 0.55) / 0.35, 0, 1) : 1);
 
-        // Ring 3 (Inner) / Chromatic Inscribed Icosahedron Stabilizer: opposing bold diagonal 3D rotation
-        const iRx = -0.84 - t * 0.29 - state.impulse * 0.72 - mSpinBoost * 1.8;
-        const iRy = -0.44 - t * 0.22 + 0.18 * Math.cos(t * 0.13);
-        const iRz = -0.74 + 0.22 * Math.cos(t * 0.12);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
-        matMul(mInner, mBaseSpin, matEuler(mTmp, iRx, iRy, iRz));
-        scaleMat3(mInner, (1 + 0.015 * hitEnv - 0.115 * missContract) * mScale);
-        if (twins) {
-          // Split the perpendicular ring symmetrically into planes at 60° and 120°.
-          const spread = state.split * Math.PI / 6;
-          meridians(Math.PI / 2 - spread, mTwinOuter, mTwinMid, mTwinInner);
-          if (spread > 0) meridians(Math.PI / 2 + spread, mThirdOuter, mThirdMid, mThirdInner);
-        }
-
-        // Central Sphere / Geodesic Crystalline Core: serene slow axial drift + subtle morph breath
-        const coreMorphScale = state.morph.active ? (0.86 + 0.14 * mScale) : 1.0;
-        matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[3].q));
-        matMul(mSphere, mBaseSpin, matEuler(mTmp, 0.14 * Math.sin(t * 0.12), t * 0.09 + mSpinBoost * 0.5, 0));
-        scaleMat3(mSphere, (1 + 0.017 * hitEnv - 0.088 * missContract) * coreMorphScale);
+        matMul(mSphere, mBaseSpin, matEuler(mTmp, .32 + .11*Math.sin(t*.12), .57 + t*.14 + mSpinBoost*.5, .15));
+        scaleMat3(mSphere, (1 + .017 * hitEnv - .088 * missContract) * mScale);
       }
 
       let sizeDirty = true;
@@ -12511,14 +12431,25 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           varying vec3 vLocalPos;
           varying float vAngle;
           varying float vTag;
+          uniform float uShape;
           void main() {
-            vec4 wp = uModel * vec4(aPos, 1.0);
+            vec3 p = aPos;
+            vec3 n = aNorm;
+            if (aTag == 4.0) {
+              vec3 radial = normalize(aPos);
+              p = mix(radial * .375, aPos * ${coreRadius}, uShape);
+              vec3 cut = normalize(aNorm) * (.48 + .52*smoothstep(vec3(0.), vec3(.065), abs(aPos)));
+              n = mix(radial, normalize(cut + .10*radial), uShape);
+            } else if (aTag == 2.0) {
+              p = mix(p, vec3(normalize(p.xy) * .755, 0.), uShape);
+            }
+            vec4 wp = uModel * vec4(p, 1.0);
             vWorldPos = wp.xyz;
-            vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
-            vLocalPos = aPos;
+            vNorm = normalize((uModel * vec4(n, 0.0)).xyz);
+            vLocalPos = p;
             vAngle = aAngle;
             vTag = aTag;
-            gl_Position = uMVP * vec4(aPos, 1.0);
+            gl_Position = uMVP * vec4(p, 1.0);
           }
         `, `
           #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -12538,6 +12469,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           uniform vec3 uGlow;
           uniform vec3 uMetal;
           uniform vec3 uArcLightDir;
+          uniform vec3 uContact;
           uniform float uArcLightPower;
           uniform float uProgress;
           uniform float uActive;
@@ -12560,7 +12492,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             float leftStrip = smoothstep(0.38, 0.80, -R.x) * smoothstep(-0.35, 0.55, R.y);
             float rightStrip = smoothstep(0.48, 0.86, R.x) * smoothstep(-0.25, 0.55, R.y);
             float horizonDark = 1.0 - 0.80 * exp(-R.y * R.y * 16.0);
-            float floorBounce = smoothstep(-0.08, -0.78, R.y);
+            float floorBounce = 1.0 - smoothstep(-.78, -.08, R.y);
 
             vec3 env = mix(vec3(0.11, 0.125, 0.13), uPaper * 0.78, 0.34);
             env *= horizonDark;
@@ -12591,8 +12523,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             float lit = 0.0;
             float sweepPulse = 0.0;
             if (uProgress > 0.001) {
-              float sFade = uProgress >= 0.995 ? 1.0 : smoothstep(0.0, 0.007, vAngle);
-              float eFade = uProgress >= 0.995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.012, uProgress + 0.005, vAngle));
+              float sFade = uProgress >= .9995 ? 1. : smoothstep(0., .0012, vAngle);
+              float eFade = uProgress >= .9995 ? 1. : (1. - smoothstep(uProgress-.0015, uProgress+.0015, vAngle));
               lit = sFade * eFade;
             }
             if (uSweep > 0.001) {
@@ -12625,30 +12557,22 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
                   + mix(uMetal, vec3(1.0), 0.35) * spec2
                   + rimGlow + hitWash + wrongRim;
             } else if (vTag > 3.5) {
-              // ── Central 3D Core Sphere (Diatonic Satin-Obsidian ↔ Chromatic Geodesic Crystalline Obsidian) ──
+              // Both cores share the same mineral pigment and studio lighting.
               float fresnel = pow(1.0 - NdotV, 2.7);
               float deepRim = pow(1.0 - NdotV, 4.2);
               float mineral = 0.5 + 0.5 * sin(vLocalPos.x * 15.0 + uTime * 0.32) * cos(vLocalPos.y * 13.0 - vLocalPos.z * 11.0 - uTime * 0.2);
               vec3 darkCore = mix(vec3(0.024, 0.032, 0.035), uAccent * 0.36, 0.54);
               darkCore += uAccent * 0.042 * mineral;
 
-              // Chromatic geodesic crystal lattice veins & prismatic tonal-clarity shimmer
-              float lattice = 0.0;
-              float floatingFactor = 0.0;
-              vec3 prismTint = uGlow;
-              if (uChromatic > 0.01) {
-                lattice = uChromatic * (1.0 - smoothstep(0.0, 0.16, vAngle));
-                float crystalGlint = 0.5 + 0.5 * sin(vLocalPos.x * 34.0 + vLocalPos.y * 28.0 - vLocalPos.z * 31.0);
-                floatingFactor = uChromatic * clamp(1.0 - uTonalClarity, 0.0, 1.0);
-                if (floatingFactor > 0.01) {
-                  prismTint = 0.55 + 0.45 * sin(vec3(uTime * 0.9) + vLocalPos * 9.0 + vec3(0.0, 2.094, 4.189));
-                }
-                darkCore += uGlow * lattice * (0.09 + 0.14 * uActive + 0.22 * uHit + 0.10 * fresnel);
-                darkCore += mix(uAccent, prismTint, 0.42 * floatingFactor) * 0.05 * crystalGlint * uChromatic;
-              }
+              vec3 bary = abs(vLocalPos);
+              float lattice = uChromatic * (1.0 - smoothstep(.001, .009, min(min(bary.x,bary.y),bary.z)));
+              float floatingFactor = uChromatic * (1.0 - uTonalClarity);
+              vec3 prismTint = mix(uGlow, uAccent, mineral);
+              darkCore += uGlow * lattice * (.13 + .09 * uActive + .13 * uHit);
+              darkCore += uAccent * uChromatic * (.03 + .10*diff1 + .065*mineral);
 
               float skyStrip = smoothstep(0.76, 0.94, R.y) * smoothstep(-0.4, 0.3, -R.x);
-              float horizonLine = exp(-pow(R.y - 0.14, 2.0) * 80.0) * 0.24;
+              float horizonLine = exp(-(R.y-.14)*(R.y-.14)*80.0) * .24;
               vec3 envRefl = envCol * (0.022 + 0.36 * fresnel) + vec3(0.95, 0.96, 0.93) * (skyStrip * 0.28 + horizonLine * (0.2 + 0.8 * fresnel));
               float spec1 = pow(max(dot(N, H1), 0.0), mix(140.0, 185.0, uChromatic)) * (0.28 + 0.14 * uChromatic);
               float spec2 = pow(max(dot(N, H2), 0.0), 40.0) * (0.16 + 0.08 * uChromatic);
@@ -12673,56 +12597,45 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               float fresnel = pow(1.0 - NdotV, 3.4);
               float spec1 = pow(max(dot(N, H1), 0.0), 54.0 * aniso);
               float spec2 = pow(max(dot(N, H2), 0.0), 24.0);
-              float isDarkInlay = (vTag > 1.8 && vTag < 2.5) ? 1.0 : 0.0;
-              vec3 baseMetal = mix(uMetal, uMetal * 0.20, isDarkInlay);
-
-              vec3 metalCol = baseMetal * (0.20 + 0.52 * diff1 + 0.20 * diff2)
-                            + envCol * mix(baseMetal, vec3(0.98), fresnel * 0.62) * (isDarkInlay > 0.5 ? 0.32 : 0.86)
-                            + mix(baseMetal, vec3(1.0), 0.58) * spec1 * (isDarkInlay > 0.5 ? 0.32 : 1.05)
-                            + baseMetal * spec2 * 0.36;
+              vec3 baseMetal = uMetal;
+              vec3 metalCol = baseMetal * (.24 + .54 * diff1 + .16 * diff2)
+                            + envCol * mix(baseMetal, vec3(.98), fresnel * .62) * .70
+                            + mix(baseMetal, vec3(1.), .58) * spec1 * .80
+                            + baseMetal * spec2 * .32;
+              metalCol *= .54 + .46 * smoothstep(-.55, .28, vWorldPos.z);
 
               float arcDiff = max(dot(N, uArcLightDir), 0.0);
               metalCol += uGlow * arcDiff * 0.10 * uArcLightPower;
-              // Unified subtle harmonic illumination across all rings on correct note hit
-              metalCol += uGlow * (0.12 + 0.34 * fresnel + 0.12 * diff1) * uHit;
+              // Each layer receives its own delayed pulse.
+              vec3 delta = vWorldPos - uContact;
+              float bloom = exp(-dot(delta,delta)*6.);
+              metalCol += (uGlow * (.33 + .29*fresnel + .67*bloom) + glowCore * .35*bloom) * uHit;
               // Subtle dissonant metallic rim glint on miss
               metalCol += vec3(0.88, 0.28, 0.22) * fresnel * uWrong * 0.42;
 
               if (vTag > 0.8 && vTag < 1.25) {
-                // Outer ring / 12-gon recessed black channel + smooth continuous neon glass tube
-                float dr;
-                if (uChromatic > 0.5) {
-                  float th = atan(vLocalPos.x, vLocalPos.y);
-                  float seg = 0.52359878; // 2*PI / 12
-                  float phi = mod(th, seg) - 0.5 * seg;
-                  dr = abs(length(vLocalPos.xy) * cos(phi) - 0.965);
-                } else {
-                  dr = abs(length(vLocalPos.xy) - 0.99);
-                }
-                float tubeMask = smoothstep(0.0175, 0.0110, dr);
+                float dr = abs(length(vLocalPos.xy) - .99);
+                float tubeMask = 1.0 - smoothstep(.011, .0175, dr);
                 float bodyGlow = exp(-pow(dr / 0.0175, 2.0));
                 float coreGlow = exp(-pow(dr / 0.0068, 2.0));
                 vec3 darkRecess = baseMetal * 0.085 + envCol * 0.028;
                 vec3 glassOff = baseMetal * 0.125 + envCol * 0.075 + vec3(0.95, 0.97, 0.98) * spec1 * 0.18;
                 vec3 darkChannel = mix(darkRecess, glassOff, tubeMask);
-                float hitFil = 0.26 * uHit + 0.09 * uStatsHover + 0.42 * uMorphFlash;
-                float dimMiss = 1.0 - 0.26 * uWrong;
-                float activeLvl = clamp((lit + 0.80 * sweepPulse) * dimMiss + hitFil, 0.0, 1.30);
-                vec3 neonHot = mix(uGlow, vec3(1.0, 0.996, 0.985), 0.72);
-                vec3 litCol = darkRecess
-                            + uGlow * ((0.52 + 1.18 * bodyGlow) * activeLvl)
-                            + neonHot * ((0.12 + 1.18 * coreGlow) * activeLvl);
-                col = mix(darkChannel, litCol, clamp(activeLvl, 0.0, 1.0));
+                float delta = abs(vAngle-uProgress);
+                delta = min(delta, 1.0-delta);
+                float arrival = uHit * exp(-delta*delta*390.0);
+                float activeLvl = clamp(lit + .74*sweepPulse + .66*arrival, 0.0, 1.0);
+                vec3 glass = mix(uAccent, uGlow, .28 + .58*bodyGlow);
+                vec3 litCol = glass * (.65 + .44*bodyGlow) + glowCore * (.23*coreGlow + .44*arrival);
+                col = mix(darkChannel, litCol, activeLvl) * (1.0 - .20*uWrong);
               } else if (vTag > 1.3 && vTag < 1.75) {
-                // Sloped inner channel walls catching smooth continuous neon reflection fading to 0 at the metallic rim ridges
-                float wallFalloff = smoothstep(0.064, 0.045, abs(vLocalPos.z));
+                float wallFalloff = 1.0 - smoothstep(.045, .064, abs(vLocalPos.z));
                 float lipHit = 0.20 * uHit + 0.08 * uStatsHover + 0.30 * uMorphFlash;
                 col = metalCol + uGlow * (0.48 * lit + 0.34 * sweepPulse + lipHit) * wallFalloff
                                + glowCore * (0.06 * lit + 0.04 * uHit + 0.08 * uMorphFlash) * wallFalloff * wallFalloff;
               } else if (vTag > 2.8 && vTag < 3.25) {
-                // Inner stabilizer ring / icosahedron subtle alchemical core seam
-                float seamPower = 0.28 + 0.42 * uActive + 0.44 * uEnergy + 0.45 * uHit + 0.55 * uMorphFlash;
-                col = mix(metalCol, uGlow * 1.2 + glowCore * 0.32, clamp(seamPower, 0.0, 0.94));
+                float glint = pow(.5+.5*cos(6.283*vAngle - 4.0*uTime), 6.0);
+                col = mix(metalCol, uAccent, .31) + glowCore * (.04 + .52*glint);
               } else {
                 col = metalCol;
               }
@@ -12783,17 +12696,17 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
             // Continuous radial neon sheen strictly bounded inside the recessed channel opening (zero at metal ridges |vCross|=1)
             float c = abs(vCross);
-            float radial = exp(-vCross * vCross * 4.4) * smoothstep(1.0, 0.24, c);
+            float radial = exp(-vCross * vCross * 4.4) * (1.0 - smoothstep(.24, 1.0, c));
             if (radial <= 0.002) discard;
 
             // Continuous unbroken progress & sweep envelope (exact match with mainProg, zero tip bulge, zero corner beads)
             float lit = 0.0;
             float sweepPulse = 0.0;
-            if (uProgress >= 0.995) {
+            if (uProgress >= .9995) {
               lit = 1.0;
             } else if (uProgress > 0.001) {
-              float sFade = smoothstep(0.0, 0.007, vAngle);
-              float eFade = 1.0 - smoothstep(uProgress - 0.012, uProgress + 0.005, vAngle);
+              float sFade = smoothstep(0., .0012, vAngle);
+              float eFade = 1. - smoothstep(uProgress-.0015, uProgress+.0015, vAngle);
               lit = sFade * eFade;
             }
             if (uSweep > 0.001) {
@@ -12816,6 +12729,36 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl_FragColor = vec4(col * a, a);
           }
         `);
+
+        const sparkProg = link(`
+          attribute vec4 aPoint;
+          uniform mat4 uVP;
+          uniform float uSize;
+          varying float vPower;
+          void main() {
+            gl_Position = uVP * vec4(aPoint.xyz, 1.);
+            vPower = aPoint.w;
+            gl_PointSize = uSize * (.32 + .68*vPower);
+          }
+        `, `
+          precision mediump float;
+          uniform vec3 uLight;
+          varying float vPower;
+          void main() {
+            vec2 d = gl_PointCoord-.5;
+            float r = dot(d,d);
+            float pearl = exp(-r*205.);
+            float a = min(1., vPower * (.24*exp(-r*22.) + .70*exp(-r*90.) + pearl));
+            gl_FragColor = vec4(mix(uLight, vec3(1.,.992,.92), min(1.,pearl*1.9))*a,a);
+          }
+        `);
+        const sparkBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, trail.byteLength, gl.DYNAMIC_DRAW);
+        const sparkPoint = gl.getAttribLocation(sparkProg, 'aPoint');
+        const sparkVP = gl.getUniformLocation(sparkProg, 'uVP');
+        const sparkSize = gl.getUniformLocation(sparkProg, 'uSize');
+        const sparkLight = gl.getUniformLocation(sparkProg, 'uLight');
 
         const uploadMesh = (geo) => {
           const vb = gl.createBuffer();
@@ -12850,56 +12793,18 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           [ 0.036, -0.064, 0.0],
         ];
         const meshOuter = uploadMesh(buildRingGeometry(0.99, outerProfile, 128));
-        const meridian = (radius, width) => uploadMesh(buildRingGeometry(radius, [
-          [width,-width,0], [width,width,0], [.45*width,1.42*width,2],
-          [-.45*width,1.42*width,0], [-width,width,0], [-width,-width,0],
-          [-.45*width,-1.42*width,2], [.45*width,-1.42*width,0],
-        ], 112));
-        const twinOuter = meridian(.99, .029), twinMid = meridian(.76, .023), twinInner = meridian(.56, .017);
-        const meshOuterPoly = uploadMesh(buildPolyRingGeometry(0.965, 12, outerProfile, 3));
-
-        const midProfile = [
-          [ 0.038, -0.032, 0.0],
-          [ 0.038,  0.032, 0.0],
-          [ 0.020,  0.048, 0.0],
-          [ 0.011,  0.048, 2.0],
-          [ 0.008,  0.040, 2.0],
-          [-0.008,  0.040, 2.0],
-          [-0.011,  0.048, 0.0],
-          [-0.020,  0.048, 0.0],
-          [-0.038,  0.032, 0.0],
-          [-0.038, -0.032, 0.0],
-          [-0.020, -0.048, 0.0],
-          [-0.011, -0.048, 2.0],
-          [-0.008, -0.040, 2.0],
-          [ 0.008, -0.040, 2.0],
-          [ 0.011, -0.048, 0.0],
-          [ 0.020, -0.048, 0.0],
-        ];
-        const meshMid = uploadMesh(buildRingGeometry(0.76, midProfile, 112));
-        const meshMidPoly = uploadMesh(buildPolyRingGeometry(0.76 * Math.cos(Math.PI / 12), 12, midProfile, 3));
-        const meshDodec = uploadMesh(buildStrutPolyhedron(dodecData.points, dodecData.edges, 0.021, 0.031, 2.0, 0.0));
-
-        const innerProfile = [
-          [ 0.026, -0.018, 0.0],
-          [ 0.026,  0.018, 0.0],
-          [ 0.006,  0.034, 0.0],
-          [-0.014,  0.024, 0.0],
-          [-0.026,  0.008, 3.0],
-          [-0.026, -0.008, 0.0],
-          [-0.014, -0.024, 0.0],
-          [ 0.006, -0.034, 0.0],
-        ];
-        const meshInner = uploadMesh(buildRingGeometry(0.56, innerProfile, 96));
-        const meshInnerPoly = uploadMesh(buildPolyRingGeometry(0.56 * Math.cos(Math.PI / 12), 12, innerProfile, 3));
-        const meshIcosa = uploadMesh(buildStrutPolyhedron(icosaData.points, icosaData.edges, 0.0125, 0.020, 3.0, 0.0));
-
-        const meshSphere = uploadMesh(buildSphereGeometry(0.375, 42, 56, 4.0));
-        const meshSphereChromatic = uploadMesh(buildGeodesicCore(0.378, 4.0));
+        const meshMeridian = uploadMesh(buildRingGeometry(.755, [
+          [.032,-.026,2], [.032,.026,2], [.025,.041,2], [-.025,.041,2],
+          [-.032,.026,2], [-.032,-.026,2], [-.025,-.041,2], [.025,-.041,2],
+        ], 128));
+        const meshCage = uploadMesh(wireGeometry());
+        const meshHub = uploadMesh(buildSphereGeometry(.024, 8, 12, 0));
+        const meshPole = uploadMesh(buildSphereGeometry(.064, 14, 20, 0));
+        const meshCore = uploadMesh(buildCore(24));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
         const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.0355, 0.0646, 0.0115, 6));
-        const meshCoronaPoly = uploadMesh(buildChannelGlowPoly(0.965, 12, 3, 0.0355, 0.0646, 0.0115, 6));
 
+        const shapeLoc = gl.getUniformLocation(mainProg, 'uShape');
         const loc = {
           pos: gl.getAttribLocation(mainProg, 'aPos'),
           norm: gl.getAttribLocation(mainProg, 'aNorm'),
@@ -12913,6 +12818,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           glow: gl.getUniformLocation(mainProg, 'uGlow'),
           metal: gl.getUniformLocation(mainProg, 'uMetal'),
           arcDir: gl.getUniformLocation(mainProg, 'uArcLightDir'),
+          contact: gl.getUniformLocation(mainProg, 'uContact'),
           arcPow: gl.getUniformLocation(mainProg, 'uArcLightPower'),
           prog: gl.getUniformLocation(mainProg, 'uProgress'),
           act: gl.getUniformLocation(mainProg, 'uActive'),
@@ -12960,11 +12866,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         };
 
         const arcDir = new Float32Array(3);
-        const metalC = new Float32Array(3);
         const localCam = new Float32Array(3);
 
-        // Pre-warm both shader programs & chromatic VBOs into a 1x1 viewport at init
-        // so switching into Chromatic Mode never triggers a first-draw driver pipeline stall.
+        // Warm up the shared core and progress shaders before the first frame.
         (() => {
           gl.viewport(0, 0, 1, 1);
           gl.useProgram(mainProg);
@@ -12983,12 +12887,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform1f(loc.clarity, 0.5);
           gl.uniform1f(loc.mflash, 0.5);
           mTmp.fill(0); mTmp[0] = mTmp[5] = mTmp[10] = mTmp[15] = 1;
-          drawSolid(meshSphereChromatic, mTmp, state.metalA);
-          drawSolid(meshIcosa, mTmp, state.metalB);
-          drawSolid(meshDodec, mTmp, state.metalB);
-          drawSolid(meshOuterPoly, mTmp, state.metalA);
-          drawSolid(meshMidPoly, mTmp, state.metalB);
-          drawSolid(meshInnerPoly, mTmp, metalC);
+          drawSolid(meshCore, mTmp, state.metalA);
+          drawSolid(meshOuter, mTmp, state.metalA);
           gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
           gl.disableVertexAttribArray(loc.ang);
@@ -13000,17 +12900,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform3f(gloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform1f(gloc.prog, 0.5);
           gl.uniform1f(gloc.mflash, 0.5);
-          gl.bindBuffer(gl.ARRAY_BUFFER, meshCoronaPoly.vb);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCoronaPoly.ib);
           gl.enableVertexAttribArray(gloc.pos);
           gl.enableVertexAttribArray(gloc.norm);
           gl.enableVertexAttribArray(gloc.ang);
           gl.enableVertexAttribArray(gloc.cross);
-          gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 32, 0);
-          gl.vertexAttribPointer(gloc.norm, 3, gl.FLOAT, false, 32, 12);
-          gl.vertexAttribPointer(gloc.ang, 1, gl.FLOAT, false, 32, 24);
-          gl.vertexAttribPointer(gloc.cross, 1, gl.FLOAT, false, 32, 28);
-          gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshCoronaCircle.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshCoronaCircle.ib);
           gl.vertexAttribPointer(gloc.pos, 3, gl.FLOAT, false, 32, 0);
@@ -13039,10 +12932,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           const al = Math.hypot(arcDir[0], arcDir[1], arcDir[2]) || 1;
           arcDir[0] /= al; arcDir[1] /= al; arcDir[2] /= al;
 
-          metalC[0] = Math.min(1, state.metalB[0] * 1.07);
-          metalC[1] = Math.min(1, state.metalB[1] * 1.04);
-          metalC[2] = Math.min(1, state.metalB[2] * 0.96);
-
           gl.enable(gl.DEPTH_TEST);
           gl.depthMask(true);
           gl.enable(gl.CULL_FACE);
@@ -13059,6 +12948,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform3f(loc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(loc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3fv(loc.arcDir, arcDir);
+          gl.uniform3fv(loc.contact, sparkContact);
           gl.uniform1f(loc.arcPow, Math.min(1, state.progress * 2.4));
           gl.uniform1f(loc.prog, state.progress);
           gl.uniform1f(loc.act, state.active);
@@ -13071,33 +12961,47 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform1f(loc.wrg, state.wrongFlash);
           gl.uniform1f(loc.swp, state.sweep);
           gl.uniform1f(loc.time, state.t);
-          gl.uniform1f(loc.chrom, state.chromatic ? 1.0 : 0.0);
+          gl.uniform1f(loc.chrom, state.facets);
+          gl.uniform1f(shapeLoc, state.facets);
           gl.uniform1f(loc.clarity, state.tonalClarity);
           gl.uniform1f(loc.mflash, state.morphFlash);
 
-          drawSolid(state.chromatic ? meshSphereChromatic : meshSphere, mSphere, state.metalA);
-          drawSolid(state.chromatic ? (state.paired ? meshIcosa : meshInnerPoly) : meshInner, mInner, metalC);
-          drawSolid(state.chromatic ? (state.paired ? meshDodec : meshMidPoly) : meshMid, mMid, state.metalB);
-          drawSolid(meshReplayOrb, mReplay, state.metalB);
-          drawSolid(state.chromatic ? meshOuterPoly : meshOuter, mOuter, state.metalA);
-          if (state.paired && !state.chromatic) {
-            drawSolid(twinOuter, mTwinOuter, state.metalA);
-            drawSolid(twinMid, mTwinMid, state.metalB);
-            drawSolid(twinInner, mTwinInner, metalC);
-            if (state.split > 0) {
-              drawSolid(twinOuter, mThirdOuter, state.metalA);
-              drawSolid(twinMid, mThirdMid, state.metalB);
-              drawSolid(twinInner, mThirdInner, metalC);
+          drawSolid(meshCore, mSphere, state.metalA);
+          gl.uniform1f(loc.hit, middleLight);
+          if (state.facets < 1) {
+            drawSolid(meshMeridian, mMid, state.metalB);
+            if (state.fan > 0) drawSolid(meshMeridian, mTwinMid, state.metalB);
+            if (state.split > 0) drawSolid(meshMeridian, mThirdMid, state.metalB);
+          }
+          if (state.facets > 0) {
+            if (cage.dirty) {
+              meshCage.count = writeWires();
+              gl.bindBuffer(gl.ARRAY_BUFFER, meshCage.vb);
+              gl.bufferSubData(gl.ARRAY_BUFFER, 0, wireVerts);
+              cage.dirty = false;
+            }
+            drawSolid(meshCage, mMid, state.metalB);
+            for (let i = 2; i < 12; i++) {
+              const v = cage.points[i];
+              mount(mHub, mMid, v[0], v[1], v[2]);
+              scaleMat3(mHub, state.facets * (1-.26*state.star));
+              drawSolid(meshHub, mHub, state.metalB);
             }
           }
+          scaleMat3(mNorth, 1-.58*state.facets);
+          drawSolid(meshPole, mNorth, state.metalB);
+          drawSolid(meshReplayOrb, mReplay, state.metalB);
+          gl.uniform3fv(loc.contact, tip);
+          gl.uniform1f(loc.hit, ringLight);
+          drawSolid(meshOuter, mOuter, state.metalA);
 
           gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
           gl.disableVertexAttribArray(loc.ang);
           gl.disableVertexAttribArray(loc.tag);
 
-          // Soft volumetric 3D torus / 12-gon progress & hit glow corona (exact premultiplied alpha)
-          if (state.progress > 0.001 || state.sweep > 0.001 || hitEnv > 0.005 || state.statsHover > 0.01 || state.morphFlash > 0.008) {
+          // Progress always travels on the same circular channel.
+          if (state.progress > .001 || state.sweep > .001 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
@@ -13117,11 +13021,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl.uniform1f(gloc.prog, state.progress);
             gl.uniform1f(gloc.swp, state.sweep);
             gl.uniform1f(gloc.act, state.active);
-            gl.uniform1f(gloc.hit, hitEnv);
+            gl.uniform1f(gloc.hit, ringLight);
             gl.uniform1f(gloc.shov, state.statsHover);
             gl.uniform1f(gloc.mflash, state.morphFlash);
 
-            const coronaMesh = state.chromatic ? meshCoronaPoly : meshCoronaCircle;
+            const coronaMesh = meshCoronaCircle;
             gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, coronaMesh.ib);
             gl.enableVertexAttribArray(gloc.pos);
@@ -13139,6 +13043,21 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl.disableVertexAttribArray(gloc.cross);
             gl.depthMask(true);
           }
+          if (pointCount) {
+            gl.disable(gl.DEPTH_TEST);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.useProgram(sparkProg);
+            gl.uniformMatrix4fv(sparkVP, false, vp);
+            gl.uniform1f(sparkSize, canvas.width*.135);
+            gl.uniform3f(sparkLight, state.glow[0], state.glow[1], state.glow[2]);
+            gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuffer);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, trail);
+            gl.enableVertexAttribArray(sparkPoint);
+            gl.vertexAttribPointer(sparkPoint, 4, gl.FLOAT, false, 16, 0);
+            gl.drawArrays(gl.POINTS, 0, pointCount);
+            gl.disableVertexAttribArray(sparkPoint);
+          }
         };
       }
 
@@ -13152,7 +13071,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const toCss = (rgb, a = 1) => `rgba(${Math.round(rgb[0]*255)},${Math.round(rgb[1]*255)},${Math.round(rgb[2]*255)},${a})`;
         const segs = [];
         const pushRing = (R, mat, thickness, rgb, isOuter) => {
-          const N = state.chromatic ? 12 : 72;
+          const N = 144;
           for (let i = 0; i < N; i++) {
             const u0 = i / N, u1 = (i + 1) / N;
             const a0 = u0 * Math.PI * 2, a1 = u1 * Math.PI * 2;
@@ -13167,12 +13086,24 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               x0: cx + wx0 * p0 * scale, y0: cy - wy0 * p0 * scale,
               x1: cx + wx1 * p1 * scale, y1: cy - wy1 * p1 * scale,
               w: thickness * ((p0 + p1) * 0.5) * (w / 460),
-              rgb, lit: isOuter && state.progress > 0.001 && u0 <= state.progress,
+              rgb,
             });
+            if (isOuter) {
+              const rim = segs[segs.length - 1];
+              // Draw the two inlays at their own depths so the next metal
+              // segment cannot cover a rounded end and break up the arc.
+              segs.push({ ...rim, z: zMid+.061, w: rim.w*.55, paint: '#293236' });
+              const fill = clamp((state.progress-u0)*N, 0, 1);
+              if (fill > 0) segs.push({ ...rim, z: zMid+.09, w: rim.w*.42, paint: toCss(state.glow),
+                x1: lerp(rim.x0,rim.x1,fill), y1: lerp(rim.y0,rim.y1,fill) });
+            }
           }
         };
-        const pushPoly = (data, mat, thickness, rgb) => {
-          for (const [ia, ib] of data.edges) {
+        const pushPoly = (data, mat, rgb) => {
+          for (let i = 0; i < data.edges.length; i++) {
+            if (!data.widths[i]) continue;
+            const thickness = data.widths[i] * 352;
+            const [ia, ib] = data.edges[i];
             const a = data.points[ia], b = data.points[ib];
             const wx0 = mat[0] * a[0] + mat[4] * a[1] + mat[8] * a[2] + mat[12];
             const wy0 = mat[1] * a[0] + mat[5] * a[1] + mat[9] * a[2] + mat[13];
@@ -13186,27 +13117,17 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               x0: cx + wx0 * p0 * scale, y0: cy - wy0 * p0 * scale,
               x1: cx + wx1 * p1 * scale, y1: cy - wy1 * p1 * scale,
               w: thickness * ((p0 + p1) * 0.5) * (w / 460),
-              rgb, lit: false,
+              rgb,
             });
           }
         };
-        pushRing(state.chromatic ? 0.965 / Math.cos(Math.PI / 12) : 0.99, mOuter, 15, state.metalA, true);
-        if (state.chromatic && state.paired) {
-          pushPoly(dodecData, mMid, 8.5, state.metalB);
-          pushPoly(icosaData, mInner, 5.5, state.metalB);
-        } else {
-          pushRing(0.76, mMid, 10, state.metalB, false);
-          pushRing(0.56, mInner, 7, state.metalB, false);
-          if (state.paired) {
-            pushRing(.99, mTwinOuter, 8, state.metalA, false);
-            pushRing(.76, mTwinMid, 6, state.metalB, false);
-            pushRing(.56, mTwinInner, 4, state.metalB, false);
-            if (state.split > 0) {
-              pushRing(.99, mThirdOuter, 8, state.metalA, false);
-              pushRing(.76, mThirdMid, 6, state.metalB, false);
-              pushRing(.56, mThirdInner, 4, state.metalB, false);
-            }
-          }
+        pushRing(.99, mOuter, 17, state.metalA, true);
+        if (state.facets > 0) pushPoly(cage, mMid, state.metalB);
+        if (state.facets < 1) {
+          const width = 11 * (1-state.facets);
+          pushRing(.755, mMid, width, state.metalB, false);
+          if (state.fan) pushRing(.755, mTwinMid, width, state.metalB, false);
+          if (state.split) pushRing(.755, mThirdMid, width, state.metalB, false);
         }
         segs.push({ z: mSphere[14], kind: 'sphere' });
         segs.push({ z: mReplay[14] + 0.06, kind: 'replay' });
@@ -13215,7 +13136,27 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           if (s.kind === 'sphere') {
             const sp = CAM_Z / (CAM_Z - mSphere[14]);
             const sx = cx + mSphere[12] * sp * scale, sy = cy - mSphere[13] * sp * scale;
-            const r = 0.395 * scale * (1 + 0.016 * hitEnv - 0.065 * missContract);
+            if (state.facets > .5) {
+              for (const signs of octants) {
+                const normal = (row) => signs[0]*mSphere[row]+signs[1]*mSphere[4+row]+signs[2]*mSphere[8+row];
+                if (normal(2)*CAM_Z <= coreRadius) continue;
+                ctx2d.beginPath();
+                for (let j = 0; j < 3; j++) {
+                  const f = coreRadius*signs[j], k = j*4;
+                  const t = scale*CAM_Z/(CAM_Z - f*mSphere[k+2]);
+                  ctx2d.lineTo(sx+f*mSphere[k]*t, sy-f*mSphere[k+1]*t);
+                }
+                ctx2d.closePath();
+                const light = .5 + .23*(normal(1)-normal(0)) + .35*hitEnv;
+                ctx2d.fillStyle = toCss(state.accent.map(c => .06 + c*light));
+                ctx2d.fill();
+                ctx2d.strokeStyle = toCss(state.glow,.44);
+                ctx2d.lineWidth = 1;
+                ctx2d.stroke();
+              }
+              continue;
+            }
+            const r = .375 * scale * (1 + .016 * hitEnv - .065 * missContract);
             const g = ctx2d.createRadialGradient(sx - r * 0.32, sy - r * 0.34, r * 0.06, sx, sy, r);
             g.addColorStop(0, toCss([0.55, 0.58, 0.58], 1));
             g.addColorStop(0.38, toCss(state.accent.map(c => c * 0.72), 1));
@@ -13234,19 +13175,23 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             ctx2d.beginPath(); ctx2d.arc(rx, ry, rr, 0, Math.PI * 2); ctx2d.fill();
           } else {
             ctx2d.lineCap = 'round';
-            const shade = clamp(0.68 + s.z * 0.25, 0.35, 1.15);
-            ctx2d.strokeStyle = toCss(s.rgb.map(c => Math.min(1, c * shade)), 1);
+            const shade = clamp(.68 + s.z*.25 + (s.rgb === state.metalA ? ringLight : middleLight)*.57, .35, 1.4);
+            ctx2d.strokeStyle = s.paint || toCss(s.rgb.map(c => Math.min(1, c * shade)), 1);
             ctx2d.lineWidth = s.w;
             ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
-            if (s.lit) {
-              ctx2d.strokeStyle = toCss(state.glow, 0.36);
-              ctx2d.lineWidth = s.w * 1.9;
-              ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
-              ctx2d.strokeStyle = toCss(state.glow, 0.96);
-              ctx2d.lineWidth = s.w * 0.42;
-              ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
-            }
           }
+        }
+        for (let j = 0; j < pointCount*4; j += 4) {
+          const f = scale*CAM_Z/(CAM_Z-trail[j+2]);
+          const x = cx + trail[j]*f, y = cy - trail[j+1]*f, power = trail[j+3];
+          const r = scale*.125*power;
+          if (r < .1) continue;
+          const g = ctx2d.createRadialGradient(x,y,0,x,y,r);
+          g.addColorStop(0, '#fffbed');
+          g.addColorStop(.38, toCss(state.glow,.76));
+          g.addColorStop(1, toCss(state.glow,0));
+          ctx2d.fillStyle = g;
+          ctx2d.fillRect(x-r,y-r,2*r,2*r);
         }
       }
 
@@ -13379,7 +13324,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         state.midSpin += dt * 0.0525 * (calm ? 0.62 : 1.0) * spinBrake;
 
         const k = calm ? Math.min(1, dt * 10) : Math.min(1, dt * 6.5);
-        state.progress = lerp(state.progress, state.targetProgress, calm ? Math.min(1, dt * 10) : Math.min(1, dt * 5.2));
+        state.progressDelay = Math.max(0, state.progressDelay - Math.min(dtRaw,.08));
+        if (!state.progressDelay) {
+          state.progress = lerp(state.progress, state.targetProgress, Math.min(1, dt * 10));
+        }
         state.energy = lerp(state.energy, state.targetEnergy, Math.min(1, dt * 10));
         state.targetEnergy *= Math.exp(-dt * 4.5);
         state.active = lerp(state.active, state.targetActive, k);
@@ -13393,6 +13341,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         state.py = calm ? 0 : lerp(state.py, goalPy, Math.min(1, dt * 4));
         state.wrongFlash *= Math.exp(-dt * 4.4);
         state.impulse *= Math.exp(-dt * 2.4);
+        advancePackets(Math.min(.08,dtRaw));
         if (state.hit > 0) {
           state.hit += dt / 0.78;
           if (state.hit >= 1) state.hit = 0;
@@ -13410,7 +13359,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const flashDecay = (state.morph.active && state.morph.celebration) ? 1.35 : 2.1;
         state.morphFlash *= Math.exp(-dt * flashDecay);
 
-        // Celebration & mode metamorphosis timeline: radiant hold -> contraction -> swap -> serene unfolding
+        // Interpolate shape parameters independently of the lesson swap.
         const m = state.morph;
         if (m.active) {
           if (!m.started) {
@@ -13418,112 +13367,31 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           } else {
             m.elapsed += Math.min(dtRaw, 0.08);
           }
-          const easeInOut = (u) => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-          const minScale = calm ? 0.68 : (m.celebration ? 0.46 : 0.54);
-          const spinMul = calm ? 0.38 : 1.0;
-          const overMul = calm ? 0.0 : 1.0;
-          if (m.dividing) {
-            const u = clamp(m.elapsed / m.duration, 0, 1);
-            const progress = u * u * u * (10 + u * (6 * u - 15));
-            state.split = lerp(m.startSplit, Number(m.targetTriple), progress);
-            m.auraBoost = (calm ? .12 : .36) * Math.sin(Math.PI * u);
-            m.auraScale = 1 + .14 * Math.sin(Math.PI * u);
-            if (!m.swapped && u >= .5) {
-              m.swapped = true;
-              state.triple = m.targetTriple;
-              m.onSwap?.();
-            }
-            if (u >= 1) {
-              m.active = false;
-              const done = m.onDone;
-              m.onSwap = m.onDone = null;
-              done?.();
-            }
-          } else if (m.celebration) {
-            // Unfolding duration doubled from 1.68s to 3.36s (half speed)
-            const tHold = 0.85, tSwap = 1.80, tEnd = m.duration;
-            if (m.elapsed < tHold) {
-              const u = m.elapsed / tHold;
-              m.scale = 1 + 0.036 * Math.sin(u * Math.PI);
-              m.spinBoost = 0.35 * u * spinMul;
-              m.auraBoost = 0.36 * Math.sin(u * Math.PI);
-              m.auraScale = 1.0 + 0.14 * Math.sin(u * Math.PI);
-            } else if (m.elapsed < tSwap) {
-              const u = (m.elapsed - tHold) / (tSwap - tHold);
-              const e = easeInOut(u);
-              m.scale = lerp(1.0, minScale, e);
-              m.spinBoost = (0.35 + 2.65 * Math.sin(u * Math.PI * 0.5)) * spinMul;
-              m.auraBoost = 0.22 + 0.42 * e;
-              m.auraScale = lerp(1.06, 0.56, e);
-            } else {
-              if (!m.swapped) {
-                m.swapped = true;
-                state.chromatic = m.targetChromatic;
-                state.paired = m.targetPaired;
-                state.triple = m.targetTriple;
-                state.split = Number(state.triple && !state.chromatic);
-                state.morphFlash = 1.0;
-                state.sweep = 0.01;
-                m.onSwap?.();
-              }
-              const u = clamp((m.elapsed - tSwap) / (tEnd - tSwap), 0, 1);
-              const easeOut = 1 - Math.pow(1 - u, 3);
-              const overshoot = Math.sin(u * Math.PI * 1.45) * Math.exp(-3.4 * u) * 0.095 * overMul;
-              m.scale = lerp(minScale, 1.0, easeOut) + overshoot;
-              m.spinBoost = 3.0 * (1 - easeOut) * spinMul;
-              m.auraBoost = 0.52 * (1 - u) * (1 - u);
-              m.auraScale = lerp(0.58, 1.24, easeOut);
-              if (u >= 1) {
-                m.active = false;
-                m.scale = 1;
-                m.spinBoost = 0;
-                m.auraBoost = 0;
-                m.auraScale = 1;
-                const done = m.onDone;
-                m.onSwap = null;
-                m.onDone = null;
-                done?.();
-              }
-            }
-          } else {
-            // Mode-switch morph (Diatonic <-> Chromatic): 0.72s contraction + 1.28s unfolding (half speed)
-            const tSwap = 0.72;
-            if (m.elapsed < tSwap) {
-              const u = m.elapsed / tSwap;
-              const e = easeInOut(u);
-              m.scale = lerp(1.0, minScale, e);
-              m.spinBoost = 1.6 * e * spinMul;
-              m.auraBoost = 0.32 * e;
-              m.auraScale = lerp(1.0, 0.62, e);
-            } else {
-              if (!m.swapped) {
-                m.swapped = true;
-                state.chromatic = m.targetChromatic;
-                state.paired = m.targetPaired;
-                state.triple = m.targetTriple;
-                state.split = Number(state.triple && !state.chromatic);
-                state.morphFlash = 0.85;
-                m.onSwap?.();
-              }
-              const u = clamp((m.elapsed - tSwap) / (m.duration - tSwap), 0, 1);
-              const easeOut = 1 - Math.pow(1 - u, 3);
-              const overshoot = Math.sin(u * Math.PI * 1.35) * Math.exp(-3.8 * u) * 0.06 * overMul;
-              m.scale = lerp(minScale, 1.0, easeOut) + overshoot;
-              m.spinBoost = 1.6 * (1 - easeOut) * spinMul;
-              m.auraBoost = 0.36 * (1 - u);
-              m.auraScale = lerp(0.62, 1.14, easeOut);
-              if (u >= 1) {
-                m.active = false;
-                m.scale = 1;
-                m.spinBoost = 0;
-                m.auraBoost = 0;
-                m.auraScale = 1;
-                const done = m.onDone;
-                m.onSwap = null;
-                m.onDone = null;
-                done?.();
-              }
-            }
+          const u = clamp(m.elapsed / m.duration, 0, 1);
+          const p = u*u*u*(10 + u*(6*u-15));
+          const breath = Math.sin(Math.PI * u) ** 2;
+          state.facets = lerp(m.startFacets, Number(m.targetChromatic), p);
+          state.fan = lerp(m.startFan, Number(m.targetPaired && !m.targetChromatic), p);
+          state.split = lerp(m.startSplit, Number(m.targetTriple && !m.targetChromatic), p);
+          state.kite = lerp(m.startKite, Number(m.targetChromatic && m.targetPaired && !m.targetTriple), p);
+          state.star = lerp(m.startStar, Number(m.targetChromatic && m.targetTriple), p);
+          state.morphFlash = (calm ? .025 : .095) * breath;
+          m.scale = calm ? 1 : 1 - .018 * breath;
+          m.spinBoost = calm ? 0 : .23 * breath;
+          m.auraBoost = (calm ? .09 : m.celebration ? .38 : .18) * breath;
+          m.auraScale = 1 + .14 * breath;
+          if (!m.swapped && u >= .5) {
+            m.swapped = true;
+            state.chromatic = m.targetChromatic;
+            state.paired = m.targetPaired;
+            state.triple = m.targetTriple;
+            m.onSwap?.();
+          }
+          if (u >= 1) {
+            m.active = false;
+            const done = m.onDone;
+            m.onSwap = m.onDone = null;
+            done?.();
           }
         }
         lerp3(state.paper, state.tPaper, k);
@@ -13533,9 +13401,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         lerp3(state.metalB, state.tMetalB, k);
 
         computeTransforms();
+        tracePackets();
         syncReplayOverlay();
         if (auraEl) {
-          const hitAo = hitEnv > 0.004 ? Math.min(0.42, hitEnv * 0.30) : 0;
+          const hitAo = Math.min(.38, .08*hitEnv + .16*middleLight + .26*ringLight);
           const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
           const ao = Math.min(0.68, Math.max(hitAo, morphAo));
           const aoStr = ao > 0.004 ? ao.toFixed(3) : '0';
@@ -13766,7 +13635,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             state.chromatic = next;
             state.paired = paired;
             state.triple = triple;
+            state.facets = Number(next);
+            state.fan = Number(paired && !next);
             state.split = Number(triple && !next);
+            state.kite = Number(next && paired && !triple);
+            state.star = Number(next && triple);
             onSwap?.();
             syncPalette();
             onDone?.();
@@ -13781,10 +13654,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.morph.active = true;
           state.morph.started = false;
           state.morph.elapsed = 0;
-          state.morph.dividing = !next && !state.chromatic && paired && state.paired && state.split !== Number(triple);
+          state.morph.startFacets = state.facets;
+          state.morph.startFan = state.fan;
           state.morph.startSplit = state.split;
-          state.morph.duration = state.morph.dividing ? (reducedMotion() ? .55 : celebration ? 5.16 : 3.6)
-            : celebration ? 5.16 : 2.00;
+          state.morph.startKite = state.kite;
+          state.morph.startStar = state.star;
+          state.morph.duration = reducedMotion() ? (celebration ? 1.8 : 1.1) : celebration ? 5.16 : 2.0;
           state.morph.celebration = Boolean(celebration);
           state.morph.targetChromatic = next;
           state.morph.targetPaired = paired;
@@ -13808,7 +13683,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           kick();
         },
         setProgress(p) {
-          state.targetProgress = clamp(p, 0, 1);
+          const target = clamp(p, 0, 1);
+          if (target !== state.targetProgress) {
+            // Only earned progress waits for the light. Partial answers still
+            // illuminate the tip without inventing any extra course progress.
+            const last = packets[(packetIndex + packets.length - 1) % packets.length];
+            state.progressDelay = target > state.targetProgress && last.age === 0 ? arrivalTime : 0;
+            state.targetProgress = target;
+          }
           kick();
         },
         setPhase(val, calibrating) {
@@ -13821,7 +13703,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         },
         setEnergy(e) { state.targetEnergy = clamp(e, 0, 1); },
         pulseHit(isRoundEnd = false) {
-          state.hit = 0.001;
+          const p = packets[packetIndex];
+          packetIndex = (packetIndex+1) % packets.length;
+          p.age = 0;
+          p.contact = -1;
+          p.power = isRoundEnd ? 1.2 : 1;
+          state.hit = .001;
           state.hitIntensity = isRoundEnd ? 1.32 : 1.0;
           state.impulse = Math.max(state.impulse, isRoundEnd ? 0.21 : 0.09);
           kick();
@@ -13834,6 +13721,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         pulseAdvance() { state.impulse = 1; state.hit = 0.001; state.hitIntensity = 1.4; kick(); },
         pulseComplete() { state.sweep = 0.01; state.impulse = 0.8; state.hit = 0.001; state.hitIntensity = 1.45; kick(); },
         snapNow() {
+          state.progressDelay = 0;
           state.progress = state.targetProgress;
           state.active = state.targetActive;
           state.replayActive = state.targetReplayActive;
@@ -14448,6 +14336,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return;
       }
       if (answer === 'partial') {
+        sphere3d?.pulseHit();
         clearTimeout(listenTimer);
         cue.partAt = time;
         const { notes, index } = training.current;
