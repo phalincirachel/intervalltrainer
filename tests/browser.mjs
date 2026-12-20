@@ -253,6 +253,14 @@ try {
   await withTimeout(once(socket, 'open'), 'Chrome did not open its debugging connection');
   const page = connectToPage(socket);
   send = page.send;
+  await send('Page.enable');
+  // Hold the initial permission request until the synthetic microphone is installed.
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `localStorage.setItem('intervalltrainer.lang', 'en');
+    navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+      window.allowMic = () => resolve(navigator.mediaDevices.getUserMedia());
+    });`,
+  });
 
   let pageRun = 0;
   let capturePath;
@@ -269,7 +277,7 @@ try {
     }
   }
 
-  async function boot({ diagnostic = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
+  async function boot({ welcomeStart = false, diagnostic = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -278,7 +286,25 @@ try {
     const visible = await page.evaluate('document.querySelector("#flight-panel")?.hidden === false');
     assert.equal(visible, diagnostic);
     await page.evaluate('(' + installMicrophone.toString() + ')(' + JSON.stringify({ capturePath, ...options }) + ')');
-    assert.equal(await page.evaluate('get("welcome").open'), false);
+    assert.equal(await page.evaluate('get("welcome").open'), !diagnostic);
+    if (welcomeStart) {
+      assert.equal(await page.evaluate('phase === "opening" && !!audio && !!window.allowMic'), true, JSON.stringify(await snapshot()));
+      if (welcomeStart === 'early') {
+        await page.evaluate('setLanguage("de", false)');
+        assert.equal(await page.evaluate('get("welcome-title").textContent'), 'Spielen Sie den Ton nach, den Sie hören.');
+        await click('#direct');
+        assert.equal(await page.evaluate('welcome.open && !smoke.cues.length'), true);
+        await page.evaluate('allowMic()');
+      } else {
+        await click('#welcome-suite');
+        assert.equal(await page.evaluate('!get("suite-modal").hidden && !audio'), true);
+        await click('#suite-close');
+        await eventually(() => page.evaluate('welcomeReady'), 'Startup calibration did not finish');
+        assert.equal(await page.evaluate('welcome.open && !smoke.cues.length && !!audio.tracker'), true);
+        await click('#direct');
+        assert.equal(await page.evaluate('!welcome.open && smoke.cues.length === 1'), true);
+      }
+    } else if (!diagnostic) await page.evaluate('dismissWelcome()');
     if (pairMode === 'chromaticPairs' || pairMode === 'chromaticTriples') await page.evaluate('profile.range = {low:60, high:61}');
     if (pairMode) await page.evaluate(`switchTrainingMode("${pairMode}", { instant: true, announce: false })`);
     if (aec) await page.evaluate('get("echo-canceller").click()');
@@ -289,7 +315,7 @@ try {
       await click('#piano-toggle');
       await delay(550);
     }
-    await click(diagnostic ? '#flight-quiet' : '#session');
+    if (!welcomeStart) await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
       const state = await snapshot();
       return (state.cues.length > 0 || state.phase === 'error' || options.pendingPermission && state.phase === 'opening') && state;
@@ -345,6 +371,13 @@ try {
     { cue: 1, midi: firstTarget, offset: .42, duration: .4 },
   ];
   const cases = [
+    ['early Los waits for microphone and calibration', async () => {
+      await boot({ welcomeStart: 'early' });
+      assert.equal(await page.evaluate('!welcome.open && smoke.cues.length === 1'), true);
+    }],
+    ['welcome offers audio check and starts with a prepared session', async () => {
+      await boot({ welcomeStart: true });
+    }],
     ['silence never scores during the 200 ms default cue', async () => {
       const { cues: [cue] } = await boot();
       assert.ok(Math.abs(cue.end-cue.start-.20)<.001, JSON.stringify(cue));

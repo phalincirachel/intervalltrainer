@@ -743,14 +743,23 @@
       background: color-mix(in srgb, var(--ink) 48%, transparent);
       backdrop-filter: blur(5px);
     }
-    #welcome { width: min(94vw, 490px); }
+    #welcome { width: min(92vw, 410px); text-align: center; }
+    #welcome-title {
+      max-width: 22ch; margin: 0 auto; text-wrap: balance;
+      font-size: clamp(1.35rem, 5vw, 1.75rem); line-height: 1.3;
+      letter-spacing: normal; text-transform: none;
+    }
+    #direct {
+      display: grid; justify-items: center; align-content: center; gap: 3px;
+      width: 84px; height: 84px; margin: 22px auto 0;
+      border: 0; border-radius: 50%; background: var(--accent); color: var(--paper);
+      font: 500 .78rem var(--font-display); letter-spacing: .15em; text-transform: uppercase;
+    }
+    #direct:hover { transform: scale(1.04); }
+    #welcome-status { margin: 10px 0 18px; color: var(--muted); font-size: .82rem; }
     a.control { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
     a.control[hidden] { display: none; }
     .range-octave-option { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-    .welcome-support {
-      padding: 10px 12px; border: 1px solid var(--line); border-left: 2px solid var(--accent);
-      border-radius: 2px; background: var(--surface-sub);
-    }
     dialog h2, .suite-head h2 {
       font-family: var(--font-display); font-weight: 400;
       font-size: clamp(1.05rem, 2.6vw, 1.32rem); line-height: 1.2;
@@ -1492,11 +1501,12 @@
     </main>
   </div>
   <dialog id="welcome" aria-labelledby="welcome-title">
-    <h2 id="welcome-title" data-i18n="brand">The Ear</h2>
-    <p data-i18n="welcome.p1">Listen to the note and play it back. You will need your microphone for training.</p>
-    <p class="welcome-support" id="welcome-support" data-i18n="welcome.support">The Ear is free to use. If it helps your practice, you are welcome to support me via PayPal by buying me a coffee.</p>
-    <div class="actions"><button class="suite-btn primary" id="direct" data-i18n="welcome.direct">Start training</button>
-      <a class="control" id="paypal-support" href="#" target="_blank" rel="noopener noreferrer" data-i18n="welcome.paypal" hidden>Buy me a coffee (PayPal)</a></div>
+    <h2 id="welcome-title" data-i18n="welcome.p1">Play back the note you hear.</h2>
+    <button id="direct" type="button" aria-describedby="welcome-status">
+      <span class="session-icon" aria-hidden="true"></span><span data-i18n="welcome.direct">Go</span>
+    </button>
+    <p id="welcome-status" role="status"></p>
+    <button class="control control-sm" id="welcome-suite" type="button" data-i18n="welcome.suite">Calibration</button>
   </dialog>
   <dialog id="stats" aria-labelledby="stats-title">
     <div class="suite-head"><h2 id="stats-title" data-i18n="stats.title">Statistics</h2><button id="stats-close" class="control" data-i18n="common.close">Close</button></div>
@@ -11138,10 +11148,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'timbre.felt': 'Felt (soft)',
         'timbre.bell': 'Bell (soft)',
         'timbre.wood': 'Wood (soft)',
-        'welcome.p1': 'Listen to the note and play it back. You will need your microphone for training.',
-        'welcome.support': 'The Ear is free to use. If it helps your practice, you are welcome to support me via PayPal by buying me a coffee.',
-        'welcome.direct': 'Start training',
-        'welcome.paypal': 'Buy me a coffee (PayPal)',
+        'welcome.p1': 'Play back the note you hear.',
+        'welcome.direct': 'Go',
+        'welcome.suite': 'Calibration',
         'suite.title': 'Audio check',
         'suite.localNotice': 'All recordings stay on this device.',
         'suite.startTraining': 'Start training',
@@ -11321,10 +11330,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'timbre.felt': 'Filz (sanft)',
         'timbre.bell': 'Glocke (sanft)',
         'timbre.wood': 'Holz (sanft)',
-        'welcome.p1': 'Höre den Ton und spiele ihn nach. Für das Training brauchst du dein Mikrofon.',
-        'welcome.support': 'The Ear ist kostenlos. Wenn dir die App beim Üben hilft, kannst du mich gerne über PayPal unterstützen und mir einen Kaffee ausgeben.',
-        'welcome.direct': 'Loslegen',
-        'welcome.paypal': 'Einen Kaffee ausgeben (PayPal)',
+        'welcome.p1': 'Spielen Sie den Ton nach, den Sie hören.',
+        'welcome.direct': 'Los',
+        'welcome.suite': 'Kalibrierung',
         'suite.title': 'Audiocheck',
         'suite.localNotice': 'Alle Aufnahmen bleiben auf diesem Gerät.',
         'suite.startTraining': 'Training starten',
@@ -11393,7 +11401,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       },
     };
     const readSavedLang = () => {
-      try { return localStorage.getItem(LANG_STORAGE) === 'de' ? 'de' : 'en'; } catch { return 'en'; }
+      let saved;
+      try { saved = localStorage.getItem(LANG_STORAGE); } catch {}
+      return (saved || navigator.language).startsWith('de') ? 'de' : 'en';
     };
     let lang = readSavedLang();
     const isDe = () => lang === 'de';
@@ -11459,10 +11469,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
-    const WELCOME = 'intervalltrainer.start';
-    const SHOW_WELCOME_DIALOG = false;
-    const PAYPAL_SUPPORT_URL = '';
-    let playbackSequence=0, previousAudio=null, existingProfile=false;
+    const welcome = get('welcome');
+    let welcomeReady = false, startRequested = false, returnToWelcome = false;
+    let playbackSequence=0, previousAudio=null;
     let cachedRecording=null, lastReport=null;
     const ACHIEVEMENT_DURATION = 3400;
     const pendingAchievements = [];
@@ -11502,7 +11511,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       try {
         const saved = [PROFILE_STORAGE, ...LEGACY_PROFILE_STORAGES].map((key) => localStorage.getItem(key)).find((value) => value !== null);
         const parsed = saved ? parseProfile(saved) : createProfile();
-        existingProfile = Boolean(saved);
         if (saved && JSON.parse(saved).version===3) setNotice('notice.v3Migrated');
         return parsed;
       } catch (error) {
@@ -11693,6 +11701,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function showPhase(value, keyOrText) {
       phase = value;
       ui.card.dataset.phase = value;
+      if (welcome.open) get('welcome-status').textContent = t(keyOrText);
       if (I18N.en[keyOrText] !== undefined) {
         lastStatusKey = keyOrText;
         ui.status.textContent = t(keyOrText);
@@ -14382,6 +14391,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       audio?.close();
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
       audio = null;
+      welcomeReady = startRequested = false;
       cue = null;
       lastMeterTime = 0;
       meter(0);
@@ -14462,14 +14472,24 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           }
           if (audio !== session) return;
         }
-        training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
-        training.nextRound();
-        render();
-        promptNote('start');
-        showTeacherEvents();
+        if (welcome.open && !startRequested) {
+          welcomeReady = true;
+          get('welcome-status').textContent = t('status.ready');
+          return;
+        }
+        beginTraining(session);
       } catch (error) {
         if (audio === session) stopSession('error', microphoneErrorKey(error));
       }
+    }
+
+    function beginTraining(session) {
+      if (welcome.open) welcome.close();
+      training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
+      training.nextRound();
+      render();
+      promptNote('start');
+      showTeacherEvents();
     }
 
     function repeatPrompt(reason = 'repeat') {
@@ -14519,7 +14539,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
     dismissOutside(panel, panel, () => panel.close());
     dismissOutside(get('stats'), get('stats'), () => get('stats').close());
-    dismissOutside(get('welcome'), get('welcome'), () => closeWelcome(false));
+    dismissOutside(welcome, welcome, dismissWelcome);
     panel.addEventListener('click', event => {
       if (!ui['profile-menu'].contains(event.target)) ui['profile-menu'].open = false;
     });
@@ -15223,25 +15243,31 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     sphere3d?.setMode(profile.mode, { instant: true });
     setLanguage(lang, false);
 
-    const paypalBtn = get('paypal-support');
-    if (paypalBtn) {
-      if (PAYPAL_SUPPORT_URL) {
-        paypalBtn.href = PAYPAL_SUPPORT_URL;
-        paypalBtn.hidden = false;
-      } else {
-        paypalBtn.hidden = true;
-      }
+    function showWelcome() {
+      welcome.showModal();
+      if (!document.hidden) toggleSession();
     }
-    function closeWelcome(startTraining) {
-      try { localStorage.setItem(WELCOME, '1'); } catch {}
-      get('welcome').close();
-      if (startTraining) toggleSession();
+    function dismissWelcome() {
+      welcome.close();
+      if (audio) stopSession('idle', 'status.ready');
     }
-    get('welcome').oncancel = (e) => { e.preventDefault(); closeWelcome(false); };
-    get('direct').onclick = () => closeWelcome(true);
-    let chose = false;
-    try { chose = Boolean(localStorage.getItem(WELCOME)); } catch {}
-    if (SHOW_WELCOME_DIALOG && !existingProfile && !chose && !flight) get('welcome').showModal();
+    welcome.oncancel = event => { event.preventDefault(); dismissWelcome(); };
+    get('direct').onclick = () => {
+      startRequested = true;
+      if (!audio) return toggleSession();
+      // Browsers can defer the initial resume until a user gesture.
+      if (audio.context?.state === 'suspended') audio.context.resume().catch(() => {});
+      if (welcomeReady) beginTraining(audio);
+    };
+    get('welcome-suite').onclick = () => {
+      returnToWelcome = true;
+      dismissWelcome();
+      get('testsuite-open').click();
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && welcome.open && !audio) toggleSession();
+    });
+    if (!flight) showWelcome();
 
     // ==================== IN-APP AUDIO CHECK CONTROLLER ====================
     (() => {
@@ -16283,10 +16309,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         abortAll();
         sui.modal.hidden = true;
         document.querySelector('.shell').inert = false;
-        ui['settings-toggle'].focus();
+        if (returnToWelcome) {
+          returnToWelcome = false;
+          showWelcome();
+        } else ui['settings-toggle'].focus();
       });
       dismissOutside(sui.modal, sui.modal.querySelector('.suite-sheet'), () => sui.closeBtn.click());
-      get('suite-training').onclick = () => { sui.closeBtn.click(); toggleSession(); };
+      get('suite-training').onclick = () => { returnToWelcome = false; sui.closeBtn.click(); toggleSession(); };
       sui.startBtn.addEventListener('click', startGuidedRecording);
       sui.rerunCachedBtn.addEventListener('click', () => {
         if (!cachedRecording) return;
@@ -16407,6 +16436,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       document.addEventListener('keydown', (e) => {
         if (sui.modal.hidden) return;
         if (e.key === 'Escape') {
+          e.preventDefault();
           sui.closeBtn.click();
           return;
         }
