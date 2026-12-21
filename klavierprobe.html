@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3eb">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Klavierprobe · Online AMT</title>
+  <style>
+    * { box-sizing:border-box }
+    :root { font: 16px/1.45 system-ui,sans-serif; color:#173c38; background:#f6f3eb }
+    body { margin:0 }
+    main { width:min(100%,36rem); margin:auto; padding:clamp(16px,5vw,36px) 18px }
+    nav, .row { display:flex; align-items:center; justify-content:space-between; gap:10px }
+    nav { font-size:.86rem }
+    a { color:inherit; text-underline-offset:.2em }
+    nav span { letter-spacing:.14em; font-weight:700; font-size:.73rem }
+    h1 { font:normal clamp(2.4rem,10vw,3.8rem)/1.07 Georgia,serif; letter-spacing:-.04em; margin:1.9rem 0 .4rem }
+    p { margin:.4rem 0 1.15rem }
+    section { border-radius:20px; background:#113c38; color:#fffcf2; padding:20px; margin:1.25rem 0 1rem }
+    .row { font-size:.86rem }
+    .lamp { display:inline-block; width:.64rem; height:.64rem; border-radius:50%; margin-right:7px; background:#a1b7af }
+    .live .lamp { background:#a8e8ae; box-shadow:0 0 12px #80ca90 }
+    #notes { font:normal clamp(3.2rem,14vw,5.3rem)/1 Georgia,serif; min-height:1.65em; display:flex; align-items:center; justify-content:center; gap:.3em }
+    #notes span:first-child:not(:only-child) { color:#b5cbc3 }
+    #notes i { font:normal .42em system-ui,sans-serif; color:#b5cbc3 }
+    #history { min-height:2em; text-align:center; font-size:1.1rem; word-spacing:.23em; overflow-wrap:anywhere; color:#dfebe4 }
+    #level { height:4px; background:#37635e; border-radius:2px; overflow:hidden; margin-top:12px }
+    #level div { height:100%; background:#abe2a5; transform:scaleX(0); transform-origin:left }
+    button { font:inherit; font-weight:600; color:inherit; cursor:pointer; padding:12px; min-height:48px; border:1px solid #9aafa6; background:transparent; border-radius:14px }
+    button:disabled { opacity:.63; cursor:default }
+    button:focus-visible, a:focus-visible { outline:3px solid #b66c20; outline-offset:3px }
+    #action { background:#176454; color:white; border:0; flex:1; font-size:1.05rem }
+    #action.stop { background:#883d2e }
+    #status { min-height:2.9em; margin:.9rem 0; overflow-wrap:anywhere }
+    #status.error { color:#993c24 }
+    .fine, footer { font-size:.88rem; color:#4e655f }
+    footer { border-top:1px solid #ced6cb; margin-top:1.35rem; padding-top:.85rem }
+    #timing { font-variant-numeric:tabular-nums }
+    @media(max-height:680px) { h1 { margin-top:.9rem } section { margin:.8rem 0; padding:16px } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="./">← Intervalltrainer</a><span>ONLINE AMT</span></nav>
+    <h1>Klavierprobe</h1>
+    <p>Spiel zwei Töne nacheinander. Hier siehst du, was das neuronale Netz hört.</p>
+    <section id="display" aria-label="Erkannte Töne">
+      <div class="row"><span><span class="lamp"></span><span id="state">Mikrofon aus</span></span><span id="count">0 Anschläge</span></div>
+      <div id="notes" aria-label="Letzte zwei Anschläge">–</div>
+      <div id="history" aria-label="Letzte Folge"></div>
+      <div id="level" aria-hidden="true"><div></div></div>
+    </section>
+    <div class="row">
+      <button id="action">Modell laden</button>
+      <button id="clear" hidden>Anzeige leeren</button>
+    </div>
+    <p role="status" id="status">Beim ersten Laden etwa 86 MB. Danach kannst du das Mikrofon starten.</p>
+    <p id="timing" class="fine"></p>
+    <p class="fine">Probier f → h und h → f, dann f″ → h″ und h″ → f″. Die Striche zeigen die Oktave an.</p>
+    <footer>Die Töne werden auf diesem Gerät ausgewertet. Es wird kein Ton gespeichert oder hochgeladen. Die Probe ändert deinen Lernstand nicht.
+      <p><a href="amt/credits.txt">Modell und Lizenzen</a></p>
+    </footer>
+  </main>
+  <script type="module" src="amt/page.mjs"></script>
+</body>
+</html>

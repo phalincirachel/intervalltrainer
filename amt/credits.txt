@@ -1,0 +1,14 @@
+Klavierprobe · Online AMT
+
+Vortrainiertes Klaviermodell von Dasaem Jeong
+https://github.com/jdasam/online_amt
+ONNX-Export von fschuh
+https://github.com/fschuh/piano-transcription-engine/tree/9b61d159a320109a5bbe508ac4fd9b6e1679dfd6/assets/models
+online_amt_streaming.onnx · SHA-256 a77be8262d3742ce4d9e7d29146d8b17f5755650a7d2aee952bf5bf5ed190ac4
+Lizenz unter online_amt.LICENSE.txt
+
+ONNX Runtime Web 1.27.0 von Microsoft
+https://github.com/microsoft/onnxruntime/tree/v1.27.0
+ort.wasm.bundle.min.mjs und ort-wasm-simd-threaded.wasm aus dem unveränderten dist-Ordner des npm-Pakets
+Lizenz unter onnxruntime.LICENSE.txt
+Hinweise zur Drittsoftware unter onnxruntime.NOTICES.txt
