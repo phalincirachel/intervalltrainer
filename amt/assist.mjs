@@ -1,0 +1,230 @@
+// Loaded only by index-ki.html. The classic trainer script owns the session,
+// task, cue and grading functions. A disabled or missing module is a no-op.
+import { PianoJudge } from './judge.mjs';
+
+const key = 'ear.pianoAssist.v1';
+const controls = [get('net-start'), get('net-toggle')];
+const judge = new PianoJudge(peakBin);
+const modules = new WeakMap();
+let worker, ready = false, tap, loading, lastCue, sequence = 0;
+let state = 'off', percent = 0;
+let count = 0, avg = 0, drops = 0, slow = 0, skipped = 0;
+let saved = 0, repeats = 0, held = 0, longest = 0, timer;
+const status = {
+  off:['Aus · 85 MB beim ersten Laden', 'Off · first download 85 MB'],
+  load:['Lädt im Hintergrund', 'Loading in background'],
+  warm:['Startet …', 'Starting …'],
+  ready:['Bereit für das Mikrofon', 'Ready for microphone'],
+  live:['Aktiv', 'Active'],
+  error:['Nicht verfügbar · normale Erkennung aktiv', 'Unavailable · standard detection active'],
+  slow:['Zu langsam · normale Erkennung aktiv', 'Too slow · standard detection active'],
+};
+function display() {
+  const de = isDe();
+  const live = state === 'live';
+  get('piano-budget').hidden = !controls[1].checked;
+  get('piano-net').toggleAttribute('data-live',live);
+  let title = state === 'ready' && count ? (de ? 'Aktiv beim Üben' : 'On during practice') : status[state][de ? 0 : 1];
+  if (state === 'load') title += ' · ' + percent + ' %';
+  if (count && state !== 'off') title += ' · Ø ' + avg.toFixed(1).replace('.',de?',':'.') + ' ms / 32 ms';
+  const label = get('piano-state');
+  if (label.textContent !== title) label.textContent = title;
+  get('piano-stats').textContent = !count ? '' : de
+    ? `Ergänzt ${saved} · Wiederholt ${repeats} · ${held}× gewartet (max. +${longest} ms) · Blöcke ausgelassen ${drops}`
+    : `${saved} notes filled in · ${repeats} retries · ${held} checks (max. +${longest} ms) · ${drops} dropped blocks`;
+}
+function show(next) { state = next; display(); }
+
+function clear() {
+  clearTimeout(timer);
+  judge.reset();
+}
+function disconnect() {
+  loading = null;
+  if (tap) {
+    tap.source.disconnect();
+    tap.node.disconnect();
+    worker?.postMessage({type:'tap',port:null});
+  }
+  tap = null;
+  clear();
+  if (ready) show('ready');
+}
+function off(reason) {
+  if (judge.pending) finish('original');
+  worker?.terminate();
+  worker = null;
+  ready = false;
+  disconnect();
+  for (const control of controls) control.checked = false;
+  show(reason);
+}
+async function connect(session) {
+  if (!ready || !session?.stream || !session.tracker || session.closed || tap || loading) return;
+  const context = session.context;
+  const token = loading = {};
+  let source;
+  try {
+    if (!modules.has(context)) modules.set(context,context.audioWorklet.addModule(new URL('piano-input.js',import.meta.url)));
+    await modules.get(context);
+    if (loading !== token || audio !== session || session.closed) return;
+    source = context.createMediaStreamSource(session.stream);
+    const node = new AudioWorkletNode(context,'piano-tap',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+    let head = source;
+    for (const q of [.5411961,1.306563]) {
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 6800;
+      filter.Q.value = 20*Math.log10(q);
+      head = head.connect(filter);
+    }
+    // The worklet leaves its silent output untouched.
+    head.connect(node).connect(context.destination);
+    const id = ++sequence;
+    worker.postMessage({type:'tap',port:node.port,id},[node.port]);
+    tap = {node,source,session,id};
+    loading = null;
+    node.onprocessorerror = () => { if (node === tap?.node) off('error'); };
+    show('live');
+  } catch {
+    source?.disconnect();
+    if (loading === token) off('error');
+  }
+}
+function enable() {
+  if (worker) return;
+  for (const control of controls) control.checked = true;
+  percent = avg = count = drops = slow = skipped = saved = repeats = held = longest = 0;
+  show('load');
+  try {
+    const w = worker = new Worker(new URL('worker.mjs?tap=1',import.meta.url),{type:'module'});
+    w.onerror = () => { if (w === worker) off('error'); };
+    w.onmessage = ({data}) => {
+      if (w !== worker) return;
+      if (data.type === 'error') { off('error'); return; }
+      if (data.type === 'progress') { percent = data.percent; show('load'); return; }
+      if (data.type === 'warming') { show('warm'); return; }
+      if (data.type === 'ready') {
+        ready = true;
+        show('ready');
+        connect(audio);
+        return;
+      }
+      if (!tap || data.id !== tap.id) return;
+      avg += (data.ms-avg)/++count;
+      if (data.lost) {
+        drops += data.lost;
+        if (judge.pending) finish('original');
+        clear();
+      }
+      skipped = Math.max(0,skipped + (data.lost ? 1 : -.2));
+      slow = Math.max(0,slow + (data.ms > 32 ? 1 : -1));
+      if (slow >= 24 || skipped >= 8) { off('slow'); return; }
+      if (count % 30 === 0) display();
+      judge.block(data.end,data.notes);
+      if (current()) resolve(audio.context.currentTime);
+    };
+    w.postMessage({type:'load',trainer:true});
+  } catch { off('error'); }
+}
+
+function current() {
+  return tap && audio === tap.session && cue && cue === lastCue && cue.gateOpen &&
+    audio.tracker.prompt === cue && training.current?.id === cue.taskId &&
+    phase !== 'opening' && !pianoOpen && audio.context.currentTime >= audio.pianoEchoUntil;
+}
+function report(kind, p, note) {
+  const ms = p ? Math.round(performance.now()-p.at) : 0;
+  if (p) longest = Math.max(longest,ms);
+  if (kind === 'supported') saved++;
+  if (kind === 'repeat') repeats++;
+  if (audio.recorder?.active) audio.recorder.event('piano-assist',audio.context.currentTime,{
+    kind, playbackId:cue.playbackId, index:training.current.index, extraMs:ms,
+    trackerMidi:p?.ob.midi ?? null, modelMidi:note ?? null
+  });
+  display();
+}
+function finish(kind) {
+  if (!current()) { clear(); return false; }
+  const task = training.current;
+  const p = judge.pending;
+  const hit = judge.hit;
+  const assisted = kind !== 'original';
+  if (!p && !assisted) return false;
+  const ob = kind === 'supported' ? {midi:hit.midi,playerAt:null} : p.ob;
+  report(kind,p,hit?.midi);
+  clear();
+  gradeMicrophone(ob, audio.tracker.lastTime, p?.trace, task, training.answerOptions(task), assisted ? kind : null);
+  return true;
+}
+function resolve(now, immediate = false) {
+  const p = judge.pending;
+  const hit = judge.hit;
+  const task = training.current;
+  if (p && !immediate && (now > p.deadline || performance.now() >= p.expires)) return finish('original');
+  if (hit && (!p || hit.onset >= p.first-.10 && hit.onset <= p.first+.035)) {
+    if (p && Math.round(p.ob.midi) === hit.midi) return finish('original');
+    const opts = training.answerOptions(task);
+    const tracker = audio.tracker;
+    if (checkAnswer(task.note.midi,hit.midi,opts.tuningToleranceCents,opts) === 'correct' &&
+        (!training.paired || !tracker.pairOverlap(now,task.note.midi,hit.midi,opts)) &&
+        judge.evidence(tracker,opts,now)) {
+      if (!p) return finish('supported');
+      if (!task.recovered && task.status === 'open') return finish('repeat');
+    }
+  }
+  if (p && (judge.through >= judge.expectedEnd || p.expires === p.at)) return finish('original');
+  return false;
+}
+function frame(ob,time,trace) {
+  if (!tap) return false;
+  if (cue !== lastCue) { clear(); lastCue = cue; }
+  if (!current()) { clear(); return false; }
+  const task = training.current;
+  const tracker = audio.tracker;
+  const opts = training.answerOptions(task);
+  const target = task.note.midi;
+  const overlap = ob.midi !== undefined && training.paired && tracker.pairOverlap(time,target,ob.midi,opts);
+  const decision = ob.midi === undefined || overlap ? null :
+    responseDecision(target,ob.midi,ob.stableFor,ob.strongAttack,opts);
+  // A normal hit always takes the original synchronous route, even when
+  // another candidate was being checked. No worker round trip or timer.
+  if (decision === 'correct') {
+    if (judge.pending) report('tracker',judge.pending,judge.hit?.midi);
+    return false;
+  }
+  const allowed = !overlap && time >= cue.end && !tracker.pilotState.active &&
+    !tracker.echoWindowState(time).active && !tracker.anchorCalibration && !tracker.canceller.calibration;
+  judge.frame(tracker,ob,time,allowed);
+  if (judge.pending) {
+    if (!allowed) return finish('original');
+    resolve(time);
+    return true;
+  }
+  if (!allowed) return false;
+  if (decision === 'wrong') {
+    if (task.recovered || task.status !== 'open') return false;
+    const first = time-ob.stableFor;
+    const deadline = judge.deadline(ob,time,tracker);
+    const extra = Math.max(0,deadline-Math.max(time,audio.context.currentTime))*1000;
+    if (!extra && !judge.hit) return false;
+    const at = performance.now();
+    judge.pending = {ob,trace,first,at,deadline,expires:at+extra};
+    if (resolve(time,true)) return true;
+    held++;
+    timer = setTimeout(() => finish('original'),extra);
+    return true;
+  }
+  return !!judge.hit && resolve(time);
+}
+
+for (const control of controls) control.onchange = () => {
+  try { localStorage.setItem(key,control.checked ? '1' : '0'); } catch {}
+  if (control.checked) enable();
+  else off('off');
+};
+window.pianoAssist = {connect,disconnect,frame,committed:clear};
+langListeners.push(display);
+get('piano-opt').hidden = get('piano-net').hidden = false;
+display();
+try { if (localStorage.getItem(key) === '1') enable(); } catch {}

@@ -23,14 +23,15 @@ async function asset(file) {
   return data;
 }
 
-async function start() {
+async function start(trainer) {
   const [model, wasm] = await Promise.all([asset(MODEL), asset(WASM)]);
   postMessage({type:'warming'});
   net = await createRecognizer(model, wasm);
-  // Warm up on a short synthetic piano tone, never on a microphone recording.
+  // The standalone probe runs a synthetic self-test. The trainer only
+  // needs one silent pass to initialise the inference buffers.
   const block = new Float32Array(SIZE);
   const hits = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < (trainer ? 1 : 20); i++) {
     for (let j = 0; j < SIZE; j++) {
       const t = (i * SIZE + j) / 16000 - .128;
       const x = t * 2 * Math.PI * 261.63;
@@ -43,10 +44,49 @@ async function start() {
   postMessage({type:'ready', hits});
 }
 
-// Main thread permits one inference at a time, keeping latency bounded.
+// In the trainer the audio port talks directly to this worker. Rendering
+// stalls must never hold up inference or make us queue unbounded audio.
+let stream, running = false, pending;
+function attach(port, id) {
+  stream?.port.close();
+  pending = null;
+  stream = port && {port,id,end:null};
+  if (!port) return;
+  const source = stream;
+  port.onmessage = ({data}) => {
+    if (source !== stream) return;
+    if (pending) port.postMessage(pending.block,[pending.block.buffer]);
+    pending = data;
+    if (!running) drain();
+  };
+}
+async function drain() {
+  running = true;
+  try {
+    while (pending) {
+      const source = stream;
+      const {block,end} = pending;
+      pending = null;
+      const first = source.end === null;
+      const lost = first ? 0 : Math.max(0, Math.round((end-source.end)/.032)-1);
+      if (first || lost) net.reset();
+      source.end = end;
+      const before = performance.now();
+      const notes = melody(await net.step(block));
+      if (source !== stream) continue;
+      source.port.postMessage(block,[block.buffer]);
+      postMessage({type:'notes',notes,ms:performance.now()-before,id:source.id,end,lost});
+    }
+  } catch (e) {
+    postMessage({type:'error',message:String(e.message || e)});
+  } finally { running = false; }
+}
+
+// The standalone test also supports individual blocks sent by the main thread.
 onmessage = async ({data}) => {
   try {
-    if (data.type === 'load') return await start();
+    if (data.type === 'load') return await start(data.trainer);
+    if (data.type === 'tap') return attach(data.port,data.id);
     if (data.reset) net.reset();
     const before = performance.now();
     const notes = melody(await net.step(data.block));
