@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { Script, createContext, runInContext } from 'node:vm';
 import { test } from 'node:test';
 import { primeRoom, rooms } from './audio-matrix.mjs';
+import { loadEngine } from './analyze-corpus.mjs';
+import { replayCard } from './klangprobe.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const context = createContext();
@@ -1114,6 +1116,76 @@ test('three-note prompts have two connected slides, reject playback and accept t
   assert.deepEqual(hearPair(60,62,.075,[],{},60),[]);
   const heard = hearPair(60,62,.055,[[60,.625],[62,1.02],[64,1.43]],{},64);
   assert.deepEqual(heard.map(e=>e.midi),[60,62,64], JSON.stringify(heard));
+});
+
+function pairListener() {
+  const engine = loadEngine();
+  const calibrated = new engine.PitchTracker(rate);
+  const ref = new Float32Array(rate * 3);
+  const meta = { sampleRate: rate, volumePercent: 70, trackSettings: {}, outputLatency: .055 };
+  // Headphones, no acoustic leak. Use the same first-attempt scoring as for
+  // real recordings, including the longer wait before reporting a wrong note.
+  return function listen(a, b, player, phase = 0) {
+    const mic = Float32Array.from({ length: ref.length }, (_, i) => player(i / rate));
+    const streams = { mic, ref, analysisRate: rate, stride: 1, pilotAt: () => null,
+      hop: Math.round(rate * ANALYSIS_INTERVAL) };
+    const event = { startSample: rate * .1, endSample: rate * .585, playSignalSample: rate * .585,
+      windowStartSample: 0, windowEndSample: mic.length, cueMidi: [a, b], targetMidi: [a, b] };
+    return replayCard({ engine, streams, calibrated, meta }, event, { phase });
+  };
+}
+
+test('tritones keep the register of a quieter second note under a ringing first note', () => {
+  const listen = pairListener();
+  function key(midi, age, level, fundamental) {
+    if (age < 0) return 0;
+    const hz = midiToHz(midi);
+    return level * Math.min(1, age / .009) * Math.exp(-2 * age) * (
+      fundamental * wave(hz, age) + .7 * wave(2.001 * hz, age) +
+      .155 * wave(3.003 * hz, age) + .14 * wave(4.007 * hz, age));
+  }
+  for (const [a, b] of [[59, 53], [53, 59], [77, 83], [83, 77]]) {
+    for (const phase of [0, 9]) {
+      for (const gap of [.18, .29]) {
+        const play = note => t => key(a, t - 1, .08, .8) + key(note, t - 1 - gap, .028, .36);
+        const result = listen(a, b, play(b), phase);
+        assert.equal(result.verdict, 'complete', JSON.stringify(result));
+        assert.ok(result.heard[1].ms >= 415 + gap * 1000);
+        if (b === 53) {
+          const higher = listen(a, b, play(65), phase);
+          assert.equal(higher.verdict, 'wrong', JSON.stringify(higher));
+          assert.equal(higher.heard[1].midi, 65);
+        }
+      }
+    }
+  }
+});
+
+test('quick pairs separate a softer neighbour, a wrong step and a real repeat from beating strings', () => {
+  const listen = pairListener();
+  for (const [a, b] of [[64, 65], [65, 64], [71, 72], [67, 66]]) {
+    for (const phase of [0, 9]) {
+      const step = next => t => piano(a, 1, .09, t) * Math.exp(-Math.max(t - 1.18, 0) * 45) +
+        piano(next, 1.18, .035, t);
+      const heard = listen(a, b, step(b), phase);
+      assert.equal(heard.verdict, 'complete', JSON.stringify(heard));
+      assert.ok(heard.heard[1].ms >= 595 && heard.heard[1].ms < 895);
+      const wrong = listen(a, b, step(a + 3), phase);
+      assert.equal(wrong.verdict, 'wrong', JSON.stringify(wrong));
+      assert.equal(wrong.heard[1].midi, a + 3);
+    }
+  }
+  const repeat = t => {
+    const d = t - 1.17;
+    return piano(64, 1, .095, t) * Math.exp(-Math.max(0, d + .052) * 65) +
+      piano(64, 1.17, .085, t) + (d > 0 ? .05 * Math.exp(-d * 33) * wave(135, d) : 0);
+  };
+  assert.equal(listen(64, 64, repeat).verdict, 'complete');
+  assert.equal(listen(64, 65, repeat).verdict, 'wrong');
+  for (const detuning of [.6, 2.4, 3.8, 5.2]) {
+    const one = listen(64, 64, beatingPiano(64, 1.04, .1, detuning));
+    assert.deepEqual(one.heard.map(h => h.midi), [64], JSON.stringify(one));
+  }
 });
 
 test('pair speaker guard rejects both notes, the slide, and reflected playback alone', () => {

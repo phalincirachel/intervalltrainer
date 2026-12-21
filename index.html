@@ -5054,6 +5054,24 @@
             }
           }
         }
+        // Below 225 Hz the fundamental cannot win the search. Check if
+        // this winner is its second harmonic. Require an independent
+        // growing bass line and an odd partial to exclude keybed noise.
+        if (winner < hzToMidi(450)) {
+          const root = midiToHz(winner) * .5;
+          const following = time < this.followUntil && Math.abs(winner - this.followPitch - 12) < .36;
+          let first = 0, second = 0, third = 0;
+          for (const line of lines) {
+            const n = Math.round(line.hz / root);
+            if (n < 1 || n > 3 || Math.abs(line.hz - n * root) > (n === 1 ? 5 : .014 * n * root)) continue;
+            const multiple = line.hz / held;
+            if (Math.abs(multiple - Math.round(multiple)) < multiple * .022) continue;
+            if (n === 1 && line.a > line.sides * 1.5 && (following || line.a > line.before * 2.2)) first = line.a;
+            if (n === 2 && (following || line.a > line.before * 2.2)) second = line.a;
+            if (n === 3) third = line.a;
+          }
+          if (second && first > second * .2 && (following || third > second * .055)) winner -= 12;
+        }
         if (grown) {
           this.followUntil = time + .095;
           this.followPitch = winner;

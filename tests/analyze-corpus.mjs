@@ -73,7 +73,7 @@ function rmsRange(arr, a, b) {
 
 const toDb = (x) => (20 * Math.log10(Math.max(x || 0, 1e-7))).toFixed(1);
 
-function buildAnalysisStreams(micRaw, refRaw, fsRaw, engine) {
+export function buildAnalysisStreams(micRaw, refRaw, fsRaw, engine) {
   const stride = Math.max(1, Math.round(fsRaw / 12000));
   const analysisRate = fsRaw / stride;
   const cutoff = Math.min(3900, fsRaw * 0.19);
@@ -90,7 +90,7 @@ function buildAnalysisStreams(micRaw, refRaw, fsRaw, engine) {
   return { mic, ref, stride, analysisRate, hop, pilotAt };
 }
 
-function calibrateTrackerFromPhase1(engine, streams, meta, prefs = engine.DEFAULT_PREFERENCES, dsp = engine.DEFAULT_DSP) {
+export function calibrateTrackerFromPhase1(engine, streams, meta, prefs = engine.DEFAULT_PREFERENCES, dsp = engine.DEFAULT_DSP) {
   const { mic, ref, stride, analysisRate, hop, pilotAt } = streams;
   const tracker = new engine.PitchTracker(analysisRate);
   tracker.configure(prefs, dsp);

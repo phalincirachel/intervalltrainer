@@ -138,6 +138,12 @@
       <p class="muted" id="estimate"></p>
       <form id="settings">
         <div class="fields">
+          <label class="wide">Test
+            <select id="routine">
+              <option value="full">Ganze Klangprobe</option>
+              <option value="tritonus">Kurztest · Tritonus f und h</option>
+            </select>
+          </label>
           <label class="wide">Instrument
             <select id="instrument">
               <option>Roland</option>
@@ -450,7 +456,7 @@
 
     // playMidi is an instruction, never a measured onset or a pitch estimate.
     // For negative controls the question, target and instruction deliberately differ.
-    function routine({ pedal, keys }) {
+    function routine({ pedal, keys, tritonus }) {
       const plan = [];
       function group(id, title, hint, rows, { kind = 'play', lead = 2.5, play = 3.2, tail = 0 } = {}) {
         rows.forEach((row, i) => {
@@ -467,11 +473,25 @@
       }
       const ef = [64,65], fe = [65,64], hc = [71,72], ch = [72,71];
       const de = [62,64], fg = [65,67], ee = [64,64], octave = [64,76];
+      const tritones = [[53,59], [59,53], [77,83], [83,77]];
       group('room', 'Raum & Lautsprecher', 'Noch nicht spielen', [
         { kind: 'silence', lead: 2, play: 3.5 },
         { kind: 'anchors', lead: .4, play: 2.3 },
-        ...[ef, fe, hc, [60,67], [64]].map(cueMidi => ({ cueMidi, kind: 'cueOnly', lead: .35, play: 2.45 }))
+        ...(tritonus ? tritones : [ef, fe, hc, [60,67], [64]]).map(cueMidi => ({ cueMidi, kind: 'cueOnly', lead: .35, play: 2.45 }))
       ], { tail: 0 });
+      if (tritonus) {
+        group('single', 'Einzeltöne', 'Kurz halten, dann loslassen', [[53], [59], [77], [83]]);
+        group('normal', 'Zwei Töne', 'In deinem Tempo', tritones);
+        group('answer', 'Nachspielen', 'Wie im Trainer spielen',
+          tritones.map(cueMidi => ({ cueMidi, playMidi: cueMidi })), { kind: 'answer' });
+        group('bound', 'Gebunden', 'Ersten Ton bis zum zweiten halten', tritones);
+        group('touch', 'Zweiter Ton leise', 'Direkt nacheinander',
+          tritones.map(playMidi => ({ playMidi, dynamics: ['laut', 'leise'] })));
+        group('different', 'Absichtlich anders', 'Nur die Anzeige spielen', [
+          { cueMidi: [59,53], playMidi: [59,65] }, { cueMidi: [77,83], playMidi: [77,84] }
+        ], { kind: 'mismatch', lead: 3 });
+        return plan;
+      }
       group('single', 'Einzeltöne', 'Kurz halten, dann loslassen',
         [48,52,53,60,62,64,65,67,69,71,72,76,77,84].map(m => [m]),
         { lead: 2.25, play: 2.55 });
@@ -731,6 +751,7 @@
 
     function options() {
       const instrument = field('instrument');
+      if (field('routine') === 'tritonus') return { tritonus: true, pedal: false, keys: false };
       return { pedal: $('pedal').checked, keys: ['Roland', 'Nord Stage 2'].includes(instrument) };
     }
     function settings() {
@@ -742,6 +763,7 @@
       };
     }
     function updateSetup() {
+      $('pedal').parentElement.hidden = !!options().tritonus;
       $('otherField').hidden = field('instrument') !== 'Anderes';
       $('other').required = !$('otherField').hidden;
       $('soundField').hidden = field('instrument') === 'Steinberg';
@@ -754,7 +776,8 @@
     $('device').value = /Android/.test(navigator.userAgent) ? 'Android'
       : /CrOS/.test(navigator.userAgent) ? 'Chromebook'
       : /iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : 'Laptop';
-    $('instrument').onchange = $('pedal').onchange = updateSetup;
+    if (new URLSearchParams(location.search).get('test') === 'tritonus') $('routine').value = 'tritonus';
+    $('routine').onchange = $('instrument').onchange = $('pedal').onchange = updateSetup;
     updateSetup();
 
     async function stayAwake() {
@@ -1113,7 +1136,7 @@
       meta.events = takes.map(t => t.event);
       meta.samples = total;
       meta.filename = ['klangprobe', tags.instrument, tags.sound, tags.device, tags.distanceCm + 'cm',
-        tags.note, result === 'partial' ? 'Teil' : '', stamp].map(slug).filter(Boolean).join('_') + '.wav';
+        tags.tritonus ? 'Tritonus' : '', tags.note, result === 'partial' ? 'Teil' : '', stamp].map(slug).filter(Boolean).join('_') + '.wav';
       const file = wav(takes.map(t => t.data), rate, meta);
       url = URL.createObjectURL(file);
       $('filename').textContent = meta.filename;
