@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
+  <script type="module" src="amt/assist.mjs?v=2"></script>
   <style>
     :root {
       color-scheme: light;
@@ -757,6 +758,10 @@
     }
     #direct:hover { transform: scale(1.04); }
     #welcome-status { margin: 10px 0 18px; color: var(--muted); font-size: .82rem; }
+    #piano-opt { text-align: left; width: fit-content; margin: 0 auto 18px; padding: 10px 0; }
+    #piano-opt small, #piano-net small { margin-top: 4px; }
+    #piano-net[data-live] strong { color: var(--accent); }
+    #piano-stats { font-variant-numeric: tabular-nums; }
     a.control { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
     a.control[hidden] { display: none; }
     .range-octave-option { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -1322,6 +1327,17 @@
               </div>
               <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Play the notes back in the order you hear them.</p>
             </fieldset>
+            <fieldset class="settings-group" id="piano-net" hidden>
+              <legend data-i18n="net.legend">Microphone</legend>
+              <label class="setting-check">
+                <input type="checkbox" id="net-toggle" checked>
+                <span><strong data-i18n="net.name">Enhanced piano detection</strong>
+                  <small id="piano-state" role="status"></small>
+                  <small id="piano-budget" data-i18n="net.budget" hidden>Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
+                  <small id="piano-stats"></small>
+                </span>
+              </label>
+            </fieldset>
             <fieldset class="settings-group">
               <legend data-i18n="settings.rangeLegend">Pitch range</legend>
               <div class="range-labels"><output id="range-start"></output><output id="range-end"></output></div>
@@ -1506,6 +1522,12 @@
       <span class="session-icon" aria-hidden="true"></span><span data-i18n="welcome.direct">Go</span>
     </button>
     <p id="welcome-status" role="status"></p>
+    <label class="setting-check" id="piano-opt" hidden>
+      <input type="checkbox" id="net-start" checked>
+      <span><strong data-i18n="net.name">Enhanced piano detection</strong>
+        <small data-i18n="net.info">Loads a neural network in the background (85 MB).</small>
+      </span>
+    </label>
     <button class="control control-sm" id="welcome-suite" type="button" data-i18n="welcome.suite">Calibration</button>
   </dialog>
   <dialog id="stats" aria-labelledby="stats-title">
@@ -11334,6 +11356,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'timbre.wood': 'Wood (soft)',
         'welcome.p1': 'Play back the note you hear.',
         'welcome.direct': 'Go',
+        'net.name': 'Enhanced piano detection',
+        'net.legend': 'Microphone',
+        'net.info': 'Loads a neural network in the background (85 MB).',
+        'net.budget': 'Clear hits are immediate. Disputed errors get up to 64 ms for a second check.',
         'welcome.suite': 'Calibration',
         'suite.title': 'Audio check',
         'suite.localNotice': 'All recordings stay on this device.',
@@ -11389,7 +11415,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'err.micNotFound': 'No microphone found',
         'err.micUnavailable': 'Microphone unavailable',
         'err.audioStart': 'Could not start audio',
-        'notice.v3Migrated': 'Your stage is preserved. Positions are now tracked individually. Stage scoring restarts where goals changed.',
         'notice.profileUnavailable': 'Saved profile unavailable',
         'notice.saveFailed': 'Unable to save. Export your profile in Settings.',
         'notice.browserFilterNext': 'Browser microphone filters take effect on next start',
@@ -11516,6 +11541,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'timbre.wood': 'Holz (sanft)',
         'welcome.p1': 'Spielen Sie den Ton nach, den Sie hören.',
         'welcome.direct': 'Los',
+        'net.name': 'Erweiterte Klaviererkennung',
+        'net.legend': 'Mikrofon',
+        'net.info': 'Lädt im Hintergrund ein neuronales Netz (85 MB).',
+        'net.budget': 'Klare Treffer zählen sofort. Bei unklaren Fehlern prüft das Netz bis zu 64 ms nach.',
         'welcome.suite': 'Kalibrierung',
         'suite.title': 'Audiocheck',
         'suite.localNotice': 'Alle Aufnahmen bleiben auf diesem Gerät.',
@@ -11571,7 +11600,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'err.micNotFound': 'Kein Mikrofon gefunden',
         'err.micUnavailable': 'Mikrofon nicht verfügbar',
         'err.audioStart': 'Audio konnte nicht starten',
-        'notice.v3Migrated': 'Deine Stufe bleibt erhalten. Lagen werden ab jetzt einzeln erfasst. Bei geänderten Lernzielen beginnt die Stufenwertung neu.',
         'notice.profileUnavailable': 'Gespeichertes Profil nicht verfügbar',
         'notice.saveFailed': 'Speichern nicht möglich. Exportiere dein Profil in den Einstellungen.',
         'notice.browserFilterNext': 'Browser-Mikrofonfilter wirkt ab nächstem Start',
@@ -11695,7 +11723,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       try {
         const saved = [PROFILE_STORAGE, ...LEGACY_PROFILE_STORAGES].map((key) => localStorage.getItem(key)).find((value) => value !== null);
         const parsed = saved ? parseProfile(saved) : createProfile();
-        if (saved && JSON.parse(saved).version===3) setNotice('notice.v3Migrated');
         return parsed;
       } catch (error) {
         setNotice('notice.profileUnavailable');
@@ -14531,6 +14558,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         lastMeterTime = time;
       }
       if (!audio.recorder && (pianoOpen || time < audio.pianoEchoUntil)) return;
+      if (window.pianoAssist?.frame(observation, time, trace)) return;
       if (!cue.gateOpen || observation.midi === undefined) {
         if (trace) trace.decision = !cue.gateOpen ? 'before-listen' : 'no-pitch';
         return;
@@ -14542,6 +14570,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (trace) trace.decision = 'pair-overlap';
         return;
       }
+      gradeMicrophone(observation, time, trace, task, answerOptions);
+    }
+
+    function gradeMicrophone(observation, time, trace, task, answerOptions, assist = null) {
       const origin=cue.partAt ?? (cue.strictEcho ? cue.openAt : task.firstStart);
       const elapsed=observation.playerAt===null ? null : observation.playerAt-origin;
       if (trace && Number.isFinite(observation.playerAt)) trace.confirmationDelay=time-observation.playerAt;
@@ -14549,14 +14581,27 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           observation.stableFor>.05) task.timeInvalid=true;
       const target = task.note.midi;
       if (trace && task.index === 0 && !task.recovered && task.status === 'open') trace.allowRecovery = true;
-      const answer=training.submit(observation.midi,observation.stableFor,elapsed,observation.strongAttack);
+      let answer;
+      if (assist === 'repeat') {
+        task.timeInvalid = true;
+        task.recovered = true;
+        answer = 'repeat';
+      } else if (assist === 'supported') {
+        // The network does not measure reaction times. Do not feed its
+        // processing time into this task's speed statistics.
+        task.timeInvalid = true;
+        answer = training.applyAnswer(task, observation.midi, null, 'correct');
+      } else {
+        answer=training.submit(observation.midi,observation.stableFor,elapsed,observation.strongAttack);
+      }
       if (trace) {
-        trace.decision = task
+        trace.decision = assist || (task
           ? responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack, answerOptions)
-          : 'no-task';
+          : 'no-task');
         if (answer) flight.submitted(trace, answer);
       }
       if (!answer) return;
+      window.pianoAssist?.committed();
       audio.tracker.commit(observation.midi);
       handleAnswer(answer, time);
     }
@@ -14610,6 +14655,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       pianoSound.damp();
       heldAccidentals.clear();
       if (training.current?.played) training.current.timeInvalid=true;
+      window.pianoAssist?.disconnect();
       audio?.close();
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
       audio = null;
@@ -14674,6 +14720,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         previewContext = null;
         await session.open({ playbackOnly, context, browserProcessing: profile.preferences.browserProcessing });
         if (audio !== session) return;
+
         syncTrackerSettings();
         if (session.recorder?.active) session.recorder.event('preferences',session.context.currentTime,{prefs:{...profile.preferences}});
         session.volume(profile.preferences.volume);
@@ -14706,6 +14753,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function beginTraining(session) {
+      window.pianoAssist?.connect(session);
       if (welcome.open) welcome.close();
       training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
       training.nextRound();

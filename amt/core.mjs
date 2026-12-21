@@ -26,14 +26,22 @@ export async function createRecognizer(model, wasm) {
     if (!ArrayType || !shape.every(Number.isInteger)) throw Error('Unbekannter Modelleingang ' + name);
     feeds[name] = new ort.Tensor(type, new ArrayType(shape.reduce((a,b) => a*b, 1)), shape);
   }
-  const memory = session.inputNames.filter(n => n !== 'audio_chunk' && n !== 'reset');
+  const memory = session.inputNames.filter(n => session.outputNames.includes(n + '_out'));
+  const front = session.outputNames.includes('view_9');
+  const fft = feeds.sqrt && (await import('./spectrum.mjs')).spectrum();
   const previous = new Uint8Array(88);
   let reset = true;
   return {
     reset() { reset = true; previous.fill(0); },
-    async step(block) {
-      if (block.length !== SIZE) throw Error('Falsche Blocklänge');
-      feeds.audio_chunk.data.set(block);
+    async step(block, signal = true) {
+      if (feeds.audio_chunk) {
+        if (block.length !== SIZE) throw Error('Falsche Blocklänge');
+        feeds.audio_chunk.data.set(block);
+        if (fft) fft(block,reset,feeds.sqrt.data);
+      } else {
+        feeds.view_9.data.set(block);
+        feeds.signal_active.data[0] = Number(signal);
+      }
       feeds.reset.data[0] = Number(reset);
       const result = await session.run(feeds);
       reset = false;
@@ -41,7 +49,13 @@ export async function createRecognizer(model, wasm) {
         feeds[name].dispose();
         feeds[name] = result[name + '_out'];
       }
-      const active = result.signal_active.data[0];
+      const active = result.signal_active?.data[0] ?? signal;
+      result.signal_active?.dispose();
+      if (front) {
+        const features = result.view_9.data.slice();
+        result.view_9.dispose();
+        return {features,active};
+      }
       const states = feeds.previous_output.data;
       const notes = [];
       for (let k = 0; k < 88; k++) {
@@ -51,7 +65,6 @@ export async function createRecognizer(model, wasm) {
         previous[k] = state;
       }
       result.scores.dispose();
-      result.signal_active.dispose();
       return notes;
     },
     async close() {

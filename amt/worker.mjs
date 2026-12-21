@@ -1,4 +1,4 @@
-import { createRecognizer, melody, MODEL, WASM, SIZE } from './core.mjs';
+import { createRecognizer, melody, MODEL, WASM, SIZE } from './core.mjs?v=2';
 
 let net, lastProgress = 0;
 async function asset(file) {
@@ -26,12 +26,35 @@ async function asset(file) {
 async function start(trainer) {
   const [model, wasm] = await Promise.all([asset(MODEL), asset(WASM)]);
   postMessage({type:'warming'});
+
+  if (trainer) {
+    const {split} = await import('./split.mjs');
+    const [front,back] = split(model);
+    decoder = new Worker(new URL('decoder.mjs',import.meta.url),{type:'module'});
+    await Promise.all([
+      new Promise((resolve,reject) => {
+        decoder.onerror = () => reject(Error('Decoder'));
+        decoder.onmessage = ({data}) => data.type==='ready' ? resolve() : reject(Error(data.message));
+        decoder.postMessage({model:back,wasm},[back.buffer]);
+      }),
+      (async () => {
+        net = await createRecognizer(front, wasm);
+        await net.step(new Float32Array(SIZE));
+      })()
+    ]);
+    decoder.onerror = () => postMessage({type:'error',message:'Decoder'});
+    decoder.onmessage = ({data}) => {
+      busy = false;
+      postMessage(data);
+      if (latest) decode(latest);
+    };
+    postMessage({type:'ready'});
+    return;
+  }
   net = await createRecognizer(model, wasm);
-  // The standalone probe runs a synthetic self-test. The trainer only
-  // needs one silent pass to initialise the inference buffers.
   const block = new Float32Array(SIZE);
   const hits = [];
-  for (let i = 0; i < (trainer ? 1 : 20); i++) {
+  for (let i = 0; i < 20; i++) {
     for (let j = 0; j < SIZE; j++) {
       const t = (i * SIZE + j) / 16000 - .128;
       const x = t * 2 * Math.PI * 261.63;
@@ -46,9 +69,19 @@ async function start(trainer) {
 
 // In the trainer the audio port talks directly to this worker. Rendering
 // stalls must never hold up inference or make us queue unbounded audio.
+// The acoustic stage can already process the next block while the recurrent
+// stage is busy. Keep only the newest features under sustained overload.
+let decoder, busy = false, latest;
+function decode(packet) {
+  if (busy) { latest = packet; return; }
+  latest = null;
+  busy = true;
+  decoder.postMessage(packet,[packet.features.buffer]);
+}
 let stream, running = false, pending;
 function attach(port, id) {
   stream?.port.close();
+  latest = null;
   pending = null;
   stream = port && {port,id,end:null};
   if (!port) return;
@@ -69,13 +102,14 @@ async function drain() {
       pending = null;
       const first = source.end === null;
       const lost = first ? 0 : Math.max(0, Math.round((end-source.end)/.032)-1);
-      if (first || lost) net.reset();
+      const reset = first || lost > 1;
+      if (reset) net.reset();
       source.end = end;
       const before = performance.now();
-      const notes = melody(await net.step(block));
+      const {features,active} = await net.step(block);
       if (source !== stream) continue;
       source.port.postMessage(block,[block.buffer]);
-      postMessage({type:'notes',notes,ms:performance.now()-before,id:source.id,end,lost});
+      decode({features,active,frontMs:performance.now()-before,id:source.id,end,reset});
     }
   } catch (e) {
     postMessage({type:'error',message:String(e.message || e)});

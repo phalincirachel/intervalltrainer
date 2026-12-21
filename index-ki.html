@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear · Klavier</title>
-  <script type="module" src="amt/assist.mjs"></script>
+  <script type="module" src="amt/assist.mjs?v=2"></script>
   <style>
     :root {
       color-scheme: light;
@@ -1330,7 +1330,7 @@
             <fieldset class="settings-group" id="piano-net" hidden>
               <legend data-i18n="net.legend">Microphone</legend>
               <label class="setting-check">
-                <input type="checkbox" id="net-toggle">
+                <input type="checkbox" id="net-toggle" checked>
                 <span><strong data-i18n="net.name">Enhanced piano detection</strong>
                   <small id="piano-state" role="status"></small>
                   <small id="piano-budget" data-i18n="net.budget" hidden>Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
@@ -1523,7 +1523,7 @@
     </button>
     <p id="welcome-status" role="status"></p>
     <label class="setting-check" id="piano-opt" hidden>
-      <input type="checkbox" id="net-start">
+      <input type="checkbox" id="net-start" checked>
       <span><strong data-i18n="net.name">Enhanced piano detection</strong>
         <small data-i18n="net.info">Loads a neural network in the background (85 MB).</small>
       </span>
@@ -11415,7 +11415,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'err.micNotFound': 'No microphone found',
         'err.micUnavailable': 'Microphone unavailable',
         'err.audioStart': 'Could not start audio',
-        'notice.v3Migrated': 'Your stage is preserved. Positions are now tracked individually. Stage scoring restarts where goals changed.',
         'notice.profileUnavailable': 'Saved profile unavailable',
         'notice.saveFailed': 'Unable to save. Export your profile in Settings.',
         'notice.browserFilterNext': 'Browser microphone filters take effect on next start',
@@ -11601,7 +11600,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'err.micNotFound': 'Kein Mikrofon gefunden',
         'err.micUnavailable': 'Mikrofon nicht verfügbar',
         'err.audioStart': 'Audio konnte nicht starten',
-        'notice.v3Migrated': 'Deine Stufe bleibt erhalten. Lagen werden ab jetzt einzeln erfasst. Bei geänderten Lernzielen beginnt die Stufenwertung neu.',
         'notice.profileUnavailable': 'Gespeichertes Profil nicht verfügbar',
         'notice.saveFailed': 'Speichern nicht möglich. Exportiere dein Profil in den Einstellungen.',
         'notice.browserFilterNext': 'Browser-Mikrofonfilter wirkt ab nächstem Start',
@@ -11725,7 +11723,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       try {
         const saved = [PROFILE_STORAGE, ...LEGACY_PROFILE_STORAGES].map((key) => localStorage.getItem(key)).find((value) => value !== null);
         const parsed = saved ? parseProfile(saved) : createProfile();
-        if (saved && JSON.parse(saved).version===3) setNotice('notice.v3Migrated');
         return parsed;
       } catch (error) {
         setNotice('notice.profileUnavailable');
@@ -14723,7 +14720,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         previewContext = null;
         await session.open({ playbackOnly, context, browserProcessing: profile.preferences.browserProcessing });
         if (audio !== session) return;
-        window.pianoAssist?.connect(session);
+
         syncTrackerSettings();
         if (session.recorder?.active) session.recorder.event('preferences',session.context.currentTime,{prefs:{...profile.preferences}});
         session.volume(profile.preferences.volume);
@@ -14756,6 +14753,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function beginTraining(session) {
+      window.pianoAssist?.connect(session);
       if (welcome.open) welcome.close();
       training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
       training.nextRound();

@@ -1,6 +1,6 @@
-// Loaded only by index-ki.html. The classic trainer script owns the session,
+// The classic trainer script owns the session,
 // task, cue and grading functions. A disabled or missing module is a no-op.
-import { PianoJudge } from './judge.mjs';
+import { PianoJudge } from './judge.mjs?v=2';
 
 const key = 'ear.pianoAssist.v1';
 const controls = [get('net-start'), get('net-toggle')];
@@ -8,7 +8,7 @@ const judge = new PianoJudge(peakBin);
 const modules = new WeakMap();
 let worker, ready = false, tap, loading, lastCue, sequence = 0;
 let state = 'off', percent = 0;
-let count = 0, avg = 0, drops = 0, slow = 0, skipped = 0;
+let count = 0, avg = 0, drops = 0, back = 0;
 let saved = 0, repeats = 0, held = 0, longest = 0, timer;
 const status = {
   off:['Aus · 85 MB beim ersten Laden', 'Off · first download 85 MB'],
@@ -17,7 +17,7 @@ const status = {
   ready:['Bereit für das Mikrofon', 'Ready for microphone'],
   live:['Aktiv', 'Active'],
   error:['Nicht verfügbar · normale Erkennung aktiv', 'Unavailable · standard detection active'],
-  slow:['Zu langsam · normale Erkennung aktiv', 'Too slow · standard detection active'],
+  armed:['Startet beim Üben','Starts with practice'],
 };
 function display() {
   const de = isDe();
@@ -26,7 +26,11 @@ function display() {
   get('piano-net').toggleAttribute('data-live',live);
   let title = state === 'ready' && count ? (de ? 'Aktiv beim Üben' : 'On during practice') : status[state][de ? 0 : 1];
   if (state === 'load') title += ' · ' + percent + ' %';
-  if (count && state !== 'off') title += ' · Ø ' + avg.toFixed(1).replace('.',de?',':'.') + ' ms / 32 ms';
+  if (count && state !== 'off') {
+    const ms = x => x.toFixed(1).replace('.',de?',':'.');
+    title += ' · Ø ' + ms(avg+back) + ' ms (' + ms(avg) + ' + ' + ms(back) + ')';
+    if (Math.max(avg,back)>32) title += de ? ' · eingeschränkt' : ' · limited';
+  }
   const label = get('piano-state');
   if (label.textContent !== title) label.textContent = title;
   get('piano-stats').textContent = !count ? '' : de
@@ -60,6 +64,7 @@ function off(reason) {
   show(reason);
 }
 async function connect(session) {
+  if (!worker && controls[1].checked && session?.stream && session.tracker) enable();
   if (!ready || !session?.stream || !session.tracker || session.closed || tap || loading) return;
   const context = session.context;
   const token = loading = {};
@@ -94,10 +99,10 @@ async function connect(session) {
 function enable() {
   if (worker) return;
   for (const control of controls) control.checked = true;
-  percent = avg = count = drops = slow = skipped = saved = repeats = held = longest = 0;
+  percent = avg = count = drops = back = saved = repeats = held = longest = 0;
   show('load');
   try {
-    const w = worker = new Worker(new URL('worker.mjs?tap=1',import.meta.url),{type:'module'});
+    const w = worker = new Worker(new URL('worker.mjs?tap=2',import.meta.url),{type:'module'});
     w.onerror = () => { if (w === worker) off('error'); };
     w.onmessage = ({data}) => {
       if (w !== worker) return;
@@ -111,15 +116,11 @@ function enable() {
         return;
       }
       if (!tap || data.id !== tap.id) return;
-      avg += (data.ms-avg)/++count;
-      if (data.lost) {
-        drops += data.lost;
-        if (judge.pending) finish('original');
-        clear();
-      }
-      skipped = Math.max(0,skipped + (data.lost ? 1 : -.2));
-      slow = Math.max(0,slow + (data.ms > 32 ? 1 : -1));
-      if (slow >= 24 || skipped >= 8) { off('slow'); return; }
+      avg += (data.frontMs-avg)/++count;
+      back += (data.backMs-back)/count;
+      drops += data.lost;
+      if (data.lost && judge.pending) finish('original');
+      if (data.lost > 1) clear();
       if (count % 30 === 0) display();
       judge.block(data.end,data.notes);
       if (current()) resolve(audio.context.currentTime);
@@ -220,11 +221,15 @@ function frame(ob,time,trace) {
 
 for (const control of controls) control.onchange = () => {
   try { localStorage.setItem(key,control.checked ? '1' : '0'); } catch {}
-  if (control.checked) enable();
+  if (control.checked && control === controls[0]) { controls[1].checked = true; show('armed'); }
+  else if (control.checked) enable();
   else off('off');
 };
 window.pianoAssist = {connect,disconnect,frame,committed:clear};
 langListeners.push(display);
 get('piano-opt').hidden = get('piano-net').hidden = false;
-display();
-try { if (localStorage.getItem(key) === '1') enable(); } catch {}
+let selected = true;
+try { selected = localStorage.getItem(key) !== '0'; } catch {}
+for (const control of controls) control.checked = selected;
+show(selected ? 'armed' : 'off');
+if (audio && !welcome.open) connect(audio);
