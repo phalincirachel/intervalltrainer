@@ -156,14 +156,14 @@
           <label>Gerät<input id="device" maxlength="36" required></label>
           <label>Abstand in cm<input id="distance" type="number" inputmode="numeric" min="0" max="9999" placeholder="ca. 60" required></label>
         </div>
+        <label class="choice"><input type="checkbox" id="pedal" checked>Mit Haltepedal testen</label>
         <details>
-          <summary>Raum, Pedal &amp; weitere Angaben</summary>
+          <summary>Raum &amp; weitere Angaben</summary>
           <div class="fields">
             <label class="wide">Notiz (optional)
               <input id="note" maxlength="100" placeholder="z. B. großer Saal, auf dem Notenpult">
             </label>
           </div>
-          <label class="choice"><input type="checkbox" id="pedal" checked>Mit Pedaltest</label>
         </details>
         <p>Stell den Lautsprecher wie beim Üben ein.</p>
         <p id="error" class="notice" role="alert"></p>
@@ -476,14 +476,14 @@
         [48,52,53,60,62,64,65,67,69,71,72,76,77,84].map(m => [m]),
         { lead: 2.25, play: 2.55 });
       group('normal', 'Zwei Töne', 'In deinem Tempo', [ef, fe, de, fg, hc, ch, ee, octave, [76,64], ef]);
-      group('slow', 'Langsam', 'Eine Sekunde Abstand', [ef, fe, hc, de], { play: 4 });
+      group('slow', 'Langsam', '1 Sekunde von Anschlag zu Anschlag', [ef, fe, hc, de], { play: 4 });
       group('fast', 'Schnell', 'Zügig hintereinander', [ef, fe, ef, hc, ch, ee, fg, ef]);
       group('touch', 'Anschlag wechseln', '', [
         { playMidi: ef, dynamics: ['laut','leise'] }, { playMidi: ef, dynamics: ['leise','laut'] },
         { playMidi: fe, dynamics: ['laut','leise'] }, { playMidi: fe, dynamics: ['leise','laut'] }
       ]);
       group('bound', 'Gebunden', 'Ohne Lücke verbinden', [ef, fe, [64,65,64], [71,72,71], [62,64,65]], { play: 3.7 });
-      if (pedal) group('pedal', 'Mit Pedal', 'Pedal bis »Loslassen« halten', [ef, fe, hc, [60,67]],
+      if (pedal) group('pedal', 'Mit Haltepedal', 'Töne nacheinander. Tasten loslassen, Pedal halten.', [ef, fe, hc, [60,67]],
         { play: 3.25, tail: 2.15 });
       group('answer', 'Nachspielen', 'Ohne Pedal nachspielen',
         [ef, fe, hc, ch, de, fg, ef].map(cueMidi => ({ cueMidi, playMidi: cueMidi })), { kind: 'answer' });
@@ -939,8 +939,9 @@
         c.phase = phase;
         if (phase === 'play') c.shown = time;
         $('signal').dataset.phase = phase;
-        $('action').textContent = ({ ready: 'Gleich', play: 'Spielen', listen: s.kind === 'silence' ? 'Stille' : 'Zuhören', release: 'Loslassen' })[phase];
-        $('how').textContent = phase === 'release' ? 'Pedal lösen' : s.hint;
+        $('action').textContent = ({ ready: 'Gleich', play: 'Spielen', listen: s.kind === 'silence' ? 'Stille' : 'Zuhören', release: 'Pedal lösen' })[phase];
+        $('how').textContent = phase === 'release' ? 'Nachklang abwarten'
+          : phase === 'ready' && s.group === 'pedal' ? 'Rechtes Pedal jetzt drücken und halten.' : s.hint;
         $('repeat').disabled = !s.playMidi.length;
         $('repeat').textContent = previousOnRepeat() ? 'Eine zurück' : 'Wiederholen';
       }

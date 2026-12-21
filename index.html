@@ -4993,7 +4993,76 @@
         this.filled = this.frames.length;
       }
 
-      read(spectrum, minimum, tailAge) {
+      // Look for a new series even if the previous note or a keybed thump
+      // still has the loudest peak. Use only observed lines, never the target.
+      // An H2/H3 pair can identify a missing fundamental. No line on its
+      // own can earn the shorter gap between notes.
+      transition(lines, floor, held, time) {
+        let winner = NaN, high = 0, grown = false, loudest = 0;
+        for (const line of lines) if (line.hz >= 260) loudest = Math.max(loudest, line.a);
+        const minimum = floor * FRAME_SIZE / 4;
+        if (loudest < minimum * .28) return NaN;
+        // Bound the extra work on dense spectra (e.g. handling noise).
+        if (lines.length > 96) return NaN;
+        for (const main of lines) {
+          if (main.a < Math.max(minimum * .21, loudest * .08)) continue;
+          for (let d = 1; d <= 2; d++) {
+            const f = main.hz / d;
+            if (f < 225 || f > INPUT_RANGE.high) continue;
+            const ratio = f / held;
+            const octave = Math.abs(ratio - 2) < .045;
+            if (!octave && Math.abs(ratio - Math.round(ratio)) < .029 * ratio) continue;
+            const returning = time < this.followUntil && Math.abs(hzToMidi(f) - this.followPitch) < .36;
+            let independent = 0, independentRise = 0, raised = 0, count = 0;
+            let h1 = 0, h2 = 0, h3 = 0, sum = 0, weighted = 0;
+            for (const line of lines) {
+              const n = Math.round(line.hz / f);
+              if (n < 1 || n > 6 || Math.abs(line.hz / (n * f) - 1) > .013 ||
+                  line.a < Math.max(main.a * .028, minimum * .09) || line.a < line.sides * (n <= 2 ? .18 : 1.15)) continue;
+              if (n === 1) h1 = line.a;
+              if (n === 2) h2 = line.a;
+              if (n === 3) h3 = line.a;
+              const multiple = line.hz / held;
+              if (Math.abs(multiple - Math.round(multiple)) > multiple * .022) {
+                independent++;
+                if (line.a > line.before * 2.2) independentRise++;
+              }
+              if (line.a > line.before * 2.2) raised++;
+              count++;
+              sum += line.a;
+              weighted += line.hz / n * line.a;
+            }
+            if (!(h1 && h2 || h1 && h3 || h2 && h3 || h1 && count >= 3)) continue;
+            if (sum < minimum * (count < 3 ? 1.65 : 1) || h1 + h2 < sum * .22) continue;
+            // The octave shares *all* its partials. Require a later rise
+            // in a complete series instead of the original attack's H2.
+            if (octave) {
+              if (time - this.commitAt < .215 || !h1 || !h2 || !h3 || h1 < loudest * .60 ||
+                  !returning && (raised < 2 || main.a < main.before * 1.65)) continue;
+            } else if (independent < 2 || !returning && !independentRise) continue;
+            // A releasing string can bend briefly without another strike.
+            if (Math.abs(ratio - 1) < .047 && main.a < main.before * 2.2) continue;
+            if (ratio < .8 && h2 > h1 * 5 && h3 < h2 * .18) continue;
+            if (Math.abs(1 / ratio - Math.round(1 / ratio)) < .029 / ratio &&
+                (h1 < h2 * .24 || main.a < main.before * 1.65 && !returning || count < 3 || !h3)) continue;
+            if (!returning && raised < 2 && (!raised || main.a < loudest * .42)) continue;
+            const score = sum + .18 * h1 + (h2 && h3 ? .22 * h2 : 0);
+            if (score > high) {
+              high = score;
+              grown = raised >= 2;
+              winner = hzToMidi(weighted / sum);
+            }
+          }
+        }
+        if (grown) {
+          this.followUntil = time + .095;
+          this.followPitch = winner;
+        }
+        return winner;
+      }
+
+      read(spectrum, minimum, tailAge, splitFloor = 0, held = 0, time = 0) {
+        this.freshPitch = NaN;
         // Never compare against uninitialized zero slots during cold start.
         if (this.filled === 0) {
           this.frames[0].set(spectrum);
@@ -5034,6 +5103,7 @@
           lines.push(line);
           peak = Math.max(peak, a);
         }
+        if (full && held && splitFloor) this.freshPitch = this.transition(lines, splitFloor, held, time);
         target.set(spectrum);
         if (!peak || peak * peak < energy * .075) return null;
         // The strongest peak can be H2 or H3. A lower root requires evidence
@@ -6511,6 +6581,9 @@
         this.backgroundFrequencies = new Float64Array(this.background.length);
         this.ringing = new RingingSpectrum(sampleRate);
         this.onsets = new SpectralOnsets(this.ringing.binHz);
+        this.seriesPitch = { midi: NaN };
+        this.repeatUntil = 0;
+        this.repeatHigh1 = this.repeatHigh2 = 0;
         this.noteWindow = Float64Array.from({ length: 2048 }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / 2047));
         const emptyReference = () => ({
           time: -Infinity,
@@ -6659,6 +6732,60 @@
         this.stable.length = 0;
       }
 
+      // Beating strings can swell together. A strike also creates a short
+      // burst between the partials. Check it only on a possible reattack.
+      hasStrikeNoise(periodBins) {
+        const { frames, index } = this.onsets;
+        const end = Math.min(frames[0].length, Math.floor(4000 / this.ringing.binHz));
+        let recent = 0, prior = Infinity;
+        for (let j = 0; j < 9; j++) {
+          const spectrum = frames[(index + frames.length - 1 - j) % frames.length];
+          let power = 0;
+          for (let bin = 4; bin < end; bin++) {
+            if (Math.abs(bin - periodBins * Math.round(bin / periodBins)) > 2.65) {
+              power += spectrum[bin] * spectrum[bin];
+            }
+          }
+          if (j < 5) recent = Math.max(recent, power);
+          else prior = Math.min(prior, power);
+        }
+        return recent > Math.max(prior * 3, this.repeatHigh1 ** 2 * .004);
+      }
+
+      // A repeated key has no new frequencies. Both the fundamental and
+      // its octave must dip after the first commit and rebound together.
+      // Compare with the same frame 54 or 90 ms ago to avoid combining
+      // unrelated minima from the beating of sustained strings.
+      repeatPitch(time, floor, spectrum) {
+        const f = midiToHz(this.lastPlayed);
+        const first = this.ringing.peak(spectrum, f);
+        const second = this.ringing.peak(spectrum, 2 * f);
+        const min = floor * FRAME_SIZE / 4;
+        const age = time - this.lastCommitTime;
+        const { frames, index } = this.onsets;
+        if (time >= this.repeatUntil && age > .083 && first > Math.max(min * 1.35, this.repeatHigh1 * .24) &&
+            second > Math.max(min * .47, this.repeatHigh2 * .21)) {
+          for (let lag = 3; lag <= 5 && (lag + 1) * ANALYSIS_INTERVAL < age; lag += 2) {
+            const before = frames[(index + frames.length - lag - 1) % frames.length];
+            const a = this.ringing.peak(before, f);
+            const b = this.ringing.peak(before, 2 * f);
+            if (first > a * 1.63 && second > b * 1.24 && this.repeatHigh1 > a * 1.6 && this.repeatHigh2 > b * 1.33 &&
+                this.hasStrikeNoise(f / this.ringing.binHz)) {
+              this.repeatUntil = time + .105;
+              break;
+            }
+          }
+        }
+        this.repeatHigh1 = Math.max(this.repeatHigh1, first);
+        this.repeatHigh2 = Math.max(this.repeatHigh2, second);
+        if (time >= this.repeatUntil) return NaN;
+        let bin = Math.round(f / this.ringing.binHz);
+        if (spectrum[bin - 1] > spectrum[bin]) bin--;
+        else if (spectrum[bin + 1] > spectrum[bin]) bin++;
+        const midi = hzToMidi(peakBin(spectrum, bin) * this.ringing.binHz);
+        return Math.abs(midi - this.lastPlayed) < .44 ? midi : NaN;
+      }
+
       pairOverlap(time, target, midi, options) {
         const cue = this.prompt;
         if (!cue?.secondBase) return false;
@@ -6671,6 +6798,11 @@
       commit(midi) {
         this.lastPlayed = midi;
         this.lastCommitTime = this.lastTime ?? -Infinity;
+        this.onsets.followUntil = 0;
+        this.onsets.commitAt = this.lastCommitTime;
+        this.repeatHigh1 = this.ringing.peak(this.previousSpectrum, midiToHz(midi));
+        this.repeatHigh2 = this.ringing.peak(this.previousSpectrum, 2 * midiToHz(midi));
+        this.repeatUntil = 0;
         if (this.settings.ringingProtection) {
           if (Number.isFinite(this.lastCommitTime)) {
             const frequency = midiToHz(midi);
@@ -6775,7 +6907,18 @@
           echoState = this.echoWindowState(time);
           if (trace) trace.speakerEchoActive = echoState.active;
         }
-        const onsetPitch = this.onsets.read(magnitudes, lineFloor, time - echoState.acousticEnd);
+        // This path is for successive strikes in one answer only. Leave
+        // speaker rejection, initial detection and cross-task cooldown intact.
+        const inPair = pair && this.lastCommitTime >= pair.responseAt;
+        const split = inPair && started && sensitive && !echoState.active && !this.pilotState.active &&
+          time - this.lastCommitTime >= Math.max(.06, this.settings.commitCooldown - .14);
+        const onsetPitch = this.onsets.read(magnitudes, lineFloor, time - echoState.acousticEnd,
+          split ? floor : 0, inPair ? midiToHz(this.lastPlayed) : 0, time);
+        const repeatMidi = inPair ? this.repeatPitch(time, floor, magnitudes) : NaN;
+        const rehit = split && Number.isFinite(repeatMidi);
+        const stepSize = split && onsetPitch ? Math.abs(onsetPitch.midi - this.lastPlayed) : 0;
+        const rising = stepSize > .75 && stepSize < 3.5 && onsetPitch.main.a > onsetPitch.main.before * 3;
+        const transition = Number.isFinite(this.onsets.freshPitch) || rehit || rising;
         // A measured long decay can contain several distinct reflections.
         // In that room rely on the calibrated speaker checks through the tail.
         const longEcho = echoState.active && this.speakerProfile.mode === 'speaker' && this.speakerProfile.tailSec > .34;
@@ -6795,7 +6938,7 @@
             time - this.lastCommitTime > .45 && Math.abs(onsetPitch.midi - this.lastPlayed) > .7) &&
           this.canceller.allowsPitch(onsetPitch, signal, rawFrame, time, this.lastPlayed);
         if (trace && onsetPitch) trace.spectralOnset = {midi:onsetPitch.midi, upper:onsetPitch.upper, accepted:newNote};
-        if (!newNote && level < Math.max(minSignal * .7, ec.active ? Math.min(.0022, ec.echoLevel * .030) : 0)) {
+        if (!transition && !newNote && level < Math.max(minSignal * .7, ec.active ? Math.min(.0022, ec.echoLevel * .030) : 0)) {
           for (let i = 0; i < this.background.length; i++) this.background[i] *= started ? .68 : .52;
           this.previousSpectrum.fill(0);
           if (this.ringing.notes.length) this.ringing.clear();
@@ -6899,7 +7042,7 @@
         }
 
         if (this.attackAt !== null && (time > this.attackUntil || !newNote && tail < floor * .52)) this.clearAttack();
-        if (newNote && this.attackAt === null) {
+        if ((transition || newNote) && this.attackAt === null) {
           this.attackAt = time;
           this.attackUntil = time + .22;
           this.attackBackground.set(this.background);
@@ -7280,6 +7423,7 @@
           if (trace) trace.pitchReason = 'low-rumble';
           pitch = null;
         }
+        let fadingHeld = false;
         if (pitch && this.lastPlayed !== null && !this.reattacked && !ec.active && !echoState.active) {
           // A residual can shift towards the next key as the damper closes.
           const distance = Math.abs(pitch.midi - this.lastPlayed);
@@ -7303,8 +7447,30 @@
               (this.ringing.peak(magnitudes, heldHz * 2) > this.ringing.peak(magnitudes, heldHz) ? 1.4 : .7) *
               this.heldAmplitude(input.subarray(0, FRAME_SIZE), heldHz));
           if (sameAttack || stillDecaying || stillHeld) {
+            fadingHeld = stillHeld && !rehit && ageAtOnset > this.settings.commitCooldown;
             if (trace) trace.pitchReason = 'decaying-note';
             pitch = null;
+          }
+        }
+        // Only a new attack can override the decay guard. Keep a clean
+        // lower period when a loud overtone wins the spectral vote.
+        if (transition && !fadingHeld) {
+          let measured = this.onsets.freshPitch;
+          if (rising && (!Number.isFinite(measured) || Math.abs(measured - onsetPitch.midi + 12) < .45)) {
+            measured = onsetPitch.midi;
+          }
+          if (rehit && (!Number.isFinite(measured) || Math.abs(measured - repeatMidi - 12) < .5) &&
+              !(directEstimate?.midi < repeatMidi - 10 && directEstimate.clarity > .86)) {
+            this.reattacked = true;
+            measured = repeatMidi;
+          } else if (pitch && Math.abs(measured - pitch.midi - 12) < .5 &&
+              Math.abs(pitch.midi - this.lastPlayed) > .6 && directEstimate?.clarity > .90) {
+            measured = NaN;
+          }
+          if (Number.isFinite(measured)) {
+            this.seriesPitch.midi = measured;
+            pitch = this.seriesPitch;
+            if (trace) trace.transitionMidi = measured;
           }
         }
         if (!pitch) {
@@ -7329,7 +7495,7 @@
           const held=this.ringing.peak(this.attackRinging,f);
           const harmonic = 2**((pitch.midi-this.lastPlayed)/12);
           const growingSecond = this.ringing.peak(this.attackPeaks,f*2)>2.35*this.ringing.peak(this.attackBackground,f*2);
-          if (distance<.55 && before>peak*1.08 && !growingSecond && !(newNote && freshRepeat) ||
+          if (distance<.55 && before>peak*1.08 && !growingSecond && !rehit && !(newNote && freshRepeat) ||
               harmonic>1.92 && Math.abs(harmonic/Math.round(harmonic)-1)<.035 &&
               (peak<held*1.12 || Math.round(harmonic)>2) && !this.hasNewHarmonicSeries(pitch,level,floor)) {
             if (trace) trace.pitchReason='ringing-swell';
