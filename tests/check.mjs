@@ -87,31 +87,42 @@ test('note pairs keep both intervals independent, traverse every stage and survi
   assert.throws(() => parseProfile(JSON.stringify(p)));
 });
 
-test('silent seconds start around 15% across rounds in both pair modes and increase gradually', () => {
+test('both pair modes start with a unison and reach an even mix of silent steps and unisons', () => {
   for (const mode of ['pairs','chromaticPairs']) for (let stage = 1; stage <= 5; stage++) {
-    let seconds = 0;
+    let seconds = 0, early = 0, later = 0;
     const sizes = new Set();
     for (let seed = 1; seed <= 30; seed++) {
       const p = createProfile();
       p.mode = mode;
       p[mode].stage = stage;
       const game = new Training(p, randomSource(seed));
+      let firstStep = 0;
       for (let i = 0; i < 15; i++) {
         const { link, notes } = game.current;
         if (link) {
           assert.ok(link.span <= 2);
           if (i === 1) assert.equal(link.steps, 0);
           sizes.add(link.span);
-          if (link.steps) seconds++;
+          if (link.steps) {
+            firstStep ||= i;
+            seconds++;
+            if (i < 5) early++;
+            if (i >= 10) later++;
+          }
         }
         game.submitKey(notes[0].midi,.3);
         game.submitKey(notes[1].midi,.2);
         if (game.review) game.nextRound();
       }
+      assert.ok(firstStep >= 2 && firstStep <= 3);
     }
     assert.deepEqual([...sizes].sort(), [0,1,2]);
     const share = seconds / (30 * 14);
-    assert.ok(Math.abs(share - [.15,.20,.25,.32,.40][stage-1]) < .035, mode + ' stage ' + stage + ' share ' + share);
+    assert.ok(Math.abs(share - (stage === 1 ? .40 : .50)) < .035, mode + ' stage ' + stage + ' share ' + share);
+    if (stage === 1) {
+      assert.ok(early / 120 < .38);
+      assert.ok(Math.abs(later / 150 - .50) < .07);
+    }
   }
   for (const stage of [6,7,8,9]) {
     const p = createProfile();
@@ -607,6 +618,175 @@ function finish(game, elapsed=.6) {
   if (game.review) game.nextRound();
   return task;
 }
+
+const { findStudy } = runInContext('({ findStudy })', context);
+
+function studyGame(mode, stage, lead, from, to, played, part) {
+  const p = createProfile();
+  p.mode = mode;
+  const st = mode === 'diatonic' ? p : p[mode];
+  st.stage = stage;
+  const g = new Training(p, randomSource(89));
+  const e = g.stage.edges.find(e => e.from.midi === from && e.to.midi === to && !!e.silent === (g.paired && !part));
+  for (let i = 0; i < 2; i++) st.attempts.push({ pos: e.position, lead, role: 'review', value: 0,
+    stage, help: false, played, ...(g.triple && part ? { part } : {}) });
+  return g;
+}
+
+function solveTask(game) {
+  for (const note of game.current.notes || [game.current.note]) game.submitKey(note.midi, .4);
+  if (game.review) game.nextRound();
+}
+
+test('targeted practice contrasts a confusion, isolates it and restores the exact lead in all six modes', () => {
+  for (const args of [
+    ['diatonic',8,65,71,64,65,0], ['chromatic',4,66,60,67,65,0],
+    ['pairs',7,62,60,65,67,1], ['chromaticPairs',4,61,60,67,65,1],
+    ['triples',5,65,71,64,65,2], ['chromaticTriples',5,66,60,67,65,2],
+    ['pairs',7,65,60,62,60,0], ['triples',5,65,60,62,60,0],
+  ]) {
+    const [mode, stage, lead, from, to, other, part] = args;
+    const g = studyGame(...args), st = g.state;
+    const phases = [], at = [];
+    let last = null;
+    for (let i = 0; i < 110; i++) {
+      const t = g.current, e = t.intervals?.[part] ?? t.interval;
+      const phase = t.study?.phase;
+      if (last) assert.equal((t.link || t.interval).from, last);
+      for (const move of t.intervals || [t.interval]) if (move) {
+        const choices = (move.silent ? g.stage.entries : g.stage.moves).get(move.from);
+        assert.ok(choices.some(x => x.to === move.to), mode + ' exceeded the stage');
+      }
+      last = t.notes?.at(-1) || t.note;
+      if (phase) {
+        phases.push(phase);
+        at.push(i);
+        assert.equal(t.role, 'review');
+        assert.equal(t.study.kind, 'sequence');
+        assert.equal(e.from.midi, from);
+        assert.equal(e.to.midi, phase === 'contrast' ? other : to);
+        if (phase === 'isolate') assert.notEqual(e.previous?.midi, lead);
+        if (phase === 'check' || phase === 'retain') assert.equal(e.previous.midi, lead);
+      }
+      const before = st.stageNew;
+      solveTask(g);
+      if (phase) {
+        const a = st.attempts.findLast(a => a.study);
+        assert.equal(a.study, phase);
+        assert.equal(a.pos, e.position);
+        assert.equal(st.skills[e.keys.directions].at(-1), 1);
+        assert.ok(st.evidence.all[e.position].includes(a.lead));
+        if (t.fresh && st.stage === t.stage) assert.equal(st.stageNew, before + 1);
+        const saved = parseProfile(JSON.stringify(g.profile));
+        assert.deepEqual((mode === 'diatonic' ? saved : saved[mode]).studies, st.studies);
+        if (phase === 'retain') break;
+      }
+    }
+    assert.deepEqual(phases, ['contrast','isolate','check','retain'], mode);
+    assert.ok(at[0] < 5 && at[2] - at[1] > 6 && at[3] - at[2] > 20);
+    assert.equal(st.studies.length, 0);
+    assert.equal(findStudy(g.profile, mode, g.stage), null);
+  }
+});
+
+test('the teacher can detect a transposed transition, weak direction or register without an exact repeat', () => {
+  const g = studyGame('chromatic',4,66,60,67,65,0);
+  const st = g.state;
+  const diagnose = () => findStudy(g.profile, 'chromatic', g.stage);
+  const miss = (lead, from, to) => ({ ...st.attempts[0], lead, pos: 'chromatic:' + from + '>' + to });
+  st.attempts[1] = miss(67,61,68);
+  assert.equal(diagnose().kind, 'transition');
+  st.attempts[1].lead = 62;
+  assert.equal(diagnose().kind, 'direction');
+  st.attempts[1] = miss(65,64,68);
+  assert.equal(diagnose(), null);
+  st.attempts.push(miss(67,66,69));
+  assert.equal(diagnose().kind, 'register');
+  st.attempts.push(...st.attempts.map(a => ({ ...a, value: 1 })));
+  assert.equal(diagnose(), null);
+});
+
+test('a due check can coincide with ordinary practice and a broad weakness transfers to another real example', () => {
+  const g = studyGame('chromatic',4,66,60,67,65,0);
+  const st = g.state;
+  st.attempts[1] = { ...st.attempts[0], pos: 'chromatic:61>68', lead: 67 };
+  const q = findStudy(g.profile, 'chromatic', g.stage);
+  q.phase = 'check';
+  st.studies.push(q);
+  const { makeChromaticInterval, CHROMATIC_BY_MIDI } = runInContext('({makeChromaticInterval,CHROMATIC_BY_MIDI})',context);
+  const ordinary = (lead, replays = 0) => {
+    const interval = makeChromaticInterval(...[61,68,lead].map(midi => CHROMATIC_BY_MIDI.get(midi)));
+    g.record({ interval, role: 'new', replays, stage: 4, fresh: true }, replays ? .5 : 1, .4);
+  };
+  ordinary(62);
+  assert.equal(q.phase, 'check', 'wrong incoming interval');
+  ordinary(67, 1);
+  assert.equal(q.phase, 'check', 'a replay cannot prove retention');
+  assert.ok(q.wait > 0);
+  q.wait = 0;
+  ordinary(67);
+  assert.equal(st.attempts.at(-1).study, 'check');
+  assert.equal(q.phase, 'retain');
+  assert.equal(q.pos, 'chromatic:60>67');
+  assert.equal(q.lead, 66);
+});
+
+test('practice distinguishes sounding legs, ignores help and boosts and validates saved follow-ups', () => {
+  const g = studyGame('triples',5,71,65,60,67,2);
+  const a = g.state.attempts[1], diagnose = () => findStudy(g.profile, 'triples', g.stage);
+  for (const patch of [{ part: 1 }, { help: true }, { role: 'boost' }, { role: 'correction' }, { value: .5 }]) {
+    const original = { ...a };
+    Object.assign(a, patch);
+    assert.equal(diagnose(), null);
+    Object.assign(a, original);
+  }
+  assert.equal(findStudy(g.profile, 'pairs', activeStage(g.profile, 'pairs')), null);
+  const q = diagnose();
+  assert.equal(q.other, 67);
+  for (const patch of [{ wait: -1 }, { phase: 'unknown' }, { part: 0 }, { pos: 'invalid' }, { lead: 400 }]) {
+    g.state.studies = [{ ...q, ...patch }];
+    assert.throws(() => parseProfile(JSON.stringify(g.profile)));
+  }
+  g.state.studies = [q,q,q];
+  assert.throws(() => parseProfile(JSON.stringify(g.profile)));
+  g.state.studies = [q];
+  g.profile.range = { low: 60, high: 64 };
+  const narrow = new Training(parseProfile(JSON.stringify(g.profile)), randomSource(82));
+  for (let i = 0; i < 25; i++) {
+    assert.ok(narrow.current.notes.every(n => n.midi >= 60 && n.midi <= 64));
+    assert.equal(narrow.current.study, undefined);
+    solveTask(narrow);
+  }
+});
+
+test('a missed entry leaves a later probe open and a failed check returns to isolation', () => {
+  const g = studyGame('triples',5,71,65,60,67,2);
+  const q = findStudy(g.profile, 'triples', g.stage);
+  q.phase = 'check';
+  g.state.studies.push(q);
+  const seek = () => {
+    for (let i = 0; i < 80 && !g.current.study; i++) solveTask(g);
+    assert.equal(g.current.study?.phase, 'check');
+  };
+  seek();
+  const t = g.current;
+  g.submitKey(t.note.midi + 1, .4);
+  assert.equal(q.phase, 'check');
+  assert.equal(g.state.attempts.at(-1).study, undefined);
+  assert.equal(g.state.attempts.at(-1).played, t.notes[0].midi + 1);
+  solveTask(g);
+  seek();
+  for (let i = 0; i < 2; i++) g.submitKey(g.current.note.midi, .4);
+  g.submitKey(67, .4);
+  assert.equal(q.phase, 'isolate');
+  assert.ok(q.wait > 0);
+  assert.equal(g.state.attempts.at(-1).study, 'check');
+  assert.equal(g.state.attempts.at(-1).part, 2);
+  assert.equal(g.state.attempts.at(-1).played, 67);
+  const restored = parseProfile(JSON.stringify(g.profile));
+  assert.equal(restored.triples.attempts.at(-1).played, 67);
+  assert.equal(restored.triples.studies[0].wait, q.wait);
+});
 
 test('Changing the range filters known positions without losing their history',()=>{
   const {recordAttempt,skillResults}=runInContext('({recordAttempt,skillResults})',context);

@@ -651,6 +651,21 @@ try {
     assert.equal(await page.evaluate('get("level-name").textContent'), 'Stage 1');
     assert.equal(await page.evaluate('get("round")'), null);
     assert.equal(await page.evaluate('document.querySelectorAll(".stats-context-card,.stats-drills").length'), 0);
+    const feedback = await page.evaluate(`(() => {
+      const st = training.state;
+      const pos = 'chromatic:60>62';
+      st.studies.push({ pos, lead: 61, kind: 'sequence', misses: 2, total: 3 });
+      st.attempts.push({ pos, lead: 61, stage: 1, role: 'review', study: 'check', value: 1 });
+      renderStatisticsContent();
+      const box = document.querySelector('#statistics .stats-study');
+      const result = [box.textContent, box.scrollWidth <= box.clientWidth];
+      st.studies.pop();
+      st.attempts.pop();
+      renderStatisticsContent();
+      return result;
+    })()`);
+    assert.match(feedback[0], /Focused practice.*2 of 3 first attempts missed.*Last check.*correct on the first try/);
+    assert.equal(feedback[1], true, 'Practice feedback overflows the statistics dialog');
     await click('.stats-later summary');
     await click('.stats-later-chip[data-boost-key="12"]');
     assert.equal(await page.evaluate('training.preview.key'), '12');

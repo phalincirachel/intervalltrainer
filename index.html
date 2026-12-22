@@ -792,6 +792,11 @@
     .stats-hero-top {
       display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px;
     }
+    .stats-study {
+      display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line);
+      font-size: .82rem; line-height: 1.45; color: var(--muted);
+    }
+    .stats-study strong { font-weight: 600; color: var(--ink); }
     .stats-stage-tag {
       font-family: var(--font-display); font-size: .76rem; font-weight: 600;
       letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
@@ -2138,11 +2143,11 @@
     // Diatonic lesson, maximum silent step, new pairs required, titles, and
     // optional share of silent seconds before their dedicated lesson.
     const PAIR_LESSONS = [
-      [1, 1, 20, 'Sekunden in der Quinte', 'Steps within a fifth', .15],
-      [2, 1, 16, 'Sekunden in der Oktave', 'Steps within an octave', .20],
-      [3, 1, 16, 'Dreiklangsterzen', 'Triad thirds', .25],
-      [4, 1, 18, 'Freie Terzen', 'All thirds', .32],
-      [7, 1, 20, 'Quarten', 'Fourths', .40],
+      [1, 1, 20, 'Sekunden in der Quinte', 'Steps within a fifth', .50],
+      [2, 1, 16, 'Sekunden in der Oktave', 'Steps within an octave', .50],
+      [3, 1, 16, 'Dreiklangsterzen', 'Triad thirds', .50],
+      [4, 1, 18, 'Freie Terzen', 'All thirds', .50],
+      [7, 1, 20, 'Quarten', 'Fourths', .50],
       [7, 1, 24, 'Stille Sekunden', 'Silent seconds'],
       [8, 1, 20, 'Quinten', 'Fifths'],
       [9, 1, 20, 'Wechsel der Lage', 'Register changes'],
@@ -2162,11 +2167,11 @@
     // Silent limits here are semitones. Introduce both sizes of a second
     // early, then give tritones and octaves their own entry lessons.
     const CHROMATIC_PAIR_LESSONS = [
-      [1, 2, 24, 'Halb- und Ganztonschritte', 'Half and whole steps', .15],
-      [2, 2, 20, 'Chromatische Terzen', 'Chromatic thirds', .20],
-      [3, 2, 20, 'Neue Tonarten', 'Changing keys', .25],
-      [4, 2, 24, 'Quarte, Tritonus und Quinte', 'Fourth, tritone and fifth', .32],
-      [5, 2, 24, 'Sprünge in freier Lage', 'Leaps across registers', .40],
+      [1, 2, 24, 'Halb- und Ganztonschritte', 'Half and whole steps', .50],
+      [2, 2, 20, 'Chromatische Terzen', 'Chromatic thirds', .50],
+      [3, 2, 20, 'Neue Tonarten', 'Changing keys', .50],
+      [4, 2, 24, 'Quarte, Tritonus und Quinte', 'Fourth, tritone and fifth', .50],
+      [5, 2, 24, 'Sprünge in freier Lage', 'Leaps across registers', .50],
       [5, 2, 24, 'Stille Sekunden', 'Silent seconds'],
       [6, 2, 20, 'Chromatische Sexten', 'Chromatic sixths'],
       [7, 2, 20, 'Chromatische Septimen', 'Chromatic sevenths'],
@@ -2362,7 +2367,7 @@
       return {
         stage: 1, completed: false, rounds: 0,
         stageNew: 0, stageLog: [], newLog: [],
-        attempts: [], evidence: {}, regimeEvidence: {}, focus: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
+        attempts: [], evidence: {}, regimeEvidence: {}, focus: [], studies: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
         skills: Object.create(null), skillPositions: Object.create(null),
         memory: Object.fromEntries(CHROMATIC_MEMORY_TYPES.map((type) => [type, Object.create(null)])),
         accuracyMilestones: [],
@@ -2374,7 +2379,7 @@
     function createDiatonicState() {
       return {
         completed: false,
-        attempts: [], evidence: {}, focus: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
+        attempts: [], evidence: {}, focus: [], studies: [], boosts: Object.create(null), timing: {}, pausedTimes: {},
         stage: 1, rounds: 0,
         stageNew: 0, stageLog: [], newLog: [],
         skills: Object.create(null), skillPositions: Object.create(null),
@@ -2459,6 +2464,10 @@
           readDiatonicSkills(d, st, true, isTripleMode(mode));
           validateHistory(d, st, true, isTripleMode(mode));
         }
+          for (const mode of TRAINING_MODES) {
+            const studies = modeState(data, mode)?.studies;
+            if (studies !== undefined) modeState(profile, mode).studies = readStudies(studies, mode);
+          }
       }
       return profile;
     }
@@ -2558,11 +2567,11 @@
         check(posMap.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value], 1) &&
           count(a.stage, stageCount) && a.stage >= 1 && typeof a.help === 'boolean' &&
           (a.regime === undefined || CHROMATIC_REGIMES.includes(a.regime)) &&
-          (a.errorType === undefined || a.errorType === null || CHROMATIC_ERROR_TYPES.includes(a.errorType)) &&
-          (a.played === undefined || a.played === null || (Number.isInteger(a.played) && a.played >= 0 && a.played <= 127)));
+          (a.errorType === undefined || a.errorType === null || CHROMATIC_ERROR_TYPES.includes(a.errorType)));
         c.attempts.push({
           pos: a.pos, lead: a.lead, role: a.role, value: a.value, stage: a.stage, help: a.help,
-          regime: a.regime ?? 'floating', errorType: a.errorType ?? null, played: a.played ?? null,
+          regime: a.regime ?? 'floating', errorType: a.errorType ?? null, played: null,
+          ...readAttemptDetails(a, posMap.get(a.pos), paired, triple),
         });
       }
       for (const [k, v] of Object.entries(d.evidence)) {
@@ -2658,7 +2667,8 @@
       for (const a of d.attempts) {
         check(posMap.has(a?.pos) && roles.includes(a.role) && lead(a.lead) && validResults([a.value],1) &&
           count(a.stage,stageCount) && a.stage && typeof a.help === 'boolean');
-        p.attempts.push({pos:a.pos,lead:a.lead,role:a.role,value:a.value,stage:a.stage,help:a.help});
+        p.attempts.push({pos:a.pos,lead:a.lead,role:a.role,value:a.value,stage:a.stage,help:a.help,
+          ...readAttemptDetails(a, posMap.get(a.pos), paired, triple)});
       }
       check(object(d.evidence) && object(d.timing) && object(d.pausedTimes));
       if (d.skillPositions!==undefined) {
@@ -3158,6 +3168,195 @@
       return distance;
     }
 
+    // The existing 600 observed intervals are the only sample store. Keep at most
+    // two short follow-ups per mode, so a delayed check never blocks a new topic.
+    const STUDY_PHASES = ['contrast', 'isolate', 'check', 'retain'];
+    const STUDY_KINDS = ['position', 'sequence', 'transition', 'direction', 'register'];
+    const studyPart = (e, paired, triple, part) => !paired || e.silent ? 0 : triple ? part : 1;
+    function readAttemptDetails(a, e, paired, triple) {
+      const details = {};
+      if (a.played != null) {
+        if (!Number.isInteger(a.played) || a.played < 0 || a.played > 127) throw Error('Ungültiger Antwortton');
+        details.played = a.played;
+      }
+      if (a.part !== undefined) {
+        if (!triple || e.silent || ![1, 2].includes(a.part)) throw Error('Ungültige Tonfolge');
+        details.part = a.part;
+      }
+      if (a.study !== undefined) {
+        if (!STUDY_PHASES.includes(a.study)) throw Error('Ungültige Übungsphase');
+        details.study = a.study;
+      }
+      return details;
+    }
+
+    function readStudies(list, mode) {
+      const notes = usesChromaticScale(mode) ? CHROMATIC_BY_MIDI : DIATONIC_BY_MIDI;
+      const valid = ok => { if (!ok) throw Error('Ungültige Wiederholung'); };
+      valid(Array.isArray(list) && list.length <= 2);
+      return list.map(item => {
+        const e = edgeByPosition(item?.pos, mode);
+        valid(e);
+        const { pos, part, lead, other, kind, phase, wait, misses, total } = item;
+        valid([0,1,2].includes(part) && part === studyPart(e, isPairMode(mode), isTripleMode(mode), part) &&
+          (!isTripleMode(mode) || e.silent || part > 0) && STUDY_KINDS.includes(kind) && STUDY_PHASES.includes(phase) &&
+          (['sequence','transition'].includes(kind) ? notes.has(lead) : lead === null) &&
+          (other === null ? phase !== 'contrast' : notes.has(other) && other !== e.to.midi) &&
+          Number.isInteger(wait) && wait >= 0 && wait <= 24 &&
+          Number.isInteger(misses) && Number.isInteger(total) && misses >= 2 && misses <= total && total <= 6);
+        return { pos, part, lead, other, kind, phase, wait, misses, total };
+      });
+    }
+
+    function studyMoves(stage, e) {
+      return (e.silent ? stage.entries : stage.moves).get(e.from) || [];
+    }
+
+    // Only the active mode can trigger a lesson. Similar directed spans in
+    // other modes can break a tie, never supply failures or progress.
+    function relatedDifficulty(profile, edge, mode) {
+      let misses = 0, count = 0;
+      for (const other of TRAINING_MODES) {
+        if (other === mode || edge.silent && !isPairMode(other)) continue;
+        const key = usesChromaticScale(other) ? String(edge.span) :
+          INTERVAL_KEYS.find(k => Number(k.split(':')[1]) === edge.span);
+        if (!key && edge.span) continue;
+        const results = modeState(profile, other).skills[(edge.silent ? 's:' : '') + (key || '0:0') + ':' + edge.direction];
+        if (!results) continue;
+        for (const r of results) if (r !== ASSISTED) { count++; if (!r) misses++; }
+      }
+      return misses / (count + 4);
+    }
+
+    function studyKey(kind, e, lead) {
+      if (kind === 'position') return e.position;
+      if (kind === 'direction') return e.keys.directions;
+      if (kind === 'register') return Math.floor(e.to.midi / 6);
+      if (lead === null) return null;
+      return kind === 'sequence' ? lead + '>' + e.position : (e.from.midi - lead) + '>' + e.keys.directions;
+    }
+
+    const independentAttempt = a => !a.help && a.value !== ASSISTED && (a.role === 'new' || a.role === 'review') &&
+      a.study !== 'contrast' && a.study !== 'isolate';
+
+    function findStudy(profile, mode, stage) {
+      const st = modeState(profile, mode), attempts = st.attempts;
+      const groups = new Map(), allowed = new Set(stage.edges.map(e => e.position));
+      const add = (kind, key, sample) => {
+        const id = kind + ':' + sample.part + ':' + key;
+        if (!groups.has(id)) groups.set(id, { kind, samples: [] });
+        const samples = groups.get(id).samples;
+        if (samples.length < 6) samples.push(sample);
+      };
+      for (let i = attempts.length - 1; i >= 0; i--) {
+        const a = attempts[i];
+        if (!independentAttempt(a) || !allowed.has(a.pos)) continue;
+        const e = edgeByPosition(a.pos, mode), part = studyPart(e, stage.paired, stage.triple, a.part);
+        if (part === undefined) continue; // Older triples do not identify the sounding leg.
+        const sample = { a, e, part, age: attempts.length - 1 - i };
+        for (const kind of STUDY_KINDS) {
+          const key = studyKey(kind, e, a.lead);
+          if (key !== null) add(kind, key, sample);
+        }
+      }
+      let best = null, score = -Infinity;
+      for (const { kind, samples } of groups.values()) {
+        const errors = samples.filter(x => !x.a.value);
+        const total = samples.length, misses = errors.length;
+        if (misses < 2 || misses / total < .4 || !samples.slice(0, 2).some(x => !x.a.value)) continue;
+        const { a, e, part, age } = errors[0];
+        if (age > 120 || st.studies.some(q => q.pos === a.pos && q.part === part)) continue;
+        if (kind === 'register' && (misses < 3 || new Set(errors.map(x => x.a.pos)).size < 3)) continue;
+        const contextual = kind === 'sequence' || kind === 'transition';
+        const lead = contextual ? a.lead : null;
+        if (contextual && !studyLead(stage, e, part, lead)) continue;
+        // Prefer a specific, recurring situation over a general low average.
+        const priority = { sequence: 1.4, transition: 1, position: 1.2, direction: .5, register: .25 }[kind];
+        const weight = priority + (misses + 1) / (total + 2) * 2 + .12 * misses - age / 100 +
+          .2 * relatedDifficulty(profile, e, mode);
+        if (weight <= score) continue;
+        const alternatives = studyMoves(stage, e).filter(m => m.to !== e.to);
+        const confused = alternatives.find(m => errors.filter(x => x.a.pos === a.pos && x.a.played === m.to.midi).length >= 2);
+        const nearer = alternatives.filter(m => m.span < e.span && (!m.span || m.direction === e.direction));
+        // A successful delayed control already demonstrated the isolated move.
+        // Reserve another passage for a different lead or a recurring confusion.
+        const proved = attempts.slice(attempts.length - age).some(x => x.pos === a.pos && x.role === 'control' && x.value === 1 &&
+          studyPart(e, stage.paired, stage.triple, x.part) === part);
+        if (proved && !contextual && !confused) continue;
+        const other = confused || (proved ? null : nearer.sort((x, y) => y.span - x.span)[0]);
+        best = { pos: a.pos, lead, part, kind, misses, total, other: other?.to.midi ?? null,
+          phase: other ? 'contrast' : proved ? 'check' : 'isolate', wait: 0 };
+        score = weight;
+      }
+      return best;
+    }
+
+    // Test a general weakness on a second real example. A specific note pair
+    // or sequence keeps its original pitches for both delayed checks.
+    function varyStudy(q, st, mode, stage) {
+      if (q.kind === 'position' || q.kind === 'sequence') return;
+      const key = studyKey(q.kind, edgeByPosition(q.pos, mode), q.lead);
+      for (let i = st.attempts.length - 1; i >= 0; i--) {
+        const a = st.attempts[i];
+        if (a.value || !independentAttempt(a) || st.studies.some(item => item.pos === a.pos)) continue;
+        const e = edgeByPosition(a.pos, mode);
+        if (studyPart(e, stage.paired, stage.triple, a.part) !== q.part ||
+            studyKey(q.kind, e, a.lead) !== key || !studyMoves(stage, e).includes(e)) continue;
+        if (q.kind === 'transition' && !studyLead(stage, e, q.part, a.lead)) continue;
+        q.pos = a.pos;
+        q.lead = q.kind === 'transition' ? a.lead : null;
+        q.other = null;
+        return;
+      }
+    }
+
+    // The predecessor of the first sounding leg is silent. The predecessor
+    // of the second sounding leg, or of a silent entry, is always audible.
+    function studyLead(stage, edge, part, midi) {
+      const moves = stage.paired && part === 1 ? stage.entries : stage.moves;
+      return moves.get(edge.from)?.find(m => m.to.midi === midi)?.to;
+    }
+
+    // Walk the symmetric lesson graph backwards. Stop only at a phrase
+    // boundary, never by silently jumping to the desired starting note.
+    function studyPath(stage, history, target, part, lead, avoid, limit) {
+      const width = stage.triple ? 3 : stage.paired ? 2 : 1;
+      const last = history.at(-1), previous = history.at(-2);
+      let paths = new Map([[target.from, { cost: 0, notes: [target.to] }]]);
+      let best = null;
+      const max = (limit - 1) * width + part;
+      for (let depth = 0; depth <= max; depth++) {
+        const path = paths.get(last);
+        if (path && mod(part - depth, width) === 0 && (depth || !lead || previous === lead)) {
+          const cost = path.cost + (!depth && avoid && previous === avoid ? 12 : 0);
+          if (!best || cost < best.cost) best = { cost, notes: path.notes };
+          if (cost <= depth + 1) break;
+        }
+        if (depth === max) break;
+        const silent = stage.paired && mod(part - depth - 1, width) === 0;
+        const moves = silent ? stage.entries : stage.moves;
+        const next = new Map();
+        for (const [note, path] of paths) for (const m of moves.get(note)) {
+          if (!depth && lead && m.to !== lead) continue;
+          const cost = path.cost + 1 + .1 * m.span ** 2 + (!depth && m.to === avoid ? 12 : 0);
+          if (cost >= (best?.cost ?? Infinity) || cost >= (next.get(m.to)?.cost ?? Infinity)) continue;
+          next.set(m.to, { cost, notes: [note, ...path.notes] });
+        }
+        paths = next;
+        if (!paths.size) break;
+      }
+      if (!best) return null;
+      const notes = best.notes;
+      while (notes.length % width) {
+        const moves = stage.moves.get(notes.at(-1));
+        const score = e => e.span + (e.to === notes.at(-2) ? 1 : 0);
+        notes.push(moves.reduce((a, b) => score(a) <= score(b) ? a : b).to);
+      }
+      const tasks = [];
+      for (let i = 0; i < notes.length; i += width) tasks.push(notes.slice(i, i + width));
+      return tasks;
+    }
+
     let taskSequence = 0;
     class Training {
       constructor(profile, random = Math.random) {
@@ -3167,6 +3366,9 @@
         this.paired = isPairMode(this.trainingMode);
         this.triple = isTripleMode(this.trainingMode);
         this.stepBalance = 0;
+        this.studyPlan = null;
+        this.studyRound = -1;
+        this.studyPause = 0;
         this.random = random;
         this.history = [];
         this.review = null;
@@ -3629,6 +3831,12 @@
         return { edge, role: fresh ? 'new' : 'review' };
       }
 
+      nextStepBalance() {
+        const seen = this.state.stageLog.length;
+        const share = this.stage.number === 1 && seen < 10 ? (seen < 5 ? .34 : .40) : this.stage.stepShare;
+        return Math.min(1, this.stepBalance + share);
+      }
+
       addPair(startNote = null) {
         const s = this.playableStage;
         const prior = this.preview ? this.round.at(-1)?.notes.at(-1) : this.history.at(-1);
@@ -3638,9 +3846,9 @@
         if (last && s.stepShare && !this.preview) {
           // Carry fractional steps across rounds. Count actual transitions only,
           // including a deliberately repeated step in a correction exercise.
-          this.stepBalance = Math.min(1, this.stepBalance + s.stepShare);
+          const balance = this.nextStepBalance();
           const step = this.lastTask?.link && this.lastTask.status !== 'miss' &&
-            (this.stepBalance >= 1 || this.goal?.edge.from !== last && this.random() < this.stepBalance);
+            (balance >= 1 || this.goal?.edge.from !== last && this.random() < balance);
           starts = step ? starts.filter(n => n !== last) : [last];
         }
         const goal = (!this.preview && this.goal) || this.planPair(last, starts);
@@ -3673,14 +3881,8 @@
           }
           role = this.preview || goal.role === 'boost' ? 'boost' : 'review';
         }
-        const link = last ? silentInterval(last, first, this.preview ? null : this.history.at(-2), this.tonal.state) : null;
-        if (link?.steps && s.stepShare && !this.preview) this.stepBalance--;
-        const tonal = this.chromatic ? this.tonal.clone() : null;
-        const heard = this.chromatic
-          ? makeChromaticInterval(first, second, last, tonal.observe(first.midi))
-          : makeInterval(first, second, last);
-        const notes = [first, second], intervals = [link, heard];
-        let reached = (edge.silent ? link : heard)?.position === edge.position;
+        const notes = [first, second];
+        let reached = edge.silent ? last === edge.from && first === edge.to : first === edge.from && second === edge.to;
         if (this.triple) {
           // Use the last leg to reach a distant starting pitch, or practise a
           // weaker sounding interval. Neither leg may leave the current range.
@@ -3689,7 +3891,7 @@
           for (const move of options) {
             const score = !reached ? -Math.abs(move.to.index - edge.from.index) + this.random() * .1
               : this.random() + (1 - skillReadiness(this.profile, move.keys.directions)) * .7
-                - (move.to === first ? .35 : 0) - (heard.span > 5 && move.span > 5 ? .4 : 0);
+                - (move.to === first ? .35 : 0) - (Math.abs(first.midi - second.midi) > 5 && move.span > 5 ? .4 : 0);
             if (score > best) { third = move.to; best = score; }
           }
           if (!reached && !edge.silent && second === edge.from) {
@@ -3698,10 +3900,23 @@
             role = goal.role;
           }
           notes.push(third);
-          intervals.push(this.chromatic ? makeChromaticInterval(second, third, first, tonal.observe(second.midi))
-            : makeInterval(second, third, first));
         }
         if (!this.preview) this.goal = reached ? null : goal;
+        this.pushPhrase(notes, last, role);
+      }
+
+      pushPhrase(notes, last, role) {
+        const s = this.playableStage, first = notes[0];
+        const link = last ? silentInterval(last, first, this.preview ? null : this.history.at(-2), this.tonal.state) : null;
+        if (link && s.stepShare && !this.preview) this.stepBalance = this.nextStepBalance() - (link.steps ? 1 : 0);
+        const tonal = this.chromatic ? this.tonal.clone() : null;
+        const intervals = [link];
+        for (let i = 1; i < notes.length; i++) {
+          const from = notes[i - 1], previous = notes[i - 2] ?? last;
+          intervals.push(this.chromatic ? makeChromaticInterval(from, notes[i], previous, tonal.observe(from.midi))
+            : makeInterval(from, notes[i], previous));
+        }
+        const heard = intervals[1];
         const fresh = intervals.some(e => e && s.isNew(e));
         this.round.push({ id: ++taskSequence, stage: s.number, notes, intervals, link, heard, fresh,
           index: 0, times: [], note: first, interval: link, role, status: 'open', replays: 0 });
@@ -3722,12 +3937,16 @@
         const regular = !practiceRole(task.role);
         // Only observed answers enter the skill history. A wrong opening says
         // nothing about the second interval, and retries cannot turn a miss into a hit.
-        const recordPart = (e, result, sec) => {
+        const recordPart = (index, result, sec) => {
+          const e = task.intervals[index];
           if (!e) return;
           recordAttempt(p, e, result, regular, this.trainingMode, task.role === 'boost' ? BOOST_MEMORY_WEIGHT : 1);
           const lead = e.previous?.midi ?? null;
           const attempt = { pos: e.position, lead, role: task.role, value: result,
             stage: task.stage, help: task.replays > 0 };
+          if (this.triple && index) attempt.part = index;
+          this.markStudy(task, attempt, index);
+          if (result === 0) attempt.played = playedMidi;
           if (this.chromatic) {
             attempt.regime = e.regime;
             attempt.errorType = null;
@@ -3771,11 +3990,12 @@
           if (f.wait) f.wait--;
           if (regular) f.tries = 0;
         }
-        for (let i = 0; i < task.index; i++) recordPart(task.intervals[i], task.replays ? ASSISTED : 1, task.times[i]);
-        recordPart(task.intervals[task.index], value, elapsed);
+        for (let i = 0; i < task.index; i++) recordPart(i, task.replays ? ASSISTED : 1, task.times[i]);
+        recordPart(task.index, value, elapsed);
         if (!regular) return;
+        this.updateStudy(task, value);
         pushLimited(st.stageLog, value, STAGE_WINDOW);
-        if (task.fresh) {
+        if (task.fresh && task.intervals.some((e, i) => i <= task.index && e && this.stage.isNew(e))) {
           pushLimited(st.newLog, value, NEW_WINDOW);
           st.stageNew = Math.min(999, st.stageNew + 1);
         }
@@ -3819,7 +4039,98 @@
         return 'correct';
       }
 
+      // One short passage per round at most. A queued check is never a
+      // prerequisite for promotion. Corrections and explicit boosts take priority.
+      addStudyTask() {
+        const st = this.state, s = this.stage, mode = this.trainingMode, last = this.history.at(-1);
+        if (this.goal || !s.contains(last) || !this.lastTask || this.lastTask.status === 'miss' ||
+            Object.keys(st.boosts).length || st.focus.some(f => s.edges.some(e => e.position === f.pos))) {
+          this.studyPlan = null;
+          return false;
+        }
+        if (!this.studyPlan) {
+          if (this.studyRound === st.rounds || this.studyPause || this.round.length > 2 ||
+              this.struggling() || this.round.some(t => t.status === 'miss') ||
+              st.stageLog.length >= 5 && mean(st.stageLog.slice(-5)) < .8) return false;
+          this.studyRound = st.rounds;
+          const playable = q => {
+            const e = edgeByPosition(q.pos, mode);
+            return studyMoves(s, e).includes(e) && (q.lead === null || studyLead(s, e, q.part, q.lead));
+          };
+          st.studies = st.studies.filter(playable);
+          let q = st.studies.find(item => !item.wait);
+          if (!q && st.studies.length < 2 && st.attempts.slice(-121).some(a => !a.value)) {
+            q = findStudy(this.profile, mode, s);
+            if (q) st.studies.push(q);
+          }
+          if (!q) return false;
+          const e = edgeByPosition(q.pos, mode);
+          const contrast = studyMoves(s, e).find(m => m.to.midi === q.other);
+          if (q.phase === 'contrast' && !contrast) q.phase = 'isolate';
+          const target = q.phase === 'contrast' ? contrast : e;
+          const context = studyLead(s, e, q.part, q.lead);
+          const testing = q.phase === 'check' || q.phase === 'retain';
+          const tasks = studyPath(s, this.history, target, q.part, testing ? context : null,
+            testing ? null : context, 3);
+          if (!tasks) {
+            // Let the regular lesson bring us closer instead of adding a long detour.
+            q.wait = 3;
+            st.studies.push(st.studies.shift());
+            return false;
+          }
+          this.studyPlan = { q, tasks };
+          // Budget one fifth of regular play, including every approach note or phrase.
+          this.studyPause = tasks.length * ROUND_SIZE;
+        }
+        const { q, tasks } = this.studyPlan;
+        const notes = tasks.shift();
+        if (this.paired) this.pushPhrase(notes, last, 'review');
+        else this.addTask(notes[0], this.buildEdge(last, notes[0], this.history.at(-2)), 'review');
+        if (!tasks.length) {
+          this.current.study = q;
+          this.studyPlan = null;
+        }
+        return true;
+      }
+
+      // An ordinary question can already be the due test. Only use the correct
+      // slot and, for contextual problems, the same incoming interval.
+      markStudy(task, attempt, part) {
+        if (!task.study && (task.role === 'new' || task.role === 'review') && !Object.keys(this.state.boosts).length) {
+          const due = this.state.studies.find(q => !q.wait && (q.phase === 'check' || q.phase === 'retain') &&
+            q.pos === attempt.pos && part === q.part && (q.lead === null || q.lead === attempt.lead));
+          if (due) task.study = due;
+        }
+        if (task.study?.part === part) attempt.study = task.study.phase;
+      }
+
+      // Count ordinary tasks, not individual notes, failed retries or preview rounds.
+      // Score a probe only when the relevant leg was actually observed.
+      updateStudy(task, value) {
+        if (this.studyPause) this.studyPause--;
+        const q = task.study;
+        for (const item of this.state.studies) if (item !== q && item.wait) item.wait--;
+        if (value !== 1) this.studyPlan = null;
+        if (!q) return;
+        if (this.paired && task.index < q.part) { q.wait = 4; return; }
+        const result = this.paired && task.index > q.part ? (task.replays ? ASSISTED : 1) : value;
+        if (result !== 1) {
+          q.wait = result === ASSISTED ? 5 : 9;
+          if (!result) q.phase = 'isolate';
+        } else if (q.phase === 'contrast') {
+          q.phase = 'isolate'; q.wait = 1;
+        } else if (q.phase === 'isolate') {
+          q.phase = 'check'; q.wait = 6;
+        } else if (q.phase === 'check') {
+          q.phase = 'retain'; q.wait = 20;
+          varyStudy(q, this.state, this.trainingMode, this.stage);
+        } else {
+          this.state.studies = this.state.studies.filter(item => item !== q);
+        }
+      }
+
       addNextTask() {
+        if (!this.preview && this.addStudyTask()) return;
         if (this.paired) return this.addPair();
         if (this.preview) {
           const from = this.round.at(-1).note, to = this.preview.notes[this.round.length];
@@ -3936,6 +4247,8 @@
         const attempt = this.chromatic
           ? { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0, regime: e.regime || 'floating', errorType, played: playedMidi }
           : { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0 };
+        if (value === 0) attempt.played = playedMidi;
+        this.markStudy(task, attempt, 0);
         pushLimited(st.attempts, attempt, 600);
         if (isBoost) {
           const dk = e.keys.directions;
@@ -3967,6 +4280,7 @@
         }
         this.updateFocus(task, value, errorType);
         if (!regular) return;
+        this.updateStudy(task, value);
         if (this.chromatic && e.regime && st.regimeStats[e.regime]) {
           if (value === 1) st.regimeStats[e.regime][0]++;
           st.regimeStats[e.regime][1]++;
@@ -4082,6 +4396,7 @@
         const stageList = course(this.profile, this.trainingMode).stages;
         st.stage = stage;
         this.stepBalance = 0;
+        this.studyPlan = null;
         st.stageLog = [];
         st.newLog = [];
         // On the way back, earlier evidence lets the learner return sooner after a steady phase.
@@ -15058,6 +15373,35 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         el(dot, 'i');
         el(dot, 'strong', '', String(tierCounts[tier]));
         el(dot, 'span', '', rangeTxt);
+      }
+
+      // Show the evidence behind automatic practice and the last independent check.
+      const study = mState.studies.find(q => stage.edges.includes(posMap.get(q.pos)));
+      const checked = mState.attempts.findLast(a => (a.study === 'check' || a.study === 'retain') &&
+        stage.edges.includes(posMap.get(a.pos)));
+      if (study || checked) {
+        const info = el(hero, 'div', 'stats-study');
+        const passage = a => {
+          const e = posMap.get(a.pos);
+          const silent = de ? ' (still)' : ' (silent)';
+          const prefix = a.lead == null ? '' : formatNote(a.lead) + ' → ';
+          const entry = stage.paired && !e.silent && a.lead != null && a.part !== 2;
+          return prefix + formatNote(e.from.midi) + (entry ? silent : '') + ' → ' + formatNote(e.to.midi) + (e.silent ? silent : '');
+        };
+        if (study) {
+          const labels = de
+            ? { position: 'Tonpaar', sequence: 'Tonfolge', transition: 'Intervallfolge', direction: 'Intervall und Richtung', register: 'Tonlage' }
+            : { position: 'Note pair', sequence: 'Note sequence', transition: 'Interval sequence', direction: 'Interval and direction', register: 'Register' };
+          el(info, 'strong', '', (de ? 'Gezielt üben' : 'Focused practice') + ' · ' + passage(study));
+          el(info, 'span', '', labels[study.kind] + ' · ' + (de
+            ? `${study.misses} von ${study.total} Erstversuchen verfehlt`
+            : `${study.misses} of ${study.total} first attempts missed`));
+        }
+        if (checked) {
+          const result = checked.value === 1 ? (de ? 'auf Anhieb getroffen' : 'correct on the first try')
+            : checked.value ? (de ? 'mit Hilfe getroffen' : 'correct with help') : (de ? 'noch unsicher' : 'needs practice');
+          el(info, 'span', '', (de ? 'Letzte Nachprüfung' : 'Last check') + ' · ' + passage(checked) + ' · ' + result);
+        }
       }
 
       // Active interval focus
