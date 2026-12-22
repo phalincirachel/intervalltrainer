@@ -1370,6 +1370,10 @@
               </select>
             </label>
             <label class="volume"><span class="control-label" data-i18n="settings.volume">Volume</span><input id="volume" type="range" min="0" max="100" value="70"></label>
+            <label class="select-wrap">
+              <span class="control-label" data-i18n="settings.output">Audio output</span>
+              <select id="audio-output" aria-describedby="audio-route"></select>
+            </label>
               <button class="control" id="testsuite-open" type="button" data-i18n="settings.calibration">Audio check</button>
               <button class="control lang-toggle" id="lang-toggle" type="button" aria-label="Switch language to German">
                 <span class="control-label" data-i18n="settings.language">Language</span>
@@ -1377,6 +1381,7 @@
               </button>
               <button class="control" id="restore-audio" data-i18n="settings.restoreAudio" hidden>Restore previous settings</button>
             </div>
+            <p class="settings-summary" id="audio-route" role="status"></p>
             <label class="setting-check piano-sound-option">
               <input id="piano-sound" type="checkbox" checked>
               <span><strong data-i18n="settings.pianoSound">Piano sound</strong><small data-i18n="settings.pianoSoundDesc">For the on-screen piano and computer keyboard.</small></span>
@@ -9039,6 +9044,88 @@
       }
     }
 
+    // On Android, Chromium can expose communication devices as inputs only.
+    // Elsewhere a microphone label says nothing about the playback destination.
+    const audioRouting = {
+      choice: 'auto',
+      devices: [],
+      pending: null,
+
+      get manual() { return this.choice !== 'auto' && this.choice !== 'system'; },
+
+      selected(playbackOnly = false) {
+        const available = this.devices.filter(d => !playbackOnly || d.kind === 'audiooutput');
+        if (this.choice !== 'auto') return available.find(d => d.deviceId === this.choice);
+        const headphones = available.filter(d =>
+          /headphones?|headset|kopfh[oö]rer|ohrh[oö]rer|earbuds?|airpods?|galaxy buds|\b(?:WH|WF)[- ]?1000XM\d/i.test(d.label)
+          && !/earpiece|hörmuschel/i.test(d.label));
+        const outputs = headphones.filter(d => d.kind === 'audiooutput');
+        // Avoid guessing between separate headsets or stereo and hands-free profiles.
+        const matches = outputs.length ? outputs : headphones;
+        return matches.length === 1 ? matches[0] : undefined;
+      },
+
+      async refresh() {
+        if (!navigator.mediaDevices?.enumerateDevices) return;
+        // A permission grant may fire devicechange while we're querying devices.
+        const request = this.pending = navigator.mediaDevices.enumerateDevices().catch(() => null);
+        const devices = await request;
+        if (request !== this.pending) return this.pending;
+        this.pending = null;
+        if (!devices) return;
+        const canRoute = typeof (window.AudioContext || window.webkitAudioContext)?.prototype.setSinkId === 'function';
+        const android = /Android/i.test(navigator.userAgent);
+        this.devices = devices.filter(d => d.deviceId && d.label &&
+          d.deviceId !== 'default' && d.deviceId !== 'communications' &&
+          (d.kind === 'audiooutput' ? canRoute :
+            android && d.kind === 'audioinput' && /bluetooth|wired headset|\b(?:WH|WF)[- ]?1000XM\d/i.test(d.label)));
+      },
+
+      async open(session, browserProcessing, playbackOnly = false) {
+        const ctx = session.context;
+        const capture = async (deviceId) => {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+            channelCount: { ideal: 1 },
+            autoGainControl: browserProcessing,
+            echoCancellation: browserProcessing,
+            noiseSuppression: browserProcessing,
+            ...(deviceId ? { deviceId } : {}),
+          } });
+          if (session.closed) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+          }
+          session.stream = stream;
+        };
+        const known = this.selected(playbackOnly);
+        const requested = known?.kind === 'audioinput' ? { ideal: known.deviceId } : undefined;
+        await Promise.all([ctx.resume(), playbackOnly ? null : capture(requested)]);
+        if (session.closed) return;
+        // Device names are often hidden until the first microphone grant.
+        await this.refresh();
+        if (session.closed) return;
+        const device = this.selected(playbackOnly);
+        session.routeId = device?.deviceId || '';
+        if (this.manual && !device && (!playbackOnly || !this.selected())) throw new Error('audio-route');
+        try {
+          if (device?.kind === 'audioinput') {
+            if (session.stream.getAudioTracks()[0]?.getSettings?.().deviceId !== device.deviceId) {
+              // Some phones allow only one capture device at a time.
+              session.stream.getTracks().forEach(track => track.stop());
+              await capture({ exact: device.deviceId });
+            }
+          } else if (device) {
+            await ctx.setSinkId(device.deviceId);
+          } else if (ctx.sinkId) {
+            await ctx.setSinkId('');
+          }
+        } catch {
+          // Don't unexpectedly send calibration tones to the speaker.
+          if (!session.closed) throw new Error('audio-route');
+        }
+      },
+    };
+
     class PracticeAudio {
       constructor(onFrame, onInterruption, recorder = null) {
         this.onFrame = onFrame;
@@ -9060,28 +9147,13 @@
         if (!AudioContext || (!options.playbackOnly && !navigator.mediaDevices?.getUserMedia)) throw new Error('insecure-context');
         this.context = options.context || new AudioContext({ latencyHint: 'interactive' });
         const context = this.context;
-        const resume = context.resume();
         const browserProcessing = Boolean(options.browserProcessing);
         try {
           this.output = context.createGain();
           this.output.gain.value = 0;
           this.output.connect(context.destination);
-          if (options.playbackOnly) {
-            await resume;
-            return;
-          }
-          const permission = navigator.mediaDevices.getUserMedia({ audio: {
-            channelCount: { ideal: 1 },
-            autoGainControl: browserProcessing,
-            echoCancellation: browserProcessing,
-            noiseSuppression: browserProcessing,
-          } }).then((stream) => {
-            this.stream = stream;
-            if (this.closed) stream.getTracks().forEach((track) => track.stop());
-            return stream;
-          });
-          await Promise.all([resume, permission]);
-          if (this.closed) return;
+          await audioRouting.open(this, browserProcessing, options.playbackOnly);
+          if (this.closed || options.playbackOnly) return;
           const tracks = this.stream.getAudioTracks();
           for (const track of tracks) track.addEventListener('ended', this.onInterruption, { once: true });
           this.inputLatency = tracks[0]?.getSettings?.().latency || 0;
@@ -11605,6 +11677,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.pianoSound': 'Piano sound',
         'settings.pianoSoundDesc': 'For the on-screen piano and computer keyboard.',
         'settings.volume': 'Volume',
+      'settings.output': 'Audio output',
+      'settings.outputAuto': 'Automatic',
+      'settings.outputSystem': 'System default',
+      'settings.outputMic': 'with headset mic',
+      'settings.outputAndroid': 'Android controls playback. Check Media audio in the Bluetooth settings for your headphones.',
+      'settings.outputHint': 'Automatic prefers a single recognized pair of headphones. More devices may appear after microphone access.',
         'settings.calibration': 'Audio check',
         'settings.language': 'Language',
         'settings.langSwitchAria': 'Switch language to German',
@@ -11720,6 +11798,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'status.retry': 'Try again',
         'status.afterFade': 'Please play again after the note fades',
         'status.micDisconnected': 'Microphone disconnected',
+      'status.routeChanged': 'Audio device changed. Resume to recalibrate.',
+      'err.route': 'Audio device unavailable. Check audio output in settings.',
         'session.start': 'Start',
         'session.pause': 'Pause',
         'session.resume': 'Resume',
@@ -11790,6 +11870,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.pianoSound': 'Klavierklang',
         'settings.pianoSoundDesc': 'Für die Klaviatur und die Computertastatur.',
         'settings.volume': 'Lautstärke',
+      'settings.output': 'Tonausgabe',
+      'settings.outputAuto': 'Automatisch',
+      'settings.outputSystem': 'Systemstandard',
+      'settings.outputMic': 'mit Headset-Mikrofon',
+      'settings.outputAndroid': 'Android steuert die Ausgabe. Prüfe „Medien-Audio“ in den Bluetooth-Einstellungen des Kopfhörers.',
+      'settings.outputHint': 'Die Automatik bevorzugt einen eindeutig erkannten Kopfhörer. Nach der Mikrofonfreigabe können weitere Geräte erscheinen.',
         'settings.calibration': 'Audiocheck',
         'settings.language': 'Sprache',
         'settings.langSwitchAria': 'Sprache auf Englisch umstellen',
@@ -11905,6 +11991,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'status.retry': 'Noch einmal',
         'status.afterFade': 'Bitte nach dem Ausklingen noch einmal spielen',
         'status.micDisconnected': 'Mikrofon getrennt',
+      'status.routeChanged': 'Audiogerät gewechselt. Zum Einmessen fortsetzen.',
+      'err.route': 'Audiogerät nicht verfügbar. Bitte Tonausgabe in den Einstellungen prüfen.',
         'session.start': 'Start',
         'session.pause': 'Pause',
         'session.resume': 'Weiter',
@@ -12185,14 +12273,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             ? `Lautsprecher · ${delayMs} ms · Hall ${tailMs} ms · Oberton ${maxUp} %`
             : `Speaker · ${delayMs} ms · Reverb ${tailMs} ms · Harmonics ${maxUp}%`;
         } else if (sp.mode === 'headphones') {
-          ui['diag-anchor'].textContent = de ? 'Kopfhörer erkannt' : 'Headphones detected';
+          ui['diag-anchor'].textContent = de ? 'Kein Echo messbar' : 'No measurable echo';
         } else {
           ui['diag-anchor'].textContent = de ? 'Nicht eingemessen' : 'Not calibrated';
         }
         if (!p.pilotSignal) {
           ui['diag-pilot'].textContent = de ? 'Aus' : 'Off';
         } else if (sp.mode === 'headphones') {
-          ui['diag-pilot'].textContent = de ? 'Inaktiv (Kopfhörer)' : 'Inactive (headphones)';
+          ui['diag-pilot'].textContent = de ? 'Inaktiv (kein Echo)' : 'Inactive (no echo)';
         } else if (sp.pilot) {
           const khz = fmtDec(sp.pilot.freq / 1000, 1);
           const live = audio.tracker.pilotState.active ? (de ? ' · Echo aktiv' : ' · Echo active') : (de ? ' · Ruhe' : ' · Quiet');
@@ -12217,7 +12305,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             ? `Lautsprecher · ${delayMs} ms · Fehler ${errPct} %`
             : `Speaker · ${delayMs} ms · Error ${errPct}%`;
         } else if (room.mode === 'headphones') {
-          ui['diag-room'].textContent = de ? 'Kopfhörer erkannt' : 'Headphones detected';
+          ui['diag-room'].textContent = de ? 'Kein Echo messbar' : 'No measurable echo';
         } else {
           ui['diag-room'].textContent = de ? 'Unbekannt / Fallback' : 'Unknown / Fallback';
         }
@@ -14765,7 +14853,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!AudioContext) return null;
       try {
         if (!previewContext || previewContext.state === 'closed') {
-          previewContext = new AudioContext({ latencyHint: 'interactive' });
+          const sinkId = audioRouting.selected(true)?.deviceId;
+          previewContext = new AudioContext({ latencyHint: 'interactive', sinkId });
         }
         if (previewContext.state !== 'running') previewContext.resume().catch(() => {});
         return previewContext;
@@ -14984,6 +15073,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function microphoneErrorKey(error) {
+      if (error.message === 'audio-route') return 'err.route';
       if (error.message === 'insecure-context') return window.isSecureContext ? 'err.micUnavailableHere' : 'err.micHttps';
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return 'err.micAllow';
       if (error.name === 'NotFoundError') return 'err.micNotFound';
@@ -15194,10 +15284,34 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       switchTrainingMode(nextMode, { celebration: false, announce: true });
     };
     for (const mode of TRAINING_MODES) ui[modeId(mode)].addEventListener('click', () => onModeSelect(mode));
+    function renderAudioRoutes() {
+      const select = get('audio-output');
+      const label = d => d.kind === 'audioinput' ? d.label + ' (' + t('settings.outputMic') + ')' : d.label;
+      const device = audioRouting.selected();
+      select.replaceChildren(new Option(t('settings.outputAuto'), 'auto'),
+        new Option(t('settings.outputSystem'), 'system'),
+        ...audioRouting.devices.map(d => new Option(label(d), d.deviceId)));
+      if (audioRouting.manual && !device) select.add(new Option(t('err.route'), audioRouting.choice));
+      select.value = audioRouting.choice;
+      get('audio-route').textContent = audioRouting.manual && !device ? t('err.route') :
+        device ? label(device) : /Android/i.test(navigator.userAgent) ? t('settings.outputAndroid') : t('settings.outputHint');
+    }
+    langListeners.push(renderAudioRoutes);
+    function closePreview() {
+      if (previewContext && previewContext.state !== 'closed') previewContext.close().catch(() => {});
+      previewContext = null;
+    }
+    get('audio-output').onchange = event => {
+      audioRouting.choice = event.target.value;
+      closePreview();
+      renderAudioRoutes();
+    };
     ui['settings-toggle'].onclick=()=>{
       if (audio) stopSession();
       panel.hidden=false;
       panel.showModal();
+      renderAudioRoutes();
+      audioRouting.refresh().then(renderAudioRoutes);
       ui['settings-toggle'].setAttribute('aria-expanded','true');
       showRange(profile.range);
       renderSettings();
@@ -15848,11 +15962,21 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     });
     window.addEventListener('pagehide', () => {
       if (audio) stopSession();
-      if (previewContext && previewContext.state !== 'closed') previewContext.close().catch(() => {});
+      closePreview();
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden && audio) stopSession(); });
-    navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
+    navigator.mediaDevices?.addEventListener?.('devicechange',async ()=>{
       if (audio && training.current) training.current.timeInvalid=true;
+      const session = audio;
+      const previous = audioRouting.selected(true)?.deviceId;
+      await audioRouting.refresh();
+      if (previous !== audioRouting.selected(true)?.deviceId) closePreview();
+      if (panel.open) renderAudioRoutes();
+      // Re-measure latency and echo before grading on a different route.
+      if (session && session === audio && session.routeId !== undefined &&
+          session.routeId !== (audioRouting.selected(!session.stream)?.deviceId || '')) {
+        stopSession('paused', 'status.routeChanged');
+      }
     });
     sphere3d?.setMode(profile.mode, { instant: true });
     setLanguage(lang, false);
@@ -16003,20 +16127,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           if (!AudioCtx || !navigator.mediaDevices?.getUserMedia) throw new Error('insecure-context');
           this.context = new AudioCtx({ latencyHint: 'interactive' });
           const ctx = this.context;
-          const resumeP = ctx.resume();
-          const streamP = navigator.mediaDevices.getUserMedia({
-            audio: {
-              channelCount: { ideal: 1 },
-              autoGainControl: browserProcessing,
-              echoCancellation: browserProcessing,
-              noiseSuppression: browserProcessing,
-            },
-          }).then((s) => {
-            this.stream = s;
-            if (this.closed) s.getTracks().forEach((tr) => tr.stop());
-            return s;
-          });
-          await Promise.all([resumeP, streamP]);
+          await audioRouting.open(this, browserProcessing);
           if (this.closed) return;
 
           const track = this.stream.getAudioTracks()[0];
@@ -16751,7 +16862,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           return d;
         };
         const levelBig = ac.anchorCalibration.mode === 'headphones'
-          ? (de ? 'Kopfhörer' : 'Headphones')
+          ? (de ? 'Kein Echo messbar' : 'No measurable echo')
           : `${ac.pianoSummary.pianoToSpeakerDb > 0 ? '+' : ''}${ac.pianoSummary.pianoToSpeakerDb} dB`;
         const levelGood = ac.anchorCalibration.mode === 'headphones' || ac.pianoSummary.pianoToSpeakerDb >= -3;
         const tuneStr = `${ac.pianoSummary.tuningCents > 0 ? '+' : ''}${ac.pianoSummary.tuningCents} ${de ? 'Ct' : 'c'}`;

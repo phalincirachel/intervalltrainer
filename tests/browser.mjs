@@ -94,8 +94,19 @@ function connectToPage(socket) {
 // Inject a synthetic device stream into the application's real capture graph.
 function installMicrophone({
   capturePath, echoDelay = null, pulses = [], denyPermission = false, pendingPermission = false, missingReference = false,
+  devices = null, android = false, rejectSink = false,
 }) {
   const state = window.smoke = { cues: [], transitions: [], attacks: [] };
+  if (devices) {
+    if (android) Object.defineProperty(navigator, 'userAgent', { value: 'Android' });
+    state.devices = devices;
+    state.tracks = [];
+    navigator.mediaDevices.enumerateDevices = async () => state.tracks.length ? state.devices : [];
+    AudioContext.prototype.setSinkId = android ? undefined : async function (id) {
+      if (rejectSink) throw new DOMException('Output unavailable', 'NotAllowedError');
+      state.sink = id;
+    };
+  }
   Object.defineProperty(navigator, 'wakeLock', {
     configurable: true,
     value: { request: async () => {
@@ -123,11 +134,17 @@ function installMicrophone({
       return connect.apply(this, arguments);
     };
   }
-  navigator.mediaDevices.getUserMedia = async () => {
+  navigator.mediaDevices.getUserMedia = async ({ audio: constraints } = {}) => {
     if (denyPermission) throw new DOMException('Denied by browser test', 'NotAllowedError');
     if (pendingPermission) return new Promise(() => {});
+    if (android && state.tracks.some(t => t.readyState === 'live')) throw new DOMException('Microphone busy', 'NotReadableError');
     state.context = audio.context;
     state.microphone = state.context.createMediaStreamDestination();
+    if (devices) {
+      const track = state.microphone.stream.getAudioTracks()[0];
+      track.getSettings = () => ({ deviceId: constraints?.deviceId?.exact || constraints?.deviceId?.ideal || 'phone' });
+      state.tracks.push(track);
+    }
     return state.microphone.stream;
   };
 
@@ -320,7 +337,7 @@ try {
       const state = await snapshot();
       return (state.cues.length > 0 || state.phase === 'error' || options.pendingPermission && state.phase === 'opening') && state;
     }, 'The microphone did not start or show an error');
-    if (!options.denyPermission && !options.pendingPermission) {
+    if (!options.denyPermission && !options.pendingPermission && !options.rejectSink) {
       assert.notEqual(status.phase, 'error', JSON.stringify(status));
       assert.equal(status.capturePath, piano ? null : capturePath, JSON.stringify(status));
       assert.equal(status.cues[0]?.midi, firstTarget, JSON.stringify(status));
@@ -371,6 +388,31 @@ try {
     { cue: 1, midi: firstTarget, offset: .42, duration: .4 },
   ];
   const cases = [
+    ['headphone output, disconnect and system override', async () => {
+      await boot({ devices: [
+        { kind: 'audiooutput', deviceId: 'default', label: 'Default - WH-1000XM6' },
+        { kind: 'audiooutput', deviceId: 'speaker', label: 'Speaker' },
+        { kind: 'audiooutput', deviceId: 'sony', label: 'WH-1000XM6' },
+      ] });
+      assert.equal(await page.evaluate('smoke.sink'), 'sony');
+      await page.evaluate('smoke.saved = smoke.devices; smoke.devices = []; navigator.mediaDevices.dispatchEvent(new Event("devicechange"))');
+      await eventually(() => page.evaluate('phase === "paused" && !audio'), 'Headphone disconnect did not pause playback');
+      await page.evaluate('smoke.devices = smoke.saved; smoke.sink = null; get("settings-toggle").click()');
+      await eventually(() => page.evaluate('get("audio-output").options.length === 4'), 'Output list did not refresh');
+      await page.evaluate('get("audio-output").value = "system"; get("audio-output").dispatchEvent(new Event("change")); get("settings-close").click()');
+      await click('#session');
+      await eventually(() => page.evaluate('smoke.cues.length === 2'), 'Playback did not resume');
+      assert.equal(await page.evaluate('smoke.sink'), null);
+    }],
+    ['Android exposes Bluetooth as a paired input only', async () => {
+      await boot({ android: true, devices: [
+        { kind: 'audioinput', deviceId: 'ear', label: 'Headset earpiece' },
+        { kind: 'audioinput', deviceId: 'bt', label: 'Bluetooth headset' },
+      ] });
+      assert.deepEqual(await page.evaluate('smoke.tracks.map(t => [t.getSettings().deviceId, t.readyState])'),
+        [['phone', 'ended'], ['bt', 'live']]);
+      assert.equal(await page.evaluate('audio.routeId'), 'bt');
+    }],
     ['early Los waits for microphone and calibration', async () => {
       await boot({ welcomeStart: 'early' });
       assert.equal(await page.evaluate('!welcome.open && smoke.cues.length === 1'), true);
@@ -507,6 +549,19 @@ try {
   }
 
   if (!flightOnly) {
+    try {
+      const failed = await boot({ rejectSink: true, devices: [
+        { kind: 'audiooutput', deviceId: 'sony', label: 'WH-1000XM6' },
+      ] });
+      assert.equal(failed.phase, 'error');
+      assert.match(failed.status, /Audio device unavailable/);
+      assert.equal(failed.cues.length, 0);
+      assert.equal(await page.evaluate('smoke.tracks.every(t => t.readyState === "ended")'), true);
+      console.log('PASS | unavailable headphones stop playback before the first cue');
+    } catch (error) {
+      console.error('FAIL | unavailable headphones\n' + error.stack);
+      process.exitCode = 1;
+    }
     try {
       const denied = await boot({ denyPermission: true });
       assert.equal(denied.phase, 'error', JSON.stringify(denied));
