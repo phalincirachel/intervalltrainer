@@ -223,6 +223,17 @@ function replayThroughCurrentTracker(mic, fs, events, engine, reportedLatency = 
 
 export function analyzeFile(filePath) {
   const { mic, ref, sampleRate: fs, meta } = readDiagnosticWav(filePath);
+  if (meta?.format === 'intervalltrainer-issue') {
+    // The rolling clip can start mid-prompt, without the tracker's calibration history.
+    // Show the original decisions and the best candidate instead of replaying a cold tracker.
+    const { frames, ...report } = meta;
+    const candidate = report.issue.longestCandidate;
+    console.log(JSON.stringify({
+      file: path.basename(filePath), ...report, frameCount: frames.length,
+      candidateFrame: candidate ? frames[candidate.frame] : null,
+    }, null, 2));
+    return;
+  }
   if (meta?.format === 'intervalltrainer-flight') {
     console.log(`Run node tests/flight-recordings.mjs to replay ${path.basename(filePath)}.`);
     return;

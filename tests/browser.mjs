@@ -294,7 +294,7 @@ try {
     }
   }
 
-  async function boot({ welcomeStart = false, diagnostic = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
+  async function boot({ welcomeStart = false, diagnostic = false, issue = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -322,6 +322,13 @@ try {
         assert.equal(await page.evaluate('!welcome.open && smoke.cues.length === 1'), true);
       }
     } else if (!diagnostic) await page.evaluate('dismissWelcome()');
+    if (issue) {
+      await click('#settings-toggle');
+      assert.equal(await page.evaluate('!get("issue-enabled").checked && get("issue-mark").hidden && get("issue-review").hidden'), true);
+      await click('#issue-enabled');
+      await click('#settings-close');
+      await eventually(() => page.evaluate('panel.hidden && issueEnabled.checked'), 'Issue recording was not armed');
+    }
     if (pairMode === 'chromaticPairs' || pairMode === 'chromaticTriples') await page.evaluate('profile.range = {low:60, high:61}');
     if (pairMode) await page.evaluate(`switchTrainingMode("${pairMode}", { instant: true, announce: false })`);
     if (aec) await page.evaluate('get("echo-canceller").click()');
@@ -945,15 +952,62 @@ try {
 
   if (flightOnly || html.includes('id="flight-panel"')) {
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
-    async function readDownload(trigger, timeout = 10000) {
+    async function readDownload(trigger, timeout = 10000, pattern = /^flight-.*\.wav$/) {
       const previous = new Set(await readdir(profile));
       await trigger();
       const file = await eventually(async () => (await readdir(profile)).find(name =>
-        !previous.has(name) && /^flight-.*\.wav$/.test(name)), 'Flight recorder did not download its WAV file', timeout, 250);
+        !previous.has(name) && pattern.test(name)), 'Diagnostic WAV did not download', timeout, 250);
       return readDiagnosticWav(join(profile, file));
     }
 
     for (capturePath of ['AudioWorklet', 'AnalyserNode']) {
+      try {
+        const { cues: [initial] } = await boot({ issue: true });
+        await untilTime(initial.end + .25);
+        const answered = capturePath === 'AudioWorklet';
+        if (answered) {
+          await page.evaluate('smoke.play()');
+          await eventually(async () => (await snapshot()).points > 0, 'Issue recording prevented scoring');
+          await untilTime((await snapshot()).cues.at(-1).start + .1);
+        } else {
+          for (let i = 0; i < 3; i++) {
+            await click('#replay');
+            await untilTime((await snapshot()).cues.at(-1).end + .1);
+          }
+        }
+        await click('#issue-mark');
+        assert.equal(await page.evaluate('!audio && panel.open && !get("issue-review").hidden && !get("issue-enabled").checked'), true);
+        assert.ok((await snapshot()).trackStates.every(state => state === 'ended'));
+        const kind = answered ? 'false-positive' : 'false-negative';
+        await page.evaluate(`get('issue-kind').value = '${kind}'; get('issue-note').value = 'Test für C4'; setLanguage('de', false)`);
+        assert.equal(await page.evaluate('get("issue-target").selectedIndex'), answered ? 0 : 2);
+        await click('#settings-close');
+        await eventually(() => page.evaluate('panel.hidden'), 'Settings did not close');
+        await click('#settings-toggle');
+        assert.equal(await page.evaluate('panel.open && get("issue-export").checkVisibility()'), true);
+        const { meta, mic, ref, sampleRate } = await readDownload(
+          () => click('#issue-export'), 10000, /^intervalltrainer-issue-.*\.wav$/);
+        assert.equal(meta.format, 'intervalltrainer-issue');
+        assert.equal(meta.issue.target, firstTarget);
+        assert.equal(meta.issue.comment, 'Test für C4');
+        assert.equal(meta.issue.kind, kind);
+        assert.equal(meta.notes.length, answered ? 2 : 3);
+        assert.equal(meta.issue.result?.answer ?? null, answered ? 'correct' : null);
+        assert.equal(meta.issue.outcome, answered ? 'correct' : 'unanswered');
+        assert.ok(meta.issue.lastFrame >= meta.issue.firstFrame && Object.keys(meta.issue.pitchReasons).length > 0);
+        if (answered) assert.equal(Math.round(meta.issue.longestCandidate.midi), firstTarget);
+        assert.ok(meta.frames.every(f => f.path === capturePath && f.end > 0 && f.end <= mic.length));
+        assert.ok(meta.frames.some(f => f.observation && f.pitchReason));
+        assert.ok(meta.preferences.tuningToleranceCents > 0);
+        assert.ok(mic.length <= sampleRate * 30 && ref.some(v => Math.abs(v) > .001));
+        if (answered) assert.ok(mic.some(v => Math.abs(v) > .001));
+        await click('#issue-delete');
+        assert.equal(await page.evaluate('get("issue-review").hidden && !get("issue-enabled").checked && !get("issue-note").value && !issueClip'), true);
+        console.log('PASS ' + capturePath + ' | marked issue WAV, annotation and deletion');
+      } catch (error) {
+        console.error('FAIL ' + capturePath + ' | marked issue WAV\n' + error.stack);
+        process.exitCode = 1;
+      }
       try {
         const { cues: [initialCue] } = await boot({ diagnostic: true, echoDelay: .024 });
         const runFullDuration = fullFlight && capturePath === 'AudioWorklet';
