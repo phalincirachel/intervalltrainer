@@ -136,8 +136,8 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
     if (decision === 'correct' || decision === 'wrong') {
       tracker.commit(observation.midi);
       const partial = decision === 'correct' && second != null;
-      const repeat = frame.allowRecovery && decision === 'wrong' && second != null &&
-        engine.checkAnswer(second, observation.midi, prefs?.tuningToleranceCents, prefs) === 'correct';
+      const repeat = decision === 'wrong' && (frame.anchor || frame.allowRecovery && second != null &&
+        engine.checkAnswer(second, observation.midi, prefs?.tuningToleranceCents, prefs) === 'correct');
       submissions.push({ frame: index, time, target, midi: observation.midi, answer: repeat ? 'repeat' : partial ? 'partial' : decision });
       if (partial) { target = second; second = third; third = null; }
     }

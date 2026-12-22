@@ -61,7 +61,7 @@ test('Issue recorder limits both channels and diagnostics to the last three audi
   const { wave, meta, selected } = recorder.mark(5.5);
   assert.deepEqual(Array.from(meta.notes, n => n.midi), [62, 64, 65]);
   assert.equal(selected, 2);
-  assert.equal(meta.events.length, 0);
+  assert.deepEqual(Array.from(meta.events, e => [e.type, e.target]), [['answer',62],['answer',64],['answer',65]]);
   assert.equal(meta.frames[0].time, 3);
   assert.equal(meta.frames.at(-1).end, 350);
   assert.equal(wave.length, 700);
@@ -140,7 +140,7 @@ function playRound(game, fails = () => false, seen = () => {}) {
   for (let index = 0; index < 5; index++) {
     const task = game.current;
     seen(task);
-    if (fails(task)) assert.equal(game.submit(task.note.midi + 1, .12, .5), 'wrong');
+    if (fails(task)) assert.equal(game.submit(task.note.midi + 1, .12, .5), task.anchor ? 'repeat' : 'wrong');
     assert.equal(game.submit(task.note.midi, .075, .52), 'correct');
   }
   game.nextRound();
@@ -158,7 +158,8 @@ test('note pairs keep both intervals independent, traverse every stage and survi
     const task = g.current;
     stages.add(task.stage);
     if (last) {
-      assert.equal(task.link.from, last);
+      assert.equal(task.link.from, task.recall ? g.lastTask.notes[0] : last);
+      assert.ok(!g.repeatsPhrase(task.notes));
       assert.ok(task.link.steps <= g.stage.maxLink);
       if (task.stage <= 8) assert.ok(task.link.steps <= 1);
     }
@@ -232,11 +233,12 @@ test('both pair modes start with a unison and reach an even mix of silent steps 
   }
 });
 
-test('a microphone that hears note two first gets one neutral repeat, explicit keys still count', () => {
+test('after the anchor a microphone that hears note two first gets one neutral repeat, explicit keys still count', () => {
   for (const mode of ['pairs','chromaticPairs','triples','chromaticTriples']) {
     const p = createProfile();
     p.mode = mode;
     const g = new Training(p, randomSource());
+    for (const note of g.current.notes) g.submitKey(note.midi,.2);
     const task = g.current, second = task.notes[1].midi;
     const before = JSON.stringify(p);
     assert.equal(g.submit(second,.01,.3),null);
@@ -247,8 +249,9 @@ test('a microphone that hears note two first gets one neutral repeat, explicit k
     assert.equal(task.replays,0);
     assert.equal(JSON.stringify(p),before);
     assert.equal(g.submit(second,.2,.3),'wrong');
-    assert.deepEqual([...g.state.stageLog],[0]);
+    assert.deepEqual([...g.state.stageLog],[1,0]);
     const next = new Training(p,randomSource());
+    for (const note of next.current.notes) next.submitKey(note.midi,.2);
     assert.equal(next.submitKey(next.current.notes[1].midi,.3),'wrong');
   }
 });
@@ -267,7 +270,8 @@ test('triples graduate from unison through every silent span and preserve separa
       const task = game.current, [a,b,c] = task.notes;
       seen.add(task.stage);
       assert.equal(task.notes.length,3);
-      assert.equal(task.link?.from ?? null,last);
+      assert.equal(task.link?.from ?? null,task.recall ? game.lastTask.notes[0] : last);
+      assert.ok(!game.repeatsPhrase(task.notes));
       if (last) {
         assert.ok(task.link.silent && task.link.span <= Math.min(16,task.stage-1));
         spans.add(task.link.span);
@@ -302,7 +306,7 @@ test('a two-key range permits practice but cannot demonstrate varied triple entr
     const g = new Training(p,randomSource());
     assert.ok(stageStatus(p).restricted);
     for (let i=0; i<35; i++) {
-      assert.deepEqual(Array.from(g.current.notes,n=>n.midi),[60,p.range.high,60]);
+      assert.deepEqual(Array.from(g.current.notes,n=>n.midi),i%2 ? [p.range.high,60,p.range.high] : [60,p.range.high,60]);
       assert.equal(g.goal,null);
       for (const n of g.current.notes) g.submitKey(n.midi,.2);
       if (g.review) g.nextRound();
@@ -310,6 +314,106 @@ test('a two-key range permits practice but cannot demonstrate varied triple entr
     assert.equal(g.state.stage,1);
     p.range = {low:60, high:72};
     assert.ok(!stageStatus(p).restricted);
+  }
+});
+
+test('only the first pitch after each Play is ungraded, including on resume', () => {
+  for (const mode of ['diatonic','chromatic','pairs','chromaticPairs','triples','chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    const g = new Training(p,randomSource(41));
+    for (let play = 0; play < 2; play++) {
+      const task = g.current;
+      if (play && g.paired) g.submitKey(task.note.midi,.2);
+      if (play) g.beginSession();
+      const first = task.note.midi, count = g.state.attempts.length, before = JSON.stringify(p);
+      assert.equal(g.submitKey(first + 1,.3),'repeat');
+      assert.equal(g.submit(first - 12,.2,.3),'repeat');
+      assert.equal(task.status,'open');
+      assert.equal(JSON.stringify(p),before);
+      assert.equal(g.submitKey(first,.3),g.paired ? 'partial' : 'correct');
+      assert.equal(JSON.stringify(p),before);
+      if (g.paired) {
+        for (const n of task.notes.slice(1)) g.submitKey(n.midi,.3);
+        assert.equal(g.state.attempts.length,count + task.notes.length - 1);
+        assert.ok(g.state.attempts.slice(count).every(a => a.value === 1 && !a.pos.startsWith('s:')));
+      } else {
+        assert.equal(task.status,'anchor');
+        solveTask(g);
+        assert.equal(g.state.attempts.length,count + 1);
+      }
+      assert.equal(p.points,(play + 1) * 20);
+    }
+  }
+});
+
+test('resuming a missed single note keeps its old grade and awards no new points', () => {
+  const p = createProfile(), g = new Training(p,randomSource(41));
+  solveTask(g);
+  const t = g.current;
+  assert.equal(g.submitKey(t.note.midi + 1,.3),'wrong');
+  const before = JSON.stringify(p);
+  g.beginSession();
+  assert.equal(g.submitKey(t.note.midi + 1,.3),'repeat');
+  assert.equal(g.submitKey(t.note.midi,.3),'correct');
+  assert.equal(t.status,'miss');
+  assert.equal(JSON.stringify(p),before);
+});
+
+test('repeating a key inside a phrase does not consume an answer or mask a genuine error', () => {
+  for (const mode of ['pairs','chromaticPairs','triples','chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    const g = new Training(p,randomSource(41));
+    solveTask(g);
+    const t = g.current;
+    const before = JSON.stringify(p);
+    for (let i=0; i<t.notes.length - 1; i++) {
+      const n = t.notes[i].midi;
+      assert.equal(g.submitKey(n,.2),'partial');
+      assert.equal(g.submit(n + .12,.2,.3),null);
+      assert.equal(g.submitKey(n,.4),null);
+      assert.equal(g.submitKey(n % 12,.4,true),null);
+      assert.equal(t.index,i+1);
+      assert.equal(JSON.stringify(p),before);
+    }
+    assert.equal(g.submit(t.note.midi + 12,.2,.3),'wrong');
+    assert.equal(t.index,0);
+    assert.equal(g.current,t);
+    assert.equal(g.state.attempts.at(-1).value,0);
+  }
+});
+
+test('the previous opening is recalled before silent thirds without asking the same phrase', () => {
+  for (const mode of ['pairs','chromaticPairs','triples','chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    p[mode].stage = mode === 'chromaticPairs' ? 2 : 3;
+    const g = new Training(p,randomSource(91));
+    let recalls = 0;
+    for (let i=0; i<150 && g.stage.maxLink <= (g.triple || g.chromatic ? 2 : 1); i++) {
+      const task = g.current, prev = g.lastTask?.notes;
+      if (prev) assert.ok(task.notes.some((n,k) => n !== prev[k]));
+      if (task.recall) {
+        assert.equal(task.notes[0],prev[0]);
+        assert.ok(Math.abs(task.notes[0].midi - prev.at(-1).midi) > 2);
+        assert.equal(task.link.span,0);
+        assert.equal(task.link.silent,true);
+        recalls++;
+      }
+      solveTask(g);
+    }
+    assert.ok(recalls,mode);
+    parseProfile(JSON.stringify(p));
+  }
+});
+
+test('all six courses reserve unisons for silent intervals', () => {
+  for (const mode of ['diatonic','chromatic','pairs','chromaticPairs','triples','chromaticTriples']) {
+    for (const stage of curriculum({low:53,high:84},undefined,mode)) {
+      for (const [from,moves] of stage.moves) assert.ok(moves.every(e => !e.silent && e.to.midi !== from.midi));
+      for (const e of stage.edges) if (e.from.midi === e.to.midi) assert.ok(e.silent);
+    }
   }
 });
 
@@ -340,20 +444,20 @@ test('note pairs require order, repeat both after errors, and isolate previews',
   p.mode = 'pairs';
   const g = new Training(p, randomSource());
   const t = g.current, [a, b] = t.notes;
-  assert.equal(g.submitKey(b.midi, .3), 'wrong');
+  assert.equal(g.submitKey(b.midi, .3), 'repeat');
   assert.equal(g.submitKey(a.midi, .3), 'partial');
-  assert.equal(g.submitKey(a.midi, .3), 'wrong');
-  assert.equal(g.current.note, a);
-  assert.equal(g.submitKey(a.midi, .3), 'partial');
+  assert.equal(g.submitKey(a.midi, .3), null);
+  assert.equal(g.current.note, b);
   assert.equal(g.submitKey(b.midi, .3), 'correct');
-  assert.equal(p.points, 8);
-  assert.deepEqual([...p.pairs.stageLog], [0]);
-  assert.equal(p.pairs.attempts.length, 0);
+  assert.equal(p.points, 20);
+  assert.deepEqual([...p.pairs.stageLog], [1]);
+  assert.equal(p.pairs.attempts.length, 1);
   const second = g.current;
   assert.equal(g.submitKey(b.midi % 12, .3, true), 'partial');
-  assert.equal(g.submitKey(b.midi, .3), 'wrong');
+  assert.equal(g.submitKey(b.midi, .3), null);
+  assert.equal(g.submitKey(b.midi + 12, .3), 'wrong');
   assert.equal(p.pairs.skills['s:0:0:same'][0], 1);
-  assert.equal(p.pairs.skills[second.heard.keys.directions][0], 0);
+  assert.equal(p.pairs.skills[second.heard.keys.directions].at(-1), 0);
   const before = JSON.stringify([p.pairs.skills, p.pairs.stageLog, p.pairs.memory]);
   assert.ok(toggleIntervalBoost(p, '4:7'));
   g.syncBoosts();
@@ -432,12 +536,12 @@ test('piano keys score exact notes and letter keys score pitch classes, includin
   const profile = createProfile();
   profile.preferences.octaveIndependent = true;
   const game = new Training(profile, randomSource());
-  assert.equal(game.submitKey(72, .4), 'wrong');
+  assert.equal(game.submitKey(72, .4), 'repeat');
   assert.equal(game.submitKey(60, .6), 'correct');
-  assert.equal(profile.points, 8);
+  assert.equal(profile.points, 0);
   assert.equal(game.submitKey(2, .3, true), 'correct');
   assert.equal(game.lastPlayedMidi, 62);
-  assert.equal(profile.points, 28);
+  assert.equal(profile.points, 20);
   assert.equal(profile.attempts.length, 1);
   assert.equal(game.lastTask.elapsed, .3);
   while (game.current) assert.equal(game.submitKey(game.current.note.midi, .4), 'correct');
@@ -477,7 +581,7 @@ test('only the first error updates the profile and a correction keeps the same m
   assert.equal(snapshot(), recorded);
   assert.equal(game.round.length, 3);
   assert.equal(game.current.interval.steps, 1);
-  assert.equal(profile.points, 28);
+  assert.equal(profile.points, 8);
 });
 
 test('uses different evidence for the quality, direction, degrees and lead-in of an interval', () => {
@@ -750,7 +854,7 @@ test('targeted practice contrasts a confusion, isolates it and restores the exac
     for (let i = 0; i < 110; i++) {
       const t = g.current, e = t.intervals?.[part] ?? t.interval;
       const phase = t.study?.phase;
-      if (last) assert.equal((t.link || t.interval).from, last);
+      if (last) assert.equal((t.link || t.interval).from, t.recall ? g.lastTask.notes[0] : last);
       for (const move of t.intervals || [t.interval]) if (move) {
         const choices = (move.silent ? g.stage.entries : g.stage.moves).get(move.from);
         assert.ok(choices.some(x => x.to === move.to), mode + ' exceeded the stage');
@@ -1146,7 +1250,8 @@ test('chromatic pairs cover 20 stages, both interval types and tonal contexts in
     assert.ok(game.stage.moves.get(a).some(e => e.to === b));
     assert.equal(Boolean(task.link), Boolean(prev));
     if (task.link) {
-      assert.equal(task.link.from,prev);
+      assert.equal(task.link.from,task.recall ? game.lastTask.notes[0] : prev);
+      assert.ok(!game.repeatsPhrase(task.notes));
       assert.ok(task.link.chromatic && task.link.silent && task.link.steps <= game.stage.maxLink);
       if (task.stage < 9) assert.ok(task.link.span <= 2);
     }
@@ -1413,6 +1518,41 @@ function pairListener() {
   };
 }
 
+test('a low key impact under a bright high note does not transpose the answer by an octave', () => {
+  const listen = pairListener();
+  // The keyboard impact spreads around 230–340 Hz. It can coexist with
+  // the fundamental and a louder, slightly stretched second partial.
+  function strike(n, t, thump = 0) {
+    if (t < 0) return 0;
+    const f = midiToHz(n);
+    const env = .009 * Math.min(1,t/.01) * Math.exp(-t*3) * Math.exp(-Math.max(t-.19,0)*90);
+    return env * (.7*wave(f,t) + 1.2*wave(f*2.002,t) + .25*wave(f*3.007,t) +
+      thump*Math.exp(-t*15)*(wave(247,t) + .72*wave(230,t) + .45*wave(340,t)));
+  }
+  for (const phase of [0,9]) for (const n of [71,72,76,83]) {
+    const play = midi => t => strike(midi,t-1,3.8) + strike(n-2,t-1.28);
+    const correct = listen(n,n-2,play(n),phase);
+    assert.equal(correct.verdict,'complete',JSON.stringify(correct));
+    const wrong = listen(n,n-2,play(n-12),phase);
+    assert.equal(wrong.verdict,'wrong',JSON.stringify(wrong));
+    assert.equal(wrong.heard[0].midi,n-12);
+  }
+  // The preceding phrase ended on B4. A new B4 after a release is
+  // the correct silent unison at the next phrase boundary.
+  const tracker = new PitchTracker(rate);
+  tracker.configure({ echoCanceller:false, speakerGuard:false, micThresholdDb:-80 });
+  tracker.lastTime = 0;
+  tracker.commit(71);
+  tracker.cue({ start:.1, end:.585, base:midiToHz(71), secondBase:midiToHz(72), pureCue:true });
+  const mic = Float32Array.from({ length:rate * 1.3 },(_,i) => strike(71,i/rate-1,3.8));
+  let first;
+  for (let i=CAPTURE_SIZE; i<mic.length; i+=Math.round(rate*ANALYSIS_INTERVAL)) {
+    const ob = tracker.process(mic.subarray(i-CAPTURE_SIZE,i),i/rate);
+    if (ob.stableFor >= .05) { first = Math.round(ob.midi); break; }
+  }
+  assert.equal(first,71);
+});
+
 test('tritones keep the register of a quieter second note under a ringing first note', () => {
   const listen = pairListener();
   function key(midi, age, level, fundamental) {
@@ -1459,7 +1599,7 @@ test('quick pairs separate a softer neighbour, a wrong step and a real repeat fr
       piano(64, 1.17, .085, t) + (d > 0 ? .05 * Math.exp(-d * 33) * wave(135, d) : 0);
   };
   assert.equal(listen(64, 64, repeat).verdict, 'complete');
-  assert.equal(listen(64, 65, repeat).verdict, 'wrong');
+  assert.equal(listen(64, 65, repeat).verdict, 'incomplete');
   for (const detuning of [.6, 2.4, 3.8, 5.2]) {
     const one = listen(64, 64, beatingPiano(64, 1.04, .1, detuning));
     assert.deepEqual(one.heard.map(h => h.midi), [64], JSON.stringify(one));

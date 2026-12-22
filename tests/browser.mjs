@@ -371,8 +371,8 @@ try {
     });
     const [firstCue] = first.cues;
     const state = await untilTime(firstCue.start + 2.2);
-    assertClean(state, 20, [firstTarget, nextTarget]);
-    assert.deepEqual(state.slots.slice(0, 2), ['hit', 'open'], JSON.stringify(state));
+    assertClean(state, 0, [firstTarget, nextTarget]);
+    assert.deepEqual(state.slots.slice(0, 2), ['anchor', 'open'], JSON.stringify(state));
     const [attack] = state.attacks;
     assert.ok(state.cues.every(cue => cue.responseAt === cue.start), JSON.stringify(state));
     const latency = state.cues[1].start - attack.start;
@@ -446,16 +446,16 @@ try {
       assert.ok(repeated.cues[1].start < cue.end, JSON.stringify(repeated));
       assertClean(await untilTime(repeated.cues[1].end + .45), 0, [firstTarget, firstTarget]);
     }],
-    ['wrong octave retries and the correct note scores eight points', async () => {
+    ['the starting pitch can be found after a wrong octave without a grade', async () => {
       const { cues: [cue] } = await boot({ pulses: retryPulses });
       const state = await untilTime(cue.start + 2.2);
       assert.deepEqual(state.cues.map(cue => cue.midi), [firstTarget, firstTarget, nextTarget], JSON.stringify(state));
-      assert.equal(state.points, 8, JSON.stringify(state));
-      assert.ok(state.transitions.includes('wrong'), JSON.stringify(state));
-      assert.deepEqual(state.slots.slice(0, 2), ['miss', 'open'], JSON.stringify(state));
+      assert.equal(state.points, 0, JSON.stringify(state));
+      assert.ok(!state.transitions.includes('wrong'), JSON.stringify(state));
+      assert.deepEqual(state.slots.slice(0, 2), ['anchor', 'open'], JSON.stringify(state));
     }],
-    ['held C4 attacked during the first cue scores exactly once', () => assertEarlyResponse(null)],
-    ['held C4 mixed with 24 ms loudspeaker echo scores exactly once', () => assertEarlyResponse(.024)],
+    ['held C4 attacked during the first cue advances exactly once', () => assertEarlyResponse(null)],
+    ['held C4 mixed with 24 ms loudspeaker echo advances exactly once', () => assertEarlyResponse(.024)],
     ['a short answer during the preceding held note needs no repeat', async () => {
       const { cues: [cue] } = await boot({
         echoDelay: .024, aec:true, immediate: true,
@@ -465,7 +465,7 @@ try {
         ],
       });
       const state = await untilTime(cue.start + 1.7);
-      assert.deepEqual(state.slots.slice(0, 3), ['hit', 'hit', 'open'], JSON.stringify(state));
+      assert.deepEqual(state.slots.slice(0, 3), ['anchor', 'hit', 'open'], JSON.stringify(state));
       assert.equal(state.cues.length, 3, JSON.stringify(state));
       assert.ok(state.attacks[1].start < state.attacks[0].start + state.attacks[0].duration, JSON.stringify(state));
       assert.ok(state.cues.every(note => note.responseAt === note.start), JSON.stringify(state));
@@ -479,11 +479,11 @@ try {
       const { cues: [cue] } = await boot({ echoDelay: .085, immediate: true });
       await untilTime(cue.start + .05);
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'c', code: 'KeyC' });
-      assertClean(await snapshot(), 20, [firstTarget, nextTarget]);
-      assertClean(await untilTime(cue.start + .65), 20, [firstTarget, nextTarget]);
+      assertClean(await snapshot(), 0, [firstTarget, nextTarget]);
+      assertClean(await untilTime(cue.start + .65), 0, [firstTarget, nextTarget]);
       await page.evaluate('smoke.play()');
       const resumed = await untilTime(cue.start + 1.2);
-      assert.equal(resumed.points, 40, JSON.stringify(resumed));
+      assert.equal(resumed.points, 20, JSON.stringify(resumed));
       assert.equal(resumed.cues.length, 3, JSON.stringify(resumed));
     }]);
   }
@@ -497,7 +497,7 @@ try {
         ],
       });
       assertClean(await untilTime(cue.end + .48), 0, [firstTarget]);
-      assertClean(await untilTime(cue.start + 2.4), 20, [firstTarget, nextTarget]);
+      assertClean(await untilTime(cue.start + 2.4), 0, [firstTarget, nextTarget]);
     }]);
   }
   if (html.includes('id="mode-pairs"')) {
@@ -539,7 +539,8 @@ try {
       assert.ok(Math.abs(cue.responseAt - cue.start - .57) < .001);
       assertClean(await untilTime(cue.start + 1.6), 0, [60]);
       assert.equal(await page.evaluate('training.current.index'), 2);
-      assertClean(await untilTime(cue.start + 2.22), 20, [60,60]);
+      assertClean(await untilTime(cue.start + 2.22), 20, [60,61]);
+      assert.deepEqual(await page.evaluate('training.current.notes.map(n => n.midi)'), [61,60,61]);
     }]);
   }
   for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
@@ -634,20 +635,25 @@ try {
       await touch(point);
     }
     await untilTime(cue.start + .05);
+    await eventually(() => page.evaluate(`(() => {
+      const el = get('status'), box = el.getBoundingClientRect();
+      return el.hasAttribute('data-anchor') && el.textContent.includes('C4') &&
+        box.width > 40 && box.bottom <= document.querySelector('.round-slots').getBoundingClientRect().top;
+    })()`), 'Starting note is missing or overlaps the round indicators');
     await tap(59);
     await tap(61);
     assertClean(await snapshot(), 0, [60]);
     await tap(62);
     const retry = await snapshot();
-    assert.equal(retry.slots[0], 'miss');
+    assert.equal(retry.slots[0], 'open');
     await untilTime(retry.cues[1].end + .05);
     await tap(60, 1.14); // Just across the seam on D, inside C's portrait tolerance.
-    assert.equal((await snapshot()).points, 8);
-    assert.equal((await snapshot()).displayedPoints, '80');
+    assert.equal((await snapshot()).points, 0);
+    assert.equal((await snapshot()).displayedPoints, '0');
     await click('#piano-toggle');
     await untilTime((await snapshot()).cues[2].start + .05);
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'D', code: 'KeyD' });
-    assert.equal((await snapshot()).points, 28);
+    assert.equal((await snapshot()).points, 20);
     if (html.includes('id="piano-sound"')) {
       assert.deepEqual(await page.evaluate('smoke.played'), [62, 60, 62].map(midi => ({ midi, delay: 0 })));
       assert.deepEqual(await page.evaluate('smoke.durations'), [.4, .4, .4]);
@@ -693,7 +699,7 @@ try {
       });
     })()`), true, 'An adjacent target took over the centre of a key');
     await tap(61, .5, 1.04); // Just below the lip of the black key.
-    assert.equal((await snapshot()).points, 48);
+    assert.equal((await snapshot()).points, 20);
     assert.equal(await page.evaluate('smoke.played.at(-1).midi'), 61);
     await click('#session');
     await send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true });
@@ -809,6 +815,8 @@ try {
       await ready();
       await tap(62);
       await tap(62);
+      assert.equal(await page.evaluate('training.current.index'), 1);
+      await tap(67);
       assert.equal(await page.evaluate('training.current.index'), 0);
       assert.equal((await snapshot()).points, 143);
       assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'pairs');
@@ -967,7 +975,7 @@ try {
         const answered = capturePath === 'AudioWorklet';
         if (answered) {
           await page.evaluate('smoke.play()');
-          await eventually(async () => (await snapshot()).points > 0, 'Issue recording prevented scoring');
+          await eventually(async () => (await snapshot()).cues.length > 1, 'Issue recording prevented advancing');
           await untilTime((await snapshot()).cues.at(-1).start + .1);
         } else {
           for (let i = 0; i < 3; i++) {
@@ -994,6 +1002,7 @@ try {
         assert.equal(meta.notes.length, answered ? 2 : 3);
         assert.equal(meta.issue.result?.answer ?? null, answered ? 'correct' : null);
         assert.equal(meta.issue.outcome, answered ? 'correct' : 'unanswered');
+        assert.ok(meta.frames.some(f => f.anchor && typeof f.networkLive === 'boolean'));
         assert.ok(meta.issue.lastFrame >= meta.issue.firstFrame && Object.keys(meta.issue.pitchReasons).length > 0);
         if (answered) assert.equal(Math.round(meta.issue.longestCandidate.midi), firstTarget);
         assert.ok(meta.frames.every(f => f.path === capturePath && f.end > 0 && f.end <= mic.length));
@@ -1029,8 +1038,8 @@ try {
             const state = await snapshot();
             await untilTime(state.cues.at(-1).end + .2);
             await page.evaluate('smoke.play()');
-            await eventually(async () => (await snapshot()).points > state.points,
-              'Flight recorder response did not score', 2500);
+            await eventually(async () => (await snapshot()).cues.length > state.cues.length,
+              'Flight recorder response did not advance', 2500);
           }
           const duration = await page.evaluate(
             'flight.recording.deadline - flight.recording.events.find(event => event.stage === "playing").time');

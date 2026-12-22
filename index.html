@@ -381,16 +381,24 @@
       --metal: #b67a3d;
     }
 
-    /* Status: hidden for routine self-evident phases; only shown visibly on actual errors */
+    /* Routine phases are announced to screen readers. Use the meter's
+       space for the unscored starting note without moving the controls. */
     .status {
       margin: clamp(16px, 2.6vh, 24px) 0 6px; min-height: 20px; text-align: center;
       font-family: var(--font-display); font-size: .74rem; font-weight: 500;
       letter-spacing: .22em; text-transform: uppercase; color: var(--wrong);
     }
-    .training-stage:not([data-phase="error"]) .status {
+    .training-stage:not([data-phase="error"]) .status:not([data-anchor]) {
       position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
     }
+    .status[data-anchor] {
+      position: absolute; bottom: 8px; margin: 0; min-height: 0;
+      color: var(--accent-deep); text-transform: none; letter-spacing: .04em;
+      font-size: .85rem; line-height: 18px; pointer-events: none;
+    }
+    .status[data-anchor] + .meter { visibility: hidden; }
+    .piano-open .status[data-anchor] { bottom: -8px; }
 
     .meter {
       display: flex; align-items: center; gap: 6px; height: 24px; margin-top: clamp(20px, 3.2vh, 30px);
@@ -1216,6 +1224,7 @@
       }
       .training-stage { --dial-side: var(--compact-side); --dial-scale: 1; }
       .station { padding: 20px 0 0; }
+      .piano-open .status[data-anchor] { bottom: -10px; font-size: .73rem; }
       #stats-open span { top: -19px; font-size: .64rem; line-height: 1; }
       #stats-open span::after { height: 5px; }
       .stage-title, .round-slots {
@@ -2297,7 +2306,9 @@
       const silentEdges = chromatic ? CHROMATIC_SILENT_EDGES : SILENT_EDGES;
       return lessons.map(([base, maxLink, minNew, title, titleEn, stepShare], i) => {
         const source = stages[base - 1];
-        const allowsLink = e => (triple ? e.span : e.steps) <= maxLink;
+        // With only two keys A-B-A has exactly one different successor,
+        // B-A-B. Include that silent step in this restricted practice range.
+        const allowsLink = e => triple && source.moves.size === 2 || (triple ? e.span : e.steps) <= maxLink;
         const links = silentEdges.filter(e => allowsLink(e) && source.contains(e.from) && source.contains(e.to));
         const entries = new Map([...source.moves.keys()].map(n => [n, links.filter(e => e.from === n)]));
         const edges = [...source.edges, ...links];
@@ -2337,8 +2348,8 @@
           const stages = chromatic ? curriculum(base, TONALITY, mode) : pairCurriculum(base.stages, triple);
           const full = triple ? (chromatic ? CHROMATIC_TRIPLE_STAGES : TRIPLE_STAGES)
             : (chromatic ? CHROMATIC_PAIR_STAGES : PAIR_STAGES);
-          // With just two pitches and a silent unison, A-B-A can never lead
-          // into B-A-B. Allow practice and flag the missing starting positions.
+          // Two keys allow alternating A-B-A and B-A-B, but no varied
+          // silent entries with which to demonstrate mastery.
           const blocked = stages.find((s, i) => triple && s.moves.size < 3 ||
             !s.goals.length || full[i].skills.some(k => !s.skills.includes(k)));
           cache.set(base, { low: base.low, high: base.high, stages, blocked, paired: true, chromatic });
@@ -3436,6 +3447,14 @@
         if (this.paired) this.addPair(startNote);
         else this.addTask(startNote);
         this.syncBoosts();
+        this.beginSession();
+      }
+
+      beginSession() {
+        this.resetPair();
+        // After Play there is no reliable preceding pitch, even if a
+        // partially completed round survived a pause.
+        if (this.current) this.current.anchor = true;
       }
 
       get state() { return modeState(this.profile, this.trainingMode); }
@@ -3880,6 +3899,28 @@
         return Math.min(1, this.stepBalance + share);
       }
 
+      repeatsPhrase(notes) {
+        return this.lastPhrase && notes.every((n, i) => n === this.lastPhrase[i]);
+      }
+
+      // Keep the planned opening if possible. At a range boundary the
+      // opening itself can have just one legal continuation.
+      varyPhrase(notes, starts, last) {
+        const s = this.playableStage;
+        const openings = unique([notes[0], ...starts, last].filter(Boolean));
+        for (const first of openings) {
+          for (const { to: second } of s.moves.get(first)) {
+            if (!this.triple) {
+              if (!this.repeatsPhrase([first, second])) return [first, second];
+            } else {
+              for (const { to: third } of s.moves.get(second)) {
+                if (!this.repeatsPhrase([first, second, third])) return [first, second, third];
+              }
+            }
+          }
+        }
+      }
+
       addPair(startNote = null) {
         const s = this.playableStage;
         const prior = this.preview ? this.round.at(-1)?.notes.at(-1) : this.history.at(-1);
@@ -3893,6 +3934,27 @@
           const step = this.lastTask?.link && this.lastTask.status !== 'miss' &&
             (balance >= 1 || this.goal?.edge.from !== last && this.random() < balance);
           starts = step ? starts.filter(n => n !== last) : [last];
+        }
+        // After silent seconds, recall the opening of the last phrase
+        // before requiring an unaided third from its end. Only a different
+        // continuation is useful here. Leave corrections and boosts alone.
+        const opening = this.lastPhrase?.[0];
+        if (!this.preview && !this.goal && last && this.lastTask?.status === 'hit' &&
+            (!s.stepShare || this.lastTask.link && starts.includes(last)) &&
+            this.lastTask.notes === this.lastPhrase && s.contains(opening) &&
+            (!this.triple || s.maxLink >= 2) && Math.abs(last.midi - opening.midi) > 2 &&
+            !this.state.focus.some(f => !f.wait) && !Object.keys(this.state.boosts).length &&
+            this.random() < .28) {
+          const options = s.moves.get(opening).filter(e => e.to !== this.lastPhrase[1]);
+          if (options.length) {
+            const second = options[Math.floor(this.random() * options.length)].to;
+            const notes = [opening, second];
+            if (this.triple) {
+              const moves = s.moves.get(second);
+              notes.push(moves[Math.floor(this.random() * moves.length)].to);
+            }
+            return this.pushPhrase(notes, last, 'review', true);
+          }
         }
         const goal = (!this.preview && this.goal) || this.planPair(last, starts);
         const { edge } = goal;
@@ -3944,13 +4006,21 @@
           }
           notes.push(third);
         }
+        if (this.repeatsPhrase(notes)) {
+          const alternative = this.varyPhrase(notes, starts, last);
+          if (!this.preview && s.moves.size > 2) this.goal = goal;
+          return this.pushPhrase(alternative, last, this.preview ? 'boost' : 'review');
+        }
         if (!this.preview) this.goal = reached ? null : goal;
         this.pushPhrase(notes, last, role);
       }
 
-      pushPhrase(notes, last, role) {
+      pushPhrase(notes, last, role, recall = false) {
         const s = this.playableStage, first = notes[0];
-        const link = last ? silentInterval(last, first, this.preview ? null : this.history.at(-2), this.tonal.state) : null;
+        // A recalled opening practises a unison with that earlier note,
+        // not an unintroduced leap from the last note.
+        const link = recall ? silentInterval(first, first, last, this.tonal.state)
+          : last ? silentInterval(last, first, this.preview ? null : this.history.at(-2), this.tonal.state) : null;
         if (link && s.stepShare && !this.preview) this.stepBalance = this.nextStepBalance() - (link.steps ? 1 : 0);
         const tonal = this.chromatic ? this.tonal.clone() : null;
         const intervals = [link];
@@ -3961,7 +4031,7 @@
         }
         const heard = intervals[1];
         const fresh = intervals.some(e => e && s.isNew(e));
-        this.round.push({ id: ++taskSequence, stage: s.number, notes, intervals, link, heard, fresh,
+        this.round.push({ id: ++taskSequence, stage: s.number, notes, intervals, link, heard, fresh, recall,
           index: 0, times: [], note: first, interval: link, role, status: 'open', replays: 0 });
       }
 
@@ -3981,6 +4051,7 @@
         // Only observed answers enter the skill history. A wrong opening says
         // nothing about the second interval, and retries cannot turn a miss into a hit.
         const recordPart = (index, result, sec) => {
+          if (index === 0 && task.anchor) return;
           const e = task.intervals[index];
           if (!e) return;
           recordAttempt(p, e, result, regular, this.trainingMode, task.role === 'boost' ? BOOST_MEMORY_WEIGHT : 1);
@@ -4036,9 +4107,9 @@
         for (let i = 0; i < task.index; i++) recordPart(i, task.replays ? ASSISTED : 1, task.times[i]);
         recordPart(task.index, value, elapsed);
         if (!regular) return;
-        this.updateStudy(task, value);
+        if (!task.anchor || task.study?.part !== 0) this.updateStudy(task, value);
         pushLimited(st.stageLog, value, STAGE_WINDOW);
-        if (task.fresh && task.intervals.some((e, i) => i <= task.index && e && this.stage.isNew(e))) {
+        if (task.fresh && task.intervals.some((e, i) => (!task.anchor || i > 0) && i <= task.index && e && this.stage.isNew(e))) {
           pushLimited(st.newLog, value, NEW_WINDOW);
           st.stageNew = Math.min(999, st.stageNew + 1);
         }
@@ -4069,6 +4140,7 @@
           task.status = 'hit';
           this.recordPair(task, task.replays ? ASSISTED : 1, elapsed);
         }
+        this.lastPhrase = task.notes;
         if (!this.preview) {
           if (this.chromatic) for (const note of task.notes) this.tonal.observe(note.midi);
           this.history.push(...task.notes);
@@ -4127,6 +4199,11 @@
         }
         const { q, tasks } = this.studyPlan;
         const notes = tasks.shift();
+        if (this.paired && this.repeatsPhrase(notes)) {
+          this.studyPlan = null;
+          q.wait = 1;
+          return false;
+        }
         if (this.paired) this.pushPhrase(notes, last, 'review');
         else this.addTask(notes[0], this.buildEdge(last, notes[0], this.history.at(-2)), 'review');
         if (!tasks.length) {
@@ -4361,7 +4438,7 @@
 
       answerOptions(task = this.current) {
         const prefs = this.profile.preferences;
-        if (!prefs.octaveIndependent) return prefs;
+        if (!prefs.octaveIndependent || task?.anchor && !task.index) return prefs;
         const isOctave = Boolean(task?.interval?.span && mod(task.note.midi - task.interval.from.midi, 12) === 0);
         if (!isOctave) return prefs;
         return {
@@ -4396,6 +4473,8 @@
 
       applyAnswer(task, midi, elapsed, answer) {
         if (answer !== 'correct' && answer !== 'wrong') return null;
+        if (answer === 'wrong' && task.anchor && !task.index) return 'repeat';
+        if (task.index > 0 && Math.round(midi) === this.lastPlayedMidi) return null;
         if (this.paired) return this.answerPair(task, Math.round(midi), elapsed, answer);
         if (answer === 'wrong') {
           const playedMidi = Math.round(midi);
@@ -4407,7 +4486,8 @@
           return 'wrong';
         }
         const missed = task.status === 'miss';
-        if (!missed) {
+        if (task.anchor && !missed) task.status = 'anchor';
+        else if (!missed) {
           task.status = 'hit';
           this.record(task, task.replays ? ASSISTED : 1, elapsed);
         }
@@ -4416,7 +4496,7 @@
           this.lastTask = task;
         }
         this.lastPlayedMidi = Math.round(midi);
-        this.addPoints(missed ? 8 : 20);
+        if (!task.anchor) this.addPoints(missed ? 8 : 20);
         if (this.round.length < ROUND_SIZE) this.addNextTask();
         else this.finishRound();
         return 'correct';
@@ -4474,7 +4554,8 @@
           }
         }
         st.rounds = Math.min(Number.MAX_SAFE_INTEGER, st.rounds + 1);
-        const bonus = 20 + hits * 4 + (hits === ROUND_SIZE ? 15 : 0);
+        const graded = this.round.filter(task => task.status !== 'anchor').length;
+        const bonus = graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) : 0;
         this.addPoints(bonus);
         this.review = { bonus };
       }
@@ -4890,17 +4971,17 @@
         return false;
       }
 
-      partialAmplitude(signal, frequency) {
+      partialAmplitude(signal, frequency, length = signal.length) {
         if (frequency >= this.sampleRate / 2) return 0;
         const coefficient = 2 * Math.cos(2 * Math.PI * frequency / this.sampleRate);
         let previous = 0;
         let older = 0;
-        for (let i = 0; i < signal.length; i++) {
+        for (let i = 0; i < length; i++) {
           const value = signal[i] * this.window[i] + coefficient * previous - older;
           older = previous;
           previous = value;
         }
-        return 4 * Math.sqrt(Math.max(0, previous * previous + older * older - coefficient * previous * older)) / signal.length;
+        return 4 * Math.sqrt(Math.max(0, previous * previous + older * older - coefficient * previous * older)) / length;
       }
     }
 
@@ -6980,6 +7061,7 @@
         this.ringing = new RingingSpectrum(sampleRate);
         this.onsets = new SpectralOnsets(this.ringing.binHz);
         this.seriesPitch = { midi: NaN };
+        this.tonalPitch = { midi: NaN, clarity: .9 };
         this.repeatUntil = 0;
         this.repeatHigh1 = this.repeatHigh2 = 0;
         this.noteWindow = Float64Array.from({ length: 2048 }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / 2047));
@@ -7187,7 +7269,8 @@
       pairOverlap(time, target, midi, options) {
         const cue = this.prompt;
         if (!cue?.secondBase) return false;
-        if (this.lastCommitTime >= cue.responseAt && Math.abs(midi - this.lastPlayed) < .6 && !this.reattacked) return true;
+        if (this.lastCommitTime >= cue.responseAt && Math.round(midi) === Math.round(this.lastPlayed) &&
+            (!this.reattacked || Math.round(midi) !== target)) return true;
         // Defer a possible error during playback. A matching attack needn't wait for the decay.
         return checkAnswer(target, midi, options.tuningToleranceCents, options) === 'wrong' &&
           time < Math.max(cue.end, this.echoWindowState(time).acousticEnd) + .04;
@@ -7871,6 +7954,19 @@
             if (trace) trace.transitionMidi = measured;
           }
         }
+        // A key impact can share the period of the note one octave below
+        // the piano. Check the original spectrum before trusting a residual.
+        if (pair && started && sensitive && !echoState.direct && !longEcho && !this.pilotState.active &&
+            (!echoState.active || time > echoState.acousticEnd + .09) &&
+            time - this.lastCommitTime >= Math.max(.075, this.settings.commitCooldown - .14) &&
+            input.length >= CAPTURE_SIZE) {
+          const tonal = this.freshPianoPitch(input, magnitudes, floor, directEstimate, inPair);
+          if (tonal && (!echoState.active ||
+              this.classifyAgainstSpeakerCue(tonal, signal, rawFrame, time, echoState, floor, cuePianoSig))) {
+            pitch = tonal;
+            if (trace) trace.tonalMidi = pitch.midi;
+          }
+        }
         if (!pitch) {
           if (rejectedAsSpeakerCue && cuePianoSig?.isPiano && time-echoState.acousticStart>.09) prompt.suspect=time;
           if (rejectedAsSpeakerCue && !this.stable.length && !prompt.overlap) {
@@ -8194,6 +8290,64 @@
           x2 = x1; x1 = x; y2 = y1; y1 = y;
         }
         return out;
+      }
+
+      // Independent of the requested pitch. Compare the fundamental and its
+      // octave with their neighbours and with the mic before the attack.
+      freshPianoPitch(input, spectrum, floor, direct, inPair) {
+        const binHz = this.ringing.binHz, scale = FRAME_SIZE / 4;
+        const limit = Math.min(spectrum.length / 2 - 3, INPUT_RANGE.high / binHz);
+        let best = 0, note = NaN;
+        for (let b = Math.ceil(155 / binHz); b <= limit; b++) {
+          const a = spectrum[b];
+          if (a < Math.max(best * .25, floor * scale * .75) ||
+              a <= spectrum[b - 1] || a < spectrum[b + 1] ||
+              a < 1.8 * Math.max(spectrum[b - 3], spectrum[b + 3])) continue;
+          const root = peakBin(spectrum, b), hz = root * binHz, midi = hzToMidi(hz);
+          // A released note may legitimately start the next phrase in
+          // unison. Within the same phrase a repeat cannot advance it.
+          if (inPair && Math.abs(midi - this.lastPlayed) < .7) continue;
+          let held = false;
+          for (let i = 0; i < this.heldNotes.length; i++) {
+            if (Math.abs(midi - this.heldNotes[i].midi) < .7) { held = true; break; }
+          }
+          if (held) continue;
+          const h = Math.round(root * 2);
+          const k = spectrum[h - 1] > spectrum[h] ? h - 1 : spectrum[h + 1] > spectrum[h] ? h + 1 : h;
+          const octave = spectrum[k];
+          const upper = hz >= 380;
+          const harmonic = octave > Math.max(a * .13, floor * scale * (upper ? .16 : .8)) &&
+            octave > (upper ? 3 : 1.4) * Math.max(spectrum[k - 3], spectrum[k + 3]) &&
+            Math.abs(peakBin(spectrum, k) - root * 2) < (octave > a * .5 ? 1.6 : upper ? 1 : .45);
+          const clean = direct?.clarity > .9 && Math.abs(midi - direct.midi) < .23 && a > floor * scale * 5;
+          // A short neighbouring note can be nearly sinusoidal. Follow its
+          // rising peak only after an independent onset at the same pitch.
+          const follow = inPair && Math.abs(midi - this.lastPlayed) < 2.6 && a > floor * scale * 6 &&
+            Math.abs(this.stable.at(-1)?.midi - midi) < .4 && a > 2.4 * Math.max(spectrum[b-3], spectrum[b+3]);
+          if (!clean && !follow && (!harmonic || !upper && a < floor * scale * 3)) continue;
+          // A weak low-frequency transient can borrow the new note as
+          // its second harmonic. Prefer a confirmed neighbouring strike.
+          const score = follow ? a * 2 : a + (harmonic ? Math.min(octave, a * 2) : 0);
+          if (score <= best) continue;
+          if (inPair) {
+            const ratio = hz / midiToHz(this.lastPlayed);
+            if (ratio > 1.9 && Math.abs(ratio - Math.round(ratio)) < .07) continue;
+          }
+          // A real lower octave has its own narrow fundamental or odd partials.
+          if (!clean && hz > 290) {
+            const sub = Math.round(root / 2);
+            const low = this.ringing.peak(spectrum, hz / 2);
+            if (low > a * .25 && (low > Math.max(spectrum[sub-2], spectrum[sub+2]) * 3.5 ||
+                this.ringing.peak(spectrum, hz * 1.5) > a * .22)) continue;
+          }
+          const before = this.yin.partialAmplitude(input, hz, FRAME_SIZE);
+          if (a < scale * before * 2.4 && !(this.stable.length && Math.abs(this.stable.at(-1).midi - midi) < .32)) continue;
+          best = score;
+          note = harmonic ? hzToMidi(peakBin(spectrum, k) * binHz / 2) : midi;
+        }
+        if (!best) return null;
+        this.tonalPitch.midi = note;
+        return this.tonalPitch;
       }
 
       highRegisterTonalPitch(magnitudes, floor, signal = null) {
@@ -9858,6 +10012,7 @@
         notes.forEach(({ midi }, part) => this.pending.push({
           playbackId: cue.playbackId, taskId: task.id, stage: task.stage, role: task.role,
           reason: cue.reason, timbre, part, midi, start: starts[part],
+          anchor: Boolean(task.anchor && !part), recall: Boolean(task.recall && !part),
           end: part + 1 < notes.length ? starts[part + 1] : cue.end,
           responseAt: cue.responseAt, latency: cue.latency, referenceGain: cue.referenceGain,
         }));
@@ -9914,6 +10069,9 @@
       answer(playbackId, part, time, midi, answer, input, decision) {
         const note = this.notes.find(n => n.playbackId === playbackId && n.part === part);
         if (note) note.result = { time, midi, answer, input, decision, cents: (midi - note.midi) * 100 };
+        // A retry can evict part one from the last three cues while its
+        // answer is still audible in the retained microphone samples.
+        this.events.push({ type: 'answer', playbackId, part, time, target: note?.midi, midi, answer, input, decision });
       }
 
       mark(time) {
@@ -11790,11 +11948,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       ghost.className = 'round-slots-ghost';
       ghost.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < results.length; i++) {
-        const res = results[i] === 'miss' ? 'miss' : 'hit';
+        const res = results[i];
         const box = document.createElement('span');
         box.className = 'ghost-slot';
         box.dataset.result = res;
-        box.textContent = res === 'hit' ? '✓' : '↻';
+        box.textContent = res === 'anchor' ? '–' : res === 'hit' ? '✓' : '↻';
         ghost.appendChild(box);
       }
       roundSlotsEl.appendChild(ghost);
@@ -12016,6 +12174,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'status.calibrating': 'Calibrating',
         'status.waitCue': 'Wait for prompt',
         'status.listen': 'Play back',
+        'status.anchor': 'Starting note · unscored',
         'status.retry': 'Try again',
         'status.afterFade': 'Please play again after the note fades',
         'status.micDisconnected': 'Microphone disconnected',
@@ -12228,6 +12387,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'status.calibrating': 'Einmessen',
         'status.waitCue': 'Vorgabe abwarten',
         'status.listen': 'Nachspielen',
+        'status.anchor': 'Startton · ohne Wertung',
         'status.retry': 'Noch einmal',
         'status.afterFade': 'Bitte nach dem Ausklingen noch einmal spielen',
         'status.micDisconnected': 'Mikrofon getrennt',
@@ -12559,10 +12719,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function showPhase(value, keyOrText) {
       phase = value;
       ui.card.dataset.phase = value;
+      ui.status.toggleAttribute('data-anchor', keyOrText === 'status.anchor');
       if (welcome.open) get('welcome-status').textContent = t(keyOrText);
       if (I18N.en[keyOrText] !== undefined) {
         lastStatusKey = keyOrText;
-        ui.status.textContent = t(keyOrText);
+        ui.status.textContent = statusText(keyOrText);
       } else {
         lastStatusKey = null;
         ui.status.textContent = keyOrText;
@@ -14787,6 +14948,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           continue;
         }
         delete slot.dataset.pair;
+        if (result === 'anchor') {
+          slot.setAttribute('aria-label', t('status.anchor'));
+          slot.textContent = '–';
+          continue;
+        }
         slot.setAttribute('aria-label', de
           ? `${training.paired ? 'Tonfolge' : 'Ton'} ${i + 1}: ${result === 'hit' ? 'richtig' : result === 'miss' ? 'mit Wiederholung' : active ? 'aktuell' : 'offen'}`
           : `${training.paired ? 'Phrase' : 'Note'} ${i + 1}: ${result === 'hit' ? 'correct' : result === 'miss' ? 'with retry' : active ? 'current' : 'open'}`);
@@ -15060,6 +15226,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       return 'pure';
     }
 
+    function statusText(key) {
+      return key === 'status.anchor' ? formatNote(training.current.note.midi) + ' · ' + t(key) : t(key);
+    }
+
+    function listenStatus() {
+      return training.current?.anchor && !training.current.index ? 'status.anchor' : 'status.listen';
+    }
+
     function promptNote(reason = 'follow-up') {
       if (!audio || !training.current) return;
       clearTimeout(listenTimer);
@@ -15092,11 +15266,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         // Without capture there are no microphone frames to advance the listening phase.
         showPhase(retry ? 'wrong' : 'cue', retry ? 'status.retry' : 'status.waitCue');
         const listenAt = retry ? Math.max(cue.end, cue.responseAt) : cue.responseAt;
-        listenTimer = setTimeout(() => showPhase('listen', 'status.listen'), (listenAt - audio.context.currentTime) * 1000);
+        listenTimer = setTimeout(() => showPhase('listen', listenStatus()), (listenAt - audio.context.currentTime) * 1000);
       } else if (cue.responseAt > cue.start) {
         showPhase(retry ? 'wrong' : 'cue', retry ? 'status.retry' : 'status.waitCue');
       } else {
-        showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : 'status.listen');
+        showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : listenStatus());
       }
     }
 
@@ -15188,6 +15362,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           stableFor:observation.stableFor});
         trace.trainingPhase = phase;
         trace.target = training.current?.note.midi ?? null;
+        if (training.current?.anchor && !training.current.index) trace.anchor = true;
+        if (audio.recorder instanceof IssueRecorder) trace.networkLive = get('piano-net').hasAttribute('data-live');
         trace.cueStart = cue?.start ?? null;
       }
       if (phase === 'opening' || !cue || cue.taskId!==training.current?.id || time<cue.start || audio?.tracker.prompt!==cue) {
@@ -15198,8 +15374,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const task = training.current;
       if (time-(cue.lastFrame??cue.start)>.12) task.timeInvalid=true;
       cue.lastFrame=time;
-      if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.end)) showPhase('listen','status.listen');
-      if (cue.suspect && time>cue.suspect+.45 && phase==='listen') {
+      if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.end)) showPhase('listen',listenStatus());
+      if (cue.suspect && time>cue.suspect+.45 && phase==='listen' && lastStatusKey !== 'status.anchor') {
         lastStatusKey = 'status.afterFade';
         ui.status.textContent = t('status.afterFade');
         task.timeInvalid=true;
@@ -15422,6 +15598,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (welcome.open) welcome.close();
       training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
       training.nextRound();
+      training.beginSession();
       render();
       promptNote('start');
       showTeacherEvents();
@@ -16259,7 +16436,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         try { localStorage.setItem(LANG_STORAGE, lang); } catch {}
       }
       syncStaticTranslations();
-      if (lastStatusKey) ui.status.textContent = t(lastStatusKey);
+      if (lastStatusKey) ui.status.textContent = statusText(lastStatusKey);
       if (lastNoticeKey && ui.notice.textContent) ui.notice.textContent = t(lastNoticeKey);
       const active = audio !== null;
       ui['session-label'].textContent = phase === 'opening' ? t('session.cancel') : active ? t('session.pause') : phase === 'paused' ? t('session.resume') : t('session.start');
