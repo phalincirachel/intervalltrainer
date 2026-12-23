@@ -102,7 +102,7 @@ function enable() {
   percent = avg = count = drops = back = saved = repeats = held = longest = 0;
   show('load');
   try {
-    const w = worker = new Worker(new URL('worker.mjs?tap=2',import.meta.url),{type:'module'});
+    const w = worker = new Worker(new URL('worker.mjs?tap=3',import.meta.url),{type:'module'});
     w.onerror = () => { if (w === worker) off('error'); };
     w.onmessage = ({data}) => {
       if (w !== worker) return;

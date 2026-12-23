@@ -1,0 +1,64 @@
+# Tonerkennung am Instrument
+
+## Was als Treffer zählt
+
+Eine Aufgabe zählt, wenn alle geforderten Töne der ersten Antwort in der richtigen Reihenfolge erkannt wurden. Ein fehlender Ton, eine Wiederholung und ein als falsch gewerteter Ton sind verschiedene Ausgänge. Die Mikrofonanalyse schätzt den gespielten Ton. Erst danach vergleicht die Bewertung ihn mit der Aufgabe.
+
+Die Aufnahmen bleiben lokal. Für die folgenden Befehle im Projektordner werden Node.js und die WAV-Dateien in `testsounds/` oder `debugging/` benötigt. Die Tests verändern die Dateien nicht.
+
+## Praxistest
+
+```sh
+node tests/practice.mjs
+node tests/practice.mjs --stress
+```
+
+Der erste Lauf prüft die Klangproben und die markierten Problemfälle gemeinsam. Mit `--issues-only` lassen sich die Problemfälle einzeln prüfen. Die 15 Zuordnungen in `tests/practice.mjs` stammen aus der [Auswertung der Mikrofonspuren](../debugging/Auswertung-2026-12-22.md). Die Auswahl im Fehlerformular ist dafür unerheblich. Bei fünf weiteren Aufnahmen fehlt eine eindeutige beanstandete Antwort. Der Test zählt sie separat.
+
+Jeder markierte Fall läuft mit 18 Positionen des Analysefensters von −9 bis +8 ms. Die Aufnahme bleibt dabei identisch. Der gespeicherte Pegel des Pilotsignals stammt jeweils vom nächstgelegenen ursprünglichen Messzeitpunkt. Vor dem Ausschnitt liegende Nachklänge und Zustände lassen sich nur teilweise rekonstruieren.
+
+Der ausführliche Lauf prüft zusätzlich folgende Situationen.
+
+- Alle Klangproben mit 9 ms Zeitversatz.
+- Halber Mikrofonpegel mit reproduzierbarem Rauschen und zusätzlichem Lautsprecherecho nach 89 ms.
+- Überlagerte Einzeltöne desselben Instruments mit 170, 280 und 450 ms Abstand. Der erste Ton klingt weiter, während der zweite einsetzt. Jeweils eine Variante spielt absichtlich einen anderen zweiten Ton. Diese Mischung kann man mit `--overlap-only` separat prüfen.
+
+Bei den Klangproben stammt die Sollfolge aus der Spielanweisung. Ohne eine unabhängige Tastenspur lässt sich ein Verspieler nicht immer von einem Erkennungsfehler unterscheiden. Ein ausgelassenes oder abweichendes Spiel darf nie als richtige vollständige Antwort durchgehen. Lautsprechervorgaben und stumme Tasten allein dürfen keine Antwort auslösen. Auch die Zahl falscher Wertungen und fehlender Töne muss beim Vergleich berücksichtigt werden.
+
+## Neuronales Netz
+
+```sh
+node tests/online-amt.mjs --compare
+node tests/online-amt.mjs --compare --all
+```
+
+Der erste Befehl vergleicht alle Aufgaben mit hörbarer Vorgabe sowie die Kontrollen für Lautsprecher, abweichende und unvollständige Antworten. Der zweite bezieht auch die übrigen Klangproben ein. Für einen kürzeren Test können einzelne WAV-Pfade ergänzt werden.
+
+Alle Varianten erhalten die gleiche Mikrofonaufnahme. Das Netz allein verwendet das bisherige Auswertefenster ab 128 ms nach dem Spielsignal und fasst gleichzeitige Obertöne zusammen. Die kombinierte Auswertung verwendet die Prüfregeln des Trainers, einschließlich der Kontrolle einzelner Anschläge im Spektrum. Mehrere gleichzeitig gemeldete Tonhöhen dürfen keine Korrektur auslösen. Der Test simuliert die Zustellung der Netzblöcke zum nächsten Analyseschritt. Die tatsächliche Verzögerung und mögliche Aussetzer auf dem Telefon können abweichen.
+
+## Messstand vom 23. Dezember 2026
+
+| Prüfung | Vollständig | Als falsch gewertet |
+|---|---:|---:|
+| 13 ursprüngliche Klangproben | 698/728 | 9 |
+| Dieselben Proben, 9 ms versetzt | 697/728 | 8 |
+| Leiser, mit Rauschen und zusätzlichem Echo | 689/728 | 7 |
+| Zwei Einzeltöne, Abstand 170 ms | 45/52 | 0 |
+| Zwei Einzeltöne, Abstand 280 ms | 50/52 | 0 |
+| Zwei Einzeltöne, Abstand 450 ms | 51/52 | 0 |
+
+Der Rest umfasst fehlende Töne und Wiederholungen. In der ursprünglichen Messung erreichten die drei Roland-Klavieraufnahmen am ThinkPhone zusammen 167/168. Der sehr leise Roland am Chromebook aus 140 cm Abstand erreichte 40/56, die echte Gitarre 49/56. In jeder der drei Varianten blieben alle 65 absichtlich abweichenden oder unvollständigen Antworten ohne volle Anerkennung. Die 101 Lautsprecher- und stummen Tastenkontrollen lösten keine Antwort aus. Auch die 156 absichtlich abweichenden Mischungen wurden nie als vollständig richtig gewertet.
+
+Bei den markierten Problemfällen waren 15 von 15 Antworten beim aufgezeichneten Zeitversatz vollständig. Über alle Zeitversätze fehlten bei 11 von 270 Durchläufen Töne, bei den übrigen 259 stimmte die erkannte Folge mit der Auswertung der Aufnahme überein. Kein Durchlauf lieferte eine abweichende Tonhöhe. Die elf unvollständigen Durchläufe verteilen sich auf die Aufnahmen von 20:28:30 und 20:46:27 UTC.
+
+Beim Netzvergleich während der Entwicklung erreichten die klassische und die kombinierte Variante jeweils 89/91, das Netz allein 64/91. Jeweils dieselben sieben regulären Aufgaben pro Aufnahme hatten eine hörbare Vorgabe. Die Netzprüfung änderte zweimal den Ablauf, ohne die Zahl vollständiger Aufgaben zu erhöhen. Die anschließende Korrektur für einen rasch abfallenden Grundton ist in der obigen Tabelle enthalten. Die Messwerte stammen aus Entwicklungsdaten und erlauben keine Schätzung der Trefferquote auf unbekannten Geräten.
+
+## MIDI als unabhängige Referenz
+
+In den Einstellungen zuerst die Fehleraufnahme einschalten. Bei angeschlossenem Instrument optional „MIDI-Tasten zum Vergleich aufnehmen“ aktivieren, den Browserzugriff erlauben und den MIDI-Eingang wählen. Die Tasten steuern die Bewertung nicht. Beim Markieren endet die Aufnahme. Der WAV-Export enthält unter `meta.midi` die Anschläge und das Loslassen innerhalb des Ausschnitts, jeweils mit MIDI-Note, Kanal, Anschlagstärke und Zeitversatz in Sekunden. Das Mikrofon kann gegenüber der Taste verzögert sein.
+
+```sh
+node tests/replay-issues.mjs
+```
+
+Dieser Befehl zeigt die protokollierte Entscheidung, die erneute Mikrofonanalyse und gegebenenfalls die MIDI-Anschläge. Neue Aufnahmen sollten zunächst unabhängig von den Entwicklungsaufnahmen geprüft werden. Einen Teil neuer Spielrunden bis zur abschließenden Prüfung zurückzuhalten hilft dabei, die Übertragbarkeit auf weitere Instrumente zu beurteilen.

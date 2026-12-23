@@ -520,6 +520,21 @@ try {
       assert.equal(await page.evaluate('training.current.index'), 1);
       assertClean(await untilTime(cue.start + 1.55), 20, [60,62]);
     }]);
+    cases.push(['an unresolved octave asks for a new strike on the same part without grading', async () => {
+      const { cues:[first] } = await boot({ pairMode:'pairs', pulses:[
+        { cue:0, midi:60, offset:.325, duration:.32, instrument:true },
+        { cue:0, midi:62, offset:1.75, duration:.28, instrument:true },
+      ] });
+      await untilTime(first.start + .8);
+      assert.equal(await page.evaluate(`(() => {
+        const trace = {};
+        handleFrame({level:.01, floor:.0001, unresolved:true}, audio.context.currentTime, trace);
+        return training.current.index === 1 && trace.decision === 'uncertain';
+      })()`),true);
+      assertClean(await untilTime(first.start + 1.4),0,[60]);
+      assert.equal(await page.evaluate("lastStatusKey === 'status.unclear' && training.current.index === 1 && !training.current.replays"),true);
+      assertClean(await untilTime(first.start + 2.45),20,[60,62]);
+    }]);
     cases.push(['chromatic pairs distinguish two notes a semitone apart', async () => {
       const { cues: [cue] } = await boot({ pairMode: 'chromaticPairs', pulses: [
         { cue: 0, midi: 60, offset: .325, duration: .32, instrument: true },
@@ -959,6 +974,32 @@ try {
       await page.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", {key: "d"}))');
       assert.equal(await page.evaluate('smoke.played.length'), 1);
       console.log('PASS | immediate sampled piano on touch and letter keys, muted independently of scoring');
+    }
+    if (html.includes('id="stage-picker-open"')) {
+      await page.evaluate('switchTrainingMode("diatonic", { instant: true, announce: false })');
+      await applyRange(53, 84);
+      const beforeJump = await page.evaluate('({ points: profile.points, stage: profile.stage, diff: profile.preferences.difficulty, pct: Number(get("progress-value").textContent) })');
+      await click('#stage-picker-open');
+      await eventually(() => page.evaluate('get("stage-picker").open'), 'Stage picker did not open');
+      assert.equal(await page.evaluate('document.querySelectorAll("#stage-picker-list .stage-pick-item").length'), 16);
+      await click('#stage-picker-list .stage-pick-item[data-stage="7"]');
+      await eventually(() => page.evaluate('!get("stage-picker").open'), 'Stage picker did not close after jump');
+      assert.equal(await page.evaluate('profile.stage'), 7);
+      assert.equal(await page.evaluate('get("level-name").textContent'), 'Stage 7');
+      assert.equal(await page.evaluate('profile.points'), beforeJump.points);
+      assert.equal(await page.evaluate('profile.preferences.difficulty'), beforeJump.diff);
+      assert.equal(await page.evaluate('Number(get("progress-value").textContent)'), Math.floor((beforeJump.stage - 1) / 16 * 100));
+      // Independent stage jump dropdown in settings
+      await click('#settings-toggle');
+      await eventually(() => page.evaluate('get("settings-panel").open'), 'Settings did not open');
+      assert.equal(await page.evaluate('get("stage-select").value'), '7');
+      await page.evaluate('get("stage-select").value = "3"; get("stage-select").dispatchEvent(new Event("change"))');
+      assert.equal(await page.evaluate('profile.stage'), 3);
+      assert.equal(await page.evaluate('get("level-name").textContent'), 'Stage 3');
+      assert.equal(await page.evaluate('get("stage-select-meta").textContent'), '3 / 16');
+      assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).stage'), 3);
+      await click('#settings-close');
+      console.log('PASS | direct stage jump from stage title picker and settings dropdown without corrupting progress');
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride');

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
-  <script type="module" src="amt/assist.mjs?v=3"></script>
+  <script type="module" src="amt/assist.mjs?v=4"></script>
   <style>
     :root {
       color-scheme: light;
@@ -213,6 +213,23 @@
       font-size: clamp(1.35rem, 3.2vw, 1.95rem); line-height: 1.05;
       letter-spacing: .2em; text-transform: uppercase; color: var(--ink);
     }
+    .stage-picker-trigger {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 0; border: 0; background: transparent;
+      font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; line-height: inherit;
+      transition: color .18s ease;
+    }
+    .stage-picker-chevron {
+      width: .62em; height: .62em; flex-shrink: 0;
+      color: var(--muted); opacity: .72;
+      transition: transform .18s ease, color .18s ease, opacity .18s ease;
+    }
+    .stage-picker-trigger:hover, .stage-picker-trigger:focus-visible { color: var(--accent); }
+    .stage-picker-trigger:hover .stage-picker-chevron,
+    .stage-picker-trigger:focus-visible .stage-picker-chevron {
+      color: var(--accent); opacity: 1; transform: translateY(1px);
+    }
+    .stage-picker-trigger:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 4px; border-radius: 1px; }
 
     /* Open training stage — zero card, zero border-radius, zero corner clutter */
     .training-stage {
@@ -733,6 +750,54 @@
     }
     .difficulty-scale span:nth-child(2) { text-align: center; }
     .difficulty-scale span:nth-child(3) { text-align: right; }
+    .stage-jump-select {
+      width: 100%; min-width: 0; padding: 7px 10px;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); color: var(--ink);
+      font-size: .84rem;
+      transition: border-color .16s ease;
+    }
+    .stage-jump-select:hover, .stage-jump-select:focus-visible { border-color: var(--accent); }
+    #stage-picker { width: min(94vw, 560px); }
+    .stage-picker-head { display: grid; gap: 2px; }
+    .stage-picker-mode {
+      font-family: var(--font-mono); font-size: .72rem; font-weight: 600;
+      letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
+    }
+    .stage-picker-note { margin: 10px 0 12px; font-size: .78rem; line-height: 1.45; color: var(--muted); }
+    .stage-picker-list { display: grid; gap: 6px; }
+    .stage-pick-item {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+      width: 100%; padding: 9px 12px; text-align: left;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface); color: var(--ink);
+      transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+    }
+    .stage-pick-item:hover:not(:disabled) {
+      border-color: var(--line-strong);
+      background: color-mix(in srgb, var(--accent-light) 34%, var(--surface));
+    }
+    .stage-pick-item[data-state="current"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent-light) 56%, var(--surface));
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+    .stage-pick-item:disabled { opacity: .52; cursor: not-allowed; }
+    .stage-pick-num {
+      font-family: var(--font-mono); font-size: .8rem; font-weight: 600;
+      color: var(--muted); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums;
+    }
+    .stage-pick-item[data-state="current"] .stage-pick-num { color: var(--accent); }
+    .stage-pick-main { display: grid; gap: 1px; min-width: 0; }
+    .stage-pick-title { font-size: .86rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+    .stage-pick-range { font-family: var(--font-mono); font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .stage-pick-state {
+      font-family: var(--font-mono); font-size: .7rem; font-weight: 600;
+      letter-spacing: .04em; white-space: nowrap; color: var(--muted);
+    }
+    .stage-pick-item[data-state="current"] .stage-pick-state { color: var(--accent); }
+    .stage-pick-item[data-state="mastered"] .stage-pick-state { color: var(--stat-good); }
+    .stage-pick-item[data-state="progress"] .stage-pick-state { color: var(--accent); }
     .setting-slider small, .setting-check small { display: block; font-size: .73rem; color: var(--muted); line-height: 1.35; }
     .setting-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; }
     .setting-check input { accent-color: var(--accent); margin-top: 3px; width: 16px; height: 16px; cursor: pointer; }
@@ -1274,7 +1339,14 @@
       <section class="training" aria-labelledby="level-name">
         <div class="stage-title">
           <div class="stage-heading">
-            <h1 id="level-name">Stage 1</h1>
+            <h1>
+              <button type="button" class="stage-picker-trigger" id="stage-picker-open" aria-haspopup="dialog" aria-controls="stage-picker" aria-label="Jump to stage" title="Jump to stage" data-i18n-aria="stageJump.open" data-i18n-title="stageJump.open">
+                <span id="level-name">Stage 1</span>
+                <svg class="stage-picker-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.5 4.25 6 7.75 9.5 4.25"/>
+                </svg>
+              </button>
+            </h1>
             <button type="button" class="boost-badge" id="boost-badge" hidden></button>
             <button type="button" class="control" id="issue-mark" data-i18n="issue.mark" hidden disabled>Mark error</button>
           </div>
@@ -1367,6 +1439,14 @@
                   <small id="piano-budget" data-i18n="net.budget" hidden>Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
                   <small id="piano-stats"></small>
                 </span>
+              </label>
+            </fieldset>
+            <fieldset class="settings-group" id="stage-jump-group">
+              <legend data-i18n="settings.stageJumpLegend">Stage</legend>
+              <label class="setting-slider">
+                <span class="setting-head"><span data-i18n="settings.stageJump">Direct stage jump</span><output id="stage-select-meta">1 / 16</output></span>
+                <select id="stage-select" class="stage-jump-select" aria-label="Direct stage jump" data-i18n-aria="settings.stageJump"></select>
+                <small data-i18n="settings.stageJumpDesc">Jump directly to any stage in the current mode, independent of the difficulty slider. Existing statistics and saved stage progress stay intact.</small>
               </label>
             </fieldset>
             <fieldset class="settings-group" id="difficulty-group">
@@ -1626,6 +1706,17 @@
   <dialog id="stats" aria-labelledby="stats-title">
     <div class="suite-head"><h2 id="stats-title" data-i18n="stats.title">Statistics</h2><button id="stats-close" class="control" data-i18n="common.close">Close</button></div>
     <div id="statistics"></div>
+  </dialog>
+  <dialog id="stage-picker" aria-labelledby="stage-picker-title">
+    <div class="suite-head">
+      <div class="stage-picker-head">
+        <h2 id="stage-picker-title" data-i18n="stageJump.title">Jump to stage</h2>
+        <span class="stage-picker-mode" id="stage-picker-mode"></span>
+      </div>
+      <button id="stage-picker-close" class="control" data-i18n="common.close">Close</button>
+    </div>
+    <p class="stage-picker-note" data-i18n="stageJump.note">Jump directly to any stage in the current mode — independent of the difficulty slider. Existing interval statistics and saved stage progress stay intact.</p>
+    <div class="stage-picker-list" id="stage-picker-list"></div>
   </dialog>
   <div class="suite-modal" id="suite-modal" role="dialog" aria-modal="true" aria-labelledby="suite-title" hidden>
     <div class="suite-sheet">
@@ -2558,8 +2649,9 @@
           validateHistory(d, st, true, isTripleMode(mode));
         }
           for (const mode of TRAINING_MODES) {
-            const studies = modeState(data, mode)?.studies;
-            if (studies !== undefined) modeState(profile, mode).studies = readStudies(studies, mode);
+            const src = modeState(data, mode), dst = modeState(profile, mode);
+            if (src?.studies !== undefined) dst.studies = readStudies(src.studies, mode);
+            readStageJumpState(src, dst, mode);
           }
       }
       return profile;
@@ -2602,11 +2694,114 @@
       }
     }
 
+    function modeStageCount(mode) {
+      if (mode === 'chromaticTriples') return CHROMATIC_TRIPLE_STAGES.length;
+      if (mode === 'triples') return TRIPLE_STAGES.length;
+      if (mode === 'chromaticPairs') return CHROMATIC_PAIR_STAGES.length;
+      if (mode === 'pairs') return PAIR_STAGES.length;
+      if (mode === 'chromatic') return CHROMATIC_STAGES.length;
+      return STAGES.length;
+    }
+
+    function readStageJumpState(src, dst, mode) {
+      if (!src) return;
+      const stageCount = modeStageCount(mode);
+      if (src.masteredStages !== undefined) {
+        if (!Array.isArray(src.masteredStages) || src.masteredStages.length > stageCount ||
+            src.masteredStages.some(n => !Number.isInteger(n) || n < 1 || n > stageCount)) {
+          throw new Error('Ungültige Stufenhistorie');
+        }
+        dst.masteredStages = unique(src.masteredStages).sort((a, b) => a - b);
+      }
+      if (src.stageBackups !== undefined) {
+        if (!src.stageBackups || typeof src.stageBackups !== 'object' || Array.isArray(src.stageBackups)) {
+          throw new Error('Ungültige Stufensicherung');
+        }
+        const entries = Object.entries(src.stageBackups);
+        if (entries.length > stageCount) throw new Error('Ungültige Stufensicherung');
+        const backups = {};
+        for (const [key, snap] of entries) {
+          if (!/^[1-9]\d?$/.test(key) || +key > stageCount || !snap || typeof snap !== 'object' || Array.isArray(snap) ||
+              !Number.isInteger(snap.stageNew) || snap.stageNew < 0 || snap.stageNew > 999 ||
+              !validResults(snap.stageLog, STAGE_WINDOW) || !validResults(snap.newLog, NEW_WINDOW)) {
+            throw new Error('Ungültige Stufensicherung');
+          }
+          backups[key] = { stageNew: snap.stageNew, stageLog: [...snap.stageLog], newLog: [...snap.newLog] };
+        }
+        if (Object.keys(backups).length) dst.stageBackups = backups;
+      }
+    }
+
+    function stageProgressSummary(profile, mode = profile?.mode || 'diatonic') {
+      const c = course(profile, mode);
+      const st = modeState(profile, mode);
+      const activeNum = activeStage(profile, mode).number;
+      const mastered = new Set(
+        Array.isArray(st.masteredStages)
+          ? st.masteredStages.filter(n => n >= 1 && n <= c.stages.length)
+          : st.completed
+            ? c.stages.map(s => s.number)
+            : Array.from({ length: Math.max(0, activeNum - 1) }, (_, i) => i + 1)
+      );
+      const backups = st.stageBackups || {};
+      const maxAllowed = c.blocked ? c.blocked.number - 1 : c.stages.length;
+      return { stages: c.stages, blocked: c.blocked, activeNum, maxAllowed, mastered, backups };
+    }
+
+    function jumpToStage(profile, targetStage, mode = profile?.mode || 'diatonic') {
+      const c = course(profile, mode);
+      const st = modeState(profile, mode);
+      const total = c.stages.length;
+      if (!Number.isInteger(targetStage) || targetStage < 1 || targetStage > total) return false;
+      if (c.blocked && targetStage >= c.blocked.number) return false;
+      const currentNum = activeStage(profile, mode).number;
+      if (st.stage === targetStage && currentNum === targetStage) return false;
+      if (!Array.isArray(st.masteredStages)) {
+        st.masteredStages = st.completed
+          ? c.stages.map(s => s.number)
+          : Array.from({ length: Math.max(0, currentNum - 1) }, (_, i) => i + 1);
+      }
+      const hasProgress = st.stageNew > 0 || st.stageLog.length > 0 || st.newLog.length > 0;
+      if (hasProgress) {
+        st.stageBackups ||= {};
+        st.stageBackups[String(currentNum)] = {
+          stageNew: st.stageNew,
+          stageLog: [...st.stageLog],
+          newLog: [...st.newLog],
+        };
+      } else if (st.stageBackups?.[String(currentNum)]) {
+        delete st.stageBackups[String(currentNum)];
+      }
+      st.stage = targetStage;
+      const restored = st.stageBackups?.[String(targetStage)];
+      if (restored) {
+        st.stageNew = restored.stageNew;
+        st.stageLog = [...restored.stageLog];
+        st.newLog = [...restored.newLog];
+        delete st.stageBackups[String(targetStage)];
+      } else {
+        st.stageNew = 0;
+        st.stageLog = [];
+        st.newLog = [];
+      }
+      if (st.stageBackups && Object.keys(st.stageBackups).length === 0) {
+        delete st.stageBackups;
+      }
+      const nextStage = c.stages[targetStage - 1];
+      if (st.boosts && nextStage) {
+        for (const k of Object.keys(st.boosts)) {
+          if (!boostInStage(nextStage, k)) delete st.boosts[k];
+        }
+      }
+      return true;
+    }
+
     function resetStageLogs(profile, mode = profile?.mode || 'diatonic') {
       const st = modeState(profile, mode);
       st.stageLog = [];
       st.newLog = [];
       st.stageNew = 0;
+      delete st.stageBackups;
     }
 
     function validateChromaticState(d, c, paired = false, triple = false) {
@@ -3058,7 +3253,10 @@
       if (regular.length && (mean(regular) < .9 || mean(recent) < .9)) return null;
       for (let i = st.attempts.length - 1, left = st.stageLog.length; i >= 0 && left; i--) {
         const a = st.attempts[i];
-        if (a.stage !== stage.number) break;
+        if (a.stage !== stage.number) {
+          if (Array.isArray(st.masteredStages)) continue;
+          break;
+        }
         if (practiceRole(a.role)) continue;
         left--;
         stageRegular++;
@@ -3115,7 +3313,10 @@
       let remaining = st.stageLog.length;
       for (let i = st.attempts.length - 1; i >= 0 && remaining && recent.length < STAGE_WINDOW; i--) {
         const a = st.attempts[i];
-        if (a.stage !== stage.number) break;
+        if (a.stage !== stage.number) {
+          if (Array.isArray(st.masteredStages)) continue;
+          break;
+        }
         if (a.role === 'boost') continue;
         recent.push(a.value);
         if (!practiceRole(a.role)) remaining--;
@@ -3149,11 +3350,19 @@
 
     function overallProgress(profile, mode = profile?.mode || 'diatonic') {
       const status = stageStatus(profile, mode);
-      const totalStages = course(profile, mode).stages.length;
+      const c = course(profile, mode);
+      const totalStages = c.stages.length;
+      const st = modeState(profile, mode);
       const local = status.stage.final ? finalMastery(profile, mode) :
         Math.min(.98, Math.max(status.challenge?.progress ?? 0,
           .3 * status.exposure + .25 * status.steadiness + .25 * status.skills + .2 * status.fraction));
-      return (status.stage.number - 1 + local) / totalStages;
+      if (!Array.isArray(st.masteredStages)) {
+        return (status.stage.number - 1 + local) / totalStages;
+      }
+      if (st.completed && !c.blocked) return 1;
+      const mastered = new Set(st.masteredStages.filter(n => n >= 1 && n <= totalStages));
+      const activeLocal = mastered.has(status.stage.number) ? 0 : local;
+      return Math.min(c.blocked ? .99 : 1, (mastered.size + activeLocal) / totalStages);
     }
     const diatonicProgress = (profile) => overallProgress(profile, 'diatonic');
     const chromaticProgress = (profile) => overallProgress(profile, 'chromatic');
@@ -3998,7 +4207,7 @@
         if (needEase) {
           return { edge: pick(s.moves.get(last ?? s.first).filter(e => e.steps === 1)), role: 'review' };
         }
-        const transfer = st.focus.find(f => f.control && f.wait === 3);
+        const transfer = st.focus.find(f => f.control && f.wait === 3 && s.edges.some(e => e.position === f.pos));
         if (transfer) {
           const original = edgeByPosition(transfer.pos, this.trainingMode);
           const options = s.edges.filter(e => e.position !== transfer.pos && e.keys.directions === original.keys.directions);
@@ -4290,6 +4499,9 @@
         }
         if (!st.completed && this.stage.final && finalMastery(p) === 1) {
           st.completed = true;
+          if (Array.isArray(st.masteredStages)) {
+            st.masteredStages = course(p, this.trainingMode).stages.map(s => s.number);
+          }
           this.events.push({ type: 'complete', mode: this.trainingMode });
         }
       }
@@ -4602,6 +4814,9 @@
         if (milestone) this.events.push({ type: 'accuracy', ...milestone });
         if (!st.completed && this.stage.final && finalMastery(p, mode) === 1) {
           st.completed = true;
+          if (Array.isArray(st.masteredStages)) {
+            st.masteredStages = course(p, mode).stages.map(s => s.number);
+          }
           if (!this.chromatic) {
             const newlyUnlocked = !p.chromaticUnlocked;
             p.chromaticUnlocked = true;
@@ -4696,15 +4911,34 @@
 
       changeStage(stage, type) {
         const st = this.state;
+        const prevStage = this.stage.number;
         const stageList = course(this.profile, this.trainingMode).stages;
+        if (type === 'advance' && Array.isArray(st.masteredStages)) {
+          if (!st.masteredStages.includes(prevStage)) {
+            st.masteredStages = [...st.masteredStages, prevStage].sort((a, b) => a - b);
+          }
+          if (st.stageBackups) {
+            delete st.stageBackups[String(prevStage)];
+            if (Object.keys(st.stageBackups).length === 0) delete st.stageBackups;
+          }
+        }
         st.stage = stage;
         this.stepBalance = 0;
         this.studyPlan = null;
-        st.stageLog = [];
-        st.newLog = [];
-        // On the way back, earlier evidence lets the learner return sooner after a steady phase.
-        st.stageNew = type === 'retreat' ? Math.floor(stageList[stage - 1].minNew / 2) : 0;
-        const nextStage = course(this.profile, this.trainingMode).stages[stage - 1];
+        const restored = type === 'advance' ? st.stageBackups?.[String(stage)] : null;
+        if (restored) {
+          st.stageNew = restored.stageNew;
+          st.stageLog = [...restored.stageLog];
+          st.newLog = [...restored.newLog];
+          delete st.stageBackups[String(stage)];
+          if (Object.keys(st.stageBackups).length === 0) delete st.stageBackups;
+        } else {
+          st.stageLog = [];
+          st.newLog = [];
+          // On the way back, earlier evidence lets the learner return sooner after a steady phase.
+          st.stageNew = type === 'retreat' ? Math.floor(stageList[stage - 1].minNew / 2) : 0;
+        }
+        const nextStage = stageList[stage - 1];
         if (nextStage) {
           st.focus = st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
           if (st.boosts) {
@@ -8156,6 +8390,15 @@
             if (useTonal) pitch = tonal;
           }
         }
+        // A weak fundamental can vanish mid-attack. A fresh third partial
+        // together with that earlier root distinguishes it from a real high key.
+        if (pitch && started && sensitive && !inPair && !echoState.active && !ec.active &&
+            !this.pilotState.active && pitch.midi >= 76 && this.lowerSeries(pitch.midi, magnitudes, floor)) {
+          this.seriesPitch.midi = pitch.midi - 12;
+          pitch = this.seriesPitch;
+          corroborated = false;
+          if (trace) trace.lowerSeriesMidi = pitch.midi;
+        }
         if (!pitch) {
           if (rejectedAsSpeakerCue && cuePianoSig?.isPiano && time-echoState.acousticStart>.09) prompt.suspect=time;
           if (rejectedAsSpeakerCue && !this.stable.length && !prompt.overlap) {
@@ -8495,6 +8738,24 @@
           x2 = x1; x1 = x; y2 = y1; y1 = y;
         }
         return out;
+      }
+
+      lowerSeries(midi, spectrum, floor) {
+        const f = midiToHz(midi - 12);
+        const main = this.ringing.peak(spectrum, 2 * f);
+        const root = this.ringing.peak(this.attackPeaks, f);
+        if (root < Math.max(main * .18, floor * FRAME_SIZE / 8,
+            this.ringing.peak(this.attackBackground, f) * 3)) return false;
+        const bin = 3 * f / this.ringing.binHz;
+        let k = Math.round(bin);
+        if (k < 3 || k >= spectrum.length - 4) return false;
+        if (spectrum[k-1] > spectrum[k]) k--;
+        else if (spectrum[k+1] > spectrum[k]) k++;
+        const third = spectrum[k];
+        return third > Math.max(main * .075, floor * FRAME_SIZE / 24,
+          this.ringing.peak(this.attackBackground, 3 * f) * 4, spectrum[k-3] * 3, spectrum[k+3] * 3) &&
+          third > spectrum[k-1] && third > spectrum[k+1] &&
+          Math.abs(peakBin(spectrum,k) / bin - 1) < .008;
       }
 
       // Reconcile independent estimates before grading. No exercise target
@@ -9701,11 +9962,17 @@
         const referenceRing = new Float32Array(referenceSize);
         let lastReferenceEnd = 0;
         this.interval = setInterval(() => {
-          const time = context.currentTime;
-          microphone.read();
-          reference.read();
-          if (rawPilotAnalyser) rawPilotAnalyser.getFloatTimeDomainData(rawPilotBuf);
-          if (context.currentTime !== time) return; // Reads crossed a render quantum.
+          // A render quantum can end between the mic and reference reads.
+          // Retry both once instead of losing a full analysis interval.
+          let time;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            time = context.currentTime;
+            microphone.read();
+            reference.read();
+            if (rawPilotAnalyser) rawPilotAnalyser.getFloatTimeDomainData(rawPilotBuf);
+            if (context.currentTime === time) break;
+            if (attempt) return;
+          }
           microphone.downsample();
           reference.downsample();
           const end = Math.round(time * context.sampleRate / stride);
@@ -12182,6 +12449,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     const get = (id) => document.getElementById(id);
     const ui = Object.fromEntries([
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'level-name',
+      'stage-picker-open', 'stage-picker', 'stage-picker-close', 'stage-picker-mode', 'stage-picker-list', 'stage-select', 'stage-select-meta',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
       'piano-toggle', 'piano', 'piano-keys', 'piano-sound',
       'timing-summary', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
@@ -12321,6 +12589,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.bannerDiatonicTitle': 'Diatonic Mode',
         'mode.bannerDoneTitle': 'Chromatic triples mastered',
         'settings.rangeLegend': 'Pitch range',
+        'settings.stageJumpLegend': 'Stage',
+        'settings.stageJump': 'Direct stage jump',
+        'settings.stageJumpDesc': 'Jump directly to any stage in the current mode, independent of the difficulty slider. Existing statistics and saved stage progress stay intact.',
+        'stageJump.open': 'Jump to stage',
+        'stageJump.title': 'Jump to stage',
+        'stageJump.note': 'Jump directly to any stage in the current mode — independent of the difficulty slider. Existing interval statistics and saved stage progress stay intact.',
         'settings.difficultyLegend': 'Difficulty',
         'settings.difficulty': 'Challenge level',
         'settings.difficultyMin': 'Relaxed',
@@ -12556,6 +12830,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.bannerDiatonicTitle': 'Diatonischer Modus',
         'mode.bannerDoneTitle': 'Chromatische Dreitonfolgen gemeistert',
         'settings.rangeLegend': 'Tonraum',
+        'settings.stageJumpLegend': 'Stufe',
+        'settings.stageJump': 'Direktsprung auf Stufe',
+        'settings.stageJumpDesc': 'Wechselt direkt auf eine Stufe im aktuellen Modus – unabhängig vom Schwierigkeitsregler. Bisherige Statistiken und Stufenfortschritte bleiben erhalten.',
+        'stageJump.open': 'Direkt zu einer Stufe springen',
+        'stageJump.title': 'Stufe wählen',
+        'stageJump.note': 'Direktsprung im aktuellen Modus – unabhängig vom Schwierigkeitsregler. Deine bisherigen Intervall-Statistiken und Stufenfortschritte bleiben erhalten.',
         'settings.difficultyLegend': 'Schwierigkeit',
         'settings.difficulty': 'Anspruch',
         'settings.difficultyMin': 'Entspannt',
@@ -12909,6 +13189,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       ui['echo-canceller'].checked = Boolean(p.echoCanceller);
       ui['browser-processing'].checked = Boolean(p.browserProcessing);
       if (ui['octave-independent']) ui['octave-independent'].checked = Boolean(p.octaveIndependent);
+      renderStageSelect();
       if (ui.difficulty) {
         const diffVal = Math.round(clamp(p.difficulty ?? 0, -2, 2));
         const diffLabel = t(`settings.difficultyLabel${diffVal}`);
@@ -15216,6 +15497,118 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
+    function renderStageSelect() {
+      const sel = ui['stage-select'];
+      if (!sel) return;
+      const de = isDe();
+      const summary = stageProgressSummary(profile);
+      const st = modeState(profile, profile.mode);
+      sel.replaceChildren();
+      for (const s of summary.stages) {
+        const isCurrent = s.number === summary.activeNum;
+        const isBlocked = Boolean(summary.blocked && s.number >= summary.blocked.number && !isCurrent);
+        const isMastered = summary.mastered.has(s.number);
+        const hasSaved = Boolean(summary.backups[String(s.number)] || (st.evidence[String(s.number)] && Object.keys(st.evidence[String(s.number)]).length));
+        const suffix = isBlocked
+          ? ` (${de ? 'Tonraum erweitern' : 'expand range'})`
+          : isCurrent ? ' ●' : isMastered ? ' ✓' : hasSaved ? ' ◐' : '';
+        const opt = new Option(`${s.number} · ${formatStageTitle(s)}${suffix}`, String(s.number));
+        opt.disabled = isBlocked;
+        sel.append(opt);
+      }
+      sel.value = String(summary.activeNum);
+      if (ui['stage-select-meta']) {
+        ui['stage-select-meta'].textContent = `${summary.activeNum} / ${summary.stages.length}`;
+      }
+    }
+
+    function renderStagePickerContent() {
+      const list = ui['stage-picker-list'];
+      if (!list) return;
+      const de = isDe();
+      const summary = stageProgressSummary(profile);
+      const st = modeState(profile, profile.mode);
+      if (ui['stage-picker-mode']) ui['stage-picker-mode'].textContent = t('mode.' + profile.mode);
+      list.replaceChildren();
+      for (const s of summary.stages) {
+        const isCurrent = s.number === summary.activeNum;
+        const isBlocked = Boolean(summary.blocked && s.number >= summary.blocked.number && !isCurrent);
+        const isMastered = summary.mastered.has(s.number);
+        const hasSaved = Boolean(summary.backups[String(s.number)] || (st.evidence[String(s.number)] && Object.keys(st.evidence[String(s.number)]).length));
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'stage-pick-item';
+        btn.dataset.stage = String(s.number);
+        btn.disabled = isBlocked;
+        if (isCurrent) {
+          btn.dataset.state = 'current';
+          btn.setAttribute('aria-current', 'step');
+        } else if (isBlocked) {
+          btn.dataset.state = 'blocked';
+        } else if (isMastered) {
+          btn.dataset.state = 'mastered';
+        } else if (hasSaved) {
+          btn.dataset.state = 'progress';
+        } else {
+          btn.dataset.state = 'open';
+        }
+        const num = document.createElement('span');
+        num.className = 'stage-pick-num';
+        num.textContent = String(s.number);
+        const main = document.createElement('span');
+        main.className = 'stage-pick-main';
+        const title = document.createElement('span');
+        title.className = 'stage-pick-title';
+        title.textContent = formatStageTitle(s);
+        const range = document.createElement('span');
+        range.className = 'stage-pick-range';
+        range.textContent = `${formatNote(s.low)} – ${formatNote(s.high)}`;
+        main.append(title, range);
+        const badge = document.createElement('span');
+        badge.className = 'stage-pick-state';
+        badge.textContent = isCurrent
+          ? `● ${de ? 'Aktuell' : 'Current'}`
+          : isBlocked
+            ? (de ? 'Tonraum erweitern' : 'Expand range')
+            : isMastered
+              ? `✓ ${de ? 'Gemeistert' : 'Mastered'}`
+              : hasSaved
+                ? `◐ ${de ? 'Begonnen' : 'In progress'}`
+                : '';
+        btn.append(num, main, badge);
+        btn.onclick = () => {
+          ui['stage-picker'].close();
+          if (!isCurrent) applyStageJump(s.number, { announce: true });
+        };
+        list.append(btn);
+      }
+    }
+
+    function applyStageJump(targetStage, { announce = false } = {}) {
+      if (!jumpToStage(profile, targetStage)) return false;
+      if (audio) stopSession('idle', 'status.ready');
+      clearRoundDrop();
+      training = new Training(profile);
+      renderedStageKey = '';
+      saveProfile();
+      render();
+      if (get('stats').open) renderStatisticsContent();
+      if (announce) {
+        const s = training.stage;
+        showModeBanner(`${isDe() ? 'Stufe' : 'Stage'} ${s.number} · ${formatStageTitle(s)}`, 1800);
+      }
+      return true;
+    }
+
+    function openStagePicker() {
+      if (audio) stopSession();
+      renderStagePickerContent();
+      const dialog = ui['stage-picker'];
+      dialog.showModal();
+      const activeItem = dialog.querySelector('[aria-current="step"]');
+      activeItem?.scrollIntoView({ block: 'center' });
+    }
+
     function render() {
       const de = isDe();
       const isChrom = isChromaticMode(profile);
@@ -16105,6 +16498,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
     dismissOutside(panel, panel, () => panel.close());
     dismissOutside(get('stats'), get('stats'), () => get('stats').close());
+    dismissOutside(ui['stage-picker'], ui['stage-picker'], () => ui['stage-picker'].close());
+    ui['stage-picker-open']?.addEventListener('click', openStagePicker);
+    ui['stage-picker-close']?.addEventListener('click', () => ui['stage-picker'].close());
+    ui['stage-picker'].onclose = () => { ui['stage-picker-open']?.focus(); };
     dismissOutside(welcome, welcome, dismissWelcome);
     panel.addEventListener('click', event => {
       if (!ui['profile-menu'].contains(event.target)) ui['profile-menu'].open = false;
@@ -16777,6 +17174,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       saveProfile();
     });
 
+    ui['stage-select']?.addEventListener('change', () => {
+      const target = Number(ui['stage-select'].value);
+      if (!applyStageJump(target, { announce: false })) renderStageSelect();
+    });
+
     ui.difficulty?.addEventListener('input', () => {
       profile.preferences.difficulty = Math.round(clamp(Number(ui.difficulty.value), -2, 2));
       training.goal = null;
@@ -16843,6 +17245,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       ui['profile-file'].value = '';
       if (panel.open) panel.close();
       if (get('stats').open) get('stats').close();
+      if (ui['stage-picker']?.open) ui['stage-picker'].close();
       if (!get('suite-modal').hidden) get('suite-close').click();
       previousAudio=null;
       lastReport=null;
@@ -16869,6 +17272,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       render();
       if (!panel.hidden) rangeDraft();
       if (get('stats').open) renderStatisticsContent();
+      if (ui['stage-picker']?.open) renderStagePickerContent();
       for (const fn of langListeners) fn(lang);
     }
     ui['lang-toggle']?.addEventListener('click', () => setLanguage(isDe() ? 'en' : 'de'));

@@ -10,6 +10,16 @@ import { prepareTake, scoreTake, replayCard } from './klangprobe.mjs';
 import { replayIssue } from './replay-issues.mjs';
 
 const root = new URL('../', import.meta.url);
+// Baseline for the 13 original takes, indexed by recording time. A gain on
+// one instrument must not hide a regression on another. New takes are scored
+// separately and do not silently invalidate these checks.
+const reference = new Map([
+  ['2026-12-20T20:26:51',55], ['2026-12-20T20:38:20',40], ['2026-12-20T20:48:01',55],
+  ['2026-12-20T20:58:02',55], ['2026-12-20T21:23:57',56], ['2026-12-20T21:32:36',55],
+  ['2026-12-20T21:41:41',55], ['2026-12-20T23:56:35',56], ['2026-12-21T00:06:12',56],
+  ['2026-12-21T00:17:50',49], ['2026-12-21T09:33:46',56], ['2026-12-21T09:41:52',55],
+  ['2026-12-21T09:50:33',55],
+]);
 const labels = {
   '20-26-12-579': [28,72,71], '20-27-53-091': [42,71,72], '20-28-30-040': [47,69,67],
   '20-29-07-119': [53,71,69], '20-31-03-745': [111,71,67], '20-45-28-799': [332,71,72],
@@ -44,7 +54,7 @@ function overlaps(take) {
   const mixed = {...take, streams, meta:{...take.meta,sampleRate:rate}};
   const rows=[];
   for (const gap of [170,280,450]) {
-    const row={name:'overlap-'+gap,take:take.meta.createdAt.slice(11,19),total:0,complete:0,wrong:0,controls:0,falseAccept:0};
+    const row={name:'overlap-'+gap,take:take.meta.createdAt.slice(0,19),total:0,complete:0,wrong:0,controls:0,falseAccept:0};
     for (const [a,b,other] of [[71,72,76],[72,71,69],[76,72,77],[64,65,67]]) {
       for (const second of [b,other]) {
         if (!clips.has(a) || !clips.has(second)) continue;
@@ -107,7 +117,7 @@ function run(engine, {path,file,dir,stress,overlapOnly}) {
     const clean=rows.filter(r=>['play','answer'].includes(r.kind));
     const negative=rows.filter(r=>['mismatch','omit'].includes(r.kind));
     const silent=rows.filter(r=>['cueOnly','keys'].includes(r.kind));
-    return { name, take:createdAt.slice(11,19), total:clean.length,
+    return { name, take:createdAt.slice(0,19), total:clean.length,
       complete:clean.filter(r=>r.verdict==='complete').length,
       wrong:clean.filter(r=>r.verdict==='wrong').length,
       fast:clean.filter(r=>r.group==='fast'&&r.verdict==='complete').length,
@@ -159,10 +169,20 @@ if (!isMainThread) {
     const totals={name,take:'all'};
     for(const key of Object.keys(group[0]).slice(2)) totals[key]=group.reduce((n,r)=>n+r[key],0);
     console.table([...group,totals]);
-    // Guard both positive examples and deliberate errors. Only compare the
-    // reference totals on the original set, never on a new instrument.
-    if (!totals.total || totals.falseAccept || totals.triggers ||
-      name==='original' && totals.total===728 && (totals.complete<691 || totals.fast<92 || totals.wrong>11)) process.exitCode=1;
+    if (!totals.total || totals.falseAccept || totals.triggers) process.exitCode=1;
+    const original=group.filter(r=>reference.has(r.take));
+    if (name==='original') {
+      for (const row of original) if (row.complete < reference.get(row.take)) {
+        console.error('Regression',row.take,row.complete,'expected at least',reference.get(row.take));
+        process.exitCode=1;
+      }
+    }
+    if (original.length===reference.size) {
+      const minimum={original:698,offset:697,'quiet-room':689,'overlap-170':45,'overlap-280':50,'overlap-450':51};
+      const sum=key=>original.reduce((n,r)=>n+r[key],0);
+      if (sum('complete')<minimum[name] || name==='original' && (sum('fast')<95 || sum('wrong')>9) ||
+          name.startsWith('overlap-') && sum('wrong')) process.exitCode=1;
+    }
   }
   if (reviewed.some(r=>r.trials[9]!=='ok') || reviewed.length===15 &&
       (count(all,'ok')<259 || count(all,'different')>0)) process.exitCode=1;

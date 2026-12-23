@@ -12,6 +12,9 @@ export function loadEngine() {
     Math, Float32Array, Float64Array, Uint16Array, Map, Set, Number, Array, Object, Date,
     performance: { now: () => Number(process.hrtime.bigint()) / 1e6 },
   });
+  // Resolve the injected built-ins once. Looking up Math across the VM
+  // boundary in every sample loop dominates multi-offset recording replays.
+  vm.runInContext('const {Math, Number, Array, Float32Array, Float64Array, Uint16Array, Object, Map, Set} = globalThis;', ctx);
   for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/script>/g)) {
     if (id !== 'application') new vm.Script(source, { filename: `index.html (${id})` }).runInContext(ctx);
   }

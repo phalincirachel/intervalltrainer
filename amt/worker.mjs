@@ -30,7 +30,7 @@ async function start(trainer) {
   if (trainer) {
     const {split} = await import('./split.mjs');
     const [front,back] = split(model);
-    decoder = new Worker(new URL('decoder.mjs',import.meta.url),{type:'module'});
+    decoder = new Worker(new URL('decoder.mjs?v=3',import.meta.url),{type:'module'});
     await Promise.all([
       new Promise((resolve,reject) => {
         decoder.onerror = () => reject(Error('Decoder'));

@@ -16,12 +16,14 @@ const {
   STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress,
   diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
+  jumpToStage, stageProgressSummary,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse,
 } = runInContext(`({ STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
+  jumpToStage, stageProgressSummary,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse })`, context);
@@ -1573,6 +1575,26 @@ function pairListener() {
   };
 }
 
+test('a fading root and a fresh third distinguish a bright note from its real upper octave', () => {
+  const tracker = new PitchTracker(rate);
+  for (const midi of [67,71,72,76]) {
+    const f=midiToHz(midi), bin=n=>Math.round(f*n/tracker.ringing.binHz);
+    const spectrum = new Float64Array(tracker.previousSpectrum.length);
+    tracker.attackPeaks.fill(0);
+    tracker.attackBackground.fill(0);
+    spectrum[bin(2)]=1;
+    spectrum[bin(3)]=.12;
+    assert.equal(tracker.lowerSeries(midi+12,spectrum,.0001),false);
+    tracker.attackPeaks[bin(1)]=.32;
+    assert.equal(tracker.lowerSeries(midi+12,spectrum,.0001),true);
+    tracker.attackBackground[bin(3)]=.1;
+    assert.equal(tracker.lowerSeries(midi+12,spectrum,.0001),false);
+    tracker.attackBackground[bin(3)]=0;
+    spectrum[bin(3)]=0;
+    assert.equal(tracker.lowerSeries(midi+12,spectrum,.0001),false);
+  }
+});
+
 test('a low key impact under a bright high note does not transpose the answer by an octave', () => {
   const listen = pairListener();
   // The keyboard impact spreads around 230–340 Hz. It can coexist with
@@ -2881,4 +2903,123 @@ test('difficulty preference blends in-stage pressure and progression-safe lookah
   const gRelaxed = new Training(relaxed, randomSource(99));
   for (let r = 0; r < 10 && relaxed.stage === 1; r++) playRound(gRelaxed);
   assert.equal(relaxed.stage, 2, 'difficulty -2 should still advance normally once mastered');
+});
+
+test('direct stage jump preserves statistics, stage snapshots, honest progress, and profile persistence across all modes', () => {
+  // 1. Jumping forward from Stage 1 must not inflate overallProgress or wipe prior stats
+  const p = createProfile();
+  p.preferences.difficulty = -1;
+  const g1 = new Training(p, randomSource(71));
+  playRound(g1);
+  playRound(g1);
+  const skillsBefore = JSON.stringify(p.skills);
+  const memoryBefore = JSON.stringify(p.memory);
+  const evidenceBefore = JSON.stringify(p.evidence);
+  const stage1NewBefore = p.stageNew;
+  const stage1LogBefore = [...p.stageLog];
+  const stage1NewLogBefore = [...p.newLog];
+  const progressBefore = overallProgress(p);
+  assert.ok(stage1NewBefore > 0 && stage1LogBefore.length > 0);
+
+  assert.equal(jumpToStage(p, 11), true);
+  assert.equal(p.stage, 11);
+  assert.equal(p.preferences.difficulty, -1, 'stage jump must be independent of difficulty slider');
+  assert.equal(JSON.stringify(p.skills), skillsBefore, 'skills must remain untouched');
+  assert.equal(JSON.stringify(p.memory), memoryBefore, 'memory must remain untouched');
+  assert.equal(JSON.stringify(p.evidence), evidenceBefore, 'evidence must remain untouched');
+  assert.equal(overallProgress(p), 0, 'jumping forward from stage 1 must not inflate overall progress');
+  assert.deepEqual([...p.masteredStages], []);
+  assert.equal(p.stageBackups['1'].stageNew, stage1NewBefore);
+  assert.deepEqual([...p.stageBackups['1'].stageLog], stage1LogBefore);
+
+  // Practice a round on Stage 11, then jump back to Stage 1: Stage 1 progress restores intact
+  const g11 = new Training(p, randomSource(72));
+  playRound(g11);
+  assert.ok(p.stageNew > 0 || p.stageLog.length > 0);
+  const stage11Snapshot = { stageNew: p.stageNew, stageLog: [...p.stageLog], newLog: [...p.newLog] };
+
+  assert.equal(jumpToStage(p, 1), true);
+  assert.equal(p.stage, 1);
+  assert.equal(p.stageNew, stage1NewBefore);
+  assert.deepEqual([...p.stageLog], stage1LogBefore);
+  assert.deepEqual([...p.newLog], stage1NewLogBefore);
+  assert.equal(overallProgress(p), progressBefore);
+  assert.equal(JSON.stringify(p.stageBackups['11']), JSON.stringify(stage11Snapshot));
+
+  // Round-trip persistence of masteredStages & stageBackups
+  const restored = parseProfile(JSON.stringify(p));
+  assert.equal(JSON.stringify(restored), JSON.stringify(p));
+
+  // 2. Jumping down from an advanced stage preserves mastered stages & does not collapse progress
+  const adv = createProfile();
+  adv.stage = 8;
+  adv.stageNew = 6;
+  adv.stageLog = [1, 1, 1, 1, 1, 1, 1, 1];
+  adv.newLog = [1, 1, 1, 1, 1, 1];
+  adv.accuracyMilestones = ['1:2', '2:4'];
+  adv.points = 1200;
+  adv.rounds = 45;
+  const advBefore = overallProgress(adv);
+  assert.equal(jumpToStage(adv, 3), true);
+  assert.equal(adv.stage, 3);
+  assert.deepEqual([...adv.masteredStages], [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(overallProgress(adv), 7 / STAGES.length, 'already mastered stages stay credited');
+  assert.deepEqual([...adv.accuracyMilestones], ['1:2', '2:4']);
+  assert.equal(adv.points, 1200);
+  assert.equal(adv.rounds, 45);
+  // Jumping back to Stage 8 restores exact local progress
+  assert.equal(jumpToStage(adv, 8), true);
+  assert.equal(adv.stageNew, 6);
+  assert.deepEqual([...adv.stageLog], [1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.equal(overallProgress(adv), advBefore);
+
+  // 3. Completed mode keeps 100% progress even when jumping to an earlier stage to revisit
+  const done = createProfile();
+  done.stage = STAGES.length;
+  done.completed = true;
+  assert.equal(jumpToStage(done, 4), true);
+  assert.equal(done.stage, 4);
+  assert.equal(done.completed, true);
+  assert.equal(overallProgress(done), 1);
+
+  // 4. Narrow pitch range blocks jumping onto range-restricted stages
+  const narrow = createProfile();
+  narrow.range = { low: 60, high: 67 };
+  const summary = stageProgressSummary(narrow);
+  assert.ok(summary.blocked, 'narrow range should block later stages');
+  assert.equal(jumpToStage(narrow, summary.blocked.number), false);
+  assert.equal(jumpToStage(narrow, STAGES.length), false);
+
+  // 5. All 6 modes isolate their stage jumps cleanly and pass parseProfile round-trip
+  const multi = createProfile();
+  for (const mode of ['diatonic', 'chromatic', 'pairs', 'chromaticPairs', 'triples', 'chromaticTriples']) {
+    multi.mode = mode;
+    assert.equal(jumpToStage(multi, 3, mode), true, `${mode}: jump to stage 3`);
+    const gMode = new Training(multi, randomSource(88));
+    assert.equal(gMode.stage.number, 3, `${mode}: training starts on jumped stage`);
+  }
+  const reparsedMulti = parseProfile(JSON.stringify(multi));
+  assert.equal(JSON.stringify(reparsedMulti), JSON.stringify(multi));
+
+  // 6. Advancing naturally after a jump records the newly mastered stage and restores saved next-stage progress
+  const prog = createProfile();
+  assert.equal(jumpToStage(prog, 2), true);
+  prog.stageBackups = { '3': { stageNew: 4, stageLog: [1, 1, 1, 1], newLog: [1, 1, 1, 1] } };
+  const gProg = new Training(prog, randomSource(55));
+  for (let r = 0; r < 25 && prog.stage === 2; r++) playRound(gProg);
+  assert.equal(prog.stage, 3);
+  assert.ok(prog.masteredStages.includes(2), 'mastered stage 2 should be recorded on advance');
+  assert.ok(prog.stageNew >= 4, 'saved progress on stage 3 should be restored on advance');
+
+  // 7. Validation rejects corrupted masteredStages and stageBackups
+  for (const broken of [
+    { masteredStages: [0] },
+    { masteredStages: [STAGES.length + 1] },
+    { masteredStages: 'bad' },
+    { stageBackups: { '99': { stageNew: 0, stageLog: [], newLog: [] } } },
+    { stageBackups: { '2': { stageNew: -1, stageLog: [], newLog: [] } } },
+    { stageBackups: { '2': { stageNew: 1, stageLog: [2], newLog: [] } } },
+  ]) {
+    assert.throws(() => parseProfile(JSON.stringify({ ...createProfile(), ...broken })));
+  }
 });

@@ -1,4 +1,4 @@
-import {createRecognizer, melody} from './core.mjs?v=2';
+import {createRecognizer} from './core.mjs?v=2';
 
 let net, lastId, lastEnd;
 onmessage = async ({data}) => {
@@ -15,7 +15,9 @@ onmessage = async ({data}) => {
     lastId = id;
     lastEnd = end;
     const start = performance.now();
-    const notes = melody(await net.step(features,active));
+    // Keep competing octaves visible. Only PianoJudge can decide whether a
+    // block is unambiguous enough to influence a microphone grade.
+    const notes = await net.step(features,active);
     postMessage({type:'notes',id,end,lost,notes,frontMs,backMs:performance.now()-start});
   } catch (e) {
     postMessage({type:'error',message:String(e.message || e)});
