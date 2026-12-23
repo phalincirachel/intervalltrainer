@@ -68,7 +68,14 @@ test('Issue recorder limits both channels and diagnostics to the last three audi
   assert.equal(meta.frames.at(-1).end, 350);
   assert.equal(wave.length, 700);
   assert.ok(wave.every((v, i) => v === (i % 2 ? -1 : 1) * (2 + Math.floor(i / 200))));
-  assert.equal(capture(7, 9), null);
+  assert.ok(capture(7, 9));
+  assert.equal(recorder.active, true);
+  assert.equal(recorder.frames.at(-1).end, 700);
+  const next = recorder.mark(7);
+  assert.equal(next.meta.sampleOrigin, 300);
+  assert.deepEqual(Array.from(next.meta.frames, f => f.end), [100, 200, 250, 400]);
+  assert.equal(next.meta.notes.at(-1).midi, 67);
+  assert.equal(meta.frames.at(-1).end, 350);
   recorder.finish();
   assert.equal(recorder.ring, null);
   assert.equal(meta.frames.length, 4);
@@ -76,7 +83,7 @@ test('Issue recorder limits both channels and diagnostics to the last three audi
   assert.ok(!JSON.stringify(meta).includes('private'));
 });
 
-test('MIDI reference stays within the clip, ignores other messages and detaches on mark or pause', () => {
+test('MIDI reference continues across exports, ignores other messages and detaches on pause', () => {
   const { recorder, prompt, capture } = issueSession();
   const clock = {state:'running', currentTime:1.75};
   const port = new EventTarget();
@@ -102,9 +109,14 @@ test('MIDI reference stays within the clip, ignores other messages and detaches 
     assert.ok(meta.midi.every(e=>Math.abs(e.offset-2)<.1));
     assert.equal(meta.events.length,1);
     assert.equal(meta.events[0].notes[0],73);
-    assert.equal(recorder.stopMidi,null);
+    assert.ok(recorder.stopMidi);
+    clock.currentTime = 5.2;
+    send(0x90, 68, 109);
+    capture(5.5, 2);
+    assert.deepEqual(Array.from(recorder.mark(5.5).meta.midi, e => e.midi), [75,75,77,68]);
     assert.ok(meta.notes.every(n=>!n.result));
     recorder.finish();
+    assert.equal(recorder.stopMidi, null);
     assert.equal(meta.midi.length,3);
     const other=issueSession().recorder;
     other.listenMidi(port,clock);
@@ -150,6 +162,35 @@ test('Issue recorder wraps at 30 seconds, drops stale verdicts and trims up to t
   assert.ok(wave.every((v, i) => v === (i % 2 ? -1 : 1) * (46 + Math.floor((i + 50) / 200))));
 });
 
+test('Issue recorder preserves the cause of an automatic replay after the first cue leaves the clip', () => {
+  for (const [answer, input, cause] of [
+    ['wrong', 'microphone', 'graded-miss'],
+    ['repeat', 'microphone', 'possible-missed-first-note'],
+    ['repeat', 'repeat', 'network-recheck'],
+  ]) {
+    const {recorder, prompt, capture} = issueSession();
+    prompt(1, 0, 60, 64, 67);
+    capture(3, 1);
+    recorder.answer(1, 0, 3, 64, answer, input, 'wrong', true);
+    recorder.prompt({playbackId:2, start:3.1, join:3.3, lastJoin:3.5, end:3.7,
+      reason:answer === 'wrong' ? 'retry' : 'recovery'}, {id:1, notes:[60,64,67].map(midi => ({midi}))}, 'pure');
+    capture(3.6, 2);
+    const {meta, selected} = recorder.mark(3.6);
+    const issue = IssueRecorder.describe(meta, selected);
+    assert.equal(issue.index, null);
+    assert.equal(issue.outcome, answer);
+    assert.equal(issue.playbackId, 1);
+    assert.equal(meta.trigger.cause, cause);
+    assert.equal(meta.trigger.target, 60);
+    assert.equal(meta.trigger.midi, 64);
+    assert.equal(meta.trigger.inClip, false);
+    assert.ok(meta.notes.every(n => n.playbackId === 2));
+    assert.equal(meta.events.length, 0);
+    capture(34, 3);
+    assert.equal(recorder.mark(34).meta.trigger, null);
+  }
+});
+
 test('Issue recorder distinguishes a just graded note from an unanswered follow-up', () => {
   for (const delay of [.5, 2]) {
     const { recorder, prompt, capture } = issueSession();
@@ -163,7 +204,7 @@ test('Issue recorder distinguishes a just graded note from an unanswered follow-
   }
 });
 
-test('Issue recorder reports evidence for a new ungraded pitch and allows correcting the target', () => {
+test('Issue recorder reports evidence for a new ungraded pitch without requiring a manual diagnosis', () => {
   const { recorder, prompt, capture } = issueSession();
   prompt(1, 0, 60);
   capture(1, 1);
@@ -174,14 +215,14 @@ test('Issue recorder reports evidence for a new ungraded pitch and allows correc
   });
   Object.assign(capture(1.4, 3), { playbackId: 2, part: 0, pitchReason: 'speaker-cue' });
   const { meta, selected } = recorder.mark(1.5);
-  const report = IssueRecorder.describe(meta, selected, 'false-negative', 'too short');
+  const report = IssueRecorder.describe(meta, selected);
   assert.equal(report.outcome, 'unanswered');
   assert.equal(report.target, 62);
   assert.equal(report.longestCandidate.cents, 25);
   assert.equal(report.pitchReasons['speaker-cue'], 1);
   assert.equal(report.firstFrame, 1);
   assert.equal(report.lastFrame, 2);
-  assert.equal(IssueRecorder.describe(meta, 0, 'false-positive', '').outcome, 'correct');
+  assert.equal(IssueRecorder.describe(meta, 0).outcome, 'correct');
 });
 
 function randomSource(seed = 42) {

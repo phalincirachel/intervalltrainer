@@ -667,13 +667,8 @@
     #issue-mark::before { content: '●'; margin-right: .55em; font-size: .78em; }
     #issue-mark:hover { background: var(--wrong-light); }
     #issue-settings { min-width: 0; margin: 14px 0; }
-    #issue-review, #issue-review label { display: grid; gap: 6px; min-width: 0; font-size: .82rem; }
-    #issue-review { gap: 12px; }
-    #issue-review select, #issue-review textarea {
-      width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: 2px;
-      font: inherit; color: var(--ink); background: var(--surface);
-    }
-    #issue-review textarea { resize: vertical; }
+    #issue-mark[data-exported] { color: var(--accent); }
+    #issue-mark[data-exported]::before { content: '✓'; }
 
     /* ── Sharp Architectural Dialogs, Settings & Calibration Suite ── */
     .select-wrap { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 11px; }
@@ -1348,7 +1343,7 @@
               </button>
             </h1>
             <button type="button" class="boost-badge" id="boost-badge" hidden></button>
-            <button type="button" class="control" id="issue-mark" data-i18n="issue.mark" hidden disabled>Mark error</button>
+            <button type="button" class="control" id="issue-mark" data-i18n="issue.mark" hidden disabled>Report error</button>
           </div>
           <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
         </div>
@@ -1523,10 +1518,10 @@
         <input type="file" id="profile-file" accept=".json,application/json" hidden>
             <fieldset class="settings-group" id="issue-settings">
               <legend data-i18n="issue.title">Pitch detection report</legend>
-              <label class="setting-check" id="issue-arm">
+              <label class="setting-check">
                 <input type="checkbox" id="issue-enabled" autocomplete="off">
                 <span><strong data-i18n="issue.enable">Record errors during microphone practice</strong>
-                  <small data-i18n="issue.help">Keeps the last three notes, up to 30 seconds, in memory. Tap “Mark error” right after the note to pause and save the clip. Pausing without marking erases it.</small></span>
+                  <small data-i18n="issue.help">Keeps the last three notes in memory for up to 30 seconds. Tap “Report error” to download a WAV with microphone audio, reference tones and diagnostic data. Practice continues. Pausing clears the buffer. This setting stays on until you turn it off.</small></span>
               </label>
               <div id="issue-midi-options" hidden>
                 <label class="setting-check">
@@ -1538,24 +1533,6 @@
                 <label id="issue-port" hidden><span data-i18n="issue.input">MIDI input</span>
                   <select id="issue-input"></select></label>
                 <small class="mode-hint" id="issue-midi-status" role="status"></small>
-              </div>
-              <div id="issue-review" hidden>
-                <p class="settings-summary" role="status" id="issue-status"></p>
-                <label><span data-i18n="issue.target">Which note? Check the suggested selection.</span>
-                  <select id="issue-target"></select></label>
-                <label><span data-i18n="issue.kind">What happened?</span>
-                  <select id="issue-kind" autocomplete="off">
-                    <option value="unspecified" data-i18n="issue.other">Other or unsure</option>
-                    <option value="false-positive" data-i18n="issue.positive">Accepted a note incorrectly</option>
-                    <option value="false-negative" data-i18n="issue.negative">Missed or rejected a correct note</option>
-                  </select></label>
-                <label><span data-i18n="issue.note">What did you play or hear? (optional)</span>
-                  <textarea id="issue-note" rows="2" maxlength="1500" autocomplete="off"></textarea></label>
-                <small class="mode-hint" data-i18n="issue.privacy">The WAV contains microphone audio, reference tones, detection data and your note. It stays here until you delete it or reload the page.</small>
-                <div class="settings-actions">
-                  <button type="button" class="suite-btn primary" id="issue-export" data-i18n="issue.export">Export report (WAV)</button>
-                  <button type="button" class="control" id="issue-delete" data-i18n="issue.delete">Delete clip</button>
-                </div>
               </div>
             </fieldset>
             <details id="advanced"><summary data-i18n="settings.advanced">Advanced audio settings</summary>
@@ -10536,8 +10513,13 @@
 
       prompt(cue, task, timbre) {
         this.pending.length = 0;
+        // A retry can already be playing when the player taps. Keep its cause
+        // with the active prompt, even if the previous cue has left the ring.
+        this.trigger = ['retry', 'recovery', 'follow-up'].includes(cue.reason)
+          ? this.events.findLast(e => e.type === 'answer') : null;
         const starts = [cue.start, cue.join, cue.lastJoin];
         const notes = task.notes || [task.note];
+        this.targets = notes.map(n => n.midi);
         notes.forEach(({ midi }, part) => this.pending.push({
           playbackId: cue.playbackId, taskId: task.id, stage: task.stage, role: task.role,
           reason: cue.reason, timbre, part, midi, start: starts[part],
@@ -10591,17 +10573,22 @@
           this.ring[pos + 1] = i >= refStart ? reference[i - refStart] : 0;
         }
         this.end = end;
+        if (this.trigger && this.trigger.time < time - 30) this.trigger = null;
         const trace = { time, end, receivedAt, path: capture ? 'AudioWorklet' : 'AnalyserNode', capture, sources: [] };
         this.frames.push(trace);
         return trace;
       }
 
-      answer(playbackId, part, time, midi, answer, input, decision) {
+      answer(playbackId, part, time, midi, answer, input, decision, missedFirst = false) {
         const note = this.notes.find(n => n.playbackId === playbackId && n.part === part);
-        if (note) note.result = { time, midi, answer, input, decision, cents: (midi - note.midi) * 100 };
+        const target = note?.midi ?? this.targets[part];
+        const cause = answer === 'wrong' ? 'graded-miss' : answer !== 'repeat' ? undefined :
+          input === 'repeat' ? 'network-recheck' : missedFirst ? 'possible-missed-first-note' : 'anchor-mismatch';
+        const result = { time, midi, answer, input, decision, cause, cents: (midi - target) * 100 };
+        if (note) note.result = result;
         // A retry can evict part one from the last three cues while its
         // answer is still audible in the retained microphone samples.
-        this.events.push({ type: 'answer', playbackId, part, time, target: note?.midi, midi, answer, input, decision });
+        this.events.push({ type: 'answer', playbackId, part, target, targets: this.targets, ...result });
       }
 
       mark(time) {
@@ -10609,8 +10596,6 @@
         this.trim(Math.ceil(time * this.rate) - this.capacity);
         const length = this.end - this.origin;
         if (length <= 0) return null;
-        this.stopMidi?.();
-        this.active = false;
         const wave = new Float32Array(length * 2);
         const pos = (this.origin % this.capacity) * 2;
         const tail = Math.min(this.ring.length - pos, wave.length);
@@ -10618,25 +10603,27 @@
         wave.set(this.ring.subarray(0, wave.length - tail), tail);
 
         const offset = this.origin / this.rate;
-        const frames = this.frames;
-        frames.forEach((frame, index) => {
-          frame.index = index;
-          frame.end -= this.origin;
-        });
+        // Never rebase the live frames. Future exports may overlap this clip.
+        const frames = this.frames.map((frame, index) => ({ ...frame, index, end: frame.end - this.origin }));
         const notes = this.notes.map(note => ({
           ...note, offset: Math.max(0, note.start - offset), clipped: note.start < offset,
-          result: note.result ? { ...note.result, offset: note.result.time - offset } : null,
+          result: note.result && note.result.time >= offset ? { ...note.result, offset: note.result.time - offset } : null,
         }));
         // The UI can already be on the next task by the time the reviewer reacts.
         // Prefer a fresh submission, unless a newer note has its own pitch evidence.
-        const submitted = notes.findLastIndex(n => n.result);
+        const trigger = this.trigger && this.trigger.time >= time - 30
+          ? { ...this.trigger, inClip: this.trigger.time >= offset, secondsAgo: time - this.trigger.time } : null;
+        const latest = this.events.findLast(e => e.type === 'answer') ?? trigger;
+        const submitted = latest ? notes.findIndex(n => n.playbackId === latest.playbackId && n.part === latest.part) : -1;
         const current = notes.findIndex(n => n.playbackId === notes.at(-1).playbackId && !n.result);
-        const recent = submitted >= 0 && time - notes[submitted].result.time <= 1.5;
-        const nextPitch = recent && frames.some(f => f.time > notes[submitted].result.time &&
-          f.observation?.midi !== undefined && f.decision !== 'before-listen');
+        const recent = latest && time - latest.time <= 1.5;
+        const nextPitch = recent && current >= 0 && frames.some(f => f.time > latest.time &&
+          f.playbackId === notes[current].playbackId && f.part === notes[current].part &&
+          f.observation?.midi !== undefined && f.decision !== 'before-listen' && f.decision !== 'no-cue');
         const selected = current < 0 || (recent && !nextPitch) ? submitted : current;
         const meta = {
-          format: 'intervalltrainer-issue', version: 1, engine: ECHO_ENGINE, markedAt: new Date().toISOString(),
+          format: 'intervalltrainer-issue', version: 2, engine: ECHO_ENGINE, markedAt: new Date().toISOString(),
+          trigger,
           time, sampleOrigin: this.origin, duration: length / this.rate, audio: this.audio,
           channels: ['microphone', 'reference'], preferences: this.preferences, notes, frames,
           events: this.events.filter(e => e.type !== 'piano-block' || e.end >= offset && e.end <= this.end / this.rate),
@@ -10646,8 +10633,13 @@
         return { wave, meta, selected };
       }
 
-      static describe(meta, index, kind, comment) {
-        const note = meta.notes[index];
+      static describe(meta, index) {
+        // The rejected part may already be outside the three most recent
+        // reference notes. Its verdict can still explain the current retry.
+        const last = meta.events.findLast(e => e.type === 'answer') ?? meta.trigger;
+        const note = meta.notes[index] ?? {
+          playbackId: last.playbackId, part: last.part, midi: last.target, offset: null, result: last,
+        };
         const frames = meta.frames.filter(f => f.playbackId === note.playbackId && f.part === note.part);
         const reasons = {};
         let candidate = null;
@@ -10662,7 +10654,8 @@
           };
         }
         return {
-          kind, comment, index, target: note.midi, targetHz: midiToHz(note.midi), playbackId: note.playbackId,
+          kind: 'automatic', index: index < 0 ? null : index, target: note.midi,
+          targetHz: midiToHz(note.midi), playbackId: note.playbackId,
           part: note.part, offset: note.offset, result: note.result, outcome: note.result?.answer ?? 'unanswered',
           firstFrame: frames[0]?.index, lastFrame: frames.at(-1)?.index, pitchReasons: reasons, longestCandidate: candidate,
         };
@@ -10674,6 +10667,7 @@
         this.active = false;
         this.ring?.fill(0);
         this.ring = null;
+        this.trigger = this.targets = null;
         this.pending = [];
         this.notes = [];
         this.frames = [];
@@ -12554,24 +12548,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'issue.input': 'MIDI input',
         'issue.noInput': 'Connect a MIDI instrument. Microphone recording works without MIDI.',
         'issue.noMidi': 'MIDI unavailable. Microphone recording still works.',
-        'issue.midiCount': 'MIDI notes',
-        'issue.help': 'Keeps the last three notes, up to 30 seconds, in memory. Tap “Mark error” right after the note to pause and save the clip. Pausing without marking erases it.',
-        'issue.mark': 'Mark error',
-        'issue.saved': 'Recording stopped',
-        'issue.target': 'Which note? Check the suggested selection.',
-        'issue.kind': 'What happened?',
-        'issue.other': 'Other or unsure',
-        'issue.positive': 'Accepted a note incorrectly',
-        'issue.negative': 'Missed or rejected a correct note',
-        'issue.note': 'What did you play or hear? (optional)',
-        'issue.privacy': 'The WAV contains microphone audio, reference tones, detection data and your note. The clip stays in memory until you delete it or reload the page.',
-        'issue.export': 'Export report (WAV)',
-        'issue.delete': 'Delete clip',
-        'issue.correct': 'accepted',
-        'issue.partial': 'accepted',
-        'issue.wrong': 'rejected',
-        'issue.repeat': 'repeated',
-        'issue.open': 'no verdict',
+        'issue.help': 'Keeps the last three notes in memory for up to 30 seconds. Tap “Report error” to download a WAV with microphone audio, reference tones and diagnostic data. Practice continues. Pausing clears the buffer. This setting stays on until you turn it off.',
+        'issue.mark': 'Report error',
+        'issue.failed': 'Could not start the download. Tap “Report error” again.',
         'settings.title': 'Settings',
         'settings.modeLegend': 'Training mode',
         'settings.modeHint': 'Play the notes back in the order you hear them.',
@@ -12795,24 +12774,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'issue.input': 'MIDI-Eingang',
         'issue.noInput': 'Schließe ein MIDI-Instrument an. Die Mikrofonaufnahme funktioniert auch ohne MIDI.',
         'issue.noMidi': 'MIDI ist nicht verfügbar. Die Mikrofonaufnahme funktioniert weiterhin.',
-        'issue.midiCount': 'MIDI-Anschläge',
-        'issue.help': 'Die letzten drei Töne bleiben im Arbeitsspeicher, höchstens 30 Sekunden. Tippe direkt nach dem Ton auf „Fehler markieren“. Das pausiert das Training und sichert den Ausschnitt. Eine Pause ohne Markierung löscht ihn.',
-        'issue.mark': 'Fehler markieren',
-        'issue.saved': 'Aufnahme gestoppt',
-        'issue.target': 'Welcher Ton war betroffen? Prüfe die Vorauswahl.',
-        'issue.kind': 'Was ist passiert?',
-        'issue.other': 'Sonstiges oder unsicher',
-        'issue.positive': 'Ton fälschlich akzeptiert',
-        'issue.negative': 'Richtigen Ton überhört oder abgelehnt',
-        'issue.note': 'Was hast du gespielt oder gehört? (optional)',
-        'issue.privacy': 'Die WAV-Datei enthält Mikrofonaufnahme, Vorgabetöne, Erkennungsdaten und deine Notiz. Der Ausschnitt bleibt bis zum Löschen oder Neuladen im Arbeitsspeicher.',
-        'issue.export': 'Fehlerbericht exportieren (WAV)',
-        'issue.delete': 'Ausschnitt löschen',
-        'issue.correct': 'akzeptiert',
-        'issue.partial': 'akzeptiert',
-        'issue.wrong': 'abgelehnt',
-        'issue.repeat': 'wiederholt',
-        'issue.open': 'ohne Bewertung',
+        'issue.help': 'Die letzten drei Töne bleiben bis zu 30 Sekunden im Arbeitsspeicher. Tippe auf „Fehler melden“, um eine WAV-Datei mit Mikrofonaufnahme, Vorgabetönen und Diagnosedaten herunterzuladen. Das Training läuft weiter. Eine Pause leert den Puffer. Die Einstellung bleibt bis zum Ausschalten aktiv.',
+        'issue.mark': 'Fehler melden',
+        'issue.failed': 'Download konnte nicht gestartet werden. Tippe erneut auf „Fehler melden“.',
         'settings.title': 'Einstellungen',
         'settings.modeLegend': 'Trainingsmodus',
         'settings.modeHint': 'Spiele die Töne in der gehörten Reihenfolge nach.',
@@ -13109,8 +13073,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       : null;
     const issueEnabled = get('issue-enabled');
     const issueMark = get('issue-mark');
-    let issueClip = null;
+    const ISSUE_STORAGE = 'intervalltrainer.issueEnabled';
+    let issueFeedbackTimer;
     issueEnabled.checked = false;
+    try { issueEnabled.checked = localStorage.getItem(ISSUE_STORAGE) === '1'; } catch {}
 
     function ampToDb(amplitude) {
       return 20 * Math.log10(Math.max(amplitude || 0, 1e-6));
@@ -16152,7 +16118,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           observation.stableFor>.05) task.timeInvalid=true;
       const target = task.note.midi;
       const part = task.index ?? 0;
-      if (trace && task.index === 0 && !task.recovered && task.status === 'open') trace.allowRecovery = true;
+      const wasRecovered = task.recovered;
+      if (trace && task.index === 0 && !wasRecovered && task.status === 'open') trace.allowRecovery = true;
       let answer;
       if (assist === 'repeat') {
         task.timeInvalid = true;
@@ -16173,7 +16140,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (answer) audio.recorder?.submitted?.(trace, answer);
       }
       if (!answer) return;
-      audio.recorder?.answer?.(cue.playbackId, part, time, observation.midi, answer, assist || 'microphone', trace?.decision);
+      audio.recorder?.answer?.(cue.playbackId, part, time, observation.midi, answer, assist || 'microphone',
+        trace?.decision, !wasRecovered && task.recovered);
       window.pianoAssist?.committed();
       audio.tracker.commit(observation.midi);
       handleAnswer(answer, time);
@@ -16234,6 +16202,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       audio?.close();
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
       issueMark.hidden = issueMark.disabled = true;
+      clearTimeout(issueFeedbackTimer);
+      issueMark.removeAttribute('data-exported');
       audio = null;
       welcomeReady = startRequested = false;
       cue = null;
@@ -16379,7 +16349,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       midiEnabled.checked = midiFailed = false;
       renderIssueMidi();
     }
-    issueEnabled.onchange = clearIssueMidi;
+    issueEnabled.onchange = () => {
+      clearIssueMidi();
+      try {
+        if (issueEnabled.checked) localStorage.setItem(ISSUE_STORAGE, '1');
+        else localStorage.removeItem(ISSUE_STORAGE);
+      } catch { /* Still usable for this page session. */ }
+    };
     midiInput.onchange = connectIssueMidi;
     midiEnabled.onchange = async () => {
       if (!midiEnabled.checked) return clearIssueMidi();
@@ -16399,23 +16375,31 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     };
     langListeners.push(renderIssueMidi);
 
-    function renderIssue() {
-      get('issue-arm').hidden = Boolean(issueClip);
-      get('issue-review').hidden = !issueClip;
-      if (!issueClip) return;
-      const { meta, selected } = issueClip;
-      get('issue-status').textContent = t('issue.saved') + ' · ' + fmtDec(meta.duration) + ' s';
-      if (meta.midi.length) get('issue-status').textContent += ' · ' + meta.midi.filter(e => e.on).length + ' ' + t('issue.midiCount');
-      const select = get('issue-target');
-      select.replaceChildren(...meta.notes.map(({ midi, result }, index) => {
-        const detected = result ? ' → ' + formatNote(Math.round(result.midi)) : '';
-        const verdict = t('issue.' + (result?.answer || 'open'));
-        return new Option(`${index + 1} · ${formatNote(midi)}${detected} · ${verdict}`, index);
-      }));
-      select.selectedIndex = selected;
+    function issueState() {
+      const task = training.current;
+      return {
+        status: lastStatusKey, message: ui.status.textContent, phase,
+        mode: training.trainingMode, round: training.round.map(t => t.status),
+        lastPlayedMidi: training.lastPlayedMidi, preview: Boolean(training.preview),
+        task: task ? {
+          id: task.id, stage: task.stage, role: task.role, status: task.status,
+          targets: (task.notes || [task.note]).map(n => n.midi), part: task.index ?? 0,
+          anchor: Boolean(task.anchor), recall: Boolean(task.recall), recovered: Boolean(task.recovered),
+          replays: task.replays, timeInvalid: Boolean(task.timeInvalid),
+          octaveAvoidMidi: training.answerOptions(task).octaveAvoidMidi,
+        } : null,
+        cue: cue ? {
+          playbackId: cue.playbackId, taskId: cue.taskId, reason: cue.reason,
+          start: cue.start, join: cue.join, lastJoin: cue.lastJoin, end: cue.end,
+          responseAt: cue.responseAt, gateOpen: Boolean(cue.gateOpen), openAt: cue.openAt,
+          heardAt: cue.heardAt, suspect: cue.suspect, partAt: cue.partAt, lastFrame: cue.lastFrame,
+        } : null,
+        networkEnabled: get('net-toggle').checked, networkLive: get('piano-net').hasAttribute('data-live'),
+        networkStatus: get('piano-state').textContent, networkStats: get('piano-stats').textContent,
+        midiConnected: Boolean(audio.recorder.stopMidi), pianoOpen, pianoEchoUntil: audio.pianoEchoUntil,
+      };
     }
-    langListeners.push(renderIssue);
-    get('issue-target').onchange = event => { issueClip.selected = event.target.selectedIndex; };
+
     issueMark.onclick = () => {
       if (!(audio?.recorder instanceof IssueRecorder)) return;
       const clip = audio.recorder.mark(audio.context.currentTime);
@@ -16423,41 +16407,32 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         setNotice('flight.noSignal');
         return;
       }
-      issueClip = clip;
-      issueEnabled.checked = false;
-      clearIssueMidi();
-      Object.assign(clip.meta, {
+      const { wave, meta, selected } = clip;
+      Object.assign(meta, {
         userAgent: navigator.userAgent, mode: profile.mode, range: { ...profile.range },
         speakerProfile: audio.tracker.speakerProfile, phase, capturePath: audio.capturePath,
+        state: issueState(), issue: IssueRecorder.describe(meta, selected),
       });
-      renderIssue();
-      ui['settings-toggle'].click();
-      get('issue-settings').scrollIntoView({ block: 'center' });
-      get('issue-target').focus({ preventScroll: true });
-    };
-    get('issue-export').onclick = () => {
-      if (!issueClip) return;
-      const { wave, meta, selected } = issueClip;
-      const issue = IssueRecorder.describe(meta, selected, get('issue-kind').value, get('issue-note').value.trim());
-      const file = encodeFlightWav(wave, wave.length / 2, [], [], { issue, ...meta });
-      const url = URL.createObjectURL(file);
+      // Keep the download in the tap handler for mobile browsers. Nothing
+      // here stops the microphone, replays a cue or touches the live buffer.
       const link = document.createElement('a');
-      link.href = url;
-      link.download = 'intervalltrainer-issue-' + meta.markedAt.replace(/[:.]/g, '-') + '.wav';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-    };
-    get('issue-delete').onclick = () => {
-      issueClip.wave.fill(0);
-      issueClip = null;
-      get('issue-note').value = '';
-      get('issue-kind').selectedIndex = 0;
-      get('issue-target').replaceChildren();
-      get('issue-status').textContent = '';
-      renderIssue();
-      issueEnabled.focus();
+      try {
+        const file = encodeFlightWav(wave, wave.length / 2, [], [], meta);
+        const url = URL.createObjectURL(file);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        link.href = url;
+        link.download = 'intervalltrainer-issue-' + meta.markedAt.replace(/[:.]/g, '-') + '.wav';
+        document.body.append(link);
+        link.click();
+        if (lastNoticeKey === 'issue.failed' || lastNoticeKey === 'flight.noSignal') setNotice(null);
+        clearTimeout(issueFeedbackTimer);
+        issueMark.setAttribute('data-exported', '');
+        issueFeedbackTimer = setTimeout(() => issueMark.removeAttribute('data-exported'), 1500);
+      } catch {
+        setNotice('issue.failed');
+      } finally {
+        link.remove();
+      }
     };
 
     if (flight) {
@@ -17207,6 +17182,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!window.confirm(t('notice.resetConfirm'))) return;
       ui['profile-menu'].open = false;
       replaceProfile(createProfile());
+      if (issueEnabled.checked) issueEnabled.click();
       setNotice('notice.trainingReset');
       saveProfile({ discardLegacy: true });
       ui.session.focus();

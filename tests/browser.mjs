@@ -324,7 +324,7 @@ try {
     } else if (!diagnostic) await page.evaluate('dismissWelcome()');
     if (issue) {
       await click('#settings-toggle');
-      assert.equal(await page.evaluate('!get("issue-enabled").checked && get("issue-mark").hidden && get("issue-review").hidden'), true);
+      assert.equal(await page.evaluate('!get("issue-enabled").checked && get("issue-mark").hidden && !get("issue-review")'), true);
       await page.evaluate(`window.fakePort = Object.assign(new EventTarget(),{name:'Private device',id:'local'});
         Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:async options=>{
           if (options.sysex || ${capturePath !== 'AudioWorklet'}) throw Error('Permission denied');
@@ -1032,24 +1032,24 @@ try {
             await untilTime((await snapshot()).cues.at(-1).end + .1);
           }
         }
-        await click('#issue-mark');
-        assert.equal(await page.evaluate('!audio && panel.open && !get("issue-review").hidden && !get("issue-enabled").checked'), true);
-        assert.ok((await snapshot()).trackStates.every(state => state === 'ended'));
-        const kind = answered ? 'false-positive' : 'false-negative';
-        await page.evaluate(`get('issue-kind').value = '${kind}'; get('issue-note').value = 'Test für C4'; setLanguage('de', false)`);
-        assert.equal(await page.evaluate('get("issue-target").selectedIndex'), answered ? 0 : 2);
-        await click('#settings-close');
-        await eventually(() => page.evaluate('panel.hidden'), 'Settings did not close');
-        await click('#settings-toggle');
-        assert.equal(await page.evaluate('panel.open && get("issue-export").checkVisibility()'), true);
-        const { meta, mic, ref, sampleRate } = await readDownload(
-          () => click('#issue-export'), 10000, /^intervalltrainer-issue-.*\.wav$/);
+        await page.evaluate("window.originalRecording = audio.recorder; setLanguage('de', false)");
+        assert.equal(await page.evaluate('issueMark.textContent'), 'Fehler melden');
+        const report = () => readDownload(() => click('#issue-mark'), 10000, /^intervalltrainer-issue-.*\.wav$/);
+        const { meta, mic, ref, sampleRate } = await report();
+        const stillRunning = () => page.evaluate('audio?.recorder === originalRecording && originalRecording.active && !panel.open && issueEnabled.checked && !issueMark.disabled && !issueMark.hidden');
+        assert.equal(await stillRunning(), true);
+        assert.ok((await snapshot()).trackStates.every(state => state === 'live'));
         assert.equal(meta.format, 'intervalltrainer-issue');
         assert.deepEqual(meta.midi.map(e=>e.midi), answered ? [83] : []);
         assert.ok(!JSON.stringify(meta).includes('Private device'));
         assert.equal(meta.issue.target, firstTarget);
-        assert.equal(meta.issue.comment, 'Test für C4');
-        assert.equal(meta.issue.kind, kind);
+        assert.equal(meta.version, 2);
+        assert.equal(meta.issue.kind, 'automatic');
+        assert.equal(meta.state.midiConnected, answered);
+        assert.equal(meta.state.cue.reason, answered ? 'follow-up' : 'repeat');
+        assert.deepEqual(meta.state.task.targets, [answered ? nextTarget : firstTarget]);
+        assert.equal(meta.trigger?.answer ?? null, answered ? 'correct' : null);
+        assert.ok(meta.state.status && meta.state.message);
         assert.equal(meta.notes.length, answered ? 2 : 3);
         assert.equal(meta.issue.result?.answer ?? null, answered ? 'correct' : null);
         assert.equal(meta.issue.outcome, answered ? 'correct' : 'unanswered');
@@ -1061,9 +1061,35 @@ try {
         assert.ok(meta.preferences.tuningToleranceCents > 0);
         assert.ok(mic.length <= sampleRate * 30 && ref.some(v => Math.abs(v) > .001));
         if (answered) assert.ok(mic.some(v => Math.abs(v) > .001));
-        await click('#issue-delete');
-        assert.equal(await page.evaluate('get("issue-review").hidden && !get("issue-enabled").checked && !get("issue-note").value && !issueClip'), true);
-        console.log('PASS ' + capturePath + ' | marked issue WAV, annotation and deletion');
+        const count = (await snapshot()).cues.length;
+        await untilTime((await snapshot()).cues.at(-1).end + .35);
+        if (answered) await page.evaluate("fakePort.dispatchEvent(Object.assign(new Event('midimessage'),{data:[144,66,74]}))");
+        await page.evaluate('smoke.play(66)');
+        await eventually(async () => (await snapshot()).cues.length > count, 'Expected a repeat after the wrong note');
+        const second = await report();
+        assert.equal(await stillRunning(), true);
+        assert.notEqual(meta.markedAt, second.meta.markedAt);
+        assert.equal(second.meta.state.cue.reason, answered ? 'retry' : 'recovery');
+        assert.equal(second.meta.trigger.cause, answered ? 'graded-miss' : 'anchor-mismatch');
+        assert.equal(second.meta.trigger.target, answered ? nextTarget : firstTarget);
+        assert.equal(second.meta.issue.outcome, answered ? 'wrong' : 'repeat');
+        assert.equal(Math.round(second.meta.trigger.midi), 66);
+        assert.deepEqual(second.meta.midi.map(e => e.midi), answered ? [83, 66] : []);
+        assert.ok(second.meta.time > meta.time);
+        assert.ok(second.meta.frames.every((f, i) => f.index === i && f.end > 0 && f.end <= second.mic.length));
+        await click('#session');
+        assert.equal(await page.evaluate('!audio && !originalRecording.ring && !originalRecording.stopMidi && issueEnabled.checked'), true);
+        assert.equal(await page.evaluate('localStorage.getItem(ISSUE_STORAGE)'), '1');
+        const reload = origin + '/?case=' + ++pageRun;
+        await send('Page.navigate', {url: reload});
+        await eventually(() => page.evaluate('location.href === ' + JSON.stringify(reload) +
+          ' && document.readyState === "complete" && typeof issueEnabled !== "undefined" && issueEnabled.checked'),
+          'Issue recording preference did not survive reloading');
+        await page.evaluate('if (welcome.open) dismissWelcome()');
+        await click('#settings-toggle');
+        await click('#issue-enabled');
+        assert.equal(await page.evaluate('localStorage.getItem(ISSUE_STORAGE)'), null);
+        console.log('PASS ' + capturePath + ' | consecutive one-tap issue WAV downloads and retry cause');
       } catch (error) {
         console.error('FAIL ' + capturePath + ' | marked issue WAV\n' + error.stack);
         process.exitCode = 1;

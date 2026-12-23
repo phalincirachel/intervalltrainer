@@ -13,7 +13,7 @@ node tests/practice.mjs
 node tests/practice.mjs --stress
 ```
 
-Der erste Lauf prüft die Klangproben und die markierten Problemfälle gemeinsam. Mit `--issues-only` lassen sich die Problemfälle einzeln prüfen. Die 15 Zuordnungen in `tests/practice.mjs` stammen aus der [Auswertung der Mikrofonspuren](../debugging/Auswertung-2026-12-22.md). Die Auswahl im Fehlerformular ist dafür unerheblich. Bei fünf weiteren Aufnahmen fehlt eine eindeutige beanstandete Antwort. Der Test zählt sie separat.
+Der erste Lauf prüft die Klangproben und die markierten Problemfälle gemeinsam. Mit `--issues-only` lassen sich die Problemfälle einzeln prüfen. Die 15 Zuordnungen in `tests/practice.mjs` stammen aus der [Auswertung der Mikrofonspuren](../debugging/Auswertung-2026-12-22.md). Die früheren Formularangaben wurden dabei nicht als verlässliche Kennzeichnung behandelt. Bei fünf weiteren Aufnahmen fehlt eine eindeutige beanstandete Antwort. Der Test zählt sie separat.
 
 Jeder markierte Fall läuft mit 18 Positionen des Analysefensters von −9 bis +8 ms. Die Aufnahme bleibt dabei identisch. Der gespeicherte Pegel des Pilotsignals stammt jeweils vom nächstgelegenen ursprünglichen Messzeitpunkt. Vor dem Ausschnitt liegende Nachklänge und Zustände lassen sich nur teilweise rekonstruieren.
 
@@ -53,9 +53,17 @@ Bei den markierten Problemfällen waren 15 von 15 Antworten beim aufgezeichneten
 
 Beim Netzvergleich während der Entwicklung erreichten die klassische und die kombinierte Variante jeweils 89/91, das Netz allein 64/91. Jeweils dieselben sieben regulären Aufgaben pro Aufnahme hatten eine hörbare Vorgabe. Die Netzprüfung änderte zweimal den Ablauf, ohne die Zahl vollständiger Aufgaben zu erhöhen. Die anschließende Korrektur für einen rasch abfallenden Grundton ist in der obigen Tabelle enthalten. Die Messwerte stammen aus Entwicklungsdaten und erlauben keine Schätzung der Trefferquote auf unbekannten Geräten.
 
+## Fehler mit einem Klick melden
+
+In den Einstellungen „Fehleraufnahme im Mikrofontraining aktivieren“ einschalten. Der Browser merkt sich die Einstellung auf diesem Gerät. Im Training direkt nach einer auffälligen Wertung oder Wiederholung auf „Fehler melden“ tippen. Jeder Klick startet einen eigenen lokalen WAV-Download. Das Häkchen zeigt den Start an. Es gibt kein Formular. Das Training und die Aufnahme laufen weiter. Eine Pause leert den Puffer.
+
+Die WAV enthält die Mikrofonspur und die Vorgabetöne für die letzten drei vorgespielten Töne, höchstens 30 Sekunden. Im JSON-Abschnitt `JMET` stehen die Audioeinstellungen, die Zeitpunkte, die Messungen und die Entscheidungen der App. Ab Version 2 dokumentiert `state` die Anzeige, den Stand der Aufgabe und den Status des neuronalen Netzes zum Klickzeitpunkt. `trigger` beschreibt die Antwort, die zur aktuellen automatischen Wiedergabe geführt hat. `retry` folgt einer als falsch gewerteten Antwort. Bei `recovery` hat die App ohne Fehlerwertung wiederholt. `trigger.cause` unterscheidet den unbewerteten Startton, einen möglicherweise verpassten ersten Ton und eine vom Netz ausgelöste Wiederholung. Eine manuelle Wiederholung hat den Grund `repeat`.
+
+Die Zuordnung unter `issue` ist ein automatischer Vorschlag. Bei der Analyse die tatsächlichen Anschläge mit `notes`, `events` und `frames` vergleichen. Bei sehr schneller Wiederholung kann die ursprüngliche Vorgabe bereits außerhalb des Ausschnitts liegen (`issue.index` ist dann null). `trigger.inClip` zeigt, ob der Entscheidungszeitpunkt noch in der Aufnahme liegt. Die Datei enthält keinen vom Spieler bestätigten Fehlergrund.
+
 ## MIDI als unabhängige Referenz
 
-In den Einstellungen zuerst die Fehleraufnahme einschalten. Bei angeschlossenem Instrument optional „MIDI-Tasten zum Vergleich aufnehmen“ aktivieren, den Browserzugriff erlauben und den MIDI-Eingang wählen. Die Tasten steuern die Bewertung nicht. Beim Markieren endet die Aufnahme. Der WAV-Export enthält unter `meta.midi` die Anschläge und das Loslassen innerhalb des Ausschnitts, jeweils mit MIDI-Note, Kanal, Anschlagstärke und Zeitversatz in Sekunden. Das Mikrofon kann gegenüber der Taste verzögert sein.
+In den Einstellungen zuerst die Fehleraufnahme einschalten. Bei angeschlossenem Instrument optional „MIDI-Tasten zum Vergleich aufnehmen“ aktivieren, den Browserzugriff erlauben und den MIDI-Eingang wählen. Die Tasten steuern die Bewertung nicht. Auch nach dem Download werden weitere Anschläge im laufenden Training erfasst. Der WAV-Export enthält unter `meta.midi` die Anschläge und das Loslassen innerhalb des Ausschnitts, jeweils mit MIDI-Note, Kanal, Anschlagstärke und Zeitversatz in Sekunden. Das Mikrofon kann gegenüber der Taste verzögert sein.
 
 ```sh
 node tests/replay-issues.mjs
