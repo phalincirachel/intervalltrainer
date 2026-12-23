@@ -1724,6 +1724,52 @@ test('quick pairs separate a softer neighbour, a wrong step and a real repeat fr
   }
 });
 
+test('a late pilot inside an already measured cue cannot extend playback by another phrase', () => {
+  const tracker = new PitchTracker(rate);
+  tracker.configure(createProfile().preferences);
+  tracker.speakerProfile.mode = 'speaker';
+  const cue = tracker.cue({start:1,end:1.485,base:midiToHz(74),secondBase:midiToHz(67),pureCue:true});
+  cue.speakerFirstSeen = 1.18;
+  cue.pilotFirstSeen = 1.56;
+  cue.pilotLastSeen = 1.60;
+  assert.ok(tracker.echoWindowState(1.71).acousticEnd < 1.66);
+  cue.pilotLastSeen = 1.75;
+  assert.ok(tracker.echoWindowState(1.76).acousticEnd >= 1.77);
+});
+
+test('short correction during the last speaker tone needs an independent attack', () => {
+  const engine=loadEngine();
+  const calibrated=new engine.PitchTracker(rate);
+  const delay=.16, start=.35;
+  Object.assign(calibrated.speakerProfile,{mode:'speaker', delay, tailSec:.095});
+  const ref = new Float32Array(2*rate);
+  const meta = {sampleRate:rate, volumePercent:70, trackSettings:{}, outputLatency:.04};
+  for (const [a,b] of [[65,69],[72,76],[74,79]]) {
+    const cue = renderReference(midiToHz(a),SOUND.pure,rate,.20,.045,null,midiToHz(b));
+    const attack = start+delay+.37;
+    const event = { startSample: rate*start, endSample: rate*start+cue.length, playSignalSample: rate*attack,
+      windowStartSample:0, windowEndSample:ref.length, cueMidi:[a,b], targetMidi:[a,b] };
+    for (const key of [null,a,a+12,a+2]) {
+      const mic = Float32Array.from({length:ref.length},(_,i)=>{
+        const j = i - Math.round(rate*(start+delay));
+        const speaker = .25*Math.tanh(1.6*(cue[j]||0));
+        const age = i/rate-attack;
+        if (!key || age<0 || age>.18) return speaker;
+        const f = midiToHz(key);
+        return speaker + .012*Math.min(1,age/.01,(.18-age)/.03)*
+          (wave(f,age)+.2*wave(2*f,age)+.09*wave(3*f,age));
+      });
+      const streams = {mic,ref,analysisRate:rate,stride:1,pilotAt:()=>null,hop:Math.round(rate*ANALYSIS_INTERVAL)};
+      const {heard}=replayCard({engine,streams,calibrated,meta},event);
+      const info=JSON.stringify({a,b,key,heard});
+      if (key===a) {
+        assert.deepEqual(heard.map(h=>h.midi),[a],info);
+        assert.ok(heard[0].ms>0 && heard[0].ms<210,info);
+      } else assert.ok(!heard.some(h=>h.midi===a),info);
+    }
+  }
+});
+
 test('pair speaker guard rejects both notes, the slide, and reflected playback alone', () => {
   for (const [a,b,delay] of [[60,62,.045],[64,65,.1],[67,60,.15],[55,67,.05],[71,72,.17],[60,59,.024]]) {
     const events = hearPair(a,b,delay,[]);

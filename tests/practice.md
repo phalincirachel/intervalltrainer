@@ -13,7 +13,7 @@ node tests/practice.mjs
 node tests/practice.mjs --stress
 ```
 
-Der erste Lauf prüft die Klangproben und die markierten Problemfälle gemeinsam. Mit `--issues-only` lassen sich die Problemfälle einzeln prüfen. Die 15 Zuordnungen in `tests/practice.mjs` stammen aus der [Auswertung der Mikrofonspuren](../debugging/Auswertung-2026-12-22.md). Die früheren Formularangaben wurden dabei nicht als verlässliche Kennzeichnung behandelt. Bei fünf weiteren Aufnahmen fehlt eine eindeutige beanstandete Antwort. Der Test zählt sie separat.
+Der erste Lauf prüft die Klangproben und die markierten Problemfälle gemeinsam. Mit `--issues-only` lassen sich die Problemfälle einzeln prüfen. Die 15 Zuordnungen in `tests/practice.mjs` stammen aus der [Auswertung der Mikrofonspuren](../debugging/erste/Auswertung-2026-12-22.md). Die früheren Formularangaben wurden dabei nicht als verlässliche Kennzeichnung behandelt. Bei fünf weiteren Aufnahmen fehlt eine eindeutige beanstandete Antwort. Der Test zählt sie separat.
 
 Jeder markierte Fall läuft mit 18 Positionen des Analysefensters von −9 bis +8 ms. Die Aufnahme bleibt dabei identisch. Der gespeicherte Pegel des Pilotsignals stammt jeweils vom nächstgelegenen ursprünglichen Messzeitpunkt. Vor dem Ausschnitt liegende Nachklänge und Zustände lassen sich nur teilweise rekonstruieren.
 
@@ -52,6 +52,26 @@ Der Rest umfasst fehlende Töne und Wiederholungen. In der ursprünglichen Messu
 Bei den markierten Problemfällen waren 15 von 15 Antworten beim aufgezeichneten Zeitversatz vollständig. Über alle Zeitversätze fehlten bei 11 von 270 Durchläufen Töne, bei den übrigen 259 stimmte die erkannte Folge mit der Auswertung der Aufnahme überein. Kein Durchlauf lieferte eine abweichende Tonhöhe. Die elf unvollständigen Durchläufe verteilen sich auf die Aufnahmen von 20:28:30 und 20:46:27 UTC.
 
 Beim Netzvergleich während der Entwicklung erreichten die klassische und die kombinierte Variante jeweils 89/91, das Netz allein 64/91. Jeweils dieselben sieben regulären Aufgaben pro Aufnahme hatten eine hörbare Vorgabe. Die Netzprüfung änderte zweimal den Ablauf, ohne die Zahl vollständiger Aufgaben zu erhöhen. Die anschließende Korrektur für einen rasch abfallenden Grundton ist in der obigen Tabelle enthalten. Die Messwerte stammen aus Entwicklungsdaten und erlauben keine Schätzung der Trefferquote auf unbekannten Geräten.
+
+## Vergleich vom 23. Dezember 2026 mit 04f887b
+
+`node tests/new-issues.mjs --stress` prüft 20 Versuche aus den 17 WAVs unter `debugging/neu`. Die Tonfolgen wurden aus Frequenzspitzen, Obertönen und zeitlichem Verlauf abgeleitet. MIDI fehlt. Drei Versuche enthalten vermutlich eine tatsächlich abweichende Taste. Eine richtige Erkennung dieser Abweichung zählt als Erfolg. Bei 16-11-49 und 16-12-38 folgt auf eine richtige Antwort die umgekehrte Tonfolge. Die Aufnahme belegt dort keinen Wertungsfehler.
+
+| Test | Vorher | Nachher |
+|---|---:|---:|
+| Neue Versuche, ursprünglicher Zeitversatz | 5/20 | 20/20 |
+| Neue Versuche, 18 Zeitversätze | 154/360 | 348/360 |
+| Alte Diagnosefälle, 18 Zeitversätze | 259/270 | 263/270 |
+| Klangproben | 698/728 | 700/728 |
+| Klangproben mit 9 ms Versatz | 697/728 | 700/728 |
+| Leiser mit Rauschen und Echo | 689/728 | 693/728 |
+| Zwei überlappende Anschläge | 146/156 | 146/156 |
+| Erster Anschlag während der Wiedergabe | 156/182 | 158/182 |
+| Dabei falsche Taste akzeptiert | 1/182 | 0/182 |
+
+`node tests/practice.mjs --stress --workers=4` prüft auch die zeitlich überlappenden Korrekturen. Dafür mischt der Test Einzelanschläge 90, 210 und bei Tonpaaren auch 330 ms nach dem geschätzten akustischen Beginn in die Lautsprecheraufnahme desselben Geräts. Geprüft wird der erste Ton. Ein zusätzlicher erkannter Ton gilt als Fehler. `--corrections-only` isoliert diesen Test. `practice-baseline.json` enthält die zuvor ungelösten Aufgaben pro Aufnahme und Variante. Jede zuvor gelöste reguläre Aufgabe und jeder zuvor erkannte Korrektureinsatz muss weiter gelingen. Mit `--detail` lassen sich Ergebnisse einzeln vergleichen.
+
+Die neuen Aufnahmen sind Entwicklungsdaten. Die Offline-Wiedergabe rekonstruiert weder den vollständigen vorherigen Hall noch den zeitlichen Ablauf des neuronalen Netzes. Bei 16-11-33, 16-33-02 und 16-34-26 weicht die Tonhöhe in zusammen elf Zeitvarianten ab. Bei 16-30-03 bleibt eine Variante unvollständig. Für weitere Arbeiten zuerst diese Fälle und die 24 verpassten Korrektureinsätze prüfen. Unabhängige Live-Aufnahmen sind zur Beurteilung der Übertragbarkeit nötig.
 
 ## Fehler mit einem Klick melden
 

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { readDiagnosticWav } from './analyze-recording.mjs';
 import { loadTrainer } from './audio-matrix.mjs';
 
-export function replayIssue(engine, {mic, meta}, {phase = 0, verbose = false, preferences = {}} = {}) {
+export function replayIssue(engine, {mic, meta}, {phase = 0, verbose = false, preferences = {}, untilOffset = Infinity} = {}) {
   const { notes, speakerProfile, audio } = meta;
   const prefs = {...meta.preferences, ...preferences};
   if (prefs.echoCanceller) return [];
@@ -18,7 +18,7 @@ export function replayIssue(engine, {mic, meta}, {phase = 0, verbose = false, pr
   })).filter(f => f.end > 0 && f.end <= mic.length);
   const tracker = new engine.PitchTracker(audio.analysisRate);
   tracker.configure(prefs);
-  tracker.speakerProfile = speakerProfile;
+  tracker.speakerProfile = structuredClone(speakerProfile);
   tracker.noise = (frames.find(f => f.observation)?.observation.floor || speakerProfile.ambientRms * 1.8) / 1.8;
   const samples = new Float32Array(engine.CAPTURE_SIZE + mic.length);
   samples.set(mic, engine.CAPTURE_SIZE);
@@ -43,6 +43,7 @@ export function replayIssue(engine, {mic, meta}, {phase = 0, verbose = false, pr
     const played = [];
     for (const f of block) {
       const {time, end} = f;
+      if (end > untilOffset * audio.analysisRate) break;
       const trace = {sources:[]};
       const ob = tracker.process(samples.subarray(end, end + engine.CAPTURE_SIZE), time, null, trace, f.pilot);
       if (!cue.gateOpen) continue;

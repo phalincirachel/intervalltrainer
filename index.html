@@ -7473,6 +7473,7 @@
         this.prompt = null;
         this.lastPlayed = null;
         this.lastCommitTime = -Infinity;
+        this.lineAt = -Infinity;
         this.heldNotes = [];
         this.withoutHeldNotes = new Float32Array(FRAME_SIZE);
         this.hpFrame = new Float32Array(FRAME_SIZE);
@@ -7786,16 +7787,32 @@
         const inPair = pair && this.lastCommitTime >= pair.responseAt;
         const split = inPair && started && sensitive && !echoState.active && !this.pilotState.active &&
           time - this.lastCommitTime >= Math.max(.06, this.settings.commitCooldown - .14);
+        // A measured long decay can contain several distinct reflections.
+        const longEcho = echoState.active && this.speakerProfile.mode === 'speaker' && this.speakerProfile.tailSec > .34;
+        // Once the last cue has reached the microphone, the first pitch
+        // can reappear under it. Require a release and an independent attack
+        // with upper partials, even for a retry of the same question.
+        if (pair && time >= pair.start + this.speakerProfile.delay + .09 && !inPair &&
+            !pair.strictEcho && sensitive && pair.pureCue &&
+            this.speakerProfile.mode === 'speaker' && !longEcho && echoState.active) {
+          const early = this.overlappingStrike(pair, magnitudes, time, floor);
+          if (started && Number.isFinite(early) && !this.heldNotes.some(n => Math.abs(n.midi - early) < .6)) {
+            if (trace) trace.pitchReason = 'independent-attack';
+            this.previousSpectrum.set(magnitudes);
+            return { level: ec.rawLevel, floor, midi: early, stableFor: time-pair.strikeAt,
+              strongAttack: true, playerAt: null };
+          }
+        }
         const onsetPitch = this.onsets.read(magnitudes, lineFloor, time - echoState.acousticEnd,
           split ? floor : 0, inPair ? midiToHz(this.lastPlayed) : 0, time);
+        const pairLine = split && input.length >= CAPTURE_SIZE ?
+          this.freshPairLine(input, magnitudes, floor, time) : NaN;
+        if (trace && Number.isFinite(pairLine)) trace.pairLine = pairLine;
         const repeatMidi = inPair ? this.repeatPitch(time, floor, magnitudes) : NaN;
         const rehit = split && Number.isFinite(repeatMidi);
         const stepSize = split && onsetPitch ? Math.abs(onsetPitch.midi - this.lastPlayed) : 0;
         const rising = stepSize > .75 && stepSize < 3.5 && onsetPitch.main.a > onsetPitch.main.before * 3;
         const transition = Number.isFinite(this.onsets.freshPitch) || rehit || rising;
-        // A measured long decay can contain several distinct reflections.
-        // In that room rely on the calibrated speaker checks through the tail.
-        const longEcho = echoState.active && this.speakerProfile.mode === 'speaker' && this.speakerProfile.tailSec > .34;
         // After a clear release, a repeated high note may have just one
         // overtone. Require a large jump at the same fundamental as well.
         const repeat = onsetPitch && this.lastPlayed !== null && Math.abs(this.lastPlayed - onsetPitch.midi) <= .65;
@@ -8367,6 +8384,52 @@
             if (useTonal) pitch = tonal;
           }
         }
+        // Two ringing notes a fifth apart can give a perfect period one
+        // octave below the first. Require an actual bass line there.
+        if (pitch && split && Math.abs(this.lastPlayed - pitch.midi - 12) < .55) {
+          const hz = midiToHz(pitch.midi);
+          const root = this.ringing.peak(magnitudes, hz);
+          if (root < .16 * this.ringing.peak(magnitudes, hz * 2)) {
+            if (trace) trace.pitchReason = 'shared-period';
+            pitch = null;
+          }
+        }
+        if (Number.isFinite(pairLine)) {
+          const gap = pairLine - pitch?.midi;
+          const ratio = 2 ** (gap / 12);
+          const jointPeriod = Math.abs(pitch?.midi+12-this.lastPlayed) < .55 ||
+            Math.abs(pitch?.midi+19-this.lastPlayed) < .55 && Math.abs(gap-12)<.5;
+          const thump = gap > 22 && Math.abs(ratio - Math.round(ratio)) < .07 &&
+            this.narrowPartial(magnitudes,midiToHz(pitch.midi)) === 0;
+          const agrees = Math.abs(pairLine - this.tonalCandidate) < .35 && time === this.tonalAt;
+          if (!pitch || jointPeriod || thump || agrees && Math.abs(gap-12)<.5) {
+            corroborated = agrees;
+            this.seriesPitch.midi = pairLine;
+            pitch = this.seriesPitch;
+            if (trace) trace.pairLineUsed = true;
+          } else if (Math.abs(gap)<.35) corroborated = true;
+        }
+        if (pitch && split) {
+          const octave = this.pairOctave(pitch.midi, magnitudes, floor, recentPitch);
+          if (Number.isFinite(octave)) {
+            this.seriesPitch.midi = octave;
+            pitch = this.seriesPitch;
+            if (trace) trace.pairOctave = octave;
+          }
+        }
+        // For faint strikes a transient can smear the fundamental over two
+        // keys. The second and third partials still have to agree on pitch.
+        if (!inPair && started && sensitive && !echoState.active && !this.pilotState.active &&
+            (pitch || recentPitch) && input.length >= CAPTURE_SIZE && level < .008 && time - this.lastCommitTime > this.settings.commitCooldown) {
+          const weak = this.weakSeries(input, magnitudes, floor);
+          const gap = weak - pitch?.midi;
+          const follows = !pitch && Math.abs(weak - recentPitch?.midi)<.6;
+          if (follows || Math.abs(gap)>.35 && Math.abs(gap)<.8 || Math.abs(gap-19)<.5 && pitch.midi<48) {
+            this.seriesPitch.midi = weak;
+            pitch = this.seriesPitch;
+            if (trace) trace.weakSeries = weak;
+          }
+        }
         // A weak fundamental can vanish mid-attack. A fresh third partial
         // together with that earlier root distinguishes it from a real high key.
         if (pitch && started && sensitive && !inPair && !echoState.active && !ec.active &&
@@ -8433,7 +8496,8 @@
             Math.abs(pitch.midi - hzToMidi(pair.firstBase)) < .65 &&
             time < echoState.acousticEnd + .06) {
           const sig = this.measurePianoSignature(rawFrame, pair.firstBase, this.anchorForHz(pair.firstBase), floor);
-          if (!sig.isPiano || sig.freshH2 < Math.max(floor * 1.5, sig.a1 * .12) ||
+          if (!sig.isPiano || sig.a1 < sig.freshH2 * .12 ||
+              sig.freshH2 < Math.max(floor * 1.5, sig.a1 * .12) ||
               sig.freshUpperSum < Math.max(floor * 1.5, sig.a1 * .07)) {
             this.stable.length = 0;
             if (trace) trace.pitchReason = 'pair-decay';
@@ -8468,6 +8532,16 @@
            confirmsAttack) && this.stable[0].time-this.attackAt<.15 ? this.attackAt : null;
         // A short-lived overtone can be quite steady until the preceding
         // note dies away. Keep listening while the lower line is emerging.
+        if (inPair && stableFor >= .032 && stableFor < .14 && Math.abs(midi+12-this.lastPlayed)<.6) {
+          const f = midiToHz(midi);
+          const root = this.ringing.peak(magnitudes,f);
+          if (root < floor * FRAME_SIZE &&
+              this.ringing.peak(magnitudes,f*3) < Math.max(root*.12,floor*FRAME_SIZE/8) &&
+              root < this.ringing.peak(this.attackPeaks,f)*.32) {
+            if (trace) { trace.pitchReason = 'fading-octave'; trace.pendingMidi = midi; }
+            return { level: ec.rawLevel, floor, unresolved: true };
+          }
+        }
         if (inPair && stableFor >= .032 && stableFor < .115 && midi > 55 &&
             Math.abs(this.lastPlayed - midi + 12) > .65) {
           const hz = midiToHz(midi);
@@ -8627,8 +8701,11 @@
           this.prompt.pilotFirstSeen ?? Infinity,
           this.prompt.speakerFirstSeen ?? Infinity,
         );
+        // A pilot first detected halfway through a phrase is not a new
+        // cue onset. Use an earlier measured loudspeaker arrival if present.
+        const firstHeard = Math.min(this.prompt.pilotFirstSeen ?? Infinity, this.prompt.speakerFirstSeen ?? Infinity);
         const pilotEnd = this.prompt.pilotLastSeen !== null
-          ? Math.max(this.prompt.pilotLastSeen + .020, this.prompt.pilotFirstSeen + cueDur * .95)
+          ? Math.max(this.prompt.pilotLastSeen + .020, firstHeard + cueDur * .95)
           : (this.prompt.end + fallbackDelay);
         const speakerOrigin = this.prompt.speakerFirstSeen ?? this.prompt.pilotFirstSeen;
         const speakerEnd = this.prompt.speakerLastSeen !== null && speakerOrigin !== null
@@ -8715,6 +8792,194 @@
           x2 = x1; x1 = x; y2 = y1; y1 = y;
         }
         return out;
+      }
+
+      weakSeries(input, s, floor) {
+        const binHz = this.ringing.binHz, scale = FRAME_SIZE/4;
+        const minimum = scale*Math.max(.00006, floor*.12);
+        const limit = Math.min(s.length*.6, 2*INPUT_RANGE.high/binHz);
+        let best = 0, note = NaN;
+        for (let b=Math.ceil(2*290/binHz); b<limit; b++) {
+          const second = s[b];
+          if (second < minimum || second <= s[b-1] || second < s[b+1] ||
+              second < 2.8*Math.max(s[b-3],s[b+3])) continue;
+          const hz = peakBin(s,b)*binHz/2;
+          const third = this.narrowPartial(s,hz*3);
+          if (third < Math.max(minimum*.35,second*.055)) continue;
+          const root = this.ringing.peak(s,hz);
+          if (root < Math.max(minimum*1.6, second*.22) ||
+              this.narrowPartial(s,hz/2) > root*.45 ||
+              this.ringing.peak(s,hz/3) > root*.85 || this.narrowPartial(s,hz*2/3)>root*.3) continue;
+          const score = Math.min(root, second) + Math.min(third,second);
+          if (score <= best || second < scale*this.yin.partialAmplitude(input,hz*2,FRAME_SIZE)*3 ||
+              third < scale*this.yin.partialAmplitude(input,hz*3,FRAME_SIZE)*3) continue;
+          const midi = hzToMidi(hz);
+          let held = false;
+          for (let i=0; i<this.heldNotes.length; i++) {
+            if (Math.abs(midi - this.heldNotes[i].midi)<.7) {held=true;break;}
+          }
+          if (held || this.ringing.matches(hz)) continue;
+          best = score;
+          note = midi;
+        }
+        return note;
+      }
+
+      // A low key can hide behind its second or fourth harmonic. Its
+      // fifth partial distinguishes it from both higher octaves. Conversely
+      // an impact near the suboctave lacks a matching odd series.
+      pairOctave(midi, s, floor, recent) {
+        const f = midiToHz(midi), scale = FRAME_SIZE/4;
+        if (f >= 275) {
+          if (Math.abs(midi-recent?.midi-12)<.5 && this.narrowPartial(s,1.5*f) >
+              Math.max(scale*floor*.5, this.ringing.peak(s,f)*.08) &&
+              this.ringing.peak(s,f/2) > this.ringing.peak(s,f)*.28) return midi-12;
+          for (let d=2; d<=4; d+=2) {
+            const low = f/d;
+            if (low < 125 || Math.abs(hzToMidi(low)-this.lastPlayed) < .65) continue;
+            const fourth = this.narrowPartial(s,low*4);
+            if (fourth < floor*scale || this.narrowPartial(s,low*2) < fourth*.25) continue;
+            const fifth = this.narrowPartial(s,low*5);
+            if (fifth > Math.max(floor*scale*.5, fourth*.075, this.ringing.peak(this.attackBackground,low*5)*2) &&
+                this.ringing.peak(s,low) > fourth*.2 && this.narrowPartial(s,low*3) > fourth*.25) {
+              return hzToMidi(low);
+            }
+          }
+        }
+        if (f > 160 && f < 550) {
+          const upper = this.narrowPartial(s,f*2);
+          if (upper > floor*scale && this.narrowPartial(s,f*6) > upper*.045 &&
+              this.narrowPartial(s,f*8) > upper*.12 && this.narrowPartial(s,f*3) < upper*.04 &&
+              this.narrowPartial(s,f*5) < upper*.04 && Math.abs(midi+12-this.lastPlayed) > .6) {
+            return midi+12;
+          }
+        }
+        return NaN;
+      }
+
+      narrowPartial(s, hz) {
+        const bin = hz / this.ringing.binHz;
+        let k = Math.round(bin);
+        if (k < 4 || k > s.length-5) return 0;
+        if (s[k-1]>s[k]) k--;
+        else if (s[k+1]>s[k]) k++;
+        if (s[k] < 2.4*Math.max(s[k-3],s[k+3]) || s[k] <= s[k-1] || s[k] <= s[k+1]) return 0;
+        return Math.abs(peakBin(s,k)/bin-1)<.012 ? s[k] : 0;
+      }
+
+      // Measure the first note separately from the current speaker tone.
+      // Compare with the trough *after* the first cue, not with silence
+      // before playback. The microphone can see a much louder last cue.
+      overlappingStrike(pair, spectrum, time, floor) {
+        const f = pair.firstBase;
+        const near = Math.abs(f - pair.lastBase) < 50;
+        if (f === pair.lastBase || Math.abs(f*2-pair.lastBase) < 50 || Math.abs(f-pair.lastBase*2) < 50) return NaN;
+        const bin = f / this.ringing.binHz;
+        const a = this.ringing.peak(spectrum,f);
+        const b = this.ringing.peak(spectrum,2*f);
+        const c = this.ringing.peak(spectrum,3*f);
+        const age = time - pair.lastJoin - this.speakerProfile.delay;
+        if (age < 0) {
+          pair.initial2 = Math.min(pair.initial2 ?? Infinity,b);
+          pair.initial3 = Math.min(pair.initial3 ?? Infinity,c);
+          return NaN;
+        }
+        pair.low1 = Math.min(pair.low1 ?? Infinity,a);
+        pair.low2 = Math.min(pair.low2 ?? Infinity,b);
+        pair.low3 = Math.min(pair.low3 ?? Infinity,c);
+        const noise = floor * FRAME_SIZE/4;
+        const rebound = a > pair.low1*3 && b > pair.low2*3 && c > pair.low3*3;
+        const underCue = age > .055 && b > pair.initial2*4 && c > pair.initial3*2 &&
+          b > noise && c > noise*.15;
+        if (!rebound && !underCue || a < Math.max(noise*1.2,b*.33) ||
+            b < Math.max(a*.05,noise*.32) || c < Math.max(a*.008,noise*.15)) return NaN;
+        let k = Math.round(bin);
+        if (spectrum[k-1]>spectrum[k]) k--;
+        else if (spectrum[k+1]>spectrum[k]) k++;
+        const root = peakBin(spectrum,k);
+        const side = near ? spectrum[f<pair.lastBase ? k-3 : k+3] : Math.max(spectrum[k-3],spectrum[k+3]);
+        // Adjacent notes can share the main lobe. Their second and third
+        // harmonics are further apart and must independently agree.
+        const masked = near && underCue && f>370;
+        if (!masked && (Math.abs(root/bin-1)>.021 || a < side*1.8 ||
+            spectrum[k]<=spectrum[k-1] || spectrum[k]<=spectrum[k+1])) return NaN;
+        let measured = root;
+        for (let h=2; h<=3; h++) {
+          const harmonic = h*bin;
+          let j = Math.round(harmonic);
+          if (spectrum[j-1]>spectrum[j]) j--;
+          else if (spectrum[j+1]>spectrum[j]) j++;
+          const partial = peakBin(spectrum,j)/h;
+          if (spectrum[j] < 2*Math.max(spectrum[j-3],spectrum[j+3]) ||
+              spectrum[j]<=spectrum[j-1] || spectrum[j]<=spectrum[j+1] ||
+              Math.abs(partial/bin-1)>.017) return NaN;
+          if (masked && h===2) measured = partial;
+          if (masked && h===3 && Math.abs(measured/partial-1)>.01) return NaN;
+        }
+        const midi = hzToMidi(measured*this.ringing.binHz);
+        if (!(time-pair.strikeLast < .027 && Math.abs(midi-pair.strikeMidi)<.4)) pair.strikeAt = time;
+        pair.strikeLast = time;
+        pair.strikeMidi = midi;
+        return time-pair.strikeAt >= .033 ? midi : NaN;
+      }
+
+      // Follow a newly rising fundamental and octave together. A strong
+      // previous note or a keybed impact can dominate the broadband level.
+      // Compare both bands to the same bands 2 frames earlier, before the
+      // attack, without using the requested pitch to choose between notes.
+      freshPairLine(input, s, floor, time) {
+        const binHz = this.ringing.binHz, scale = FRAME_SIZE / 4;
+        const last = midiToHz(this.lastPlayed);
+        const continuing = time - this.lineAt < .115 && this.lineAt > this.lastCommitTime;
+        // A semitone away, beating with the held key can briefly mask the
+        // new fundamental. Only bridge it while its own octave persists.
+        if (continuing) {
+          const hz = this.lineBin*binHz/2;
+          const upper = this.narrowPartial(s,2*hz);
+          if (Math.abs(hz-last) < 45 && upper > scale*Math.max(.00012,floor*.3) &&
+              this.ringing.peak(s,hz) > upper*.65) return hzToMidi(hz);
+        }
+        const limit = Math.min(s.length / 2 - 3, INPUT_RANGE.high / binHz);
+        let best = 0, note = NaN;
+        for (let b = Math.ceil(155 / binHz); b < limit; b++) {
+          const a = s[b];
+          if (a < Math.max(best * .4, scale * Math.max(.00024, floor * .22)) ||
+              a <= s[b-1] || a < s[b+1]) continue;
+          const root = peakBin(s,b), hz = root * binHz;
+          const ratio = hz / last;
+          if (ratio > 1.83 || ratio < .54 || Math.abs(ratio - 1) < .045) continue;
+          const h = Math.round(root * 2);
+          let k = h;
+          for (let j = h-2; j <= h+2; j++) if (s[j] > s[k]) k = j;
+          const upper = s[k];
+          if (upper < Math.max(scale * .000075, a * .018, 2.8 * Math.max(s[k-3],s[k+3])) ||
+              upper <= s[k-1] || upper < s[k+1]) continue;
+          const harmonic = peakBin(s,k);
+          if (Math.abs(harmonic - root*2) > 1.45) continue;
+          const side = Math.max(s[b-3],s[b+3]);
+          if (a < side * 2.2 && !(Math.abs(hz-last) < 45 && upper > a*.2 &&
+              a > 2.5 * s[hz<last ? b-3 : b+3])) continue;
+          const score = a + Math.min(a,upper);
+          if (score <= best) continue;
+          // Guitar and piano overtones may themselves have a strong octave.
+          // Keep the original estimate whenever a lower series explains both.
+          if (this.narrowPartial(s,hz/2) > a*.15 || this.narrowPartial(s,hz/3) > a*.13 ||
+              this.narrowPartial(s,hz/4) > a*.12 || this.narrowPartial(s,hz/5) > a*.12) continue;
+          const following = continuing && Math.abs(harmonic-this.lineBin)<.55;
+          const before = following ? 0 : scale * this.yin.partialAmplitude(input,hz,FRAME_SIZE);
+          if (a < before * 2 || a < before * 6 &&
+              upper < scale * this.yin.partialAmplitude(input,harmonic*binHz,FRAME_SIZE) * 2.5) continue;
+          best = score;
+          note = hzToMidi(harmonic*binHz/2);
+        }
+        if (Number.isFinite(note)) {
+          const bin = midiToHz(note)*2/binHz;
+          if (!continuing || Math.abs(bin-this.lineBin)>.55) {
+            this.lineAt = time;
+            this.lineBin = bin;
+          }
+        }
+        return note;
       }
 
       lowerSeries(midi, spectrum, floor) {

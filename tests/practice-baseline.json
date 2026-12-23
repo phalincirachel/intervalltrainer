@@ -1,0 +1,15 @@
+{
+  "2026-12-20T20:26:51": {"original": ["bound-5"], "offset": ["fast-7", "bound-5"], "quiet-room": ["bound-5"]},
+  "2026-12-20T20:38:20": {"original": ["single-11", "single-12", "normal-4", "normal-5", "normal-6", "normal-7", "normal-8", "normal-9", "fast-1", "fast-5", "fast-6", "fast-7", "touch-1", "bound-4", "answer-4", "answer-6"], "offset": ["single-11", "single-12", "normal-5", "normal-6", "normal-8", "normal-9", "fast-1", "fast-5", "fast-7", "touch-1", "bound-5", "answer-4", "answer-6"], "quiet-room": ["single-11", "single-12", "normal-1", "normal-4", "normal-5", "normal-6", "normal-7", "normal-8", "normal-9", "normal-10", "slow-3", "fast-1", "fast-2", "fast-3", "fast-4", "fast-5", "fast-6", "fast-7", "touch-1", "bound-4", "bound-5", "answer-1", "answer-2", "answer-3", "answer-4", "answer-6"], "correction-90": ["room-3", "room-4", "room-5", "room-6", "room-7"], "correction-210": ["room-3", "room-4", "room-5", "room-6", "room-7"], "correction-330": ["room-4", "room-6"]},
+  "2026-12-20T20:48:01": {"original": ["fast-5"], "offset": ["normal-7", "fast-5"]},
+  "2026-12-20T20:58:02": {"original": ["pedal-3"], "offset": ["fast-6", "pedal-3"], "quiet-room": ["single-8", "normal-4", "pedal-3", "pedal-4"], "correction-90": ["room-3", "room-4", "room-6", "room-7"], "correction-210": ["room-6"], "correction-330": ["room-6"]},
+  "2026-12-20T21:23:57": {},
+  "2026-12-20T21:32:36": {"original": ["fast-5"], "offset": ["normal-8", "fast-7"], "correction-90": ["room-4", "room-5"], "correction-210": ["room-5"], "correction-330": ["room-5"]},
+  "2026-12-20T21:41:41": {"original": ["normal-8"], "offset": ["normal-8"], "quiet-room": ["normal-8"]},
+  "2026-12-20T23:56:35": {},
+  "2026-12-21T00:06:12": {"correction-90": ["room-7"]},
+  "2026-12-21T00:17:50": {"original": ["single-2", "normal-8", "fast-6", "fast-7", "fast-8", "bound-2", "bound-3"], "offset": ["single-2", "normal-8", "slow-1", "fast-6", "fast-8", "bound-3", "answer-3"], "quiet-room": ["single-2", "normal-8", "fast-7", "bound-3", "answer-3"]},
+  "2026-12-21T09:33:46": {},
+  "2026-12-21T09:41:52": {"original": ["normal-3"], "offset": ["normal-3"], "quiet-room": ["normal-3"], "correction-90": ["room-3", "room-6"], "correction-210": ["room-6"]},
+  "2026-12-21T09:50:33": {"original": ["bound-5"], "offset": ["bound-5"], "quiet-room": ["bound-5"]}
+}
