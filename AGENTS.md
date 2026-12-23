@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Zero-build, single-file web app (`index.html`, ~700 KB, WebGL 1.0 + Web Audio, no npm dependencies). Tests use Node 22+ built-ins.
+Zero-build, single-file web app (`index.html`, WebGL 1.0 + Web Audio, no npm dependencies). Tests use Node 22+ built-ins.
 
 ## Context & Token Discipline
-- **Never read `index.html` or large files wholesale.** Search first (`Select-String`), then read only the ~50–200 line window needed.
+- **Never read large files wholesale.** Search by symbol (`Select-String`, first 20 matches by default). Read only the needed window of `index.html` (typically 50–200 lines).
+- **Never print embedded audio or Base64** (`<script id="piano-samples">`), including in search results and diffs. Skip payloads before display. Cap other output lines at 500 characters.
 - **Ignore unless explicitly asked:** `*.wav`, `tests/corpus/`, `intervalltrainer-testsuite-*.json`, `debug.html`, `corpus.html`.
 - **Docs on demand only (progressive disclosure):** Only open `README.md`, `UMSETZUNGSPLAN.md`, `SPHAERENHARMONIE.md`, or `PRUEFPROTOKOLL.md` if the task specifically references them.
-- **Cap command output** (e.g. `Select-Object -First 40`) to avoid flooding context.
-- **Skip broad repo scans** when the target is already in `index.html`.
+- Reuse current excerpts. Skip broad scans and repeated output. After edits, prefer `git diff --stat` followed by targeted diffs. Keep updates brief.
 - **Minimal edits:** Use targeted replacements; keep zero-allocation patterns in audio/WebGL hot loops.
 
 ## `index.html` Map (search by `<script id="...">` or symbol)
@@ -20,6 +20,7 @@ Zero-build, single-file web app (`index.html`, ~700 KB, WebGL 1.0 + Web Audio, n
 - `application`: UI wiring, `SPHERES` palette, `createArmillary3D` (raw WebGL 1.0 rings/sphere/glow).
 
 ## Verification (run proportionally)
+- Report summaries and failures only. Preserve exit codes and failure details when filtering logs.
 - **Single logic/audio test (fast):** `node --test --test-name-pattern="<pattern>" tests/check.mjs`
 - **Full unit/DSP suite (~60 s):** `node tests/check.mjs` — only after changes to `training-model`, `pitch-analysis`, `browser-audio`, `flight-recorder`, or `testsuite-engine`.
 - **Important:** `tests/check.mjs` skips `<script id="application">`. For UI/CSS/WebGL changes, do not run `check.mjs` as the sole check; verify with `node tests/browser.mjs` or a targeted headless Chrome CDP check (`--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL).
