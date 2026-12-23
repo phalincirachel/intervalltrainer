@@ -1,0 +1,169 @@
+// node tests/practice.mjs [--issues-only | --overlap-only] [--stress] [--workers=3]
+// Runs with local, untracked recordings. The labels below were inferred from
+// audio, never from the user's default report category or the app's verdict.
+import { readdirSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { readDiagnosticWav } from './analyze-recording.mjs';
+import { loadEngine } from './analyze-corpus.mjs';
+import { prepareTake, scoreTake, replayCard } from './klangprobe.mjs';
+import { replayIssue } from './replay-issues.mjs';
+
+const root = new URL('../', import.meta.url);
+const labels = {
+  '20-26-12-579': [28,72,71], '20-27-53-091': [42,71,72], '20-28-30-040': [47,69,67],
+  '20-29-07-119': [53,71,69], '20-31-03-745': [111,71,67], '20-45-28-799': [332,71,72],
+  '20-45-51-711': [339,71,67], '20-46-27-535': [356,71,72], '20-48-13-792': [410,62,69],
+  '20-49-08-997': [430,62,55], '20-49-39-020': [436,57,64], '20-53-13-991': [538,57,55],
+  '20-53-56-571': [556,69,76], '20-54-22-444': [564,71,65], '20-54-39-429': [566,71,65],
+};
+function jobs(dir, prefix) {
+  const folder = new URL(dir + '/', root);
+  return !existsSync(folder) ? [] : readdirSync(folder).filter(f => f.startsWith(prefix) && f.endsWith('.wav'))
+    .sort().map(file => ({file, path:join(import.meta.dirname,'..',dir,file), dir}));
+}
+
+// Mix isolated strikes recorded on the same instrument. Locate their
+// attacks by level only. Preserve relative volume, tuning and decay.
+function overlaps(take) {
+  const {mic, stride, analysisRate:rate, hop} = take.streams;
+  const clips = new Map();
+  for (const e of take.meta.events) {
+    if (e.group !== 'single' || e.kind !== 'play') continue;
+    const start = Math.ceil(e.playSignalSample/stride);
+    const end = Math.floor(e.windowEndSample/stride);
+    let peak = 0;
+    for (let k=start; k<end; k++) peak = Math.max(peak,Math.abs(mic[k]));
+    let at = start;
+    while (at<end && Math.abs(mic[at]) < peak*.15) at++;
+    if (peak && at<end) clips.set(e.playMidi[0],mic.subarray(Math.max(start,at-Math.round(.02*rate)),
+      Math.min(end,at+Math.round(.8*rate))));
+  }
+  const samples = new Float32Array(Math.round(rate*1.9));
+  const streams = {mic:samples,ref:new Float32Array(samples.length),analysisRate:rate,stride:1,hop,pilotAt:()=>null};
+  const mixed = {...take, streams, meta:{...take.meta,sampleRate:rate}};
+  const rows=[];
+  for (const gap of [170,280,450]) {
+    const row={name:'overlap-'+gap,take:take.meta.createdAt.slice(11,19),total:0,complete:0,wrong:0,controls:0,falseAccept:0};
+    for (const [a,b,other] of [[71,72,76],[72,71,69],[76,72,77],[64,65,67]]) {
+      for (const second of [b,other]) {
+        if (!clips.has(a) || !clips.has(second)) continue;
+        samples.fill(0);
+        for (const [note,start] of [[a,.5],[second,.5+gap/1000]]) {
+          const x=clips.get(note), offset=Math.round(start*rate);
+          for(let k=0;k<x.length;k++) samples[offset+k]+=x[k]*Math.min(1,k/(.01*rate),(x.length-k)/(.04*rate));
+        }
+        const {verdict}=replayCard(mixed,{windowStartSample:0,windowEndSample:samples.length,
+          playSignalSample:Math.round(.4*rate),cueMidi:[],targetMidi:[a,b],playMidi:[a,second]});
+        if (second===b) {
+          row.total++;
+          if (verdict==='complete') row.complete++;
+          if (verdict==='wrong') row.wrong++;
+        } else {
+          row.controls++;
+          if (verdict==='complete') row.falseAccept++;
+        }
+      }
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+function run(engine, {path,file,dir,stress,overlapOnly}) {
+  if (dir === 'debugging') {
+    const data = readDiagnosticWav(path);
+    const label = file.startsWith('intervalltrainer-issue-2026-12-22T') && labels[file.slice(-17,-5)];
+    if (!label) {
+      // Retain results for additional reports without presuming the prompt was played.
+      return { file, unlabelled:replayIssue(engine,data).map(r=>r.played) };
+    }
+    const [id,...played] = label;
+    const offsets = Array.from({length:18}, (_,k)=>k-9);
+    const trials = offsets.map(phase => {
+      const row = replayIssue(engine,data,{phase}).find(r => r.id===id);
+      const notes = row?.played || [];
+      return notes.join() === played.join() ? 'ok' :
+        notes.some((m,k)=>m!==played[k]) ? 'different' : 'missing';
+    });
+    return {file, trials};
+  }
+  const take = prepareTake(engine,path);
+  if (overlapOnly) return overlaps(take);
+  const variants = [{name:'original'}];
+  if (stress) variants.push({name:'offset', phase:9}, {name:'quiet-room', gain:.5, noise:.00003, echo:.07});
+  const scored = variants.map(({name,phase=0,gain,noise,echo}) => {
+    const sample = {...take, streams:{...take.streams}};
+    if (gain) {
+      const {mic,ref,analysisRate}=sample.streams;
+      const delay = Math.round(.089*analysisRate);
+      let seed=147;
+      sample.streams.mic=mic.map((x,k)=>{
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        return gain*x + (seed/2147483648-1)*noise + (ref[k-delay]||0)*echo;
+      });
+    }
+    const {rows,createdAt}=scoreTake(sample,{phase});
+    const clean=rows.filter(r=>['play','answer'].includes(r.kind));
+    const negative=rows.filter(r=>['mismatch','omit'].includes(r.kind));
+    const silent=rows.filter(r=>['cueOnly','keys'].includes(r.kind));
+    return { name, take:createdAt.slice(11,19), total:clean.length,
+      complete:clean.filter(r=>r.verdict==='complete').length,
+      wrong:clean.filter(r=>r.verdict==='wrong').length,
+      fast:clean.filter(r=>r.group==='fast'&&r.verdict==='complete').length,
+      falseAccept:negative.filter(r=>r.verdict==='complete').length,
+      triggers:silent.filter(r=>r.heard.length).length, controls:negative.length+silent.length };
+  });
+  return stress ? scored.concat(overlaps(take)) : scored;
+}
+if (!isMainThread) {
+  const engine=loadEngine();
+  parentPort.on('message',job=>parentPort.postMessage(run(engine,job)));
+} else if (process.argv[1] && resolve(process.argv[1])===import.meta.filename) {
+  const args=process.argv.slice(2);
+  const concurrency=Number(args.find(s=>s.startsWith('--workers='))?.split('=')[1]??3);
+  if (!Number.isInteger(concurrency)||concurrency<1||concurrency>8) throw Error('Use 1–8 workers');
+  const overlapOnly=args.includes('--overlap-only');
+  const issues=overlapOnly?[]:jobs('debugging','intervalltrainer-issue-');
+  const takes=args.includes('--issues-only')?[]:jobs('testsounds','klangprobe_');
+  if (!overlapOnly && !issues.length || !args.includes('--issues-only') && !takes.length ||
+    !takes.length && !issues.length) throw Error('Local recordings missing');
+  const queue=issues.concat(takes);
+  const rows=[], results=[];
+  async function next() {
+    const worker=new Worker(import.meta.filename);
+    try {
+      while(queue.length) {
+        const job=queue.shift();
+        const value=await new Promise((ok,fail)=>{
+          worker.once('error',fail);
+          worker.once('message',v=>{ worker.off('error',fail); ok(v); });
+          worker.postMessage({...job,stress:args.includes('--stress'),overlapOnly});
+        });
+        if (job.dir==='debugging') results.push(value);
+        else rows.push(...value);
+      }
+    } finally { await worker.terminate(); }
+  }
+  await Promise.all(Array.from({length:concurrency},next));
+  const reviewed=results.filter(r=>r.trials).sort((a,b)=>a.file.localeCompare(b.file));
+  const count=(arr,name)=>arr.filter(s=>s===name).length;
+  if (!overlapOnly) console.table(reviewed.map(r=>({UTC:r.file.slice(-17,-5), original:r.trials[9], complete:count(r.trials,'ok'),
+    different:count(r.trials,'different'), missing:count(r.trials,'missing')})));
+  const all=reviewed.flatMap(r=>r.trials);
+  if (!overlapOnly) console.log('Issues at recorded offset',count(reviewed.map(r=>r.trials[9]),'ok'),'of',reviewed.length,
+    '| across offsets',count(all,'ok'),'of',all.length,'| different notes',count(all,'different'),
+    '| without independent label',results.length-reviewed.length);
+  for(const name of new Set(rows.map(r=>r.name))) {
+    const group=rows.filter(r=>r.name===name).sort((a,b)=>a.take.localeCompare(b.take));
+    const totals={name,take:'all'};
+    for(const key of Object.keys(group[0]).slice(2)) totals[key]=group.reduce((n,r)=>n+r[key],0);
+    console.table([...group,totals]);
+    // Guard both positive examples and deliberate errors. Only compare the
+    // reference totals on the original set, never on a new instrument.
+    if (!totals.total || totals.falseAccept || totals.triggers ||
+      name==='original' && totals.total===728 && (totals.complete<691 || totals.fast<92 || totals.wrong>11)) process.exitCode=1;
+  }
+  if (reviewed.some(r=>r.trials[9]!=='ok') || reviewed.length===15 &&
+      (count(all,'ok')<259 || count(all,'different')>0)) process.exitCode=1;
+}

@@ -74,6 +74,61 @@ test('Issue recorder limits both channels and diagnostics to the last three audi
   assert.ok(!JSON.stringify(meta).includes('private'));
 });
 
+test('MIDI reference stays within the clip, ignores other messages and detaches on mark or pause', () => {
+  const { recorder, prompt, capture } = issueSession();
+  const clock = {state:'running', currentTime:1.75};
+  const port = new EventTarget();
+  const send = (...data) => port.dispatchEvent(Object.assign(new Event('midimessage'),{data}));
+  context.performance = performance;
+  try {
+    recorder.listenMidi(port, clock);
+    prompt(1, 1, 60);
+    capture(2, 1);
+    send(0x90, 50, 80);
+    recorder.event('piano-block', 2.2, {end:1.9, notes:[50]});
+    prompt(2, 2, 61, 62, 63);
+    capture(5, 1);
+    clock.currentTime = 4;
+    send(0xb0, 64, 127);
+    send(0x92, 75, 120);
+    send(0x92, 75, 0);
+    send(0x82, 77, 42);
+    recorder.event('piano-block', 4.9, {end:4.8, notes:[73]});
+    const {meta} = recorder.mark(5);
+    assert.deepEqual(Array.from(meta.midi,e=>[e.on,e.channel,e.midi,e.velocity]),
+      [[true,3,75,120],[false,3,75,0],[false,3,77,42]]);
+    assert.ok(meta.midi.every(e=>Math.abs(e.offset-2)<.1));
+    assert.equal(meta.events.length,1);
+    assert.equal(meta.events[0].notes[0],73);
+    assert.equal(recorder.stopMidi,null);
+    assert.ok(meta.notes.every(n=>!n.result));
+    recorder.finish();
+    assert.equal(meta.midi.length,3);
+    const other=issueSession().recorder;
+    other.listenMidi(port,clock);
+    other.finish();
+    assert.equal(other.stopMidi,null);
+  } finally { delete context.performance; }
+});
+
+test('Tonal arbitration rejects upper partials, the subharmonic of a held note and stale candidates', () => {
+  const tracker = new PitchTracker(12000);
+  tracker.clearAttack();
+  const spectral = tracker.previousSpectrum;
+  const set = (hz,value) => { spectral[Math.round(hz/tracker.ringing.binHz)] = value; };
+  const f = midiToHz(71);
+  set(f, 6);
+  set(2*f, 8);
+  assert.ok(tracker.preferTonal({midi:59},{midi:71},null,spectral,1,false));
+  set(1.5*f, 5);
+  assert.ok(!tracker.preferTonal({midi:59},{midi:71},null,spectral,1.018,false));
+  tracker.commit(71);
+  assert.ok(!tracker.preferTonal(null,{midi:59},{midi:71,clarity:.99},spectral,1.2,true));
+  assert.ok(!tracker.preferTonal({midi:64},{midi:83},null,spectral,1.3,true));
+  tracker.clearAttack();
+  assert.equal(tracker.tonalAt,-Infinity);
+});
+
 test('Issue recorder wraps at 30 seconds, drops stale verdicts and trims up to the click', () => {
   const { recorder, prompt, capture } = issueSession();
   prompt(1, 0, 60);
@@ -2712,4 +2767,118 @@ test('Chromatic mode strongly elevates minor seconds right after a mistake and d
   assert.ok(immRate >= 0.70, `Expected >=70% minor seconds immediately after chromatic error, got ${(immRate * 100).toFixed(1)}% (baseline ${(baseRate * 100).toFixed(1)}%)`);
   assert.ok(restRate >= 0.45, `Expected >=45% minor seconds across rest of missed 5-note round, got ${(restRate * 100).toFixed(1)}%`);
   assert.ok(immRate > baseRate + 0.40, `Expected drastic jump over baseline: imm=${immRate.toFixed(2)}, base=${baseRate.toFixed(2)}`);
+});
+
+test('difficulty preference blends in-stage pressure and progression-safe lookahead across modes', () => {
+  // Default, clamping, rounding, and legacy profile migration
+  const p0 = createProfile();
+  assert.equal(p0.preferences.difficulty, 0);
+  const legacy = JSON.parse(JSON.stringify(p0));
+  delete legacy.preferences.difficulty;
+  assert.equal(parseProfile(JSON.stringify(legacy)).preferences.difficulty, 0);
+  legacy.preferences.difficulty = 9;
+  assert.equal(parseProfile(JSON.stringify(legacy)).preferences.difficulty, 2);
+  legacy.preferences.difficulty = -1.6;
+  assert.equal(parseProfile(JSON.stringify(legacy)).preferences.difficulty, -2);
+
+  // Monotonic newShare across -2..+2
+  const shares = [-2, -1, 0, 1, 2].map((d) => {
+    const p = createProfile();
+    p.preferences.difficulty = d;
+    return new Training(p, randomSource(7)).newShare();
+  });
+  for (let i = 1; i < shares.length; i++) assert.ok(shares[i] > shares[i - 1], `newShare should increase: ${shares}`);
+
+  // Lookahead across all 6 modes stays within keyboardRange, never corrupts progression/skills, and round-trips through parseProfile
+  for (const mode of ['diatonic', 'chromatic', 'pairs', 'chromaticPairs', 'triples', 'chromaticTriples']) {
+    const p = createProfile();
+    p.mode = mode;
+    p.chromaticUnlocked = true;
+    p.preferences.difficulty = 2;
+    const st = mode === 'diatonic' ? p : p[mode];
+    st.stage = 2;
+    const g = new Training(p, randomSource(42));
+    let lookaheadCount = 0;
+    let regularCount = 0;
+    for (let r = 0; r < 10; r++) {
+      const stageBefore = st.stage;
+      const stagePosBefore = new Set(g.stage.edges.map((e) => e.position));
+      const seenBefore = st.stageLog.length;
+      const laInRoundBefore = lookaheadCount;
+      while (!g.review) {
+        const t = g.current;
+        const kr = g.keyboardRange;
+        if (t.notes) {
+          for (const n of t.notes) assert.ok(n.midi >= kr.low && n.midi <= kr.high, `${mode}: note ${n.midi} outside keyboardRange ${kr.low}..${kr.high}`);
+        } else {
+          assert.ok(t.note.midi >= kr.low && t.note.midi <= kr.high, `${mode}: note ${t.note.midi} outside keyboardRange ${kr.low}..${kr.high}`);
+        }
+        if (t.lookahead) {
+          lookaheadCount++;
+          assert.equal(t.role, 'boost');
+          assert.equal(t.fresh, false);
+          if (t.interval) assert.ok(!stagePosBefore.has(t.interval.position) || t.notes?.length > 1);
+          const logBefore = st.stageLog.length;
+          const newBefore = st.stageNew;
+          const skillsSnap = JSON.stringify(st.skills);
+          // Deliberately miss the lookahead task first, then answer correctly
+          if (t.notes) {
+            const badMidi = t.notes[0].midi + (t.notes[1].midi === t.notes[0].midi + 2 ? 3 : 2);
+            assert.equal(g.submit(badMidi, .14, .5), 'wrong');
+            assert.equal(st.stageLog.length, logBefore, `${mode}: missed lookahead must not touch stageLog`);
+            assert.equal(st.stageNew, newBefore, `${mode}: missed lookahead must not touch stageNew`);
+            assert.equal(JSON.stringify(st.skills), skillsSnap, `${mode}: missed lookahead must not touch skills`);
+            for (const n of t.notes) g.submit(n.midi, .12, .5);
+          } else {
+            assert.equal(g.submit(t.note.midi + 2, .14, .5), 'wrong');
+            assert.equal(st.stageLog.length, logBefore, `${mode}: missed lookahead must not touch stageLog`);
+            assert.equal(st.stageNew, newBefore, `${mode}: missed lookahead must not touch stageNew`);
+            assert.equal(JSON.stringify(st.skills), skillsSnap, `${mode}: missed lookahead must not touch skills`);
+            assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
+          }
+          if (st.stage === stageBefore) {
+            assert.equal(st.stageLog.length, logBefore, `${mode}: lookahead should not touch stageLog`);
+            assert.equal(st.stageNew, newBefore, `${mode}: lookahead should not touch stageNew`);
+          }
+          assert.equal(JSON.stringify(st.skills), skillsSnap, `${mode}: lookahead should not touch skills`);
+        } else {
+          if (t.interval && !['relief', 'route', 'correction', 'return', 'boost'].includes(t.role)) regularCount++;
+          if (t.notes) {
+            for (const n of t.notes) g.submit(n.midi, .12, .5);
+          } else {
+            g.submit(t.note.midi, .12, .5);
+          }
+        }
+      }
+      assert.ok(lookaheadCount - laInRoundBefore <= 2, `${mode}: at most 2 lookahead tasks per round`);
+      assert.ok(st.stage > stageBefore || st.stageLog.length >= seenBefore, `${mode}: stageLog should remain valid or advance`);
+      g.nextRound();
+    }
+    assert.ok(lookaheadCount >= 1, `${mode}: expected lookahead tasks at difficulty +2, got ${lookaheadCount}`);
+    assert.ok(regularCount >= 10, `${mode}: regular stage progression must not be starved`);
+    const reparsed = parseProfile(JSON.stringify(p));
+    assert.equal(reparsed.preferences.difficulty, 2);
+  }
+
+  // Max difficulty (+2) prevents automatic stage retreat when intentionally challenging oneself
+  const hard = createProfile();
+  hard.stage = 4;
+  hard.preferences.difficulty = 2;
+  const gHard = new Training(hard, randomSource(13));
+  for (let r = 0; r < 6; r++) {
+    while (!gHard.review) {
+      const t = gHard.current;
+      if (!t.anchor) gHard.submit(t.note.midi + 2, .14, .5);
+      gHard.submit(t.note.midi, .12, .5);
+    }
+    gHard.nextRound();
+  }
+  assert.equal(hard.stage, 4, 'difficulty +2 should not auto-retreat stage');
+
+  // Relaxed (-2) still requires full stage mastery to advance and completes cleanly
+  const relaxed = createProfile();
+  relaxed.preferences.difficulty = -2;
+  const gRelaxed = new Training(relaxed, randomSource(99));
+  for (let r = 0; r < 10 && relaxed.stage === 1; r++) playRound(gRelaxed);
+  assert.equal(relaxed.stage, 2, 'difficulty -2 should still advance normally once mastered');
 });

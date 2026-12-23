@@ -15,7 +15,7 @@ export function prepareTake(engine, file) {
   return { engine, meta, streams, calibrated };
 }
 
-export function replayCard(take, event, { phase = 0, preferences = {}, onFrame } = {}) {
+export function replayCard(take, event, { phase = 0, preferences = {}, onFrame, assist } = {}) {
   const { engine, meta, streams, calibrated } = take;
   const { mic, ref, analysisRate: rate, stride, hop, pilotAt } = streams;
   const prefs = { ...engine.DEFAULT_PREFERENCES, ...preferences };
@@ -45,14 +45,20 @@ export function replayCard(take, event, { phase = 0, preferences = {}, onFrame }
   for (let pos = first + Math.round(phase * rate / 1000); pos <= last; pos += hop) {
     const time = pos / rate;
     const trace = onFrame ? { sources: [] } : null;
-    const ob = tracker.process(mic.subarray(pos - engine.CAPTURE_SIZE, pos), time,
+    let ob = tracker.process(mic.subarray(pos - engine.CAPTURE_SIZE, pos), time,
       ref.subarray(pos - tracker.canceller.refRingSize, pos), trace, pilotAt(pos));
     const target = targets[heard.length];
-    const decision = !prompt.gateOpen || ob.midi === undefined ? null
+    let decision = !prompt.gateOpen || ob.midi === undefined ? null
       : tracker.pairOverlap(time, target, ob.midi, prefs) ? 'overlap'
       : engine.responseDecision(target, ob.midi, ob.stableFor, ob.strongAttack, prefs);
     const ms = Math.round((time - go) * 1000);
     if (onFrame) onFrame({ ms, time, trace, tracker, ob, decision, pos });
+    if (assist && prompt.gateOpen) {
+      const review = assist({time, tracker, ob, decision, target, prefs});
+      if (review === 'wait') continue;
+      if (review === 'repeat') { verdict = 'repeat'; break; }
+      if (review?.ob) { ob = review.ob; decision = review.decision; }
+    }
     if (decision !== 'correct' && decision !== 'wrong') continue;
     heard.push({ midi: Math.round(ob.midi), ms });
     tracker.commit(ob.midi);

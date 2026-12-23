@@ -325,7 +325,15 @@ try {
     if (issue) {
       await click('#settings-toggle');
       assert.equal(await page.evaluate('!get("issue-enabled").checked && get("issue-mark").hidden && get("issue-review").hidden'), true);
+      await page.evaluate(`window.fakePort = Object.assign(new EventTarget(),{name:'Private device',id:'local'});
+        Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:async options=>{
+          if (options.sysex || ${capturePath !== 'AudioWorklet'}) throw Error('Permission denied');
+          return Object.assign(new EventTarget(),{inputs:new Map([['local',fakePort]])});
+        }})`);
       await click('#issue-enabled');
+      await click('#issue-midi');
+      assert.equal(await page.evaluate('!get("issue-port").hidden'), capturePath === 'AudioWorklet');
+      if (capturePath !== 'AudioWorklet') assert.ok(await page.evaluate('get("issue-midi-status").textContent.length'));
       await click('#settings-close');
       await eventually(() => page.evaluate('panel.hidden && issueEnabled.checked'), 'Issue recording was not armed');
     }
@@ -637,9 +645,8 @@ try {
     await untilTime(cue.start + .05);
     await eventually(() => page.evaluate(`(() => {
       const el = get('status'), box = el.getBoundingClientRect();
-      return el.hasAttribute('data-anchor') && el.textContent.includes('C4') &&
-        box.width > 40 && box.bottom <= document.querySelector('.round-slots').getBoundingClientRect().top;
-    })()`), 'Starting note is missing or overlaps the round indicators');
+      return el.hasAttribute('data-anchor') && box.width <= 1 && box.height <= 1;
+    })()`), 'Starting note status should stay visually hidden');
     await tap(59);
     await tap(61);
     assertClean(await snapshot(), 0, [60]);
@@ -974,6 +981,7 @@ try {
         await untilTime(initial.end + .25);
         const answered = capturePath === 'AudioWorklet';
         if (answered) {
+          await page.evaluate(`fakePort.dispatchEvent(Object.assign(new Event('midimessage'),{data:[144,83,63]}))`);
           await page.evaluate('smoke.play()');
           await eventually(async () => (await snapshot()).cues.length > 1, 'Issue recording prevented advancing');
           await untilTime((await snapshot()).cues.at(-1).start + .1);
@@ -996,6 +1004,8 @@ try {
         const { meta, mic, ref, sampleRate } = await readDownload(
           () => click('#issue-export'), 10000, /^intervalltrainer-issue-.*\.wav$/);
         assert.equal(meta.format, 'intervalltrainer-issue');
+        assert.deepEqual(meta.midi.map(e=>e.midi), answered ? [83] : []);
+        assert.ok(!JSON.stringify(meta).includes('Private device'));
         assert.equal(meta.issue.target, firstTarget);
         assert.equal(meta.issue.comment, 'Test für C4');
         assert.equal(meta.issue.kind, kind);

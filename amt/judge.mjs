@@ -45,6 +45,19 @@ export class PianoJudge {
     if (notes.length) this.hit = notes.length === 1 && end-ONSET >= this.start
       ? {end, onset:end-ONSET, midi:notes[0]} : null;
   }
+  // Shared by real-time control and offline replay. The model may only
+  // recover a single onset, supported by independent microphone evidence.
+  verdict(now, tracker, options, matches, allowRepeat) {
+    const p = this.pending, hit = this.hit;
+    if (hit && (!p || hit.onset >= p.first-.10 && hit.onset <= p.first+.035)) {
+      if (p && Math.round(p.ob.midi) === hit.midi) return 'original';
+      if (matches && this.evidence(tracker,options,now)) {
+        if (!p) return 'supported';
+        if (allowRepeat) return 'repeat';
+      }
+    }
+    return p && (this.through >= this.expectedEnd || p.expires === p.at) ? 'original' : null;
+  }
   evidence(tracker, options, now) {
     const hit = this.hit;
     if (!hit || now - hit.end > 2*BLOCK || now < hit.end - BLOCK) return false;

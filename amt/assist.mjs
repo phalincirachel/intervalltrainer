@@ -1,6 +1,6 @@
 // The classic trainer script owns the session,
 // task, cue and grading functions. A disabled or missing module is a no-op.
-import { PianoJudge } from './judge.mjs?v=2';
+import { PianoJudge } from './judge.mjs?v=3';
 
 const key = 'ear.pianoAssist.v1';
 const controls = [get('net-start'), get('net-toggle')];
@@ -119,6 +119,12 @@ function enable() {
       avg += (data.frontMs-avg)/++count;
       back += (data.backMs-back)/count;
       drops += data.lost;
+      if (typeof IssueRecorder !== 'undefined' && audio?.recorder instanceof IssueRecorder &&
+          audio.recorder.active && (data.notes.length || data.lost)) {
+        audio.recorder.event('piano-block', audio.context.currentTime, {
+          end:data.end, notes:data.notes, dropped:data.lost, playbackId:cue?.playbackId
+        });
+      }
       if (data.lost && judge.pending) finish('original');
       if (data.lost > 1) clear();
       if (count % 30 === 0) display();
@@ -163,19 +169,12 @@ function resolve(now, immediate = false) {
   const hit = judge.hit;
   const task = training.current;
   if (p && !immediate && (now > p.deadline || performance.now() >= p.expires)) return finish('original');
-  if (hit && (!p || hit.onset >= p.first-.10 && hit.onset <= p.first+.035)) {
-    if (p && Math.round(p.ob.midi) === hit.midi) return finish('original');
-    const opts = training.answerOptions(task);
-    const tracker = audio.tracker;
-    if (checkAnswer(task.note.midi,hit.midi,opts.tuningToleranceCents,opts) === 'correct' &&
-        (!training.paired || !tracker.pairOverlap(now,task.note.midi,hit.midi,opts)) &&
-        judge.evidence(tracker,opts,now)) {
-      if (!p) return finish('supported');
-      if (!task.recovered && task.status === 'open') return finish('repeat');
-    }
-  }
-  if (p && (judge.through >= judge.expectedEnd || p.expires === p.at)) return finish('original');
-  return false;
+  const opts = hit && training.answerOptions(task);
+  const tracker = audio.tracker;
+  const matches = hit && checkAnswer(task.note.midi,hit.midi,opts.tuningToleranceCents,opts) === 'correct' &&
+    (!training.paired || !tracker.pairOverlap(now,task.note.midi,hit.midi,opts));
+  const result = judge.verdict(now,tracker,opts,matches,!task.recovered && task.status === 'open');
+  return result ? finish(result) : false;
 }
 function frame(ob,time,trace) {
   if (!tap) return false;

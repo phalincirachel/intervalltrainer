@@ -2,23 +2,20 @@
 // Approximate DSP-only replay. A rolling clip can start in a cue and lacks
 // pre-clip ringing, calibration history and the neural worker's input.
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { readDiagnosticWav } from './analyze-recording.mjs';
 import { loadTrainer } from './audio-matrix.mjs';
 
-const engine = loadTrainer(new URL('../index.html', import.meta.url));
-const folder = process.argv[2] || 'debugging';
-const files = readdirSync(folder).filter(f => /^intervalltrainer-issue-.*\.wav$/i.test(f)).sort();
-const detail = process.argv.slice(3).map(Number);
-console.log('UTC   target [recorded notes] → DSP replay  |  next prompt');
-for (const [index, file] of files.entries()) {
-  if (detail.length && !detail.includes(index)) continue;
-  const { mic, meta } = readDiagnosticWav(join(folder, file));
-  const { notes, preferences: prefs, frames, speakerProfile, audio } = meta;
-  if (prefs.echoCanceller) {
-    console.log(file, 'Skipping echo cancellation, no complete reference history');
-    continue;
-  }
+export function replayIssue(engine, {mic, meta}, {phase = 0, verbose = false, preferences = {}} = {}) {
+  const { notes, speakerProfile, audio } = meta;
+  const prefs = {...meta.preferences, ...preferences};
+  if (prefs.echoCanceller) return [];
+  // Move both the sample boundary and the clock. The stored pilot meter is
+  // tied to the nearest original frame, so keep the shift within half a hop.
+  const shift = Math.round(phase * audio.analysisRate / 1000);
+  const frames = !shift ? meta.frames : meta.frames.map(f => ({
+    ...f, end:f.end + shift, time:f.time + shift / audio.analysisRate,
+  })).filter(f => f.end > 0 && f.end <= mic.length);
   const tracker = new engine.PitchTracker(audio.analysisRate);
   tracker.configure(prefs);
   tracker.speakerProfile = speakerProfile;
@@ -50,7 +47,7 @@ for (const [index, file] of files.entries()) {
       const ob = tracker.process(samples.subarray(end, end + engine.CAPTURE_SIZE), time, null, trace, f.pilot);
       if (!cue.gateOpen) continue;
       const target = targets[played.length];
-      if (detail.length && (ob.midi || trace.pitchReason !== 'no-attack')) {
+      if (verbose && (ob.midi || trace.pitchReason !== 'no-attack')) {
         console.log((end / audio.analysisRate).toFixed(3), target, trace.pitchReason,
           ob.midi?.toFixed(2) ?? '-', trace.yin?.midi?.toFixed(2) ?? '-', trace.transitionMidi?.toFixed(2) ?? '-',
           trace.speakerEchoActive ? 'echo' : '', trace.tonalMidi?.toFixed(2) ?? '');
@@ -70,7 +67,24 @@ for (const [index, file] of files.entries()) {
     }
     for (const e of meta.events) if (e.type === 'answer' && e.playbackId === id) prior[e.part] = e.midi;
     for (const n of group) if (n.result) prior[n.part] = n.result.midi;
-    result.push(targets.join('-') + ' [' + prior.map(Math.round).join('-') + '] → ' + (played.join('-') || '–'));
+    result.push({id, targets, prior:prior.map(Math.round), played});
   }
-  console.log(index, file.slice(-17, -9), result.join(' | '));
+  return result;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+  const engine = loadTrainer(new URL('../index.html', import.meta.url));
+  const folder = process.argv[2] || 'debugging';
+  const files = readdirSync(folder).filter(f => /^intervalltrainer-issue-.*\.wav$/i.test(f)).sort();
+  const detail = process.argv.slice(3).map(Number);
+  console.log('UTC   target [recorded notes] → DSP replay  |  next prompt');
+  for (const [index, file] of files.entries()) {
+    if (detail.length && !detail.includes(index)) continue;
+    const data = readDiagnosticWav(join(folder, file));
+    const result = replayIssue(engine, data, {verbose:!!detail.length});
+    console.log(index, file.slice(-17, -9), result.map(({targets, prior, played}) =>
+      targets.join('-') + ' [' + prior.join('-') + '] → ' + (played.join('-') || '–')).join(' | ') || 'Skipped');
+    const reference = data.meta.midi?.filter(e => e.on);
+    if (reference?.length) console.log('  MIDI', reference.map(e=>e.midi+'@'+e.offset.toFixed(3)+'s').join(' '));
+  }
 }

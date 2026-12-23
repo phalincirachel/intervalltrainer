@@ -4,8 +4,13 @@
 import fs from 'node:fs';
 import { readDiagnosticWav } from './analyze-recording.mjs';
 import { createRecognizer, melody, MODEL, WASM, SIZE, RATE } from '../amt/core.mjs';
+import { PianoJudge } from '../amt/judge.mjs';
+import { loadEngine } from './analyze-corpus.mjs';
+import { prepareTake, replayCard } from './klangprobe.mjs';
 
 const args = process.argv.slice(2);
+const compare = args.includes('--compare');
+const engine = compare ? loadEngine() : null;
 const files = args.filter(a => !a.startsWith('--'));
 if (!files.length) {
   const dir = new URL('../testsounds/', import.meta.url);
@@ -21,11 +26,42 @@ const filter = Float64Array.from({ length: 49 }, (_, k) => {
   return (x ? Math.sin(Math.PI * .3 * x) / (Math.PI * x) : .3) * (.5 + .5 * Math.cos(Math.PI * x / 24));
 });
 
-async function evaluate({ mic, sampleRate }, e) {
+// Compare the same microphone windows. This simulates delivery at the next
+// analysis frame with no worker backlog. Real browser scheduling can differ.
+function reviewer(blocks, changes) {
+  const judge = new PianoJudge(engine.peakBin);
+  let k = 0;
+  return ({time, tracker, ob, decision, target, prefs}) => {
+    while (k < blocks.length && blocks[k].end <= time) {
+      const {end, notes} = blocks[k++];
+      judge.block(end,notes);
+    }
+    if (ob.unresolved || decision === 'correct') { judge.reset(); return; }
+    const allowed = decision !== 'overlap' && time >= tracker.prompt.end &&
+      !tracker.pilotState.active && !tracker.echoWindowState(time).active;
+    judge.frame(tracker,ob,time,allowed);
+    if (!judge.pending && allowed && decision === 'wrong') {
+      const deadline = judge.deadline(ob,time,tracker);
+      judge.pending = {ob, first:time-ob.stableFor, deadline, at:time, expires:deadline};
+    }
+    const hit = judge.hit, p = judge.pending;
+    const matches = hit && engine.checkAnswer(target,hit.midi,prefs.tuningToleranceCents,prefs)==='correct' &&
+      !tracker.pairOverlap(time,target,hit.midi,prefs);
+    const kind = p && (!allowed || time > p.deadline) ? 'original' :
+      judge.verdict(time,tracker,prefs,matches,true);
+    if (!kind) return p ? 'wait' : null;
+    judge.reset();
+    if (kind === 'original') return {ob:p.ob, decision:'wrong'};
+    changes.push({kind, midi:hit.midi, time});
+    return kind === 'repeat' ? kind : {ob:{midi:hit.midi}, decision:'correct'};
+  };
+}
+async function evaluate({ mic, sampleRate }, e, take) {
   if (sampleRate !== RATE * 3) throw Error('This replay supports 48 kHz recordings');
   const start = Math.max(e.windowStartSample, (e.cueMidi.length ? e.startSample : e.playSignalSample) - .45 * sampleRate);
   const hits = [];
   const heard = [];
+  const blocks = [];
   // Exploratory gate for these recordings: four model steps after GO or
   // the end of the loudspeaker cue. No target-dependent pitch selection.
   const open = (e.playSignalSample ?? e.endSample) + sampleRate * .128;
@@ -42,6 +78,7 @@ async function evaluate({ mic, sampleRate }, e) {
     }
     const before = performance.now();
     const notes = await recognizer.step(block);
+    if (take) blocks.push({end:(i + SIZE * 3) / sampleRate, notes});
     milliseconds += performance.now() - before;
     steps++;
     if (i + SIZE * 3 >= open) heard.push(...melody(notes));
@@ -49,11 +86,30 @@ async function evaluate({ mic, sampleRate }, e) {
   }
   const exact = hits.map(h => h.midi).join() === e.playMidi.join();
   const first = heard.length >= e.targetMidi.length && e.targetMidi.every((m, k) => heard[k] === m);
-  return { id:e.id, kind:e.kind, play:e.playMidi, targets:e.targetMidi, hits, exact, heard, first };
+  const result = { id:e.id, kind:e.kind, play:e.playMidi, targets:e.targetMidi, hits, exact, heard, first };
+  if (take) {
+    const changes = [];
+    result.dsp = replayCard(take,e);
+    result.combined = replayCard(take,e,{assist:reviewer(blocks,changes)});
+    result.changes = changes;
+  }
+  return result;
 }
 function summary(rows) {
   const score = (items, test) => items.filter(test).length + '/' + items.length;
   const by = kind => rows.filter(r => r.kind === kind);
+  if (compare) {
+    const positive = rows.filter(r=>['play','answer'].includes(r.kind));
+    const negative = rows.filter(r=>['omit','mismatch'].includes(r.kind));
+    const scores = {};
+    for (const mode of ['dsp','network','combined']) {
+      const ok = r=>mode==='network'?r.first:r[mode].verdict==='complete';
+      scores[mode] = {complete:score(positive,ok), falseAccept:score(negative,ok),
+        speakerTriggers:score(by('cueOnly'),r=>mode==='network'?r.heard.length:r[mode].heard.length)};
+    }
+    scores.interventions = rows.flatMap(r=>r.changes).length;
+    return scores;
+  }
   return {
     withoutCue: score(by('play'), r => r.exact),
     withCue: score(by('answer'), r => r.exact),
@@ -73,9 +129,11 @@ try {
     const { createdAt, events, tags, testType } = data.meta;
     if (testType !== 'klangprobe-v1') throw Error('Expected Klangprobe recordings');
     const rows = [];
+    const take = compare ? prepareTake(engine,file) : null;
     for (const e of events) {
       if (['silence','anchors'].includes(e.kind)) continue;
-      rows.push(await evaluate(data, e));
+      if (compare && !args.includes('--all') && !['answer','cueOnly','mismatch','omit'].includes(e.kind)) continue;
+      rows.push(await evaluate(data, e, take));
     }
     results.push({createdAt, tags, rows});
     if (!args.includes('--json')) console.log(createdAt, tags.instrument, summary(rows));

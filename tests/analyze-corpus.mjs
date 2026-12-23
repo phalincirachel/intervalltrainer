@@ -16,7 +16,7 @@ export function loadEngine() {
     if (id !== 'application') new vm.Script(source, { filename: `index.html (${id})` }).runInContext(ctx);
   }
   return vm.runInContext(`({
-    PitchTracker, Yin, DEFAULT_PREFERENCES, DEFAULT_DSP, SOUND,
+    PitchTracker, Yin, peakBin, DEFAULT_PREFERENCES, DEFAULT_DSP, SOUND,
     FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, MIN_SIGNAL,
     PILOT_CANDIDATES, PILOT_GUARD_OFFSET, PILOT_WINDOW, PILOT_AMPS, PILOT_MIN_SAMPLE_RATE,
     ANCHOR_PROBES, ANCHOR_CALIBRATION_END, ANCHOR_CALIBRATION_CAPTURE,

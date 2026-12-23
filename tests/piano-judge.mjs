@@ -63,3 +63,17 @@ test('Reject speaker windows, simultaneous pitches, stale blocks and previous ta
   j.block(.28,[69]);
   assert.equal(j.evidence(t,opts,.29),false);
 });
+
+test('Live and replay verdicts never turn an ambiguous network hit into a direct correction', () => {
+  const { j,t } = trial();
+  assert.equal(j.verdict(.29,t,opts,false,true),null);
+  assert.equal(j.verdict(.29,t,opts,true,true),'supported');
+  j.pending = {ob:{midi:57},first:.12,at:0,expires:.32};
+  j.expectedEnd = .32;
+  assert.equal(j.verdict(.29,t,opts,true,true),'repeat');
+  assert.equal(j.verdict(.29,t,opts,true,false),null);
+  j.pending.ob.midi = 69;
+  assert.equal(j.verdict(.29,t,opts,true,true),'original');
+  j.block(.33,[68,69]);
+  assert.equal(j.verdict(.33,t,opts,true,true),'original');
+});
