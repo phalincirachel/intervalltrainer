@@ -2373,10 +2373,10 @@
     const isPairMode = mode => mode === 'pairs' || mode === 'chromaticPairs' || isTripleMode(mode);
     function completionTarget(event) {
       if (event.type !== 'complete') return null;
-      if (event.mode === 'diatonic' && event.unlockedChromatic) return 'chromatic';
-      if (event.mode === 'chromatic') return 'pairs';
+      if (event.mode === 'diatonic') return 'pairs';
       if (event.mode === 'pairs') return 'triples';
-      if (event.mode === 'triples') return 'chromaticPairs';
+      if (event.mode === 'triples') return 'chromatic';
+      if (event.mode === 'chromatic') return 'chromaticPairs';
       if (event.mode === 'chromaticPairs') return 'chromaticTriples';
       return null;
     }

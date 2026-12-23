@@ -908,12 +908,12 @@ try {
       await applyRange(53, 84);
       console.log('PASS | chromatic pairs on white and black keys, accidentals and isolated statistics');
 
-      await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
+      await page.evaluate('switchTrainingMode("diatonic", { instant: true, announce: false })');
       assert.equal(await page.evaluate('sphere3d.getModeState().paired'), false);
-      await page.evaluate('training.events.push({ type:"complete", mode:"chromatic" }); handleAnswer("correct", 0)');
+      await page.evaluate('training.events.push({ type:"complete", mode:"diatonic" }); handleAnswer("correct", 0)');
       assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'pairs');
       await eventually(() => page.evaluate(`profile.mode === "pairs" && training.paired && !training.chromatic &&
-        !sphere3d.getModeState().morphActive`), 'Chromatic completion did not advance to diatonic pairs', 10000);
+        !sphere3d.getModeState().morphActive`), 'Diatonic completion did not advance to diatonic pairs', 10000);
       assert.deepEqual(await enabled(), [60,62,64,65,67]);
       await page.evaluate('training.events.push({ type:"complete", mode:"pairs" }); handleAnswer("correct", 0)');
       await eventually(() => page.evaluate('sphere3d.getModeState().split > .1 && sphere3d.getModeState().split < .9'),
@@ -941,7 +941,7 @@ try {
       await click('#session');
       console.log('PASS | silent split to three rings, full replay and ordered three-note response');
       await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
-      console.log('PASS | chromatic completion advances to diatonic pairs and persists through the animation');
+      console.log('PASS | diatonic completion advances to diatonic pairs and persists through the animation');
     }
 
     async function applyRange(low, high) {

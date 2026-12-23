@@ -390,7 +390,7 @@ test('triples graduate from unison through every silent span and preserve separa
     assert.equal(seen.size,18);
     assert.equal(spans.size,17);
     assert.equal(completionTarget(game.takeEvents().find(e => e.type === 'complete')),
-      mode === 'triples' ? 'chromaticPairs' : null);
+      mode === 'triples' ? 'chromatic' : null);
     assert.equal(overallProgress(parseProfile(JSON.stringify(p))),1);
     assert.equal(p.pairs.attempts.length + p.chromaticPairs.attempts.length,0);
   }
@@ -1248,6 +1248,7 @@ test('calibrated accelerator takes at least two rounds per stage and final stage
     assert.equal(profile.chromaticUnlocked, true);
     assert.equal(completeEvent?.mode, 'diatonic');
     assert.equal(completeEvent?.unlockedChromatic, true);
+    assert.equal(completionTarget(completeEvent), 'pairs');
   }
 });
 
@@ -1399,7 +1400,7 @@ test('chromatic 12-stage curriculum progresses cleanly to 100%, diagnoses errors
   assert.ok(fullRound - entered[12] <= 22, `Chromatic final stage took ${fullRound - entered[12]} rounds`);
   assert.equal(profile.chromatic.completed, true);
   assert.ok(chromaticComplete, 'Expected chromatic complete event');
-  assert.equal(completionTarget(chromaticComplete), 'pairs');
+  assert.equal(completionTarget(chromaticComplete), 'chromaticPairs');
   assert.equal(diatonicProgress(profile), 0, 'Chromatic progress must not alter diatonic progress');
   // Multiple tonal regimes and error diagnostics recorded
   const regimeTotals = Object.values(profile.chromatic.regimeStats).map(([, total]) => total);
