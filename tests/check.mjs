@@ -1243,7 +1243,7 @@ test('calibrated accelerator takes at least two rounds per stage and final stage
       assert.ok(entered[s] - entered[s - 1] >= 2, `Stage ${s - 1} -> ${s} advanced in ${entered[s] - entered[s - 1]} round(s)`);
     }
     assert.ok(fullRound !== null, `Did not reach 100% (errPeriod=${errPeriod})`);
-    assert.ok(fullRound - entered[16] <= 22, `Stage 16 took ${fullRound - entered[16]} rounds (errPeriod=${errPeriod})`);
+    assert.ok(fullRound - entered[16] <= 28, `Stage 16 took ${fullRound - entered[16]} rounds (errPeriod=${errPeriod})`);
     assert.equal(profile.completed, true);
     assert.equal(profile.chromaticUnlocked, true);
     assert.equal(completeEvent?.mode, 'diatonic');
@@ -3109,5 +3109,90 @@ test('direct stage jump preserves statistics, stage snapshots, honest progress, 
     { stageBackups: { '2': { stageNew: 1, stageLog: [2], newLog: [] } } },
   ]) {
     assert.throws(() => parseProfile(JSON.stringify({ ...createProfile(), ...broken })));
+  }
+});
+
+test('after a miss in a 5-note round all six modes cushion the rest of the round with seconds (at most thirds) and silent unisons', () => {
+  const configs = [
+    { mode: 'diatonic', stage: 12, chromatic: false, paired: false },
+    { mode: 'chromatic', stage: 6, chromatic: true, paired: false },
+    { mode: 'pairs', stage: 14, chromatic: false, paired: true },
+    { mode: 'chromaticPairs', stage: 12, chromatic: true, paired: true },
+    { mode: 'triples', stage: 4, chromatic: false, paired: true },
+    { mode: 'chromaticTriples', stage: 4, chromatic: true, paired: true },
+  ];
+
+  for (const cfg of configs) {
+    let checkedSounding = 0;
+    let secondsCount = 0;
+    let checkedSilent = 0;
+
+    for (let seed = 1; seed <= 6; seed++) {
+      const p = createProfile();
+      p.mode = cfg.mode;
+      p.chromaticUnlocked = true;
+      if (cfg.mode === 'diatonic') p.stage = cfg.stage;
+      else p[cfg.mode].stage = cfg.stage;
+      const g = new Training(p, randomSource(seed * 29));
+
+      // Finish initial anchor round cleanly first
+      while (!g.review) {
+        const t = g.current;
+        if (t.notes) for (const n of t.notes) g.submitKey(n.midi, .25);
+        else g.submit(t.note.midi, .12, .5);
+      }
+      g.nextRound();
+
+      // Now run 6 rounds where task 0 is missed intentionally; verify tasks 1..4
+      for (let r = 0; r < 6; r++) {
+        let step = 0;
+        while (!g.review) {
+          const t = g.current;
+          if (step === 0) {
+            if (t.notes) {
+              const wrongMidi = t.notes[0].midi + (t.notes[0].midi === 60 ? 5 : -5);
+              assert.equal(g.submitKey(wrongMidi, .3), 'wrong');
+              for (const n of t.notes) g.submitKey(n.midi, .25);
+            } else {
+              assert.equal(g.submit(t.note.midi + 2, .14, .5), 'wrong');
+              assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
+            }
+          } else {
+            if (cfg.paired) {
+              if (t.link) {
+                checkedSilent++;
+                assert.equal(t.link.steps, 0, `${cfg.mode} seed ${seed} r${r} s${step}: expected silent unison (Prime), got steps=${t.link.steps} span=${t.link.span}`);
+              }
+              for (let i = 1; i < t.intervals.length; i++) {
+                const iv = t.intervals[i];
+                checkedSounding++;
+                const size = cfg.chromatic ? iv.span : iv.steps;
+                const maxThird = cfg.chromatic ? 4 : 2;
+                const maxSecond = cfg.chromatic ? 2 : 1;
+                assert.ok(size <= maxThird, `${cfg.mode} seed ${seed} r${r} s${step} leg ${i}: expected <= third, got size=${size}`);
+                if (size <= maxSecond) secondsCount++;
+              }
+              for (const n of t.notes) g.submitKey(n.midi, .25);
+            } else {
+              const iv = t.interval;
+              checkedSounding++;
+              const size = cfg.chromatic ? iv.span : iv.steps;
+              const maxThird = cfg.chromatic ? 4 : 2;
+              const maxSecond = cfg.chromatic ? 2 : 1;
+              assert.ok(size <= maxThird, `${cfg.mode} seed ${seed} r${r} s${step}: expected <= third, got size=${size}`);
+              if (size <= maxSecond) secondsCount++;
+              assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
+            }
+          }
+          step++;
+        }
+        g.nextRound();
+      }
+    }
+
+    assert.ok(checkedSounding >= 100, `${cfg.mode}: expected >=100 checked intervals, got ${checkedSounding}`);
+    const secRate = secondsCount / checkedSounding;
+    assert.ok(secRate >= 0.85, `${cfg.mode}: expected >=85% seconds during post-miss round cushion, got ${(secRate * 100).toFixed(1)}%`);
+    if (cfg.paired) assert.ok(checkedSilent >= 100, `${cfg.mode}: expected >=100 checked silent links, got ${checkedSilent}`);
   }
 });

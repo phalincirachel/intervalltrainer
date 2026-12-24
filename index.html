@@ -3854,17 +3854,126 @@
         return candidates[0].notes;
       }
 
+      // Whether the rest of the current 5-note round should be cushioned with reliable
+      // easy intervals so the learner stays within <= 1 error per 5-note round.
+      shouldCushionRound(roundMisses, justMissed = this.lastTask?.status === 'miss') {
+        if (roundMisses <= 0) return false;
+        const diff = this.difficulty;
+        if (diff <= 0) return true;
+        if (diff === 1) return justMissed || roundMisses >= 2 || this.random() < .75;
+        return (roundMisses >= 2 && this.random() < .80) || (justMissed && this.random() < .45);
+      }
+
+      // Reliable easy-interval picker: always prefers seconds (diatonic steps === 1,
+      // chromatic span <= 2, with semitones preferred in chromatic mode) and allows
+      // at most thirds (diatonic steps <= 2, chromatic span <= 4).
+      pickEasyEdge(from, { excludePos = null, allowThird = true, preferSemitone = false, target = null, slotsLeft = 0, moves = null, missingPositions = null } = {}) {
+        const direct = moves || this.stage.moves.get(from) || [];
+        if (!direct.length) return null;
+        const filterExclude = list => {
+          if (!excludePos) return list;
+          const filtered = list.filter(e => e.position !== excludePos);
+          return filtered.length ? filtered : list;
+        };
+        const maxThird = this.chromatic ? 4 : 2;
+        const maxSecond = this.chromatic ? 2 : 1;
+        const sizeOf = e => this.chromatic ? e.span : e.steps;
+
+        const thirdOk = e => allowThird && !this.stage.isNew(e);
+
+        // On the final slot of a cushioned round, land directly on a deferred correction's
+        // starting note if reachable via a second (or at most a mastered third).
+        if (target && slotsLeft === 1) {
+          const directToTarget = filterExclude(direct).filter(e =>
+            e.to === target && (sizeOf(e) <= maxSecond || (sizeOf(e) <= maxThird && thirdOk(e))));
+          if (directToTarget.length) {
+            directToTarget.sort((a, b) => a.span - b.span);
+            return directToTarget[0];
+          }
+        }
+
+        const tiers = this.chromatic
+          ? (preferSemitone
+            ? [e => e.span === 1, e => e.span === 2, e => e.span === 3 && thirdOk(e), e => e.span === 4 && thirdOk(e)]
+            : [e => e.span <= 2, e => e.span <= 3 && thirdOk(e), e => e.span <= 4 && thirdOk(e)])
+          : [e => e.steps === 1, e => e.steps === 2 && thirdOk(e)];
+
+        let pool = null;
+        for (const pred of tiers) {
+          const matches = filterExclude(direct.filter(pred));
+          if (matches.length) { pool = matches; break; }
+        }
+        if (!pool) {
+          const minSpan = Math.min(...direct.map(e => e.span));
+          pool = filterExclude(direct.filter(e => e.span === minSpan));
+        }
+
+        const previous = this.history.at(-2);
+        const curDist = target ? Math.abs(from.index - target.index) : 0;
+        const stepSize = this.chromatic ? 2 : 1;
+        return pool.map(e => {
+          const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
+          let s = estimateSuccess(this.profile, ctxEdge, this.trainingMode);
+          if (this.chromatic) {
+            if (e.span === 1) s += .06;
+            if (ctxEdge.regime === 'anchored') s += .06;
+            else if (ctxEdge.regime === 'alien') s -= .08;
+          }
+          if (e.to === previous) s -= .14;
+          if (missingPositions?.has(e.position)) s += .08;
+          if (target) {
+            const nextDist = Math.abs(e.to.index - target.index);
+            if (slotsLeft === 2) {
+              const canLandNext = (this.stage.moves.get(e.to) || []).some(m =>
+                m.to === target && (sizeOf(m) <= maxSecond || (sizeOf(m) <= maxThird && thirdOk(m))));
+              if (nextDist >= 1 && nextDist <= stepSize && canLandNext) s += .55;
+              else if (canLandNext) s += .35;
+              else if (nextDist === 0) s -= .50;
+              else if (nextDist < curDist) s += .25;
+            } else if (curDist >= slotsLeft * stepSize) {
+              if (nextDist < curDist) s += .45;
+            } else if (nextDist > (slotsLeft - 1) * stepSize) {
+              s -= .35;
+            }
+          }
+          return { e, n: s + this.random() * .08 };
+        }).sort((a, b) => b.n - a.n)[0].e;
+      }
+
+      // Reliable easy phrase for pairs/triples: silent unison (Prime) + sounding seconds
+      // (and at most thirds) on every leg, without repeating the immediately preceding phrase.
+      pickEasyPhrase(last) {
+        const s = this.playableStage;
+        const preferSemitone = this.chromatic && this.lastTask?.status === 'miss';
+        const first = last;
+        const firstMoves = s.moves.get(first) || [];
+        const secondEdge = this.pickEasyEdge(first, { preferSemitone, allowThird: true, moves: firstMoves });
+        if (!secondEdge) return null;
+        const second = secondEdge.to;
+        if (!this.triple) {
+          const notes = [first, second];
+          if (!this.repeatsPhrase(notes)) return notes;
+          const alt = this.pickEasyEdge(first, { excludePos: secondEdge.position, preferSemitone, allowThird: true, moves: firstMoves });
+          return alt && !this.repeatsPhrase([first, alt.to]) ? [first, alt.to] : null;
+        }
+        const secondMoves = s.moves.get(second) || [];
+        const thirdEdge = this.pickEasyEdge(second, { preferSemitone, allowThird: true, moves: secondMoves });
+        if (!thirdEdge) return null;
+        const notes = [first, second, thirdEdge.to];
+        if (!this.repeatsPhrase(notes)) return notes;
+        const altThird = this.pickEasyEdge(second, { excludePos: thirdEdge.position, preferSemitone, allowThird: true, moves: secondMoves });
+        if (altThird && !this.repeatsPhrase([first, second, altThird.to])) return [first, second, altThird.to];
+        const altSecond = this.pickEasyEdge(first, { excludePos: secondEdge.position, preferSemitone, allowThird: true, moves: firstMoves });
+        if (altSecond) {
+          const altThird2 = this.pickEasyEdge(altSecond.to, { preferSemitone, allowThird: true, moves: s.moves.get(altSecond.to) || [] });
+          if (altThird2 && !this.repeatsPhrase([first, altSecond.to, altThird2.to])) return [first, altSecond.to, altThird2.to];
+        }
+        return null;
+      }
+
       // Direct minor-second recovery picker for Chromatic Mode after an error.
       pickChromaticSemitone(from, excludePos = null) {
-        const direct = this.stage.moves.get(from) || [];
-        let semis = direct.filter(e => e.span === 1 && e.position !== excludePos);
-        if (!semis.length) semis = direct.filter(e => e.span === 1);
-        if (!semis.length) return null;
-        const previous = this.history.at(-2);
-        return semis.map(e => {
-          const ctxEdge = makeChromaticInterval(e.from, e.to, previous, this.tonal.state);
-          return { e, n: estimateSuccess(this.profile, ctxEdge, 'chromatic') - (e.to === previous ? .14 : 0) + this.random() * .08 };
-        }).sort((a, b) => b.n - a.n)[0].e;
+        return this.pickEasyEdge(from, { excludePos, allowThird: false, preferSemitone: true });
       }
 
       chromaticPriority(e, s, missingRegimeSet, tonal = this.tonal) {
@@ -3924,6 +4033,32 @@
         const roundMisses = roundMissTasks.length;
         const justMissed = last?.status === 'miss';
         const choose = list => list[Math.floor(this.random() * list.length)];
+        const diff = this.difficulty;
+        const pendingFocus = focus && !focus.wait && focus.tries < 2 ? original : null;
+        const hasHarder = s.edges.some(e => this.chromatic ? e.span > 1 : e.steps > 1);
+        const isSecondFocus = Boolean(pendingFocus && (this.chromatic ? pendingFocus.span <= 2 : pendingFocus.steps <= 1));
+        // Once a 5-note round has a miss, cushion the rest of the round with reliable
+        // seconds (and at most thirds) so the learner stays at <= 1 error per round,
+        // while gently steering toward any pending correction's starting note for next round.
+        // A missed second can still be corrected after one relief step since it is already a second.
+        if (hasHarder && this.shouldCushionRound(roundMisses, justMissed) && (justMissed || !isSecondFocus)) {
+          const slotsLeft = ROUND_SIZE - this.round.length;
+          const fallbackTarget = !pendingFocus && s.goals.length
+            ? s.goals.reduce((best, g) => !best || Math.abs(g.from.index - from.index) < Math.abs(best.index - from.index) ? g.from : best, null)
+            : null;
+          const easy = this.pickEasyEdge(from, {
+            excludePos: focus?.pos ?? null,
+            allowThird: true,
+            preferSemitone: this.chromatic,
+            target: pendingFocus?.from ?? fallbackTarget,
+            slotsLeft: pendingFocus ? slotsLeft : 0,
+            missingPositions: status.missingPositions,
+          });
+          if (easy) {
+            const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
+            return { edge: easy, role: (justMissed || boostOnlyMiss) ? 'relief' : 'review', lead: null };
+          }
+        }
         if (focus && !focus.wait && focus.tries < 2) {
           const leads = s.moves.get(original.from).map(a => a.to);
           const maxLeadStep = this.chromatic ? 3 : 2;
@@ -3932,24 +4067,12 @@
           return { edge: original, role: focus.control ? 'control' : 'correction', lead };
         }
         const direct = s.moves.get(from);
-        const diff = this.difficulty;
-        const missSemiProb = diff > 0 ? Math.max(.26, .82 - diff * .28) : Math.min(.94, .82 - diff * .06);
         if (focus && (focus.tries >= 2 || justMissed)) {
-          if (this.chromatic && this.random() < missSemiProb) {
-            const semi = this.pickChromaticSemitone(from, focus.pos);
-            if (semi) return { edge: semi, role: 'review' };
-          }
-          const easy = direct.filter(e => (this.chromatic ? e.span <= 2 : e.steps <= 2) && e.position !== focus.pos);
-          const fallback = this.chromatic ? direct.filter(e => e.span <= 3 && e.position !== focus.pos) : [];
-          const pool = easy.length ? easy : fallback.length ? fallback : direct;
-          const scored = pool.map(e => {
-            const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, this.history.at(-2), this.tonal.state) : e;
-            return { e, est: estimateSuccess(p, ctxEdge, mode) };
-          }).sort((a, b) => b.est - a.est);
-          return { edge: scored[0].e, role: 'review' };
+          const easy = this.pickEasyEdge(from, { excludePos: focus.pos, allowThird: true, preferSemitone: this.chromatic });
+          if (easy) return { edge: easy, role: 'review' };
         }
-        if (this.chromatic && justMissed && this.random() < missSemiProb) {
-          const semi = this.pickChromaticSemitone(from, focus?.pos ?? null);
+        if (this.chromatic && justMissed) {
+          const semi = this.pickEasyEdge(from, { excludePos: focus?.pos ?? null, allowThird: true, preferSemitone: true });
           if (semi) return { edge: semi, role: last?.role === 'boost' ? 'relief' : 'review', lead: null };
         }
         if (focus?.control && [5, 3].includes(focus.wait) && last?.role !== 'transfer') {
@@ -3987,26 +4110,6 @@
         const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
         const introduce = !s.final && introStages.includes(s.number) && missingQuality;
         const activeBoosts = activeBoostKeys(p, mode);
-        // Chromatic post-error cushion: once a 5-note round has a miss, strongly elevate minor seconds to protect the <=1-miss flow.
-        if (this.chromatic && roundMisses > 0 && !introduce) {
-          const baseCushion = roundMisses >= 2 ? .88 : (activeBoosts.length ? .45 : .68);
-          const cushionProb = diff ? clamp(baseCushion - diff * .20, .15, .95) : baseCushion;
-          if (this.random() < cushionProb) {
-            const exclude = focus?.control && focus.wait > 0 ? focus.pos : null;
-            const semi = this.pickChromaticSemitone(from, exclude);
-            if (semi) {
-              const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
-              return { edge: semi, role: boostOnlyMiss ? 'relief' : 'review', lead: null };
-            }
-          }
-        }
-        if (!this.chromatic && diff < 0 && justMissed && !introduce && this.random() < (-diff * .32)) {
-          const easy = direct.filter(e => e.steps <= 1 && e.position !== focus?.pos);
-          if (easy.length) {
-            const scored = easy.map(e => ({ e, est: estimateSuccess(p, e, mode) })).sort((a, b) => b.est - a.est);
-            return { edge: scored[0].e, role: 'review', lead: null };
-          }
-        }
         if (diff > 0 && !introduce && !activeBoosts.length && !focus && !justMissed && last?.role !== 'boost') {
           const roundLookahead = this.round.filter(t => t.lookahead).length;
           if (roundLookahead < diff && this.random() < (diff === 1 ? .24 : .40)) {
@@ -4061,8 +4164,9 @@
         const oldSkills = s.pool.filter(k => !s.skills.includes(k));
         const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k, mode));
         const baseShare = this.newShare();
-        const focusBoost = !s.final && oldReady && baseShare >= .6 &&
-          (status.missing.length > 0 || status.missingKeys.length > 0 || st.stageNew < s.minNew) ? .16 : 0;
+        const focusBoost = !s.final && oldReady &&
+          (baseShare >= .6 || (roundMisses === 0 && baseShare >= .4 && status.accuracy >= ADVANCE_ACCURACY)) &&
+          (status.missing.length > 0 || status.missingKeys.length > 0 || st.stageNew < s.minNew) ? .24 : 0;
         const probe = status.challenge?.missing.length > 0;
         const preferNew = introduce || probe || this.random() < Math.min(.88, baseShare + focusBoost) || s.number === 1 || s.final;
         let choices = preferNew ? s.goals : direct.filter(e => !s.isNew(e));
@@ -4174,16 +4278,6 @@
           return { edge: edgeByPosition(focus.pos, this.trainingMode), role: focus.control ? 'control' : 'correction' };
         }
         const diff = this.difficulty;
-        const roundMisses = this.round.filter(t => t.status === 'miss').length;
-        const needEase = diff === 0
-          ? (this.lastTask?.status === 'miss' || roundMisses >= 2 && this.random() < .6)
-          : diff < 0
-            ? (this.lastTask?.status === 'miss' || roundMisses >= 1 && this.random() < (.4 + (-diff) * .25))
-            : (this.lastTask?.status === 'miss' && this.random() < (diff === 1 ? .55 : .25) ||
-              roundMisses >= 2 && this.random() < (diff === 1 ? .45 : .20));
-        if (needEase) {
-          return { edge: pick(s.moves.get(last ?? s.first).filter(e => e.steps === 1)), role: 'review' };
-        }
         const transfer = st.focus.find(f => f.control && f.wait === 3 && s.edges.some(e => e.position === f.pos));
         if (transfer) {
           const original = edgeByPosition(transfer.pos, this.trainingMode);
@@ -4276,6 +4370,19 @@
         const s = this.playableStage;
         const prior = this.preview ? this.round.at(-1)?.notes.at(-1) : this.history.at(-1);
         const last = s.contains(prior) ? prior : null;
+        const roundMissTasks = this.round.filter(t => t.status === 'miss');
+        const roundMisses = roundMissTasks.length;
+        // Post-error round cushion for pairs & triples: silent unison (Prime) + sounding
+        // seconds (at most thirds) on every leg to protect <= 1 error per 5-note round.
+        if (!this.preview && last && !(s.triple && s.moves.size === 2) && this.shouldCushionRound(roundMisses)) {
+          const easyNotes = this.pickEasyPhrase(last);
+          if (easyNotes) {
+            this.goal = null;
+            const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
+            const role = (this.lastTask?.status === 'miss' || boostOnlyMiss) ? 'relief' : 'review';
+            return this.pushPhrase(easyNotes, last, role);
+          }
+        }
         let starts = last ? s.entries.get(last).filter(this.stage.allowsLink).map(e => e.to)
           : this.preview ? [...s.moves.keys()] : [startNote ?? s.first];
         if (last && s.stepShare && !this.preview) {
@@ -4382,7 +4489,7 @@
         // not an unintroduced leap from the last note.
         const link = recall ? silentInterval(first, first, last, this.tonal.state)
           : last ? silentInterval(last, first, this.preview ? null : this.history.at(-2), this.tonal.state) : null;
-        if (link && s.stepShare && !this.preview && !lookahead) this.stepBalance = this.nextStepBalance() - (link.steps ? 1 : 0);
+        if (link && s.stepShare && !this.preview && !lookahead && role !== 'relief') this.stepBalance = this.nextStepBalance() - (link.steps ? 1 : 0);
         const tonal = this.chromatic ? this.tonal.clone() : null;
         const intervals = [link];
         for (let i = 1; i < notes.length; i++) {
@@ -4652,12 +4759,14 @@
           }
           if (!next) {
             const easyLimit = this.chromatic
-              ? (role === 'correction' ? ((justMissed || roundMisses > 0) ? (edge.span <= 6 ? 2 : 3) : (edge.span <= 4 ? 2 : 4)) : 4)
-              : (role === 'correction' && edge.steps === 2 ? 1 : 2);
+              ? ((justMissed || roundMisses > 0) ? 2 : 4)
+              : ((justMissed || roundMisses > 0) ? 1 : 2);
             const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e => (this.chromatic ? e.span : e.steps) <= easyLimit)])) };
             const wanted = e => e.from === target;
             let distance = movesUntil(easy, wanted);
-            const useEasy = role === 'correction' ? distance.get(from) <= 3 : distance.get(from) <= 1;
+            const useEasy = roundMisses > 0
+              ? Number.isFinite(distance.get(from))
+              : (role === 'correction' ? distance.get(from) <= 3 : distance.get(from) <= 1);
             if (!useEasy) distance = movesUntil(s, wanted);
             const routes = (useEasy ? easy : s).moves.get(from).filter(e => distance.get(e.to) < distance.get(from));
             const rank = e => {
@@ -4674,7 +4783,7 @@
         const st = this.state, pos = task.interval.position;
         if (!this.paired) for (const f of st.focus) {
           if (f.wait && f.pos !== pos) f.wait--;
-          if (!practiceRole(task.role)) f.tries = 0;
+          if (!practiceRole(task.role) && this.round.every(t => t.status !== 'miss')) f.tries = 0;
         }
         let f = st.focus.find(f => f.pos === pos);
         const recent = st.attempts.filter(a => a.pos === pos).slice(-4);
@@ -4710,7 +4819,7 @@
           if (value === 1 && hits.length >= 2 &&
               unique(hits).length >= (this.paired ? 1 : Math.min(2, this.stage.moves.get(task.interval.from).length))) {
             f.wait = 5; f.control = true; f.tries = 0;
-          } else if (f.tries >= 2) f.wait = 6;
+          } else if (f.tries >= 2) { f.wait = 6; f.tries = 0; }
         } else if (task.role === 'control' && value === 1) st.focus.splice(st.focus.indexOf(f), 1);
         else if (f.control && value === ASSISTED) f.wait = 5;
       }
