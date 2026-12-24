@@ -11271,6 +11271,8 @@
       for (let i = 0; i < winLen; i++) hann[i] = .5 - .5 * Math.cos(2 * Math.PI * i / winDen);
       const winBuf = new Float64Array(winLen);
       const scaleG = 4 / winLen;
+      // Column of the lowest note's upper octave, if the sequence contains it.
+      const octaveIdx = pitches.indexOf(pitches[0] + 12);
       const harmPlan = noteFreqs.map((f) => {
         const list = [];
         for (const [h, w] of [[1, 1], [2, .70], [3, .45], [4, .25]]) {
@@ -11298,9 +11300,9 @@
           for (let j = 0; j < hp.length; j++) sum += hp[j][1] * goertzelWin(winBuf, hp[j][0]);
           E[baseOff + k] = sum;
         }
-        // Prevent C4 (k=0) fundamental from boosting C5 (k=7) via its 2nd harmonic.
-        if (E[baseOff] > E[baseOff + 7] * 1.12) {
-          E[baseOff + 7] = Math.max(0, E[baseOff + 7] - .52 * E[baseOff]);
+        // Prevent the lowest note from boosting its upper octave via its 2nd harmonic.
+        if (octaveIdx > 0 && E[baseOff] > E[baseOff + octaveIdx] * 1.12) {
+          E[baseOff + octaveIdx] = Math.max(0, E[baseOff + octaveIdx] - .52 * E[baseOff]);
         }
       }
 
@@ -13111,6 +13113,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'notice.profileUnavailable': 'Saved profile unavailable',
         'notice.saveFailed': 'Unable to save. Export your profile in Settings.',
         'notice.browserFilterNext': 'Browser microphone filters take effect on next start',
+        'notice.micOff': 'Microphone is off. Pause and resume to play your instrument.',
         'notice.resetConfirm': 'Reset points, learning profile, and settings?',
         'notice.trainingReset': 'Training reset',
         'notice.importV3': 'Profile imported. Your stage is preserved. Stage scoring restarts where goals changed.',
@@ -13337,6 +13340,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'notice.profileUnavailable': 'Gespeichertes Profil nicht verfügbar',
         'notice.saveFailed': 'Speichern nicht möglich. Exportiere dein Profil in den Einstellungen.',
         'notice.browserFilterNext': 'Browser-Mikrofonfilter wirkt ab nächstem Start',
+        'notice.micOff': 'Mikrofon ist aus. Für dein Instrument pausieren und fortsetzen.',
         'notice.resetConfirm': 'Punkte, Lernprofil und Einstellungen zurücksetzen?',
         'notice.trainingReset': 'Training zurückgesetzt',
         'notice.importV3': 'Profil importiert. Die Stufe bleibt erhalten. Bei geänderten Lernzielen beginnt die Stufenwertung neu.',
@@ -13461,11 +13465,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function readProfile() {
+      let saved;
       try {
-        const saved = [PROFILE_STORAGE, ...LEGACY_PROFILE_STORAGES].map((key) => localStorage.getItem(key)).find((value) => value !== null);
-        const parsed = saved ? parseProfile(saved) : createProfile();
-        return parsed;
+        saved = [PROFILE_STORAGE, ...LEGACY_PROFILE_STORAGES].map((key) => localStorage.getItem(key)).find((value) => value !== null);
+        return saved ? parseProfile(saved) : createProfile();
       } catch (error) {
+        // Keep a copy: the next save overwrites progress this version could not read.
+        try { if (saved) localStorage.setItem(PROFILE_STORAGE + '.unreadable', saved); } catch {}
         setNotice('notice.profileUnavailable');
         return createProfile();
       }
@@ -14378,7 +14384,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
       // ── WebGL Primary Renderer ──
       let drawWebGL = null;
-      if (gl) {
+      // Runs again after a lost context, which comes back without shaders or buffers.
+      const initWebGL = () => {
         const compile = (type, src) => {
           const s = gl.createShader(type);
           gl.shaderSource(s, src); gl.compileShader(s);
@@ -15037,7 +15044,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl.disableVertexAttribArray(sparkPoint);
           }
         };
-      }
+      };
+      if (gl) initWebGL();
 
       // ── 2D Software-Projected 3D Fallback (only if WebGL context is unavailable) ──
       const ctx2d = !gl ? canvas.getContext('2d') : null;
@@ -15428,10 +15436,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         else drawFallback2D();
       }
 
+      // Dialog backdrops blur the sphere, so every frame drawn underneath costs a
+      // full-screen re-blur. A slow tick is enough while it is covered.
+      const suiteModal = get('suite-modal');
+      const covered = () => (suiteModal && !suiteModal.hidden) || Boolean(document.querySelector('dialog[open]'));
       function loop(now) {
         state.raf = 0;
         if (document.hidden) return;
-        renderFrame(now);
+        if (now - state.lastNow >= 66 || !covered()) renderFrame(now);
         state.raf = requestAnimationFrame(loop);
       }
       function kick() {
@@ -15605,8 +15617,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
       window.addEventListener('resize', markSizeDirty, { passive: true });
       window.addEventListener('orientationchange', markSizeDirty, { passive: true });
-      canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(state.raf); state.raf = 0; });
-      canvas.addEventListener('webglcontextrestored', markSizeDirty);
+      // The loop keeps running while the context is gone, so a mode morph still finishes.
+      canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+      canvas.addEventListener('webglcontextrestored', () => {
+        try { initWebGL(); } catch { return; }
+        cage.dirty = true;
+        markSizeDirty();
+      });
 
       function syncPalette() {
         const pal = state.chromatic ? SPHERES_CHROMATIC : SPHERES;
@@ -16080,6 +16097,35 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       ui.piano.inert = !pianoOpen;
       ui.card.classList.toggle('piano-open', pianoOpen);
       if (pianoOpen && phase === 'error') showPhase('idle', 'status.ready');
+      syncMicHint();
+    }
+
+    // A session started with the keyboard open has no microphone. Say so once the
+    // keys are closed, instead of silently ignoring the instrument.
+    function syncMicHint() {
+      if (!pianoOpen && audio && !audio.tracker && phase !== 'opening') setNotice('notice.micOff');
+      else if (lastNoticeKey === 'notice.micOff') setNotice(null);
+    }
+
+    // Playing an instrument leaves the screen untouched, and a screen that goes to
+    // sleep ends the session. Hold it while notes are being answered.
+    const SCREEN_IDLE_MS = 5 * 60_000;
+    let screenLock = null, screenTimer = 0;
+    function releaseScreen() {
+      clearTimeout(screenTimer);
+      screenLock?.release().catch(() => {});
+      screenLock = null;
+    }
+    function keepScreenAwake() {
+      clearTimeout(screenTimer);
+      screenTimer = setTimeout(releaseScreen, SCREEN_IDLE_MS);
+      // The flight recorder holds its own lock.
+      if (screenLock || flight) return;
+      navigator.wakeLock?.request('screen').then((lock) => {
+        if (!audio || screenLock) return lock.release();
+        screenLock = lock;
+        lock.addEventListener?.('release', () => { if (screenLock === lock) screenLock = null; });
+      }).catch(() => {});
     }
 
     function soundKey(midi, pitchClassOnly, pairStart) {
@@ -16522,6 +16568,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function handleAnswer(answer, time) {
+      keepScreenAwake();
       if (answer === 'repeat') {
         promptNote('recovery');
         return;
@@ -16579,12 +16626,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       clearTimeout(issueFeedbackTimer);
       issueMark.removeAttribute('data-exported');
       audio = null;
+      releaseScreen();
       welcomeReady = startRequested = false;
       cue = null;
       lastMeterTime = 0;
       meter(0);
       delete ui.card.dataset.calibrating;
       showPhase(value, keyOrText);
+      syncMicHint();
       updateDiagnostics(null, 0);
     }
 
@@ -16683,6 +16732,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       training.beginSession();
       render();
       promptNote('start');
+      keepScreenAwake();
+      syncMicHint();
       showTeacherEvents();
     }
 
