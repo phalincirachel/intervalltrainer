@@ -1512,10 +1512,12 @@ test('a short strike with a displaced loud mode keeps the pitch of its upper par
 test('upgrade the old default cue without resetting custom timing or audio settings', () => {
   const profile = createProfile();
   assert.equal(profile.preferences.cueDurationMs, 200);
+  assert.equal(profile.preferences.nextDelayMs, 500);
   for (const ms of [320, 420]) {
-    Object.assign(profile.preferences, { audioModel: 3, cueDurationMs: ms, strictEcho: true, listenGapMs: 180 });
+    Object.assign(profile.preferences, { audioModel: 3, cueDurationMs: ms, nextDelayMs: ms === 320 ? 300 : 240, strictEcho: true, listenGapMs: 180 });
     const prefs = parseProfile(JSON.stringify(profile)).preferences;
     assert.equal(prefs.cueDurationMs, ms === 320 ? 200 : ms);
+    assert.equal(prefs.nextDelayMs, ms === 320 ? 500 : 240);
     assert.equal(prefs.listenGapMs, 180);
     assert.equal(prefs.strictEcho, true);
   }

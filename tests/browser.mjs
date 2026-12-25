@@ -670,6 +670,7 @@ try {
     assert.equal(retry.slots[0], 'open');
     await untilTime(retry.cues[1].end + .05);
     await tap(60, 1.14); // Just across the seam on D, inside C's portrait tolerance.
+    assert.deepEqual(await page.evaluate('(() => { const s = document.querySelector(".slot"); return [s.dataset.result, s.textContent]; })()'), ['anchor', '✓']);
     assert.equal((await snapshot()).points, 0);
     assert.equal((await snapshot()).displayedPoints, '0');
     await click('#piano-toggle');
@@ -678,7 +679,7 @@ try {
     assert.equal((await snapshot()).points, 20);
     if (html.includes('id="piano-sound"')) {
       assert.deepEqual(await page.evaluate('smoke.played'), [62, 60, 62].map(midi => ({ midi, delay: 0 })));
-      assert.deepEqual(await page.evaluate('smoke.durations'), [.4, .4, .4]);
+      assert.deepEqual(await page.evaluate('smoke.durations'), [.6, .6, .6]);
     }
     await page.evaluate('get("session").click(); get("piano-toggle").click(); profile.stage = 2; render()');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
@@ -940,6 +941,42 @@ try {
       assert.equal(await page.evaluate('document.querySelectorAll(".piano-key.held").length'),0);
       await click('#session');
       console.log('PASS | silent split to three rings, full replay and ordered three-note response');
+      // Early correct UI keyboard press during retry cue (single-note + strictEcho, and paired mode)
+      await page.evaluate('switchTrainingMode("diatonic", { instant: true, announce: false }); profile.preferences.strictEcho = true; saveProfile();');
+      await click('#session');
+      await eventually(() => page.evaluate('Boolean(cue && audio && audio.context.currentTime >= cue.start)'), 'No early-retry anchor cue');
+      await tap(await page.evaluate('training.current.note.midi'));
+      await eventually(() => page.evaluate('Boolean(cue && audio && !training.current.anchor && audio.context.currentTime >= cue.start)'), 'No early-retry note cue');
+      const retryTask = await page.evaluate('({ id: training.current.id, target: training.current.note.midi, points: profile.points })');
+      const wrong1 = retryTask.target === 60 ? 62 : 60;
+      const wrong2 = retryTask.target === 64 ? 65 : 64;
+      await tap(wrong1);
+      const retryCue = await page.evaluate('({ id: cue.playbackId, reason: cue.reason, early: audio.context.currentTime < cue.responseAt })');
+      assert.equal(retryCue.reason, 'retry');
+      assert.equal(retryCue.early, true);
+      await tap(wrong2);
+      assert.equal(await page.evaluate('cue.playbackId'), retryCue.id, 'Early wrong key should not restart retry cue');
+      await tap(retryTask.target);
+      const afterSingleRetry = await page.evaluate('({ id: training.current.id, points: profile.points, reason: cue.reason })');
+      assert.notEqual(afterSingleRetry.id, retryTask.id, 'Early correct key during retry should advance immediately');
+      assert.equal(afterSingleRetry.points, retryTask.points + 8);
+      await click('#session');
+      await page.evaluate('profile.preferences.strictEcho = false; switchTrainingMode("pairs", { instant: true, announce: false }); saveProfile();');
+      await click('#session');
+      await ready();
+      const pairTask = await page.evaluate('({ id: training.current.id, notes: training.current.notes.map(n => n.midi), points: profile.points })');
+      const pairWrong = [60, 62, 64, 65, 67].find(m => !pairTask.notes.includes(m));
+      await tap(pairTask.notes[0]);
+      await tap(pairWrong);
+      assert.equal(await page.evaluate('cue.reason === "retry" && audio.context.currentTime < cue.responseAt'), true);
+      await tap(pairTask.notes[0]);
+      assert.equal(await page.evaluate('training.current.index'), 1, 'Early correct first pair note during retry should register');
+      await tap(pairTask.notes[1]);
+      const afterPairRetry = await page.evaluate('({ id: training.current.id, points: profile.points })');
+      assert.notEqual(afterPairRetry.id, pairTask.id, 'Early correct pair during retry should advance immediately');
+      assert.equal(afterPairRetry.points, pairTask.points + 8);
+      await click('#session');
+      console.log('PASS | early correct UI keyboard input during retry advances immediately');
       await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false })');
       console.log('PASS | diatonic completion advances to diatonic pairs and persists through the animation');
     }

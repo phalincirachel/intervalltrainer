@@ -666,7 +666,7 @@
     #issue-mark { color: var(--wrong); border-color: currentColor; background: var(--surface); }
     #issue-mark::before { content: '●'; margin-right: .55em; font-size: .78em; }
     #issue-mark:hover { background: var(--wrong-light); }
-    #issue-settings { min-width: 0; margin: 14px 0; }
+    #issue-settings { min-width: 0; margin: 0; }
     #issue-mark[data-exported] { color: var(--accent); }
     #issue-mark[data-exported]::before { content: '✓'; }
 
@@ -684,24 +684,62 @@
     .lang-options [data-active="false"] { color: var(--muted); font-weight: 400; }
     .lang-sep { color: var(--line-strong); font-weight: 400; }
 
+    .settings-stack { display: grid; gap: 14px; margin-top: 16px; }
+    .settings-stack > fieldset, .settings-stack > details { margin: 0; }
     .settings-header {
       display: flex; align-items: flex-start; justify-content: space-between;
-      gap: 10px 14px; flex-wrap: wrap; margin-bottom: 14px;
+      gap: 10px 14px; flex-wrap: wrap; margin: 14px 0;
     }
     .settings-header h2 { margin: 0; font-size: .92rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
     .settings-summary { margin: 3px 0 0; font-size: .8rem; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; }
     .settings-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .settings-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: start; }
+    .settings-pair .setting-slider input[type="range"] { min-height: 35px; }
+    .settings-audio-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: end; }
+    .settings-audio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .settings-audio-actions .control { min-height: 36px; padding: 6px 13px; }
+    .settings-audio-output { display: grid; gap: 6px; }
+    .settings-divider { height: 1px; background: var(--line); margin: 2px 0; }
+    .settings-subcheck { padding-top: 10px; border-top: 1px solid var(--line); }
+    .settings-route-note { margin: 0; font-size: .74rem; line-height: 1.4; color: var(--muted); font-weight: 400; }
+    .settings-route-note:empty { display: none; }
+    .settings-range-note { margin: 0; font-size: .78rem; color: var(--muted); line-height: 1.4; }
+    .settings-range-note:empty { display: none; }
+    .settings-range-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .settings-util-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 12px; }
     .settings-group {
-      margin: 0; padding: 12px 14px; border: 1px solid var(--line);
+      margin: 0; padding: 14px 16px; border: 1px solid var(--line);
       border-radius: 2px; background: var(--surface-sub);
-      display: grid; gap: 11px; align-content: start;
+      display: grid; gap: 12px; align-content: start;
     }
     .settings-group legend {
       padding: 0 6px; font-family: var(--font-display); font-size: .7rem; font-weight: 600;
       color: var(--muted); letter-spacing: .14em; text-transform: uppercase;
     }
-    .mode-fieldset { margin-top: 12px; }
+    .settings-collapsible {
+      border: 1px solid var(--line); border-radius: 2px;
+      background: var(--surface-sub); overflow: hidden;
+    }
+    .settings-collapsible[open] { border-color: var(--line-strong); }
+    .settings-collapsible > summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; cursor: pointer; list-style: none;
+      transition: background-color .16s ease;
+    }
+    .settings-collapsible > summary::-webkit-details-marker { display: none; }
+    .settings-collapsible > summary:hover { background: color-mix(in srgb, var(--accent-light) 35%, transparent); }
+    .settings-collapsible > summary::after {
+      content: "+"; font-family: var(--font-mono); font-size: 1rem; line-height: 1;
+      color: var(--muted); transition: transform .18s ease, color .18s ease;
+    }
+    .settings-collapsible[open] > summary::after { transform: rotate(45deg); color: var(--accent); }
+    .settings-advanced-body { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+    .settings-advanced-body .settings-group { background: var(--surface); padding: 12px 14px; gap: 10px; }
+    .settings-diag-card { background: transparent; border-style: dashed; padding: 12px 16px; }
+    .settings-diag-card legend { color: var(--muted); }
+    .settings-panel .keyboard-hint { margin: 2px 0 0; padding-top: 10px; }
+    .mode-fieldset { margin-top: 0; }
     .mode-switch {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
     }
@@ -842,7 +880,7 @@
     #piano-stats { font-variant-numeric: tabular-nums; }
     a.control { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
     a.control[hidden] { display: none; }
-    .range-octave-option { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .range-octave-option { margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--line); }
     dialog h2, .suite-head h2 {
       font-family: var(--font-display); font-weight: 400;
       font-size: clamp(1.05rem, 2.6vw, 1.32rem); line-height: 1.2;
@@ -1168,7 +1206,15 @@
       font-family: var(--font-display); font-size: .78rem; font-weight: 500;
       letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
     }
-    dialog .profile-menu { position: static; box-shadow: none; width: 100%; border: 0; }
+    dialog .profile { margin: 0; }
+    dialog .profile-menu {
+      position: static; box-shadow: none; width: auto; border: 0;
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; background: transparent;
+    }
+    dialog .profile-menu button {
+      border: 1px solid var(--line); background: var(--surface); border-radius: 2px;
+      padding: 6px 11px; font-size: .8rem;
+    }
     .actions select { max-width: 160px; }
 
     /* Calibration Suite Modal */
@@ -1255,7 +1301,7 @@
 
     @media (max-width: 580px) {
       .topbar { height: 58px; }
-      .settings-grid { grid-template-columns: minmax(0, 1fr); }
+      .settings-grid, .settings-pair, .settings-audio-row { grid-template-columns: minmax(0, 1fr); }
       .achievement {
         position: fixed; inset: 66px 12px auto 12px;
         width: auto; max-width: none; z-index: 20;
@@ -1413,268 +1459,294 @@
           </div>
           <dialog class="settings-panel" id="settings-panel" aria-label="Settings" data-i18n-aria="settings.title" hidden>
             <div class="suite-head"><h2 data-i18n="settings.title">Settings</h2><button class="control" id="settings-close" data-i18n="common.close">Close</button></div>
-            <fieldset class="settings-group mode-fieldset">
-              <legend data-i18n="settings.modeLegend">Training mode</legend>
-              <div class="mode-switch" role="group" aria-label="Training mode" data-i18n-aria="settings.modeLegend">
-                <button type="button" class="mode-option" id="mode-diatonic" aria-pressed="true">
-                  <span class="mode-option-title" data-i18n="mode.diatonic">Diatonic</span>
-                  <small class="mode-option-meta" id="mode-diatonic-meta">0%</small>
-                </button>
-                <button type="button" class="mode-option" id="mode-chromatic" aria-pressed="false">
-                  <span class="mode-option-title" data-i18n="mode.chromatic">Chromatic</span>
-                  <small class="mode-option-meta" id="mode-chromatic-meta">0%</small>
-                </button>
-                <button type="button" class="mode-option" id="mode-pairs" aria-pressed="false">
-                  <span class="mode-option-title" data-i18n="mode.pairs">Diatonic pairs</span>
-                  <small class="mode-option-meta" id="mode-pairs-meta">0%</small>
-                </button>
-                <button type="button" class="mode-option" id="mode-chromatic-pairs" aria-pressed="false">
-                  <span class="mode-option-title" data-i18n="mode.chromaticPairs">Chromatic pairs</span>
-                  <small class="mode-option-meta" id="mode-chromatic-pairs-meta">0%</small>
-                </button>
-                <button type="button" class="mode-option" id="mode-triples" aria-pressed="false">
-                  <span class="mode-option-title" data-i18n="mode.triples">Diatonic triples</span>
-                  <small class="mode-option-meta" id="mode-triples-meta">0%</small>
-                </button>
-                <button type="button" class="mode-option" id="mode-chromatic-triples" aria-pressed="false">
-                  <span class="mode-option-title" data-i18n="mode.chromaticTriples">Chromatic triples</span>
-                  <small class="mode-option-meta" id="mode-chromatic-triples-meta">0%</small>
-                </button>
-              </div>
-              <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Play the notes back in the order you hear them.</p>
-            </fieldset>
-            <fieldset class="settings-group" id="piano-net" hidden>
-              <legend data-i18n="net.legend">Microphone</legend>
-              <label class="setting-check">
-                <input type="checkbox" id="net-toggle" checked>
-                <span><strong data-i18n="net.name">Enhanced piano detection</strong>
-                  <small id="piano-state" role="status"></small>
-                  <small id="piano-budget" data-i18n="net.budget" hidden>Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
-                  <small id="piano-stats"></small>
-                </span>
-              </label>
-            </fieldset>
-            <fieldset class="settings-group" id="stage-jump-group">
-              <legend data-i18n="settings.stageJumpLegend">Stage</legend>
-              <label class="setting-slider">
-                <span class="setting-head"><span data-i18n="settings.stageJump">Direct stage jump</span><output id="stage-select-meta">1 / 16</output></span>
-                <select id="stage-select" class="stage-jump-select" aria-label="Direct stage jump" data-i18n-aria="settings.stageJump"></select>
-                <small data-i18n="settings.stageJumpDesc">Jump directly to any stage in the current mode, independent of the difficulty slider. Existing statistics and saved stage progress stay intact.</small>
-              </label>
-            </fieldset>
-            <fieldset class="settings-group" id="difficulty-group">
-              <legend data-i18n="settings.difficultyLegend">Difficulty</legend>
-              <label class="setting-slider">
-                <span class="setting-head"><span data-i18n="settings.difficulty">Challenge level</span><output id="difficulty-value">Standard</output></span>
-                <input id="difficulty" type="range" min="-2" max="2" step="1" value="0" list="difficulty-ticks">
-                <datalist id="difficulty-ticks">
-                  <option value="-2"></option>
-                  <option value="-1"></option>
-                  <option value="0"></option>
-                  <option value="1"></option>
-                  <option value="2"></option>
-                </datalist>
-                <div class="difficulty-scale" aria-hidden="true">
-                  <span data-i18n="settings.difficultyMin">Relaxed</span>
-                  <span data-i18n="settings.difficultyMid">Standard</span>
-                  <span data-i18n="settings.difficultyMax">Challenging</span>
+            <div class="settings-stack">
+              <fieldset class="settings-group mode-fieldset">
+                <legend data-i18n="settings.modeLegend">Training mode</legend>
+                <div class="mode-switch" role="group" aria-label="Training mode" data-i18n-aria="settings.modeLegend">
+                  <button type="button" class="mode-option" id="mode-diatonic" aria-pressed="true">
+                    <span class="mode-option-title" data-i18n="mode.diatonic">Diatonic</span>
+                    <small class="mode-option-meta" id="mode-diatonic-meta">0%</small>
+                  </button>
+                  <button type="button" class="mode-option" id="mode-chromatic" aria-pressed="false">
+                    <span class="mode-option-title" data-i18n="mode.chromatic">Chromatic</span>
+                    <small class="mode-option-meta" id="mode-chromatic-meta">0%</small>
+                  </button>
+                  <button type="button" class="mode-option" id="mode-pairs" aria-pressed="false">
+                    <span class="mode-option-title" data-i18n="mode.pairs">Diatonic pairs</span>
+                    <small class="mode-option-meta" id="mode-pairs-meta">0%</small>
+                  </button>
+                  <button type="button" class="mode-option" id="mode-chromatic-pairs" aria-pressed="false">
+                    <span class="mode-option-title" data-i18n="mode.chromaticPairs">Chromatic pairs</span>
+                    <small class="mode-option-meta" id="mode-chromatic-pairs-meta">0%</small>
+                  </button>
+                  <button type="button" class="mode-option" id="mode-triples" aria-pressed="false">
+                    <span class="mode-option-title" data-i18n="mode.triples">Diatonic triples</span>
+                    <small class="mode-option-meta" id="mode-triples-meta">0%</small>
+                  </button>
+                  <button type="button" class="mode-option" id="mode-chromatic-triples" aria-pressed="false">
+                    <span class="mode-option-title" data-i18n="mode.chromaticTriples">Chromatic triples</span>
+                    <small class="mode-option-meta" id="mode-chromatic-triples-meta">0%</small>
+                  </button>
                 </div>
-                <small id="difficulty-desc">Balanced mix of new and familiar intervals within your stage.</small>
-              </label>
-            </fieldset>
-            <fieldset class="settings-group">
-              <legend data-i18n="settings.rangeLegend">Pitch range</legend>
-              <div class="range-labels"><output id="range-start"></output><output id="range-end"></output></div>
-              <div class="range-slider">
-                <input type="range" id="low" aria-label="Lowest note" data-i18n-aria="settings.lowAria" min="0">
-                <input type="range" id="high" aria-label="Highest note" data-i18n-aria="settings.highAria" min="0">
-              </div>
-              <p id="range-summary" role="status"></p>
-              <div class="actions"><button id="range-apply" class="suite-btn primary" data-i18n="settings.apply">Apply</button>
-                <button id="range-reset" class="control" data-i18n="settings.rangeDefault">Default · F3 to C6</button></div>
-              <label class="setting-check range-octave-option">
-                <input id="octave-independent" type="checkbox">
-                <span><strong data-i18n="settings.octaveIndependent">Octave-independent mode</strong><small data-i18n="settings.octaveIndependentDesc">Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).</small></span>
-              </label>
-            </fieldset>
-            <div class="actions">
-            <label class="select-wrap">
-              <span class="control-label" data-i18n="settings.sound">Sound</span>
-              <select id="timbre" aria-label="Sound" data-i18n-aria="settings.sound">
-                <option value="auto" data-i18n="timbre.auto">Automatic (Sine)</option>
-                <option value="pure" data-i18n="timbre.pure">Pure (Sine)</option>
-                <option value="felt" data-i18n="timbre.felt">Felt (soft)</option>
-                <option value="bell" data-i18n="timbre.bell">Bell (soft)</option>
-                <option value="wood" data-i18n="timbre.wood">Wood (soft)</option>
-              </select>
-            </label>
-            <label class="volume"><span class="control-label" data-i18n="settings.volume">Volume</span><input id="volume" type="range" min="0" max="100" value="70"></label>
-            <label class="select-wrap">
-              <span class="control-label" data-i18n="settings.output">Audio output</span>
-              <select id="audio-output" aria-describedby="audio-route"></select>
-            </label>
-              <button class="control" id="testsuite-open" type="button" data-i18n="settings.calibration">Audio check</button>
-              <button class="control lang-toggle" id="lang-toggle" type="button" aria-label="Switch language to German">
-                <span class="control-label" data-i18n="settings.language">Language</span>
-                <span class="lang-options"><span data-lang-opt="en" data-active="true">English</span><span class="lang-sep" aria-hidden="true">/</span><span data-lang-opt="de" data-active="false">Deutsch</span></span>
-              </button>
-              <button class="control" id="restore-audio" data-i18n="settings.restoreAudio" hidden>Restore previous settings</button>
-            </div>
-            <p class="settings-summary" id="audio-route" role="status"></p>
-            <label class="setting-check piano-sound-option">
-              <input id="piano-sound" type="checkbox" checked>
-              <span><strong data-i18n="settings.pianoSound">Piano sound</strong><small data-i18n="settings.pianoSoundDesc">For the on-screen piano and computer keyboard.</small></span>
-            </label>
-        <details class="profile" id="profile-menu">
-          <summary><span data-i18n="settings.profile">Profile</span> <span aria-hidden="true">⌄</span></summary>
-          <div class="profile-menu">
-            <button type="button" id="export" data-i18n="settings.export">Export</button>
-            <button type="button" id="import" data-i18n="settings.import">Import</button>
-            <button type="button" class="reset-profile" id="reset" data-i18n="settings.reset">Reset</button>
-          </div>
-        </details>
-        <input type="file" id="profile-file" accept=".json,application/json" hidden>
-            <fieldset class="settings-group" id="issue-settings">
-              <legend data-i18n="issue.title">Pitch detection report</legend>
-              <label class="setting-check">
-                <input type="checkbox" id="issue-enabled" autocomplete="off">
-                <span><strong data-i18n="issue.enable">Record errors during microphone practice</strong>
-                  <small data-i18n="issue.help">Keeps the last three notes in memory for up to 30 seconds. Tap “Report error” to download a WAV with microphone audio, reference tones and diagnostic data. Practice continues. Pausing clears the buffer. This setting stays on until you turn it off.</small></span>
-              </label>
-              <div id="issue-midi-options" hidden>
-                <label class="setting-check">
-                  <input type="checkbox" id="issue-midi" autocomplete="off">
-                  <span><strong data-i18n="issue.midi">Record MIDI keys for comparison</strong>
-                    <small data-i18n="issue.midiHelp">Optional. Adds key presses and releases to the same WAV file. Only the microphone is graded.</small>
-                  </span>
-                </label>
-                <label id="issue-port" hidden><span data-i18n="issue.input">MIDI input</span>
-                  <select id="issue-input"></select></label>
-                <small class="mode-hint" id="issue-midi-status" role="status"></small>
-              </div>
-            </fieldset>
-            <details id="advanced"><summary data-i18n="settings.advanced">Advanced audio settings</summary>
-            <div class="settings-header">
-              <div>
-                <h2 data-i18n="settings.playbackHeading">Playback and detection</h2>
-                <p class="settings-summary" id="timing-summary">Prompt: 200 ms · Immediate listening (Sine + pilot signal)</p>
-              </div>
-              <div class="settings-actions">
-                <button type="button" class="control control-sm" id="reset-settings" data-i18n="settings.defaults">Defaults</button>
-              </div>
-            </div>
-            <div class="settings-grid">
-              <fieldset class="settings-group">
-                <legend data-i18n="settings.groupCue">Prompt &amp; listening gate</legend>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.cueDuration">Note length (prompt)</span><output id="cue-duration-value">200 ms</output></span>
-                  <input id="cue-duration" type="range" min="80" max="1500" step="10" value="200">
-                  <small data-i18n="settings.cueDurationDesc">Exact duration in milliseconds that the prompt note sounds.</small>
-                </label>
-                <label class="setting-slider" id="listen-gap-row">
-                  <span class="setting-head"><span data-i18n="settings.listenGap">Gap after note end</span><output id="listen-gap-value">220 ms</output></span>
-                  <input id="listen-gap" type="range" min="0" max="1200" step="10" value="220">
-                  <small data-i18n="settings.listenGapDesc">Half-duplex mode only: wait time after the prompt note (in addition to the pilot signal).</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.cueRelease">Release</span><output id="cue-release-value">45 ms</output></span>
-                  <input id="cue-release" type="range" min="10" max="250" step="5" value="45">
-                  <small data-i18n="settings.cueReleaseDesc">Gentle fade-out at the end of the note length (part of the note length).</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.nextDelay">Pause before next prompt</span><output id="next-delay-value">300 ms</output></span>
-                  <input id="next-delay" type="range" min="0" max="1000" step="20" value="300">
-                  <small data-i18n="settings.nextDelayDesc">Wait time after a recognized note before the next prompt starts.</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.volume">Volume</span><output id="volume-value">70%</output></span>
-                  <input id="volume-detail" type="range" min="0" max="100" step="1" value="70">
+                <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Play the notes back in the order you hear them.</p>
+              </fieldset>
+
+              <fieldset class="settings-group" id="practice-group">
+                <legend data-i18n="settings.practiceLegend">Practice &amp; pace</legend>
+                <div class="settings-pair">
+                  <label class="setting-slider" id="stage-jump-group">
+                    <span class="setting-head"><span data-i18n="settings.stageJump">Direct stage jump</span><output id="stage-select-meta">1 / 16</output></span>
+                    <select id="stage-select" class="stage-jump-select" aria-label="Direct stage jump" data-i18n-aria="settings.stageJump"></select>
+                    <small data-i18n="settings.stageJumpDesc">Jump directly to any stage in the current mode, independent of the difficulty slider. Existing statistics and saved stage progress stay intact.</small>
+                  </label>
+                  <label class="setting-slider">
+                    <span class="setting-head"><span data-i18n="settings.nextDelay">Pause before next prompt</span><output id="next-delay-value">500 ms</output></span>
+                    <input id="next-delay" type="range" min="0" max="1000" step="20" value="500">
+                    <small data-i18n="settings.nextDelayDesc">Wait time after a recognized note before the next prompt starts.</small>
+                  </label>
+                </div>
+                <div class="settings-divider" aria-hidden="true"></div>
+                <label class="setting-slider" id="difficulty-group">
+                  <span class="setting-head"><span data-i18n="settings.difficulty">Challenge level</span><output id="difficulty-value">Standard</output></span>
+                  <input id="difficulty" type="range" min="-2" max="2" step="1" value="0" list="difficulty-ticks">
+                  <datalist id="difficulty-ticks">
+                    <option value="-2"></option>
+                    <option value="-1"></option>
+                    <option value="0"></option>
+                    <option value="1"></option>
+                    <option value="2"></option>
+                  </datalist>
+                  <div class="difficulty-scale" aria-hidden="true">
+                    <span data-i18n="settings.difficultyMin">Relaxed</span>
+                    <span data-i18n="settings.difficultyMid">Standard</span>
+                    <span data-i18n="settings.difficultyMax">Challenging</span>
+                  </div>
+                  <small id="difficulty-desc">Balanced mix of new and familiar intervals within your stage.</small>
                 </label>
               </fieldset>
+
               <fieldset class="settings-group">
-                <legend data-i18n="settings.groupDetect">Piano detection</legend>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.micThreshold">Microphone threshold</span><output id="mic-threshold-value">-80 dB</output></span>
-                  <input id="mic-threshold" type="range" min="-85" max="-30" step="1" value="-80">
-                  <small data-i18n="settings.micThresholdDesc">Base threshold for the microphone. Down to −80 dB, softer keystrokes with clear frequency peaks are still evaluated.</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.stableCorrect">Stability (correct note)</span><output id="stable-correct-value">50 ms</output></span>
-                  <input id="stable-correct" type="range" min="18" max="250" step="5" value="50">
-                  <small data-i18n="settings.stableCorrectDesc">Minimum duration a correct piano note must stay steady.</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.stableWrong">Stability (wrong note)</span><output id="stable-wrong-value">85 ms</output></span>
-                  <input id="stable-wrong" type="range" min="35" max="350" step="5" value="85">
-                  <small data-i18n="settings.stableWrongDesc">Minimum duration before a different note is counted as a mistake.</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.commitCooldown">Lockout after rating</span><output id="commit-cooldown-value">200 ms</output></span>
-                  <input id="commit-cooldown" type="range" min="50" max="600" step="10" value="200">
-                  <small data-i18n="settings.commitCooldownDesc">Prevents counting the same piano keystroke twice.</small>
-                </label>
-                <label class="setting-slider">
-                  <span class="setting-head"><span data-i18n="settings.tuningTolerance">Tuning tolerance</span><output id="tuning-tolerance-value">±36 cents</output></span>
-                  <input id="tuning-tolerance" type="range" min="15" max="50" step="1" value="36">
-                  <small data-i18n="settings.tuningToleranceDesc">Allowed deviation from exact pitch (50 cents = quarter tone).</small>
+                <legend data-i18n="settings.rangeLegend">Pitch range &amp; instrument</legend>
+                <div class="range-labels"><output id="range-start"></output><output id="range-end"></output></div>
+                <div class="range-slider">
+                  <input type="range" id="low" aria-label="Lowest note" data-i18n-aria="settings.lowAria" min="0">
+                  <input type="range" id="high" aria-label="Highest note" data-i18n-aria="settings.highAria" min="0">
+                </div>
+                <p id="range-summary" class="settings-range-note" role="status"></p>
+                <div class="settings-range-actions">
+                  <button id="range-apply" class="suite-btn primary" data-i18n="settings.apply">Apply</button>
+                  <button id="range-reset" class="control" data-i18n="settings.rangeDefault">Default · F3 to C6</button>
+                </div>
+                <label class="setting-check range-octave-option">
+                  <input id="octave-independent" type="checkbox">
+                  <span><strong data-i18n="settings.octaveIndependent">Octave-independent mode</strong><small data-i18n="settings.octaveIndependentDesc">Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).</small></span>
                 </label>
               </fieldset>
-              <fieldset class="settings-group">
-                <legend data-i18n="settings.groupListen">Listening mode &amp; filters</legend>
+
+              <fieldset class="settings-group" id="audio-group">
+                <legend data-i18n="settings.audioLegend">Sound &amp; audio</legend>
+                <div class="settings-pair">
+                  <label class="setting-slider">
+                    <span class="setting-head"><span data-i18n="settings.volume">Volume</span><output id="volume-value">70%</output></span>
+                    <input id="volume" type="range" min="0" max="100" step="1" value="70">
+                  </label>
+                  <label class="setting-slider">
+                    <span class="setting-head"><span data-i18n="settings.sound">Sound</span></span>
+                    <select id="timbre" class="stage-jump-select" aria-label="Sound" data-i18n-aria="settings.sound">
+                      <option value="auto" data-i18n="timbre.auto">Automatic (Sine)</option>
+                      <option value="pure" data-i18n="timbre.pure">Pure (Sine)</option>
+                      <option value="felt" data-i18n="timbre.felt">Felt (soft)</option>
+                      <option value="bell" data-i18n="timbre.bell">Bell (soft)</option>
+                      <option value="wood" data-i18n="timbre.wood">Wood (soft)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="settings-audio-output">
+                  <div class="settings-audio-row">
+                    <label class="setting-slider">
+                      <span class="setting-head"><span data-i18n="settings.output">Audio output</span></span>
+                      <select id="audio-output" class="stage-jump-select" aria-describedby="audio-route"></select>
+                    </label>
+                    <div class="settings-audio-actions">
+                      <button class="control" id="testsuite-open" type="button" data-i18n="settings.calibration">Audio check</button>
+                      <button class="control" id="restore-audio" data-i18n="settings.restoreAudio" hidden>Restore previous settings</button>
+                    </div>
+                  </div>
+                  <p class="settings-route-note" id="audio-route" role="status"></p>
+                </div>
+                <div class="settings-divider" aria-hidden="true"></div>
                 <label class="setting-check">
-                  <input id="speaker-guard" type="checkbox" checked>
-                  <span><strong data-i18n="settings.speakerGuard">Piano signature &amp; anchor calibration</strong><small data-i18n="settings.speakerGuardDesc">Measures 3 brief tones on startup and separates low-overtone prompts from the piano using harmonics and decay.</small></span>
+                  <input id="piano-sound" type="checkbox" checked>
+                  <span><strong data-i18n="settings.pianoSound">Piano sound</strong><small data-i18n="settings.pianoSoundDesc">For the on-screen piano and computer keyboard.</small></span>
                 </label>
-                <label class="setting-check">
-                  <input id="pilot-signal" type="checkbox" checked>
-                  <span><strong data-i18n="settings.pilotSignal">Ultrasonic pilot signal (~20 kHz)</strong><small data-i18n="settings.pilotSignalDesc">Inaudible companion tone outside human hearing for echo and latency detection (disables automatically if the speaker cannot reproduce ultrasound).</small></span>
-                </label>
-                <label class="setting-check">
-                  <input id="strict-echo" type="checkbox">
-                  <span><strong data-i18n="settings.strictEcho">Listen only after prompt (half-duplex)</strong><small data-i18n="settings.strictEchoDesc">Waits until the prompt and reverb finish before scoring; notes played early and held are still recognized afterward.</small></span>
-                </label>
-                <label class="setting-check">
-                  <input id="ringing-protection" type="checkbox" checked>
-                  <span><strong data-i18n="settings.ringingProtection">Sustain ringing protection</strong><small data-i18n="settings.ringingProtectionDesc">Prevents a decaying previous key from being scored again.</small></span>
-                </label>
-                <label class="setting-check">
-                  <input id="echo-canceller" type="checkbox">
-                  <span><strong data-i18n="settings.echoCanceller">Room echo filter (AEC), additional</strong><small data-i18n="settings.echoCancellerDesc">Optional convolution filter alongside anchor calibration (helpful e.g. for voice or flute).</small></span>
-                </label>
-                <label class="setting-check">
-                  <input id="browser-processing" type="checkbox">
-                  <span><strong data-i18n="settings.browserProcessing">Browser microphone filters (AEC / AGC / NR)</strong><small data-i18n="settings.browserProcessingDesc">Enable the browser's system filters (takes effect on next start).</small></span>
-                </label>
-                <div class="setting-inline-actions" id="recalibrate-row">
-                  <button type="button" class="control control-sm" id="recalibrate" data-i18n="settings.recalibrate">Calibrate and start</button>
+                <div class="settings-subcheck" id="piano-net" hidden>
+                  <label class="setting-check">
+                    <input type="checkbox" id="net-toggle" checked>
+                    <span><strong data-i18n="net.name">Enhanced piano detection</strong>
+                      <small id="piano-state" role="status"></small>
+                      <small id="piano-budget" data-i18n="net.budget" hidden>Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
+                      <small id="piano-stats"></small>
+                    </span>
+                  </label>
                 </div>
               </fieldset>
-              <fieldset class="settings-group">
-                <legend data-i18n="settings.groupDiag">Live telemetry &amp; system values</legend>
-                <div class="live-meter-wrap">
-                  <span class="setting-head"><span data-i18n="settings.diagLevel">Microphone level (live)</span><output id="diag-level">— dB</output></span>
-                  <div class="live-bar-track" aria-hidden="true">
-                    <div class="live-bar-fill" id="diag-level-bar"></div>
-                    <div class="live-bar-mark" id="diag-threshold-mark" title="Microphone threshold" data-i18n-title="settings.micThreshold"></div>
+
+              <fieldset class="settings-group" id="app-profile-group">
+                <legend data-i18n="settings.appLegend">App &amp; profile</legend>
+                <div class="settings-util-row">
+                  <button class="control lang-toggle" id="lang-toggle" type="button" aria-label="Switch language to German">
+                    <span class="control-label" data-i18n="settings.language">Language</span>
+                    <span class="lang-options"><span data-lang-opt="en" data-active="true">English</span><span class="lang-sep" aria-hidden="true">/</span><span data-lang-opt="de" data-active="false">Deutsch</span></span>
+                  </button>
+                  <details class="profile" id="profile-menu">
+                    <summary><span data-i18n="settings.profile">Profile</span> <span aria-hidden="true">⌄</span></summary>
+                    <div class="profile-menu">
+                      <button type="button" id="export" data-i18n="settings.export">Export</button>
+                      <button type="button" id="import" data-i18n="settings.import">Import</button>
+                      <button type="button" class="reset-profile" id="reset" data-i18n="settings.reset">Reset</button>
+                    </div>
+                  </details>
+                </div>
+                <input type="file" id="profile-file" accept=".json,application/json" hidden>
+                <p class="keyboard-hint" data-i18n="settings.keyboard">Play A–G in any octave with the letter keys. In chromatic mode, hold # for sharp or * or + for flat.</p>
+              </fieldset>
+
+              <details id="advanced" class="settings-collapsible">
+                <summary data-i18n="settings.advanced">Advanced audio settings</summary>
+                <div class="settings-advanced-body">
+                  <div class="settings-header">
+                    <div>
+                      <h2 data-i18n="settings.playbackHeading">Playback and detection</h2>
+                      <p class="settings-summary" id="timing-summary">Prompt: 200 ms · Immediate listening (Sine + pilot signal)</p>
+                    </div>
+                    <div class="settings-actions">
+                      <button type="button" class="control control-sm" id="reset-settings" data-i18n="settings.defaults">Defaults</button>
+                    </div>
+                  </div>
+                  <div class="settings-grid">
+                    <fieldset class="settings-group">
+                      <legend data-i18n="settings.groupCue">Prompt &amp; listening gate</legend>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.cueDuration">Note length (prompt)</span><output id="cue-duration-value">200 ms</output></span>
+                        <input id="cue-duration" type="range" min="80" max="1500" step="10" value="200">
+                        <small data-i18n="settings.cueDurationDesc">Exact duration in milliseconds that the prompt note sounds.</small>
+                      </label>
+                      <label class="setting-slider" id="listen-gap-row">
+                        <span class="setting-head"><span data-i18n="settings.listenGap">Gap after note end</span><output id="listen-gap-value">220 ms</output></span>
+                        <input id="listen-gap" type="range" min="0" max="1200" step="10" value="220">
+                        <small data-i18n="settings.listenGapDesc">Half-duplex mode only: wait time after the prompt note (in addition to the pilot signal).</small>
+                      </label>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.cueRelease">Release</span><output id="cue-release-value">45 ms</output></span>
+                        <input id="cue-release" type="range" min="10" max="250" step="5" value="45">
+                        <small data-i18n="settings.cueReleaseDesc">Gentle fade-out at the end of the note length (part of the note length).</small>
+                      </label>
+                    </fieldset>
+                    <fieldset class="settings-group">
+                      <legend data-i18n="settings.groupDetect">Piano detection</legend>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.micThreshold">Microphone threshold</span><output id="mic-threshold-value">-80 dB</output></span>
+                        <input id="mic-threshold" type="range" min="-85" max="-30" step="1" value="-80">
+                        <small data-i18n="settings.micThresholdDesc">Base threshold for the microphone. Down to −80 dB, softer keystrokes with clear frequency peaks are still evaluated.</small>
+                      </label>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.stableCorrect">Stability (correct note)</span><output id="stable-correct-value">50 ms</output></span>
+                        <input id="stable-correct" type="range" min="18" max="250" step="5" value="50">
+                        <small data-i18n="settings.stableCorrectDesc">Minimum duration a correct piano note must stay steady.</small>
+                      </label>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.stableWrong">Stability (wrong note)</span><output id="stable-wrong-value">85 ms</output></span>
+                        <input id="stable-wrong" type="range" min="35" max="350" step="5" value="85">
+                        <small data-i18n="settings.stableWrongDesc">Minimum duration before a different note is counted as a mistake.</small>
+                      </label>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.commitCooldown">Lockout after rating</span><output id="commit-cooldown-value">200 ms</output></span>
+                        <input id="commit-cooldown" type="range" min="50" max="600" step="10" value="200">
+                        <small data-i18n="settings.commitCooldownDesc">Prevents counting the same piano keystroke twice.</small>
+                      </label>
+                      <label class="setting-slider">
+                        <span class="setting-head"><span data-i18n="settings.tuningTolerance">Tuning tolerance</span><output id="tuning-tolerance-value">±36 cents</output></span>
+                        <input id="tuning-tolerance" type="range" min="15" max="50" step="1" value="36">
+                        <small data-i18n="settings.tuningToleranceDesc">Allowed deviation from exact pitch (50 cents = quarter tone).</small>
+                      </label>
+                    </fieldset>
+                    <fieldset class="settings-group">
+                      <legend data-i18n="settings.groupListen">Listening mode &amp; filters</legend>
+                      <label class="setting-check">
+                        <input id="speaker-guard" type="checkbox" checked>
+                        <span><strong data-i18n="settings.speakerGuard">Piano signature &amp; anchor calibration</strong><small data-i18n="settings.speakerGuardDesc">Measures 3 brief tones on startup and separates low-overtone prompts from the piano using harmonics and decay.</small></span>
+                      </label>
+                      <label class="setting-check">
+                        <input id="pilot-signal" type="checkbox" checked>
+                        <span><strong data-i18n="settings.pilotSignal">Ultrasonic pilot signal (~20 kHz)</strong><small data-i18n="settings.pilotSignalDesc">Inaudible companion tone outside human hearing for echo and latency detection (disables automatically if the speaker cannot reproduce ultrasound).</small></span>
+                      </label>
+                      <label class="setting-check">
+                        <input id="strict-echo" type="checkbox">
+                        <span><strong data-i18n="settings.strictEcho">Listen only after prompt (half-duplex)</strong><small data-i18n="settings.strictEchoDesc">Waits until the prompt and reverb finish before scoring; notes played early and held are still recognized afterward.</small></span>
+                      </label>
+                      <label class="setting-check">
+                        <input id="ringing-protection" type="checkbox" checked>
+                        <span><strong data-i18n="settings.ringingProtection">Sustain ringing protection</strong><small data-i18n="settings.ringingProtectionDesc">Prevents a decaying previous key from being scored again.</small></span>
+                      </label>
+                      <label class="setting-check">
+                        <input id="echo-canceller" type="checkbox">
+                        <span><strong data-i18n="settings.echoCanceller">Room echo filter (AEC), additional</strong><small data-i18n="settings.echoCancellerDesc">Optional convolution filter alongside anchor calibration (helpful e.g. for voice or flute).</small></span>
+                      </label>
+                      <label class="setting-check">
+                        <input id="browser-processing" type="checkbox">
+                        <span><strong data-i18n="settings.browserProcessing">Browser microphone filters (AEC / AGC / NR)</strong><small data-i18n="settings.browserProcessingDesc">Enable the browser's system filters (takes effect on next start).</small></span>
+                      </label>
+                      <div class="setting-inline-actions" id="recalibrate-row">
+                        <button type="button" class="control control-sm" id="recalibrate" data-i18n="settings.recalibrate">Calibrate and start</button>
+                      </div>
+                    </fieldset>
+                    <fieldset class="settings-group">
+                      <legend data-i18n="settings.groupDiag">Live telemetry &amp; system values</legend>
+                      <div class="live-meter-wrap">
+                        <span class="setting-head"><span data-i18n="settings.diagLevel">Microphone level (live)</span><output id="diag-level">— dB</output></span>
+                        <div class="live-bar-track" aria-hidden="true">
+                          <div class="live-bar-fill" id="diag-level-bar"></div>
+                          <div class="live-bar-mark" id="diag-threshold-mark" title="Microphone threshold" data-i18n-title="settings.micThreshold"></div>
+                        </div>
+                      </div>
+                      <dl class="diag-list">
+                        <div><dt data-i18n="settings.diagGate">Listening gate</dt><dd id="diag-gate">Inactive</dd></div>
+                        <div><dt data-i18n="settings.diagPitch">Currently heard</dt><dd id="diag-pitch">—</dd></div>
+                        <div><dt data-i18n="settings.diagFloor">Active noise floor</dt><dd id="diag-floor">—</dd></div>
+                        <div><dt data-i18n="settings.diagRates">Sample rate</dt><dd id="diag-rates">—</dd></div>
+                        <div><dt data-i18n="settings.diagPath">Capture path</dt><dd id="diag-path">—</dd></div>
+                        <div><dt data-i18n="settings.diagLatency">Browser latency</dt><dd id="diag-latency">—</dd></div>
+                        <div><dt data-i18n="settings.diagAnchor">Anchor profile</dt><dd id="diag-anchor">Not calibrated</dd></div>
+                        <div><dt data-i18n="settings.diagPilot">Pilot signal</dt><dd id="diag-pilot">—</dd></div>
+                        <div><dt data-i18n="settings.diagRoom">Room echo filter</dt><dd id="diag-room">Off</dd></div>
+                        <div><dt data-i18n="settings.diagStageRange">Stage pitch range</dt><dd id="diag-stage-range">C4–G4</dd></div>
+                        <div><dt data-i18n="settings.diagAnalysis">Analysis parameters</dt><dd id="diag-analysis" data-i18n="settings.diagAnalysisVal">48–1850 Hz · 18 ms hop · 1024 samples</dd></div>
+                      </dl>
+                    </fieldset>
                   </div>
                 </div>
-                <dl class="diag-list">
-                  <div><dt data-i18n="settings.diagGate">Listening gate</dt><dd id="diag-gate">Inactive</dd></div>
-                  <div><dt data-i18n="settings.diagPitch">Currently heard</dt><dd id="diag-pitch">—</dd></div>
-                  <div><dt data-i18n="settings.diagFloor">Active noise floor</dt><dd id="diag-floor">—</dd></div>
-                  <div><dt data-i18n="settings.diagRates">Sample rate</dt><dd id="diag-rates">—</dd></div>
-                  <div><dt data-i18n="settings.diagPath">Capture path</dt><dd id="diag-path">—</dd></div>
-                  <div><dt data-i18n="settings.diagLatency">Browser latency</dt><dd id="diag-latency">—</dd></div>
-                  <div><dt data-i18n="settings.diagAnchor">Anchor profile</dt><dd id="diag-anchor">Not calibrated</dd></div>
-                  <div><dt data-i18n="settings.diagPilot">Pilot signal</dt><dd id="diag-pilot">—</dd></div>
-                  <div><dt data-i18n="settings.diagRoom">Room echo filter</dt><dd id="diag-room">Off</dd></div>
-                  <div><dt data-i18n="settings.diagStageRange">Stage pitch range</dt><dd id="diag-stage-range">C4–G4</dd></div>
-                  <div><dt data-i18n="settings.diagAnalysis">Analysis parameters</dt><dd id="diag-analysis" data-i18n="settings.diagAnalysisVal">48–1850 Hz · 18 ms hop · 1024 samples</dd></div>
-                </dl>
+              </details>
+
+              <fieldset class="settings-group settings-diag-card" id="issue-settings">
+                <legend data-i18n="issue.title">Pitch detection report</legend>
+                <label class="setting-check">
+                  <input type="checkbox" id="issue-enabled" autocomplete="off">
+                  <span><strong data-i18n="issue.enable">Record errors during microphone practice</strong>
+                    <small data-i18n="issue.help">Keeps the last three notes in memory for up to 30 seconds. Tap “Report error” to download a WAV with microphone audio, reference tones and diagnostic data. Practice continues. Pausing clears the buffer. This setting stays on until you turn it off.</small></span>
+                </label>
+                <div id="issue-midi-options" hidden>
+                  <label class="setting-check">
+                    <input type="checkbox" id="issue-midi" autocomplete="off">
+                    <span><strong data-i18n="issue.midi">Record MIDI keys for comparison</strong>
+                      <small data-i18n="issue.midiHelp">Optional. Adds key presses and releases to the same WAV file. Only the microphone is graded.</small>
+                    </span>
+                  </label>
+                  <label id="issue-port" hidden><span data-i18n="issue.input">MIDI input</span>
+                    <select id="issue-input"></select></label>
+                  <small class="mode-hint" id="issue-midi-status" role="status"></small>
+                </div>
               </fieldset>
             </div>
-            </details>
-            <p class="keyboard-hint" data-i18n="settings.keyboard">Play A–G in any octave with the letter keys. In chromatic mode, hold # for sharp or * or + for flat.</p>
           </dialog>
         </div>
         <div class="feedback">
@@ -2507,14 +2579,14 @@
     }
 
     const DEFAULT_PREFERENCES = {
-      audioModel: 4,
+      audioModel: 5,
       timbre: AUTO_TIMBRE,
       pianoSound: true,
       volume: 70,
       cueDurationMs: 200,
       listenGapMs: 220,
       cueReleaseMs: 45,
-      nextDelayMs: 300,
+      nextDelayMs: 500,
       speakerGuard: true,
       pilotSignal: true,
       strictEcho: false,
@@ -2600,13 +2672,14 @@
       if ([AUTO_TIMBRE, ...TIMBRES].includes(data.preferences.timbre)) {
         profile.preferences.timbre = data.preferences.timbre;
       }
-      const currentAudioModel = [3, 4].includes(data.preferences.audioModel);
+      const currentAudioModel = [3, 4, 5].includes(data.preferences.audioModel);
       const legacySkipRange = currentAudioModel
         ? []
         : ['cueDurationMs', 'listenGapMs', 'cueReleaseMs', 'minStableCorrectMs', 'minStableWrongMs', 'tuningToleranceCents'];
       for (const [key, [low, high]] of Object.entries(PREFERENCE_RANGES)) {
         if (legacySkipRange.includes(key)) continue;
         if (key === 'cueDurationMs' && data.preferences.audioModel === 3 && data.preferences[key] === 320) continue;
+        if (key === 'nextDelayMs' && [3, 4].includes(data.preferences.audioModel) && data.preferences[key] === 300) continue;
         if (Number.isFinite(data.preferences[key])) profile.preferences[key] = clamp(data.preferences[key], low, high);
       }
       profile.preferences.difficulty = Math.round(profile.preferences.difficulty);
@@ -11459,8 +11532,8 @@
         oscillator.start(start);
         const end = start + buffer.duration;
         if (!this.tracker) {
-          const responseAt = start + (thirdBase ? 2 : secondBase ? 1 : 0) * (durationSec + PAIR_EXTRA_SEC);
-          return { start, end, strictEcho, responseAt: strictEcho ? end + listenGapMs / 1000 : responseAt };
+          const lastJoin = start + (thirdBase ? 2 : secondBase ? 1 : 0) * (durationSec + PAIR_EXTRA_SEC);
+          return { start, end, strictEcho, lastJoin, responseAt: strictEcho ? end + listenGapMs / 1000 : lastJoin };
         }
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         this.reportedLatency = latency;
@@ -11481,6 +11554,15 @@
           this.recorder.beginQuiet(start);
         }
         return prompt;
+      }
+
+      silenceCue() {
+        const previous = this.voice;
+        if (!previous || !this.context) return;
+        const now = this.context.currentTime;
+        previous.gain.cancelScheduledValues(now);
+        previous.gain.setTargetAtTime(0, now, .007);
+        this.voice = null;
       }
 
       close() {
@@ -13754,7 +13836,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
       'piano-toggle', 'piano', 'piano-keys', 'piano-sound',
       'timing-summary', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
-      'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-detail', 'volume-value',
+      'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-value',
       'mic-threshold', 'mic-threshold-value', 'stable-correct', 'stable-correct-value', 'stable-wrong', 'stable-wrong-value',
       'commit-cooldown', 'commit-cooldown-value', 'tuning-tolerance', 'tuning-tolerance-value', 'speaker-guard', 'pilot-signal',
       'strict-echo', 'ringing-protection', 'echo-canceller', 'browser-processing', 'octave-independent', 'difficulty', 'difficulty-value', 'difficulty-desc', 'recalibrate-row', 'recalibrate', 'diag-level',
@@ -13874,7 +13956,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.bannerChromaticTitle': 'Chromatic Mode',
         'mode.bannerDiatonicTitle': 'Diatonic Mode',
         'mode.bannerDoneTitle': 'Chromatic triples mastered',
-        'settings.rangeLegend': 'Pitch range',
+        'settings.practiceLegend': 'Practice & pace',
+        'settings.rangeLegend': 'Pitch range & instrument',
+        'settings.audioLegend': 'Sound & audio',
+        'settings.appLegend': 'App & profile',
         'settings.stageJumpLegend': 'Stage',
         'settings.stageJump': 'Direct stage jump',
         'settings.stageJumpDesc': 'Jump directly to any stage in the current mode, independent of the difficulty slider. Existing statistics and saved stage progress stay intact.',
@@ -14101,7 +14186,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.bannerChromaticTitle': 'Chromatischer Modus',
         'mode.bannerDiatonicTitle': 'Diatonischer Modus',
         'mode.bannerDoneTitle': 'Chromatische Dreitonfolgen gemeistert',
-        'settings.rangeLegend': 'Tonraum',
+        'settings.practiceLegend': 'Üben & Tempo',
+        'settings.rangeLegend': 'Tonraum & Instrument',
+        'settings.audioLegend': 'Klang & Audio',
+        'settings.appLegend': 'App & Profil',
         'settings.stageJumpLegend': 'Stufe',
         'settings.stageJump': 'Direktsprung auf Stufe',
         'settings.stageJumpDesc': 'Wechselt direkt auf eine Stufe im aktuellen Modus – unabhängig vom Schwierigkeitsregler. Bisherige Statistiken und Stufenfortschritte bleiben erhalten.',
@@ -14435,7 +14523,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       ui.timbre.value = p.timbre;
       ui['piano-sound'].checked = p.pianoSound;
       ui.volume.value = p.volume;
-      ui['volume-detail'].value = p.volume;
       ui['volume-value'].textContent = fmtPct(Math.round(p.volume));
       ui['cue-duration'].value = p.cueDurationMs;
       ui['cue-duration-value'].textContent = `${Math.round(p.cueDurationMs)} ms`;
@@ -17123,15 +17210,29 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
-    function answerableKeyTask() {
+    function matchesKeyTarget(task, midi, pitchClassOnly = false) {
+      return Boolean(task && Number.isInteger(midi) &&
+        (pitchClassOnly ? mod(task.note.midi - midi, 12) === 0 : task.note.midi === midi));
+    }
+
+    function earlyRetryKeyTask() {
       const task = training.current;
       return audio && cue && phase !== 'opening' && cue.taskId === task?.id &&
-        audio.context.currentTime >= cue.responseAt ? task : null;
+        (cue.reason === 'retry' || cue.reason === 'recovery' || cue.reason === 'repeat') ? task : null;
+    }
+
+    function answerableKeyTask(midi = null, pitchClassOnly = false) {
+      const task = training.current;
+      if (!audio || !cue || phase === 'opening' || cue.taskId !== task?.id) return null;
+      const readyAt = cue.lastJoin ?? cue.start;
+      if (task.index > 0 || audio.context.currentTime >= readyAt) return task;
+      if (midi !== null && earlyRetryKeyTask() && matchesKeyTarget(task, midi, pitchClassOnly)) return task;
+      return null;
     }
 
     function playKey(midi, pitchClassOnly = false, touchId = null) {
       if (sphere3d?.getModeState().morphActive) return;
-      const task = answerableKeyTask();
+      const task = answerableKeyTask(midi, pitchClassOnly);
       const pairStart = task?.notes && task.index < task.notes.length - 1 &&
         (pitchClassOnly ? task.note.midi % 12 === midi : task.note.midi === midi);
       soundKey(midi, pitchClassOnly, pairStart);
@@ -17153,7 +17254,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function submitPianoKey(task, midi, pitchClassOnly, now) {
-      const elapsed = now - (cue.partAt ?? (cue.strictEcho ? cue.responseAt : task.firstStart));
+      const elapsed = Math.max(0, now - (cue.partAt ?? task.firstStart));
       const part = task.index ?? 0;
       const target = task.note.midi;
       const answer = training.submitKey(midi, elapsed, pitchClassOnly);
@@ -17234,7 +17335,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           key = document.elementFromPoint(x, bed.top + bed.height * row)?.closest('button[data-midi]');
         } else if (portrait) {
           key = document.elementFromPoint(x, y)?.closest('button[data-midi]');
-          const task = answerableKeyTask();
+          const task = answerableKeyTask() || earlyRetryKeyTask();
           if (task) {
             const target = keys.querySelector(`[data-midi="${task.note.midi}"]`);
             key = portraitKey(key, target, x, y, bed.top);
@@ -17551,6 +17652,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (answer === 'partial') {
         cue.heardAt = undefined;
         cue.suspect = null;
+        if (time < cue.end) audio.silenceCue?.();
         sphere3d?.pulseHit();
         clearTimeout(listenTimer);
         cue.partAt = time;
@@ -18504,8 +18606,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     };
     ui.volume.addEventListener('input', () => setVolume(ui.volume.value));
     ui.volume.addEventListener('change', commitVolumeChange);
-    ui['volume-detail'].addEventListener('input', () => setVolume(ui['volume-detail'].value));
-    ui['volume-detail'].addEventListener('change', commitVolumeChange);
 
     const bindSlider = (id, key, onLive = null) => {
       const input = ui[id];
