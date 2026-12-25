@@ -910,6 +910,24 @@
       height: 100%; border-radius: 1px;
       background: linear-gradient(90deg, var(--accent), var(--glow));
     }
+    .stats-stage-bar {
+      display: grid; gap: 4px;
+    }
+    .stats-stage-meta {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      font-family: var(--font-mono); font-size: .7rem; color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .stats-stage-meta strong { font-weight: 500; color: var(--ink); }
+    .stats-stage-gauge {
+      position: relative; height: 2px; border-radius: 1px;
+      background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+      overflow: hidden;
+    }
+    .stats-stage-gauge-fill {
+      height: 100%; border-radius: 1px;
+      background: var(--accent); opacity: .78;
+    }
     .stats-summary-strip {
       display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px;
       font-family: var(--font-mono); font-size: .71rem; color: var(--muted);
@@ -1877,6 +1895,8 @@
     const BOOST_ROUNDS = 10;
     const BOOST_MEMORY_WEIGHT = .35;
     const BOOST_SKILL_BATCH = 4;
+    const RECENT_REPEAT_MEMORY_WEIGHT = .2;
+    const POST_ERROR_MISS_MEMORY_WEIGHT = .25;
 
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
@@ -3007,13 +3027,14 @@
         pushLimited(locs, interval.position, SKILL_HISTORY);
         pushLimited(values, value, SKILL_HISTORY);
       }
+      if (!memoryScale) return;
       const score = value === 0 ? .22 : value === 1 ? 1 : .84;
       const weight = (value === 0 ? .72 : 1) * memoryScale;
       for (const type of memTypes) {
         const key = interval.keys[type];
         if (!key) continue;
         const stat = st.memory[type][key] ||= { score: 0, weight: 0 };
-        const retention = stat.weight >= 40 ? .965 : 1;
+        const retention = stat.weight >= 12 ? .92 : 1;
         stat.score = stat.score * retention + score * weight;
         stat.weight = stat.weight * retention + weight;
       }
@@ -3075,7 +3096,7 @@
       return { title: intervalName(interval), percent: Math.round(rate * 100), chromatic: usesChromaticScale(mode) };
     }
 
-    const practiceRole = role => ['relief','route','correction','return','boost'].includes(role);
+    const practiceRole = role => ['relief','route','correction','return','boost','transfer'].includes(role);
     const boostInStage = (stage, key) => stage.pool.includes(key) ||
       stage.pool.includes(`${key}:up`) || stage.pool.includes(`${key}:down`);
     // Whole intervals can also be practised ahead of the course, within the selected range.
@@ -3211,51 +3232,127 @@
       return { missingPairs, missingPositions, missingKeys, missingRegimeSpans, pending, fraction };
     }
 
-    // Reassess on every task. Recent form follows the learner across stages,
-    // calibrated to ~3 solid rounds per stage (~4 rounds for chromatic Stage 1 seconds).
+    // Reassess on every task across all six modes. Recent form follows the learner across stages,
+    // while clean form, response fluency, and cross-mode mastery smoothly trim redundant reps.
+    function crossModeStageTransfer(profile, stage, mode) {
+      if (!stage.skills.length) return 0;
+      let matched = 0;
+      for (const dk of stage.skills) {
+        const sample = stage.bySkill.get(dk)?.[0];
+        if (!sample) continue;
+        let strongElsewhere = false;
+        for (const other of TRAINING_MODES) {
+          if (other === mode || sample.silent && !isPairMode(other)) continue;
+          const otherKey = usesChromaticScale(other)
+            ? String(sample.span)
+            : INTERVAL_KEYS.find(k => Number(k.split(':')[1]) === sample.span);
+          if (!otherKey && sample.span) continue;
+          const fullKey = (sample.silent ? 's:' : '') + (otherKey || '0:0') + ':' + sample.direction;
+          const res = (modeState(profile, other).skills[fullKey] || []).filter(v => v !== ASSISTED);
+          if (res.length >= 4 && mean(res.slice(-6)) >= .85) { strongElsewhere = true; break; }
+        }
+        if (strongElsewhere) matched++;
+      }
+      return matched / stage.skills.length;
+    }
+
     function challengeStatus(profile, stage) {
-      const mode = stage.chromatic ? 'chromatic' : 'diatonic';
+      const mode = stage.triple
+        ? (stage.chromatic ? 'chromaticTriples' : 'triples')
+        : stage.paired
+          ? (stage.chromatic ? 'chromaticPairs' : 'pairs')
+          : (stage.chromatic ? 'chromatic' : 'diatonic');
       if (stage.final || stage === course(profile, mode).blocked ||
           activeBoostKeys(profile, mode).some(([key]) => boostInStage(stage, key))) return null;
       const st = modeState(profile, mode);
       const recent = [], regular = [], testedCounts = new Map(), pairs = new Set();
-      let freshHits = 0, stageRegular = 0, stageFrictionHits = 0;
+      let freshHits = 0, stageRegular = 0, stageFrictionHits = 0, stageHits = 0;
       for (let i = st.attempts.length - 1; i >= 0 && regular.length < 12; i--) {
         const a = st.attempts[i];
-        if (!inRange(profile, a.pos, mode) || a.role === 'boost') continue;
+        if (!inRange(profile, a.pos, mode) || a.role === 'boost' || a.repeat) continue;
         if (recent.length < 12) recent.push(a.value);
         if (practiceRole(a.role)) continue;
         regular.push(a.value);
       }
-      if (regular.length && (mean(regular) < .9 || mean(recent) < .9)) return null;
-      for (let i = st.attempts.length - 1, left = st.stageLog.length; i >= 0 && left; i--) {
+      const stageVals = [];
+      for (let i = st.attempts.length - 1; i >= 0 && st.stageLog.length; i--) {
         const a = st.attempts[i];
         if (a.stage !== stage.number) {
           if (Array.isArray(st.masteredStages)) continue;
           break;
         }
-        if (practiceRole(a.role)) continue;
-        left--;
-        stageRegular++;
+        if (practiceRole(a.role) || a.repeat) continue;
+        if (stageRegular < st.stageLog.length) {
+          stageRegular++;
+          stageVals.push(a.value);
+          if (a.value === 1) stageHits++;
+        }
         const edge = edgeByPosition(a.pos, mode);
         if (!edge || a.value !== 1 || !stage.goalPositions.has(a.pos)) continue;
-        if (!stage.chromatic && !stage.isNew({ ...edge, previous: DIATONIC_BY_MIDI.get(a.lead) })) continue;
+        if (!stage.chromatic && !stage.paired && !stage.isNew({ ...edge, previous: DIATONIC_BY_MIDI.get(a.lead) })) continue;
         freshHits++;
         const dk = edge.keys.directions;
         testedCounts.set(dk, (testedCounts.get(dk) || 0) + 1);
         pairs.add(stage.chromatic ? edge.from.pc : edge.pair);
         if (stage.chromatic && a.regime && a.regime !== 'anchored') stageFrictionHits++;
       }
+      // Strong clean performance inside the current stage is not locked out by earlier-stage slips,
+      // and a steady 90% learner (1 slip per 10 tasks) does not flicker off due to a 12-task boundary overlap.
+      const strongInStage = stageRegular >= 8 && mean(stageVals) >= .89;
+      const regOk = !regular.length || mean(regular) >= .9 || (regular.length >= 10 && mean(regular.slice(0, 10)) >= .9);
+      const recOk = !recent.length || mean(recent) >= .9 || (recent.length >= 10 && mean(recent.slice(0, 10)) >= .9);
+      if (!strongInStage && (!regOk || !recOk)) return null;
+      if (stage.paired && st.stageLog.length >= 6 && mean(st.stageLog) < .9) return null;
+
+      // Measure fluency & cross-mode transfer to trim redundant reps when mastery is unmistakable.
+      const stageClean = stageRegular >= 8 && stageHits === stageRegular && (!stage.paired || st.stageLog.every(v => v === 1));
+      const transfer = crossModeStageTransfer(profile, stage, mode);
+      const tModeKey = Object.keys(st.timing).at(-1) || timeMode(profile);
+      const stageSkillTimes = stage.skills.flatMap(k => validTimes(profile, tModeKey, k, mode).slice(-4));
+      const fluent = stageSkillTimes.length >= 4 && median(stageSkillTimes) <= .95;
+      const turbo = stageClean && (fluent || transfer >= .6);
+      const cleanTrim = turbo ? .78 : stageClean ? .86 : 1;
+
+      if (stage.paired) {
+        const phrases = st.stageLog.length;
+        const perSkillTarget = stage.skills.length <= 4 ? 2 : 1;
+        const minPhrases = Math.max(15, turbo ? 15 : 16);
+        const minFresh = Math.max(stage.skills.length * perSkillTarget, Math.min(stage.minNew, turbo ? 14 : 16));
+        const minPairs = stage.chromatic
+          ? Math.min(4, unique(stage.goals.map(e => e.from.pc)).length)
+          : Math.min(3, stage.pairs.length);
+        const missing = stage.skills.filter(key => {
+          const last = skillResults(profile, key, mode).slice(-5);
+          return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
+            (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
+        });
+        const ready = phrases >= minPhrases && freshHits >= minFresh &&
+          pairs.size >= minPairs && !missing.length &&
+          !st.focus.some(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
+        const skillProg = stage.skills.length
+          ? mean(stage.skills.map(k => Math.min(1, (testedCounts.get(k) || 0) / perSkillTarget)))
+          : 1;
+        const progress = Math.min(1,
+          phrases / minPhrases,
+          freshHits / minFresh,
+          minPairs ? pairs.size / minPairs : 1,
+          skillProg,
+          1 - missing.length / Math.max(1, stage.skills.length));
+        return { missing, ready, progress, turbo };
+      }
+
       const chromIntro = stage.chromatic && stage.number === 1;
-      const perSkillTarget = chromIntro ? 4
+      const perSkillTarget = chromIntro ? (turbo ? 3 : 4)
         : stage.chromatic ? (stage.skills.length <= 6 ? 2 : 1)
         : (stage.skills.length <= 4 ? 2 : 1);
-      const minFresh = chromIntro ? 18
+      const baseFresh = chromIntro ? 18
         : stage.chromatic ? Math.min(Math.max(stage.minNew, 12), Math.max(12, stage.skills.length * 2))
         : Math.min(Math.max(stage.minNew, 10), Math.max(10, stage.skills.length * 2));
-      const minStageRegular = chromIntro ? 18 : stage.chromatic ? 14 : 11;
+      const baseReg = chromIntro ? 18 : stage.chromatic ? 14 : 11;
+      const minFresh = cleanTrim < 1 ? Math.max(stage.skills.length * perSkillTarget, Math.round(baseFresh * cleanTrim)) : baseFresh;
+      const minStageRegular = cleanTrim < 1 ? Math.max(9, Math.round(baseReg * cleanTrim)) : baseReg;
       const minPairs = chromIntro
-        ? Math.min(6, unique(stage.goals.map(e => e.from.pc)).length)
+        ? Math.min(turbo ? 5 : 6, unique(stage.goals.map(e => e.from.pc)).length)
         : stage.chromatic ? Math.min(5, unique(stage.goals.map(e => e.from.pc)).length)
         : Math.min(3, stage.pairs.length);
       const needFriction = stage.chromatic && stage.number === 11 ? 5 : 0;
@@ -3264,9 +3361,9 @@
         return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
           (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
       });
-      const ready = regular.length >= 10 && stageRegular >= minStageRegular && freshHits >= minFresh &&
+      const ready = (regular.length >= 10 || strongInStage) && stageRegular >= minStageRegular && freshHits >= minFresh &&
         pairs.size >= minPairs && stageFrictionHits >= needFriction &&
-        !missing.length && !st.focus.some(f => stage.edges.some(e => e.position === f.pos));
+        !missing.length && !st.focus.some(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
       const skillProg = stage.skills.length
         ? mean(stage.skills.map(k => Math.min(1, (testedCounts.get(k) || 0) / perSkillTarget)))
         : 1;
@@ -3277,7 +3374,7 @@
         needFriction ? stageFrictionHits / needFriction : 1,
         skillProg,
         1 - missing.length / Math.max(1, stage.skills.length));
-      return { missing, ready, progress };
+      return { missing, ready, progress, turbo };
     }
 
     function stageStatus(profile, mode = profile?.mode || 'diatonic') {
@@ -3294,7 +3391,7 @@
           if (Array.isArray(st.masteredStages)) continue;
           break;
         }
-        if (a.role === 'boost') continue;
+        if (a.role === 'boost' || a.repeat) continue;
         recent.push(a.value);
         if (!practiceRole(a.role)) remaining--;
       }
@@ -3306,9 +3403,12 @@
       const skills = mean(stage.skills.map(k => skillReadiness(profile, k, mode)));
       const variety = coverage(profile, stage);
       const restricted = stage === course(profile, mode).blocked;
-      const challenge = stage.paired ? null : challengeStatus(profile, stage);
+      const challenge = challengeStatus(profile, stage);
+      // Prevent grinding plateaus when every skill is proven and accuracy is strong, leaving only an obscure edge.
+      const plateauCleared = !variety.pending.length && variety.fraction >= .85 &&
+        st.stageNew >= stage.minNew + 4 && accuracy >= ADVANCE_ACCURACY;
       const ready = challenge?.ready || (!restricted && !stage.final && exposure >= 1 && steadiness >= 1 - 1e-9 &&
-        !missing.length && variety.fraction === 1);
+        !missing.length && (variety.fraction === 1 || plateauCleared));
       return { stage, accuracy, allAccuracy, exposure, steadiness, skills, ready, missing, restricted, challenge, ...variety };
     }
 
@@ -3325,14 +3425,19 @@
         coverage(profile, stage).fraction, c.blocked ? .98 : 1, phraseMastery);
     }
 
+    function stageLocalProgress(profile, mode = profile?.mode || 'diatonic') {
+      const status = stageStatus(profile, mode);
+      if (status.stage.final) return finalMastery(profile, mode);
+      return Math.min(.98, Math.max(status.challenge?.progress ?? 0,
+        .3 * status.exposure + .25 * status.steadiness + .25 * status.skills + .2 * status.fraction));
+    }
+
     function overallProgress(profile, mode = profile?.mode || 'diatonic') {
       const status = stageStatus(profile, mode);
       const c = course(profile, mode);
       const totalStages = c.stages.length;
       const st = modeState(profile, mode);
-      const local = status.stage.final ? finalMastery(profile, mode) :
-        Math.min(.98, Math.max(status.challenge?.progress ?? 0,
-          .3 * status.exposure + .25 * status.steadiness + .25 * status.skills + .2 * status.fraction));
+      const local = stageLocalProgress(profile, mode);
       if (!Array.isArray(st.masteredStages)) {
         return (status.stage.number - 1 + local) / totalStages;
       }
@@ -3343,6 +3448,37 @@
     }
     const diatonicProgress = (profile) => overallProgress(profile, 'diatonic');
     const chromaticProgress = (profile) => overallProgress(profile, 'chromatic');
+
+    function recentBreakthroughs(profile, mode = profile?.mode || 'diatonic', limit = 3) {
+      const st = modeState(profile, mode);
+      const seen = new Set();
+      const out = [];
+      for (let i = st.attempts.length - 1; i >= 0 && out.length < limit; i--) {
+        const a = st.attempts[i];
+        const isWin = a.value === 1 && (a.role === 'control' || a.study === 'check' || a.study === 'retain');
+        if (!isWin) continue;
+        const e = edgeByPosition(a.pos, mode);
+        if (!e || e.silent) continue;
+        const key = e.keys.directions;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ key, edge: e, kind: a.study ? 'study' : 'control', stage: a.stage });
+      }
+      return out;
+    }
+
+    function skillStaleness(profile, key, mode = profile?.mode || 'diatonic') {
+      const attempts = modeState(profile, mode).attempts;
+      let age = 0;
+      for (let i = attempts.length - 1; i >= 0 && age < 120; i--) {
+        const a = attempts[i];
+        if (practiceRole(a.role) || a.repeat) continue;
+        const e = edgeByPosition(a.pos, mode);
+        if (e?.keys.directions === key) return age;
+        age++;
+      }
+      return age;
+    }
 
     function timeMode(profile, device = 'unknown') {
       const p = profile.preferences;
@@ -3369,17 +3505,73 @@
       pushLimited(series[key] ||= [], { pos: e.position, sec }, 20);
       task.elapsed = sec;
     }
+    function skillFluency(p, tMode, key, mode = p?.mode || 'diatonic') {
+      const st = modeState(p, mode);
+      const values = validTimes(p, tMode, key, mode);
+      if (values.length < 3) return { score: 0, fast: false, hesitant: false };
+      const span = +key.replace(/^s:/, '').split(':')[0];
+      let comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key &&
+        k.startsWith('s:') === key.startsWith('s:') && Math.abs(+k.replace(/^s:/, '').split(':')[0] - span) <= 1)
+        .flatMap(k => validTimes(p, tMode, k, mode));
+      if (comparison.length < 6) {
+        comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key && k.startsWith('s:') === key.startsWith('s:'))
+          .flatMap(k => validTimes(p, tMode, k, mode));
+      }
+      const recentMed = median(values.slice(-5));
+      if (comparison.length < 6) {
+        const fast = recentMed <= .85 && skillReady(p, key, mode);
+        return { score: fast ? .6 : 0, fast, hesitant: false };
+      }
+      const base = median(comparison);
+      const ratio = recentMed / Math.max(.12, base);
+      const fast = ratio <= .86 && skillReady(p, key, mode);
+      const hesitant = values.length >= 6 && ratio >= 1.25;
+      const score = clamp((1 - ratio) * 2.2, -1, 1);
+      return { score, fast, hesitant };
+    }
+
     function tempoWeight(p, tMode, key, mode = p?.mode || 'diatonic') {
       const st = modeState(p, mode);
       const values = validTimes(p, tMode, key, mode);
-      if (!skillReady(p, key, mode) || values.length < 8) return 1;
+      if (!skillReady(p, key, mode) || values.length < 6) return 1;
       const span = +key.replace(/^s:/, '').split(':')[0];
       const comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key &&
         k.startsWith('s:') === key.startsWith('s:') && Math.abs(+k.replace(/^s:/, '').split(':')[0] - span) <= 1)
         .flatMap(k => validTimes(p, tMode, k, mode));
       if (comparison.length < 8) return 1;
-      const limit = 1.25 * median(comparison);
-      return values.slice(-6).filter(t => t > limit).length >= 4 ? (st.completed ? 1.2 : 1.05) : 1;
+      const base = median(comparison);
+      const limit = 1.25 * base;
+      if (values.length >= 8 && values.slice(-6).filter(t => t > limit).length >= 4) {
+        return st.completed ? 1.2 : 1.05;
+      }
+      // Already-ready and super-automatic skills get a light weight reduction so we don't bore the learner.
+      if (!st.completed && median(values.slice(-5)) <= .84 * base) return .88;
+      return 1;
+    }
+
+    function crossModePrior(profile, interval, mode) {
+      if (interval.silent && interval.span === 0) return 0;
+      const st = modeState(profile, mode);
+      const ownWeight = st.memory.directions[interval.keys.directions]?.weight || 0;
+      if (ownWeight >= 5) return 0;
+      let sum = 0, count = 0;
+      for (const other of TRAINING_MODES) {
+        if (other === mode || interval.silent && !isPairMode(other)) continue;
+        const otherKey = usesChromaticScale(other)
+          ? String(interval.span)
+          : INTERVAL_KEYS.find(k => Number(k.split(':')[1]) === interval.span);
+        if (!otherKey && interval.span) continue;
+        const res = (modeState(profile, other).skills[(interval.silent ? 's:' : '') + (otherKey || '0:0') + ':' + interval.direction] || [])
+          .filter(v => v !== ASSISTED);
+        if (res.length < 4) continue;
+        sum += mean(res.slice(-6));
+        count++;
+      }
+      if (!count) return 0;
+      const avg = sum / count;
+      if (avg < .82) return 0;
+      const fade = 1 - ownWeight / 5;
+      return clamp((avg - .75) * .36 * fade, 0, .09);
     }
 
     function estimateSuccess(profile, interval, mode = intervalMode(profile, interval)) {
@@ -3387,12 +3579,13 @@
       const isSilentPrime = Boolean(interval.silent && interval.span === 0);
       const silentPenalty = interval.silent && interval.span > 0 ? .08 + .012 * interval.span : 0;
       const tritonePenalty = interval.span === 6 ? .03 : 0;
+      const transferBoost = crossModePrior(profile, interval, mode);
       if (usesChromaticScale(mode)) {
         const regimePenalty = isSilentPrime ? 0 : ({ anchored: 0, inflected: .06, floating: .09, alien: .13 }[interval.regime || 'floating'] ?? .08);
         const surfPenalty = isSilentPrime || interval.surface === 'ww' ? 0 : interval.surface === 'bb' ? .04 : .02;
         let probability = isSilentPrime
           ? .94
-          : clamp(.91 - .018 * Math.max(1, interval.span - 1) - regimePenalty - surfPenalty - silentPenalty - tritonePenalty, .22, .96);
+          : clamp(.91 - .018 * Math.max(1, interval.span - 1) - regimePenalty - surfPenalty - silentPenalty - tritonePenalty + transferBoost, .22, .96);
         const priors = { intervals: 3, directions: 6, regimes: 8, surface: 10, relDegrees: 14 };
         for (const type of CHROMATIC_MEMORY_TYPES) {
           const key = interval.keys[type];
@@ -3403,7 +3596,7 @@
       }
       let probability = isSilentPrime
         ? .95
-        : clamp(.92 - .022 * Math.max(1, interval.span - 1) - silentPenalty - tritonePenalty, .22, .96);
+        : clamp(.92 - .022 * Math.max(1, interval.span - 1) - silentPenalty - tritonePenalty + transferBoost, .22, .96);
       const priors = { intervals: 3, directions: 6, degrees: 10, contexts: 18 };
       for (const type of MEMORY_TYPES) {
         const stat = st.memory[type][interval.keys[type]];
@@ -3473,6 +3666,10 @@
         if (!STUDY_PHASES.includes(a.study)) throw Error('Ungültige Übungsphase');
         details.study = a.study;
       }
+      if (a.repeat !== undefined) {
+        if (a.repeat !== 'post-error' && a.repeat !== 'recent') throw Error('Ungültige Wiederholungsmarkierung');
+        details.repeat = a.repeat;
+      }
       return details;
     }
 
@@ -3523,7 +3720,7 @@
     }
 
     const independentAttempt = a => !a.help && a.value !== ASSISTED && (a.role === 'new' || a.role === 'review') &&
-      a.study !== 'contrast' && a.study !== 'isolate';
+      !a.repeat && a.study !== 'contrast' && a.study !== 'isolate';
 
     function findStudy(profile, mode, stage) {
       const st = modeState(profile, mode), attempts = st.attempts;
@@ -3644,6 +3841,28 @@
     }
 
     let taskSequence = 0;
+    const STAGE_REPEAT_COUNTS = new WeakMap();
+    function stageRepeatCounts(stage) {
+      let counts = STAGE_REPEAT_COUNTS.get(stage);
+      if (!counts) {
+        let audibleSkills = 0, silentSkills = 0, audiblePos = 0, silentPos = 0;
+        const byDir = new Map();
+        for (const k of stage.pool) {
+          if (k.startsWith('s:')) silentSkills++;
+          else audibleSkills++;
+        }
+        for (const edge of stage.edges) {
+          if (edge.silent) silentPos++;
+          else audiblePos++;
+          const dk = edge.keys.directions;
+          byDir.set(dk, (byDir.get(dk) || 0) + 1);
+        }
+        counts = { audibleSkills, silentSkills, audiblePos, silentPos, byDir };
+        STAGE_REPEAT_COUNTS.set(stage, counts);
+      }
+      return counts;
+    }
+
     class Training {
       constructor(profile, random = Math.random) {
         this.profile = profile;
@@ -3658,12 +3877,27 @@
         this.random = random;
         this.history = [];
         this.recentPitches = [];
+        this.taskStep = 0;
+        this.recentIntervals = [];
+        this.recentDifficulties = [];
         this.review = null;
         this.round = [];
         this.lastTask = null;
         this.lastPlayedMidi = null;
         const st = modeState(profile, this.trainingMode);
         this.mode = Object.keys(st.timing).at(-1) || timeMode(profile);
+        this.cleanStreak = 0;
+        for (let i = st.attempts.length - 1; i >= 0; i--) {
+          const a = st.attempts[i];
+          if (a.repeat || a.role === 'boost') continue;
+          if (a.value === 1) this.cleanStreak++;
+          else break;
+        }
+        this.streakBeforeMiss = 0;
+        this.cleanRounds = 0;
+        this.flowLevel = clamp(this.cleanStreak / 15, 0, 1);
+        this.sessionWarmup = 0;
+        this.contrastedFocus = new Set();
         this.goal = null;
         this.introduced = new Set();
         this.events = [];
@@ -3688,6 +3922,40 @@
         // After Play there is no reliable preceding pitch, even if a
         // partially completed round survived a pause.
         if (this.current) this.current.anchor = true;
+        if (!this.preview && this.stage.number >= 2 && this.state.attempts.length >= 5) {
+          this.sessionWarmup = 1;
+        }
+      }
+
+      updateFlow(hit, breakthrough = false) {
+        if (hit) {
+          this.cleanStreak++;
+          this.flowLevel = clamp(this.flowLevel + (breakthrough ? .22 : .075), 0, 1);
+        } else {
+          this.streakBeforeMiss = this.cleanStreak;
+          this.cleanStreak = 0;
+          this.cleanRounds = 0;
+          this.flowLevel = Math.max(0, this.flowLevel * .45 - .08);
+        }
+      }
+
+      // Target success probability curve across the 5-note round (Wilson ~85% sweet spot + Peak-End arc).
+      waveTargetProb(slotIdx, roundMisses) {
+        if (this.sessionWarmup > 0) return .89;
+        const diff = this.difficulty;
+        const arc = slotIdx <= 0 ? .85
+          : slotIdx === 1 ? .81
+          : slotIdx === 2 ? .80
+          : slotIdx === 3 ? (roundMisses > 0 ? .86 : .79)
+          : (roundMisses > 0 ? .88 : .83);
+        const recentHard = this.recentDifficulties.length >= 2 &&
+          this.recentDifficulties.slice(-2).every(p => p < .76);
+        return clamp(arc + (recentHard ? .07 : 0) - diff * .055, .64, .93);
+      }
+
+      waveBonus(pSuccess, pTarget) {
+        const d = pSuccess - pTarget;
+        return .72 * Math.exp(-(d * d) / (2 * .14 * .14));
       }
 
       get state() { return modeState(this.profile, this.trainingMode); }
@@ -3769,6 +4037,85 @@
         const limit = this.triple ? 24 : this.paired ? 18 : 12;
         for (const m of midis) this.recentPitches.push(m);
         if (this.recentPitches.length > limit) this.recentPitches.splice(0, this.recentPitches.length - limit);
+      }
+
+      // Stage-adaptive cooldowns (in task steps) so short-term auditory memory
+      // echoes and post-error repeats do not inflate statistics, without ever
+      // starving small stages, silent-unison lessons, or narrow ranges.
+      repeatGaps(e) {
+        const counts = stageRepeatCounts(this.stage);
+        const silent = Boolean(e.silent);
+        const skillCount = silent ? counts.silentSkills : counts.audibleSkills;
+        const posCount = silent ? counts.silentPos : counts.audiblePos;
+        const legsPerTask = !silent && this.triple ? 2 : 1;
+        const effSkills = Math.floor(skillCount / legsPerTask);
+        const effPos = Math.floor(posCount / legsPerTask);
+        const skillEdges = counts.byDir.get(e.keys.directions) || 0;
+        const isSilentUnison = silent && e.span === 0;
+        return {
+          postMissPos: Math.min(4, Math.max(1, Math.min(effPos - 1, skillEdges + 1))),
+          postMissDir: isSilentUnison && skillCount <= 1 ? 0 : Math.min(2, Math.max(0, effSkills - 2)),
+          postDrillPos: Math.min(3, Math.max(1, effPos - 1)),
+          postDrillDir: isSilentUnison && skillCount <= 1 ? 0 : Math.min(1, Math.max(0, effSkills - 2)),
+          recentPos: isSilentUnison && skillCount <= 1 ? 0 : (skillEdges <= 2 ? 1 : Math.min(2, Math.max(1, Math.floor(effPos / 4)))),
+          recentDir: isSilentUnison ? 0 : (effSkills >= 10 ? 1 : 0),
+        };
+      }
+
+      // Classify whether an interval is independent or repeating a recent miss/echo.
+      // Returns 'post-error-pos' (same missed/focused position or correction/transfer),
+      // 'post-error-dir' (same directed interval recently missed/drilled at another position),
+      // 'recent-repeat' (still in short-term auditory memory without a prior miss),
+      // 'practice' (non-scored helper role), or 'independent'.
+      repeatStatus(e, task = null, step = this.taskStep + 1) {
+        if (!e) return 'independent';
+        const role = task?.role;
+        if (role === 'correction' || role === 'transfer') return 'post-error-pos';
+        if (practiceRole(role)) return 'practice';
+        const gaps = this.repeatGaps(e);
+        const dirKey = e.keys.directions;
+        const skillEdges = this.stage.edges.filter(x => x.keys.directions === dirKey).length;
+        let postErrorDir = false;
+        let recentRepeat = false;
+        for (let i = this.recentIntervals.length - 1; i >= 0; i--) {
+          const r = this.recentIntervals[i];
+          const age = step - r.step;
+          if (age <= 0) continue;
+          if (age > 4) break;
+          if (r.missed) {
+            if (r.pos === e.position && !practiceRole(r.role) && age <= 2) return 'post-error-pos';
+            if (r.pos === e.position && age <= gaps.postMissPos) postErrorDir = true;
+          }
+          if (r.role === 'correction' || r.role === 'transfer') {
+            if (r.pos === e.position && age <= 1) postErrorDir = true;
+          }
+          if (!recentRepeat && !task?.study && skillEdges >= 3) {
+            if (r.pos === e.position && age <= 1) recentRepeat = true;
+            else if (age === 1 && !e.silent && !r.silent && e.span >= 5 &&
+              r.from === e.to.midi && r.to === e.from.midi) recentRepeat = true;
+          }
+        }
+        if (postErrorDir) return 'post-error-dir';
+        if (recentRepeat && !this.paired && !this.chromatic) {
+          const s = this.stage;
+          const bySkill = s.bySkill.get(dirKey);
+          if (bySkill && bySkill.length < 3) {
+            const known = (this.state.evidence[s.final ? 'all' : s.number] || {})[e.position];
+            const prevMidi = e.previous?.midi ?? (!task && this.history.at(-1) === e.from ? this.history.at(-2)?.midi ?? null : null);
+            if (prevMidi != null && (!known || !known.includes(prevMidi))) return 'independent';
+          }
+        }
+        return recentRepeat ? 'recent-repeat' : 'independent';
+      }
+
+      rememberInterval(e, missed, role, step) {
+        if (!e) return;
+        this.recentIntervals.push({
+          step, pos: e.position, dirKey: e.keys.directions, ivKey: e.keys.intervals,
+          from: e.from.midi, to: e.to.midi, silent: Boolean(e.silent), span: e.span,
+          missed, role,
+        });
+        if (this.recentIntervals.length > 32) this.recentIntervals.splice(0, this.recentIntervals.length - 32);
       }
 
       // Auditory working-memory familiarity in [0, 1] for pitches sounded recently
@@ -3904,10 +4251,20 @@
 
       // Whether the rest of the current 5-note round should be cushioned with reliable,
       // level-appropriate intervals so the learner recovers smoothly and stays <= 1 error.
+      // Adaptive Wave Cushion: a single slip during a strong clean run gets 1 relief step
+      // before lifting so the learner can immediately redeem the missed interval in-round.
       shouldCushionRound(roundMisses, justMissed = this.lastTask?.status === 'miss') {
         if (roundMisses <= 0) return false;
         const diff = this.difficulty;
-        if (diff <= 0) return true;
+        if (diff < 0) return true;
+        if (diff === 0) {
+          if (justMissed || roundMisses >= 2 || this.struggling()) return true;
+          const missedTask = this.round.find(t => t.status === 'miss');
+          const missedPos = missedTask?.interval?.position ?? missedTask?.intervals?.[missedTask?.index ?? 0]?.position;
+          const f = missedPos ? this.state.focus.find(item => item.pos === missedPos) : null;
+          const singleSlip = this.streakBeforeMiss >= 12 && (!f || f.misses <= 1);
+          return !singleSlip;
+        }
         if (diff === 1) return justMissed || roundMisses >= 2 || this.random() < .75;
         return (roundMisses >= 2 && this.random() < .80) || (justMissed && this.random() < .45);
       }
@@ -4016,7 +4373,7 @@
         return false;
       }
 
-      silentCushionOk(link, { s, depth, step, fragile, focusPositions }, { pSuccess, fam, ctx }) {
+      silentCushionOk(link, { s, depth, step, fragile, freshMiss, focusPositions }, { pSuccess, fam, ctx }) {
         if (link.span === 0) return true;
         if (fragile) return false;
         if (!s.final && s.isNew(link)) return false;
@@ -4026,6 +4383,8 @@
         const maxSilentSec = (this.chromatic || s.triple) ? 2 : 1;
         const maxSilentThird = (this.chromatic || s.triple) ? 4 : 2;
         if (linkSize <= maxSilentSec) {
+          // Immediately after a miss, anchor on the just-heard pitch unless recalling a very fresh familiar pitch.
+          if (freshMiss) return !s.stepShare && fam >= .82 && pSuccess >= .84;
           // Formally unlocked past the dedicated silent-seconds lesson (or triples stage >= 3),
           // or gently admitted once recovered on later pre-lesson stages (4-5) onto a familiar pitch.
           const unlocked = !s.stepShare || (s.number >= 4 && step >= 1 && fam >= .65 && pSuccess >= .74);
@@ -4117,11 +4476,11 @@
         const targetDiff = strictSecond ? 1.0
           : depth === 0 ? 1.0
           : depth === 1 ? (fragile ? .90 : step === 0 ? 1.08 : step === .5 ? 1.38 : step === 1 ? 1.58 : 1.78)
-          : (fragile ? .95 : step === 0 ? 1.15 : step === .5 ? 1.50 : step === 1 ? 1.78 : (depth >= 3 ? 2.10 : 1.95));
+          : (fragile ? .95 : step === 0 ? 1.15 : step === .5 ? 1.50 : step === 1 ? 1.74 : (depth >= 3 ? 1.98 : 1.92));
         const maxDiff = strictSecond ? 1.75
           : depth === 0 ? 1.75
           : depth === 1 ? (fragile ? 1.85 : step === 0 ? 2.30 : step === .5 ? 2.60 : step === 1 ? 2.80 : 3.00)
-          : (fragile ? 1.95 : step === 0 ? 2.40 : step === .5 ? 2.85 : step === 1 ? 3.15 : (depth >= 3 ? 3.55 : 3.35));
+          : (fragile ? 1.95 : step === 0 ? 2.40 : step === .5 ? 2.85 : step === 1 ? 3.10 : (depth >= 3 ? 3.35 : 3.30));
         const sigma = depth === 0 ? .65 : step === 0 ? .72 : step <= 1 ? .90 : 1.00;
 
         // Group by interval category so seconds/thirds/fourths compete fairly regardless of candidate count.
@@ -4194,7 +4553,7 @@
       // Graduated, stage-aware easy phrase picker for pairs & triples:
       // evaluates full phrase load (silent link + sounding legs + pitch recency + learner mastery)
       // so higher levels naturally mix in unlocked thirds and silent seconds without feeling patronizing.
-      pickEasyPhrase(last) {
+      pickEasyPhrase(last, steerTarget = null) {
         const prof = this.cushionProfile();
         const { s, depth, step, fragile } = prof;
         const entries = s.entries.get(last) || [];
@@ -4214,6 +4573,13 @@
         const buckets = new Map();
         const prevNote = this.history.at(-2);
         const recentLinkSizes = this.round.slice(-2).map(t => t.link?.span ?? 0);
+        const slotsLeft = ROUND_SIZE - this.round.length;
+        const steerBonus = (endNote) => {
+          if (!steerTarget || slotsLeft > 2) return 0;
+          if (endNote === steerTarget) return slotsLeft === 1 ? .65 : .25;
+          const dist = Math.abs(endNote.index - steerTarget.index);
+          return dist < Math.abs(last.index - steerTarget.index) ? .22 : 0;
+        };
 
         for (const rawLink of entries) {
           const link = silentInterval(last, rawLink.to, prevNote, this.tonal.state);
@@ -4248,7 +4614,7 @@
               const phraseDiff = linkInfo.diff + info1.diff + compound;
               if (phraseDiff > pruneLimit) continue;
               const minP = Math.min(linkInfo.pSuccess, info1.pSuccess);
-              let quality = minP * 1.15 + (linkInfo.fam * .18 + info1.fam * .12) - phraseDiff * .03;
+              let quality = minP * 1.15 + (linkInfo.fam * .18 + info1.fam * .12) - phraseDiff * .03 + steerBonus(second);
               if (this.chromatic && info1.ctx.regime === 'anchored') quality += .07;
               if (this.chromatic && info1.ctx.regime === 'alien') quality -= .14;
               if (link.span > 0 && recentLinkSizes.length >= 2 && recentLinkSizes.every(x => x === 0)) quality += .08;
@@ -4282,7 +4648,7 @@
                 const phraseDiff = linkInfo.diff + info1.diff + info2.diff + compound;
                 if (phraseDiff > pruneLimit) continue;
                 const minP = Math.min(linkInfo.pSuccess, info1.pSuccess, info2.pSuccess);
-                let quality = minP * 1.15 + (linkInfo.fam * .16 + info1.fam * .09 + info2.fam * .09) - phraseDiff * .025;
+                let quality = minP * 1.15 + (linkInfo.fam * .16 + info1.fam * .09 + info2.fam * .09) - phraseDiff * .025 + steerBonus(third);
                 if (third === first) quality -= .10;
                 if (this.chromatic && info1.ctx.regime === 'alien') quality -= .12;
                 if (this.chromatic && info2.ctx.regime === 'alien') quality -= .12;
@@ -4401,10 +4767,35 @@
           }
         }
         if (focus && !focus.wait && focus.tries < 2) {
+          // One-shot 1-step confusion contrast from the same starting note when a
+          // recurring error on a larger interval repeatedly lands on an adjacent neighbor
+          // in the same direction (e.g. major third vs perfect fourth).
+          if (focus.tries === 0 && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focus.pos) &&
+              !this.struggling() && from === original.from &&
+              (this.chromatic ? original.span > 2 : original.steps > 1)) {
+            const playedCounts = new Map();
+            for (let i = st.attempts.length - 1; i >= 0; i--) {
+              const a = st.attempts[i];
+              if (a.pos === focus.pos && a.value === 0 && Number.isInteger(a.played)) {
+                playedCounts.set(a.played, (playedCounts.get(a.played) || 0) + 1);
+              }
+            }
+            const confusedMidi = [...playedCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+            if (confusedMidi && confusedMidi[1] >= 2) {
+              const contrastEdge = (s.moves.get(from) || []).find(m =>
+                m.to.midi === confusedMidi[0] && m.position !== focus.pos &&
+                m.direction === original.direction && Math.abs(m.span - original.span) <= 2);
+              if (contrastEdge) {
+                this.contrastedFocus.add(focus.pos);
+                return { edge: contrastEdge, role: 'relief', lead: null, contrastFor: focus.pos };
+              }
+            }
+          }
           const leads = s.moves.get(original.from).map(a => a.to);
           const maxLeadStep = this.chromatic ? 3 : 2;
           const alternate = leads.filter(n => !focus.hits.includes(n.midi) && Math.abs(n.index - original.from.index) <= maxLeadStep);
-          const lead = !focus.control && focus.hits.some(Boolean) && alternate.length ? choose(alternate) : null;
+          const nearAlt = alternate.slice().sort((a, b) => Math.abs(a.index - from.index) - Math.abs(b.index - from.index));
+          const lead = !focus.control && focus.hits.some(Boolean) && nearAlt.length ? nearAlt[0] : null;
           return { edge: original, role: focus.control ? 'control' : 'correction', lead };
         }
         const direct = s.moves.get(from);
@@ -4439,8 +4830,12 @@
           }
           if (!edge) {
             const dist = e => Math.abs(e.from.midi - original.from.midi);
+            const routeDist = e => Math.abs(e.from.index - from.index);
             const near = focus.wait === 5;
-            edge = others.sort((a, b) => (near ? 1 : -1) * (dist(a) - dist(b)))[0] ??
+            const maxReach = !this.chromatic && s.number <= 2 ? 3 : Infinity;
+            const reachable = others.filter(e => routeDist(e) <= maxReach);
+            const pool = reachable.length ? reachable : others;
+            edge = pool.sort((a, b) => (near ? 1 : -1) * (dist(a) - dist(b)))[0] ??
               s.edges.find(e => e.keys.intervals === original.keys.intervals && e.direction !== original.direction);
           }
           if (edge) return { edge, role: 'transfer' };
@@ -4451,6 +4846,23 @@
         const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
         const introduce = !s.final && introStages.includes(s.number) && missingQuality;
         const activeBoosts = activeBoostKeys(p, mode);
+        // Session Warm-up: open a fresh session on higher stages with one reliable, inviting move
+        // unless already mid-fast-track.
+        if (this.sessionWarmup > 0 && !introduce && !focus && !activeBoosts.length && !roundMisses &&
+            s.number >= 2 && !status.challenge) {
+          this.sessionWarmup = 0;
+          const warmPool = direct.filter(e => this.repeatStatus(e) === 'independent' &&
+            estimateSuccess(p, this.chromatic ? makeChromaticInterval(e.from, e.to, this.history.at(-2), this.tonal.state) : e, mode) >= .82);
+          if (warmPool.length) {
+            const bestWarm = warmPool.map(e => ({
+              e,
+              n: estimateSuccess(p, e, mode) + (s.isNew(e) ? .15 : .35) + this.random() * .2,
+            })).sort((a, b) => b.n - a.n)[0].e;
+            return { edge: bestWarm, role: s.isNew(bestWarm) && !s.final ? 'new' : 'review', lead: null };
+          }
+        } else if (this.sessionWarmup > 0) {
+          this.sessionWarmup = 0;
+        }
         if (diff > 0 && !introduce && !activeBoosts.length && !focus && !justMissed && last?.role !== 'boost') {
           const roundLookahead = this.round.filter(t => t.lookahead).length;
           if (roundLookahead < diff && this.random() < (diff === 1 ? .24 : .40)) {
@@ -4528,11 +4940,30 @@
           const others = choices.filter(e => e.position !== focus.pos);
           if (others.length) choices = others;
         }
+        // Hard-defer intervals still in post-error or short-term repeat cooldown
+        // whenever independent alternatives exist, preventing self-locking ping-pong
+        // loops without causing unnecessary wandering away from stage goals.
+        if (!introduce && choices.length) {
+          const freshChoices = choices.filter(e => this.repeatStatus(e) === 'independent');
+          if (freshChoices.length) choices = freshChoices;
+          else if (preferNew) {
+            const freshGoals = s.goals.filter(e => this.repeatStatus(e) === 'independent');
+            if (freshGoals.length) choices = freshGoals;
+            else {
+              const freshDirect = direct.filter(e => this.repeatStatus(e) === 'independent');
+              if (freshDirect.length) choices = freshDirect;
+            }
+          } else {
+            const freshDirect = direct.filter(e => this.repeatStatus(e) === 'independent');
+            if (freshDirect.length) choices = freshDirect;
+          }
+        }
         const recent = st.attempts.slice(-80).filter(a => !practiceRole(a.role));
         const used = st.evidence[s.final ? 'all' : s.number] || {};
         const finalAccMean = s.final ? mean(s.pool.map(k => mean(skillResults(p, k, mode)))) : 1;
         const missingRegimeSet = new Set(status.missingRegimeSpans || []);
         const rank = new Map();
+        const allowRefresh = !s.final && roundMisses === 0 && !this.round.some(t => t.refresher);
         for (const key of s.pool) {
           const results = skillResults(p, key, mode);
           const ready = !s.final && skillReady(p, key, mode);
@@ -4541,6 +4972,9 @@
           const deficit = Math.max(0, (s.final ? FULL_ATTEMPTS : SKILL_READY.attempts) - results.length);
           let need = (ready || s.final ? 0 : 2.2) + weakness * 4.5 + deficit * .4;
           let urgent = false;
+          // Lightweight Spaced-Repetition Refresh: gently touch mastered skills unseen for 45+ tasks.
+          const stale = allowRefresh && ready && results.length >= 3 && skillStaleness(p, key, mode) >= 45;
+          if (stale) need += .85;
           // Final-stage stall prevention: decisively prioritize under-sampled or sub-95% skills over convenient moves.
           if (s.final) {
             if (deficit > 0) {
@@ -4551,10 +4985,11 @@
               urgent = true;
             }
           }
-          rank.set(key, { weight: tempoWeight(p, this.mode, key, mode), need, urgent });
+          rank.set(key, { weight: tempoWeight(p, this.mode, key, mode), need, urgent, stale });
         }
         const previous = this.history.at(-2);
         const boostStartList = boostStarts ? [...boostStarts] : null;
+        const pTarget = this.waveTargetProb(this.round.length, roundMisses);
         const score = e => {
           const { weight, need, urgent } = rank.get(e.keys.directions);
           const open = status.missingPositions.has(e.position);
@@ -4580,12 +5015,22 @@
             : 0;
           const needScale = diff > 0 ? 1 + diff * .28 : Math.max(.55, 1 + diff * .20);
           const sameStartBonus = diff > 0 ? Math.max(.4, 1.4 - diff * .45) : 1.4 - diff * .25;
-          const comfortBonus = diff < 0 ? (-diff) * .65 * estimateSuccess(p, e, mode) : 0;
+          const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, e.from === from ? previous : null, this.tonal.state) : e;
+          const pSuccess = estimateSuccess(p, ctxEdge, mode);
+          const comfortBonus = diff < 0 ? (-diff) * .65 * pSuccess : 0;
+          const flowReach = stepDist === 0 ? 1 : stepDist === 1 ? .3 : 0;
+          const flowWave = (introduce || probe || !flowReach) ? 0 : (s.final ? .35 : 1.0) * flowReach * this.waveBonus(pSuccess, pTarget);
+          const rep = this.repeatStatus(e);
+          const repeatPenalty = rep === 'post-error-pos' ? 5.0
+            : rep === 'post-error-dir' ? 3.2
+            : rep === 'recent-repeat' ? (e.from === from ? 1.1 : 1.8)
+            : 0;
           return (1 + need * needScale + (open ? 3 : 0) + (status.missingPairs.includes(e.pair) ? 1 : 0) +
-            (e.from === from ? sameStartBonus : 0) + contextBonus + boostLeadBonus + comfortBonus - .18 * repetitions + this.random() * .65) * weight - distPenalty;
+            (e.from === from ? sameStartBonus : 0) + contextBonus + boostLeadBonus + comfortBonus + flowWave - .18 * repetitions + this.random() * .65) * weight - distPenalty - repeatPenalty;
         };
         let edge = choices.map(edge => ({ edge, n: score(edge) })).sort((a, b) => b.n - a.n)[0].edge;
-        const role = preferNew && !s.final ? 'new' : 'review';
+        const role = preferNew && !s.final && s.isNew(edge) ? 'new' : 'review';
+        const refresher = Boolean(rank.get(edge.keys.directions)?.stale);
         let lead = null;
         if (!this.chromatic && preferNew && s.goalPositions.has(edge.position)) {
           const leads = s.moves.get(edge.from).map(a => a.to).filter(n => s.number !== 10 || s.isNew({ ...edge, previous: n }));
@@ -4597,13 +5042,13 @@
             lead = edge.from === from && pool.includes(previous) ? previous : pool.includes(from) ? from : choose(pool);
           }
         }
-        return { edge, role, lead };
+        return { edge, role, lead, refresher };
       }
 
       // Pick the skill first, then reach its starting note through playable pairs.
       // This also lets a rare silent leap be practised in both directions.
       planPair(last, starts) {
-        const s = this.playableStage, st = this.state;
+        const s = this.playableStage, st = this.state, mode = this.trainingMode;
         if (s.triple && s.moves.size === 2 && !this.preview)
           return { edge: s.moves.get(starts[0])[0], role: 'review' };
         const pick = list => list[Math.floor(this.random() * list.length)];
@@ -4616,39 +5061,78 @@
         }
         const focus = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
         if (focus && this.lastTask?.role !== 'correction') {
-          return { edge: edgeByPosition(focus.pos, this.trainingMode), role: focus.control ? 'control' : 'correction' };
+          return { edge: edgeByPosition(focus.pos, mode), role: focus.control ? 'control' : 'correction' };
         }
         const diff = this.difficulty;
-        const transfer = st.focus.find(f => f.control && f.wait === 3 && s.edges.some(e => e.position === f.pos));
-        if (transfer) {
-          const original = edgeByPosition(transfer.pos, this.trainingMode);
+        const transfer = st.focus.find(f => f.control && [5, 3].includes(f.wait) && s.edges.some(e => e.position === f.pos));
+        if (transfer && this.lastTask?.role !== 'transfer') {
+          const original = edgeByPosition(transfer.pos, mode);
           const options = s.edges.filter(e => e.position !== transfer.pos && e.keys.directions === original.keys.directions);
-          if (options.length) return { edge: pick(options), role: 'transfer' };
+          if (options.length) {
+            let chosen = null;
+            if (this.chromatic && !original.silent) {
+              if (transfer.errorType === 'tonal_pull') {
+                const wantAnchored = transfer.wait === 5;
+                const matches = options.filter(e => {
+                  const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+                  return wantAnchored ? reg === 'anchored' : (reg === 'inflected' || reg === 'alien');
+                });
+                if (matches.length) chosen = pick(matches);
+              } else if (transfer.errorType === 'interval_confusion') {
+                const transposed = options.filter(e => {
+                  const dPc = mod(e.from.pc - original.from.pc, 12);
+                  return dPc >= 3 && dPc <= 9;
+                });
+                if (transposed.length) chosen = pick(transposed);
+              }
+            }
+            if (!chosen) {
+              const dist = e => Math.abs(e.from.midi - original.from.midi);
+              const near = transfer.wait === 5;
+              chosen = options.slice().sort((a, b) => (near ? 1 : -1) * (dist(a) - dist(b)))[0];
+            }
+            return { edge: chosen, role: 'transfer' };
+          }
         }
         if (Object.keys(st.boosts).length && this.lastTask?.role !== 'boost' && this.random() < .7) {
           const targets = audible.filter(e => edgeMatchesBoost(e, st.boosts));
           if (targets.length) return { edge: pick(targets), role: 'boost' };
         }
-        const status = stageStatus(this.profile);
+        const status = stageStatus(this.profile, mode);
+        const probe = !s.stepShare && status.challenge?.missing.length > 0;
         const fresh = s.final || this.random() < this.newShare();
         const revisitLinks = last && s.maxLink && this.random() < .28;
-        const candidates = fresh && s.goals.length ? s.goals :
+        let candidates = fresh && s.goals.length ? s.goals :
           revisitLinks ? s.entries.get(last).filter(e => starts.includes(e.to)) : audible;
+        if (candidates.length) {
+          const freshCandidates = candidates.filter(e => this.repeatStatus(e) === 'independent');
+          if (freshCandidates.length) candidates = freshCandidates;
+          else {
+            const freshAlt = audible.filter(e => this.repeatStatus(e) === 'independent');
+            if (freshAlt.length) candidates = freshAlt;
+          }
+        }
         const weights = new Map();
         const missingRegimes = new Set(status.missingRegimeSpans);
         const afterFirst = new Map();
         const recent = this.history.slice(-4);
+        const roundMisses = this.round.filter(t => t.status === 'miss').length;
+        const pTarget = this.waveTargetProb(this.round.length, roundMisses);
+        const allowRefresh = !s.final && roundMisses === 0 && !this.round.some(t => t.refresher);
+        const introRamp = s.number === 1 && st.stageLog.length < 5;
         const needMul = diff > 0 ? 4 + diff * 1.6 : Math.max(2.2, 4 + diff * .8);
-        const hardMul = diff > 0 ? 2 + diff * .9 : Math.max(.6, 2 + diff * .6);
+        const hardMul = diff > 0 ? 1.6 + diff * .9 : (introRamp ? 2 : .6);
         const directBonus = diff > 0 ? Math.max(.7, 1.8 - diff * .45) : 1.8 - diff * .3;
         let best = -Infinity, edge = null;
         for (const e of candidates) {
           const k = e.keys.directions;
           if (!weights.has(k)) {
-            const results = skillResults(this.profile, k);
+            const results = skillResults(this.profile, k, mode);
+            const ready = !s.final && skillReady(this.profile, k, mode);
             const need = s.final ? Math.max(0, FULL_ATTEMPTS - results.length) + 1 - mean(results)
-              : 1 - skillReadiness(this.profile, k);
-            weights.set(k, needMul * need + tempoWeight(this.profile, this.mode, k));
+              : 1 - skillReadiness(this.profile, k, mode);
+            const staleBonus = allowRefresh && ready && results.length >= 3 && skillStaleness(this.profile, k, mode) >= 45 ? .8 : 0;
+            weights.set(k, needMul * need + staleBonus + tempoWeight(this.profile, this.mode, k, mode));
           }
           const direct = reachable(e);
           let context = e, bonus = 0;
@@ -4668,18 +5152,27 @@
               : this.chromatic ? makeChromaticInterval(e.from, e.to, last, tonal.state) : makeInterval(e.from, e.to, last);
             if (this.chromatic) bonus = this.chromaticPriority(context, s, missingRegimes, tonal).contextBonus;
           }
-          const score = weights.get(k) + bonus + (status.missingPositions.has(e.position) ? 4 : 0) +
+          const pSuccess = estimateSuccess(this.profile, context, mode);
+          const flowWave = (probe || !direct || introRamp) ? 0 : (s.final ? .35 : 1.0) * this.waveBonus(pSuccess, pTarget);
+          const rep = this.repeatStatus(e);
+          const repeatPenalty = rep === 'post-error-pos' ? 5.0
+            : rep === 'post-error-dir' ? 3.2
+            : rep === 'recent-repeat' ? (direct ? 1.1 : 1.8)
+            : 0;
+          const probeBonus = probe && status.challenge.missing.includes(k) ? 2.2 : 0;
+          const score = weights.get(k) + bonus + probeBonus + (status.missingPositions.has(e.position) ? 4 : 0) +
             (status.missingPairs.includes(e.pair) ? 2 : 0) + (direct ? directBonus : 0) +
-            (1 - estimateSuccess(this.profile, context)) * hardMul - (recent.includes(e.to) ? .65 : 0) +
+            flowWave + (1 - pSuccess) * hardMul - (recent.includes(e.to) ? .65 : 0) - repeatPenalty +
             this.random() * 1.5;
           if (score > best) { best = score; edge = e; }
         }
+        if (this.sessionWarmup > 0) this.sessionWarmup = 0;
         return { edge, role: fresh ? 'new' : 'review' };
       }
 
       nextStepBalance() {
         const seen = this.state.stageLog.length;
-        let share = this.stage.number === 1 && seen < 10 ? (seen < 5 ? .34 : .40) : this.stage.stepShare;
+        let share = this.stage.number === 1 && seen < 10 ? (seen < 5 ? .334 : .40) : this.stage.stepShare;
         const diff = this.difficulty;
         if (diff) share = clamp(share + (diff > 0 ? diff * .12 : diff * .08), .12, 1);
         return Math.min(1, this.stepBalance + share);
@@ -4716,7 +5209,9 @@
         // Post-error round cushion for pairs & triples: silent unison (Prime) + sounding
         // seconds (at most thirds) on every leg to protect <= 1 error per 5-note round.
         if (!this.preview && last && !(s.triple && s.moves.size === 2) && this.shouldCushionRound(roundMisses)) {
-          const easyNotes = this.pickEasyPhrase(last);
+          const pendingFocus = this.state.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
+          const steerTarget = pendingFocus ? edgeByPosition(pendingFocus.pos, this.trainingMode)?.from : null;
+          const easyNotes = this.pickEasyPhrase(last, steerTarget);
           if (easyNotes) {
             this.goal = null;
             const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
@@ -4730,7 +5225,8 @@
           // Carry fractional steps across rounds. Count actual transitions only,
           // including a deliberately repeated step in a correction exercise.
           const balance = this.nextStepBalance();
-          const step = this.lastTask?.link && this.lastTask.status !== 'miss' &&
+          const introJustStepped = s.number === 1 && this.state.stageLog.length < 5 && this.lastTask?.link?.steps > 0;
+          const step = this.lastTask?.link && this.lastTask.status !== 'miss' && !introJustStepped &&
             (balance >= 1 || this.goal?.edge.from !== last && this.random() < balance);
           starts = step ? starts.filter(n => n !== last) : [last];
         }
@@ -4773,7 +5269,9 @@
           const pool = s.moves.get(first);
           const smallLimitProb = diff ? clamp(.75 - diff * .20, .25, .95) : .75;
           const limit = this.random() < smallLimitProb ? 2 : Infinity;
-          const choices = pool.filter(e => e.steps <= limit);
+          let choices = pool.filter(e => e.steps <= limit);
+          const freshChoices = choices.filter(e => this.repeatStatus(e) === 'independent');
+          if (freshChoices.length) choices = freshChoices;
           second = choices[Math.floor(this.random() * choices.length)].to;
         } else if (!edge.silent && starts.includes(edge.from)) {
           first = edge.from;
@@ -4803,8 +5301,10 @@
           const options = s.moves.get(second);
           let third, best = -Infinity;
           for (const move of options) {
-            const score = !reached ? -Math.abs(move.to.index - edge.from.index) + this.random() * .1
-              : this.random() + (1 - skillReadiness(this.profile, move.keys.directions)) * .7
+            const rep = this.repeatStatus(move);
+            const repPen = rep === 'post-error-pos' ? 1.8 : rep === 'post-error-dir' ? 1.2 : rep === 'recent-repeat' ? .6 : 0;
+            const score = !reached ? -Math.abs(move.to.index - edge.from.index) - repPen * .25 + this.random() * .1
+              : this.random() + (1 - skillReadiness(this.profile, move.keys.directions)) * .7 - repPen
                 - (move.to === first ? .35 : 0) - (Math.abs(first.midi - second.midi) > 5 && move.span > 5 ? .4 : 0);
             if (score > best) { third = move.to; best = score; }
           }
@@ -4857,13 +5357,30 @@
         if (this.preview) return;
         const st = this.state, p = this.profile;
         const regular = !practiceRole(task.role);
+        const step = ++this.taskStep;
+        const observed = [];
         // Only observed answers enter the skill history. A wrong opening says
         // nothing about the second interval, and retries cannot turn a miss into a hit.
+        // Post-error repeats and short-term auditory-memory repeats are excluded
+        // symmetrically from skill/stage stats so echoes never inflate mastery
+        // and repeated misses never cause a downward spiral.
         const recordPart = (index, result, sec) => {
           if (index === 0 && task.anchor) return;
           const e = task.intervals[index];
           if (!e) return;
-          recordAttempt(p, e, result, regular, this.trainingMode, task.role === 'boost' ? BOOST_MEMORY_WEIGHT : 1);
+          const repeat = this.repeatStatus(e, task, step);
+          const isPostError = repeat === 'post-error-pos' || repeat === 'post-error-dir';
+          // Post-error repeats and short-term auditory repeats are excluded
+          // symmetrically from skill/stage stats so echoes never inflate mastery
+          // and repeated misses never cause an asymmetric downward spiral.
+          const suppressed = isPostError || repeat === 'recent-repeat';
+          const scored = regular && !suppressed;
+          const memScale = task.role === 'boost' ? BOOST_MEMORY_WEIGHT
+            : isPostError ? (result === 0 ? POST_ERROR_MISS_MEMORY_WEIGHT : 0)
+            : repeat === 'recent-repeat' ? RECENT_REPEAT_MEMORY_WEIGHT
+            : 1;
+          observed.push({ e, repeat, suppressed, result });
+          recordAttempt(p, e, result, scored, this.trainingMode, memScale);
           const lead = e.previous?.midi ?? null;
           const attempt = { pos: e.position, lead, role: task.role, value: result,
             stage: task.stage, help: task.replays > 0 };
@@ -4880,7 +5397,7 @@
               attempt.errorType = diagnoseChromaticError(e.to.midi, playedMidi, context.state);
               if (task.role !== 'boost') st.errorStats[attempt.errorType]++;
             }
-            if (regular) {
+            if (scored) {
               st.regimeStats[e.regime][1]++;
               if (result === 1) st.regimeStats[e.regime][0]++;
               if (!e.silent && value === 1) {
@@ -4889,11 +5406,14 @@
               }
             }
           }
+          if (suppressed) {
+            attempt.repeat = isPostError ? 'post-error' : 'recent';
+          }
           pushLimited(st.attempts, attempt, 600);
           if (task.role !== 'boost' && (!result || st.focus.some(f => f.pos === e.position))) {
             this.updateFocus({ interval: e, role: task.role }, result, attempt.errorType);
           }
-          if (!regular) return;
+          if (!scored) return;
           if (result === 1) {
             if (st.pausedTimes[e.position]) st.pausedTimes[e.position]--;
             else recordTime(p, { interval: e, timeInvalid: task.timeInvalid }, sec, this.mode);
@@ -4905,7 +5425,7 @@
             }
           }
           if (!e.silent) {
-            const milestone = recordAccuracyMilestone(p, e);
+            const milestone = recordAccuracyMilestone(p, e, this.trainingMode);
             if (milestone) this.events.push({ type: 'accuracy', ...milestone });
           }
         };
@@ -4915,14 +5435,26 @@
         }
         for (let i = 0; i < task.index; i++) recordPart(i, task.replays ? ASSISTED : 1, task.times[i]);
         recordPart(task.index, value, elapsed);
+        if (task.role !== 'boost') {
+          this.updateFlow(value === 1);
+          const lastObs = observed.at(-1)?.e;
+          if (lastObs) pushLimited(this.recentDifficulties, estimateSuccess(p, lastObs, this.trainingMode), 3);
+        }
+        for (const o of observed) this.rememberInterval(o.e, o.result === 0, task.role, step);
         if (!regular) return;
         if (!task.anchor || task.study?.part !== 0) this.updateStudy(task, value);
-        pushLimited(st.stageLog, value, STAGE_WINDOW);
-        if (task.fresh && task.intervals.some((e, i) => (!task.anchor || i > 0) && i <= task.index && e && this.stage.isNew(e))) {
+        const anyPostErrorSuppressed = observed.some(o => o.suppressed && (o.repeat === 'post-error-pos' || o.repeat === 'post-error-dir'));
+        const hasScored = observed.some(o => !o.suppressed);
+        const hasScoredTarget = observed.some(o => !o.suppressed && (!o.e.silent || o.e.span > 0 || this.stage.isNew(o.e)));
+        const hasScoredFresh = observed.some(o => !o.suppressed && this.stage.isNew(o.e));
+        if (!anyPostErrorSuppressed && (hasScoredTarget || (observed.length === 1 && hasScored))) {
+          pushLimited(st.stageLog, value, STAGE_WINDOW);
+        }
+        if (task.fresh && !anyPostErrorSuppressed && hasScoredFresh) {
           pushLimited(st.newLog, value, NEW_WINDOW);
           st.stageNew = Math.min(999, st.stageNew + 1);
         }
-        if (!st.completed && this.stage.final && finalMastery(p) === 1) {
+        if (!st.completed && this.stage.final && finalMastery(p, this.trainingMode) === 1) {
           st.completed = true;
           if (Array.isArray(st.masteredStages)) {
             st.masteredStages = course(p, this.trainingMode).stages.map(s => s.number);
@@ -5055,9 +5587,19 @@
         } else if (q.phase === 'isolate') {
           q.phase = 'check'; q.wait = 6;
         } else if (q.phase === 'check') {
+          const e = edgeByPosition(q.pos, this.trainingMode);
+          if (e) {
+            this.flowLevel = clamp(this.flowLevel + .16, 0, 1);
+            this.events.push({ type: 'breakthrough', key: e.keys.directions, title: intervalName(e), chromatic: this.chromatic, source: 'study' });
+          }
           q.phase = 'retain'; q.wait = 20;
           varyStudy(q, this.state, this.trainingMode, this.stage);
         } else {
+          const e = edgeByPosition(q.pos, this.trainingMode);
+          if (e) {
+            this.flowLevel = clamp(this.flowLevel + .18, 0, 1);
+            this.events.push({ type: 'breakthrough', key: e.keys.directions, title: intervalName(e), chromatic: this.chromatic, source: 'study' });
+          }
           this.state.studies = this.state.studies.filter(item => item !== q);
         }
       }
@@ -5081,10 +5623,12 @@
           return;
         }
         this.goal ||= this.plan(from);
-        const { edge, role, lead, lookahead } = this.goal;
+        const { edge, role, lead, lookahead, contrastFor, refresher } = this.goal;
         if (from === edge.from && (!lead || lead === previous)) {
           this.goal = null;
           this.addTask(edge.to, this.buildEdge(from, edge.to, previous), role, Boolean(lookahead));
+          if (contrastFor) this.current.contrastFor = contrastFor;
+          if (refresher) this.current.refresher = true;
           return;
         }
         const target = lead || edge.from;
@@ -5100,21 +5644,34 @@
             if (toward.length && this.random() < semiProb) next = toward[0].to;
           }
           if (!next) {
-            const tighten = justMissed || roundMisses >= 2;
+            const newStruggling = this.state.newLog.length >= 4 && mean(this.state.newLog.slice(-6)) < .5;
+            const avoidReverse = !lead && from === edge.to && edge.span >= 5;
+            const tighten = justMissed || roundMisses >= 2 || avoidReverse || newStruggling;
             const easyLimit = this.chromatic
               ? (tighten ? 2 : 4)
               : (tighten ? 1 : 2);
-            const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e => (this.chromatic ? e.span : e.steps) <= easyLimit)])) };
+            const focusSet = new Set(this.state.focus.map(f => f.pos));
+            const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e =>
+              (this.chromatic ? e.span : e.steps) <= easyLimit && !(s.isNew(e) && (newStruggling || focusSet.has(e.position))))])) };
             const wanted = e => e.from === target;
             let distance = movesUntil(easy, wanted);
-            const useEasy = roundMisses > 0
+            let useEasy = roundMisses > 0 || avoidReverse || newStruggling
               ? Number.isFinite(distance.get(from))
               : (role === 'correction' ? distance.get(from) <= 3 : distance.get(from) <= 1);
-            if (!useEasy) distance = movesUntil(s, wanted);
-            const routes = (useEasy ? easy : s).moves.get(from).filter(e => distance.get(e.to) < distance.get(from));
+            let routes = useEasy ? (easy.moves.get(from) || []).filter(e => distance.get(e.to) < distance.get(from)) : [];
+            if (!routes.length) {
+              useEasy = false;
+              distance = movesUntil(s, wanted);
+              routes = (s.moves.get(from) || []).filter(e => distance.get(e.to) < distance.get(from));
+            }
+            if (!routes.length) routes = s.moves.get(from) || [];
             const rank = e => {
               const ctxE = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
-              return estimateSuccess(this.profile, ctxE, this.trainingMode) + (useEasy && !s.isNew(e) ? .3 : 0) + this.random() * .12;
+              const sameGoalDir = e.keys.directions === edge.keys.directions ? .8 : 0;
+              const revGoal = e.span >= 5 && e.from === edge.to && e.to === edge.from ? 2.0 : 0;
+              const inFocus = focusSet.has(e.position) ? 1.5 : 0;
+              const newPen = newStruggling && s.isNew(e) ? 2.0 : 0;
+              return estimateSuccess(this.profile, ctxE, this.trainingMode) + (useEasy && !s.isNew(e) ? .3 : 0) - sameGoalDir - revGoal - inFocus - newPen + this.random() * .12;
             };
             next = routes.map(e => ({ e, n: rank(e) })).sort((a, b) => b.n - a.n)[0].e.to;
           }
@@ -5163,8 +5720,12 @@
               unique(hits).length >= (this.paired ? 1 : Math.min(2, this.stage.moves.get(task.interval.from).length))) {
             f.wait = 5; f.control = true; f.tries = 0;
           } else if (f.tries >= 2) { f.wait = Math.min(10, 6 + (f.misses >= 4 ? 4 : f.misses >= 2 ? 2 : 0)); f.tries = 0; }
-        } else if (task.role === 'control' && value === 1) st.focus.splice(st.focus.indexOf(f), 1);
-        else if (f.control && value === ASSISTED) f.wait = 5;
+        } else if (task.role === 'control' && value === 1) {
+          st.focus.splice(st.focus.indexOf(f), 1);
+          this.contrastedFocus.delete(pos);
+          this.flowLevel = clamp(this.flowLevel + .18, 0, 1);
+          this.events.push({ type: 'breakthrough', key: task.interval.keys.directions, title: intervalName(task.interval), chromatic: this.chromatic, source: 'control' });
+        } else if (f.control && value === ASSISTED) f.wait = 5;
       }
 
       record(task, value, elapsed, playedMidi = null) {
@@ -5173,19 +5734,32 @@
         const p = this.profile, st = this.state, mode = this.trainingMode;
         const isBoost = task.role === 'boost';
         const regular = !practiceRole(task.role);
+        const step = ++this.taskStep;
+        const repeat = this.repeatStatus(e, task, step);
+        const isPostError = repeat === 'post-error-pos' || repeat === 'post-error-dir';
+        const suppressed = isPostError || repeat === 'recent-repeat';
+        const scored = regular && !suppressed;
+        const memScale = isBoost ? BOOST_MEMORY_WEIGHT
+          : isPostError ? (value === 0 ? POST_ERROR_MISS_MEMORY_WEIGHT : 0)
+          : repeat === 'recent-repeat' ? RECENT_REPEAT_MEMORY_WEIGHT
+          : 1;
         let errorType = null;
         if (this.chromatic && value === 0) {
           errorType = diagnoseChromaticError(task.note.midi, playedMidi, this.tonal.state);
           if (!isBoost) st.errorStats[errorType] = (st.errorStats[errorType] || 0) + 1;
         }
-        recordAttempt(p, e, value, regular, mode, isBoost ? BOOST_MEMORY_WEIGHT : 1);
+        recordAttempt(p, e, value, scored, mode, memScale);
         const lead = e.previous?.midi ?? null;
         const attempt = this.chromatic
           ? { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0, regime: e.regime || 'floating', errorType, played: playedMidi }
           : { pos: e.position, lead, role: task.role, value, stage: task.stage, help: task.replays > 0 };
         if (value === 0) attempt.played = playedMidi;
         this.markStudy(task, attempt, 0);
+        if (suppressed) {
+          attempt.repeat = isPostError ? 'post-error' : 'recent';
+        }
         pushLimited(st.attempts, attempt, 600);
+        this.rememberInterval(e, value === 0, task.role, step);
         if (isBoost) {
           if (task.lookahead) return;
           const dk = e.keys.directions;
@@ -5216,8 +5790,11 @@
           return;
         }
         this.updateFocus(task, value, errorType);
+        this.updateFlow(value === 1);
+        pushLimited(this.recentDifficulties, estimateSuccess(p, e, mode), 3);
         if (!regular) return;
         this.updateStudy(task, value);
+        if (!scored) return;
         if (this.chromatic && e.regime && st.regimeStats[e.regime]) {
           if (value === 1) st.regimeStats[e.regime][0]++;
           st.regimeStats[e.regime][1]++;
@@ -5335,7 +5912,9 @@
         const recent = st.stageLog.slice(-RETREAT.attempts);
         if (recent.length >= RETREAT.attempts && mean(recent) < accLimit) return true;
         const fresh = st.newLog.slice(-RETREAT.newAttempts);
-        return fresh.length >= RETREAT.newAttempts && mean(fresh) < newAccLimit;
+        const strongOverall = recent.length >= RETREAT.attempts && mean(recent) >= .75;
+        const effNewLimit = strongOverall ? Math.min(newAccLimit, .25) : newAccLimit;
+        return fresh.length >= RETREAT.newAttempts && mean(fresh) < effNewLimit;
       }
 
       changeStage(stage, type) {
@@ -5369,7 +5948,7 @@
         }
         const nextStage = stageList[stage - 1];
         if (nextStage) {
-          st.focus = st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
+          st.focus = type === 'advance' ? [] : st.focus.filter(f => nextStage.edges.some(e => e.position === f.pos));
           if (st.boosts) {
             for (const k of Object.keys(st.boosts)) {
               if (!boostInStage(nextStage, k)) delete st.boosts[k];
@@ -5398,9 +5977,18 @@
         }
         st.rounds = Math.min(Number.MAX_SAFE_INTEGER, st.rounds + 1);
         const graded = this.round.filter(task => task.status !== 'anchor').length;
-        const bonus = graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) : 0;
+        const cleanRound = !this.preview && graded >= 4 && hits === graded && this.round.every(t => t.status !== 'miss');
+        if (cleanRound) {
+          this.cleanRounds++;
+          this.flowLevel = clamp(this.flowLevel + .12, 0, 1);
+          this.events.push({ type: 'cleanRound', streak: this.cleanRounds, flow: this.flowLevel });
+        } else if (!this.preview && this.round.some(t => t.status === 'miss')) {
+          this.cleanRounds = 0;
+        }
+        const flowBonus = cleanRound ? Math.min(15, (this.cleanRounds - 1) * 5) : 0;
+        const bonus = graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) + flowBonus : 0;
         this.addPoints(bonus);
-        this.review = { bonus };
+        this.review = { bonus, cleanRound, streak: this.cleanRounds };
       }
 
       nextRound() {
@@ -14081,6 +14669,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         wrongFlash: 0, impulse: 0, sweep: 0,
         hit: 0, hitIntensity: 1,
         miss: 0,
+        flow: 0, targetFlow: 0, breakthrough: 0, settle: 0,
         hover: 0, targetHover: 0,
         px: 0, py: 0, tpx: 0, tpy: 0,
         calibrating: false,
@@ -14526,6 +15115,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           const p = packets[i];
           if (p.age > 1.6) continue;
           p.age += dt;
+          if (p.age < 0) continue;
           middleLight = Math.max(middleLight, p.power * afterglow(p.age-touchTime+.026));
           ringLight = Math.max(ringLight, p.power * afterglow(p.age-arrivalTime+.026));
         }
@@ -14567,7 +15157,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         world(tip, mOuter, .99*Math.sin(a), .99*Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
         for (let i = 0; i < packets.length; i++) {
           const p = packets[i];
-          if (p.age > 1.6) continue;
+          if (p.age < 0 || p.age > 1.6) continue;
           if (p.contact < 0) findContact(p);
           contactAt(p.contact, p.u);
           const light = p.power * afterglow(p.age-touchTime+.026);
@@ -15664,7 +16254,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         // Pause autonomous ambient drift while user holds/spins, then softly breathe back in
         const targetDrift = (drag.down || maxSpinSpeed > 0.35 || spin.brakeRelease > 0) ? 0 : 1;
         spin.driftBlend = lerp(spin.driftBlend, targetDrift, Math.min(1, dt * (targetDrift === 0 ? 12 : 2.5)));
-        const speedMul = (calm ? 0.275 : (0.45 + 0.11 * state.active)) * spin.driftBlend;
+        const speedMul = (calm ? 0.275 : (0.45 + 0.11 * state.active + 0.08 * state.flow)) * spin.driftBlend;
         state.t += dt * speedMul;
         // Ring 2 orbits slowly with magnetic hover brake when aiming at the Replay Orb
         const spinBrake = (1 - 0.92 * state.replayHover) * spin.driftBlend;
@@ -15680,6 +16270,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         }
         state.energy = lerp(state.energy, state.targetEnergy, Math.min(1, dt * 10));
         state.targetEnergy *= Math.exp(-dt * 4.5);
+        state.flow = lerp(state.flow, state.targetFlow, Math.min(1, dt * 2.2));
+        state.breakthrough *= Math.exp(-dt * 2.2);
+        state.settle *= Math.exp(-dt * 2.6);
         state.active = lerp(state.active, state.targetActive, k);
         state.replayActive = lerp(state.replayActive, state.targetReplayActive, k);
         state.replayHover = lerp(state.replayHover, state.targetReplayHover, Math.min(1, dt * 10));
@@ -15756,9 +16349,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         tracePackets();
         syncReplayOverlay();
         if (auraEl) {
-          const hitAo = Math.min(.38, .08*hitEnv + .16*middleLight + .26*ringLight);
+          const hitAo = Math.min(.42, .08*hitEnv + .16*middleLight + .26*ringLight + .14*state.breakthrough);
+          const flowAo = state.active * state.flow * (calm ? .035 : .10);
           const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
-          const ao = Math.min(0.68, Math.max(hitAo, morphAo));
+          const ao = Math.min(0.68, Math.max(hitAo, morphAo, flowAo));
           const aoStr = ao > 0.004 ? ao.toFixed(3) : '0';
           if (aoStr !== lastAuraOp) {
             auraEl.style.opacity = aoStr;
@@ -15767,7 +16361,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           }
           if (ao > 0.004) {
             const baseScale = (state.dialW * 1.48) / 64;
-            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash) * 0.08)) * baseScale;
+            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash, state.breakthrough * .75, state.flow * .28) * 0.08 - state.settle * 0.025)) * baseScale;
             const tf = `scale(${sc.toFixed(3)})`;
             if (tf !== lastAuraTf) {
               auraEl.style.transform = tf;
@@ -16071,15 +16665,47 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           syncPalette();
         },
         setEnergy(e) { state.targetEnergy = clamp(e, 0, 1); },
+        setFlow(level) { state.targetFlow = clamp(level, 0, 1); kick(); },
         pulseHit(isRoundEnd = false) {
+          const flowScale = 1 + 0.14 * state.flow;
           const p = packets[packetIndex];
           packetIndex = (packetIndex+1) % packets.length;
           p.age = 0;
           p.contact = -1;
-          p.power = isRoundEnd ? 1.2 : 1;
+          p.power = (isRoundEnd ? 1.2 : 1) * flowScale;
           state.hit = .001;
-          state.hitIntensity = isRoundEnd ? 1.32 : 1.0;
-          state.impulse = Math.max(state.impulse, isRoundEnd ? 0.21 : 0.09);
+          state.hitIntensity = (isRoundEnd ? 1.32 : 1.0) * flowScale;
+          state.impulse = Math.max(state.impulse, (isRoundEnd ? 0.21 : 0.09) * flowScale);
+          kick();
+        },
+        pulseBreakthrough() {
+          // Harmonic double-packet resonance + luminous ring glint when conquering a weakness.
+          for (let i = 0; i < 2; i++) {
+            const p = packets[packetIndex];
+            packetIndex = (packetIndex + 1) % packets.length;
+            p.age = i === 0 ? 0 : -0.11;
+            p.contact = -1;
+            p.power = i === 0 ? 1.28 : 1.05;
+          }
+          state.breakthrough = 1;
+          state.hit = .001;
+          state.hitIntensity = Math.max(state.hitIntensity, 1.46);
+          state.impulse = Math.max(state.impulse, 0.42);
+          if (state.sweep === 0) state.sweep = 0.01;
+          kick();
+        },
+        pulseCleanRound(streak = 1) {
+          const s = Math.min(streak, 4);
+          state.hit = .001;
+          state.hitIntensity = Math.max(state.hitIntensity, 1.34 + s * 0.045);
+          state.impulse = Math.max(state.impulse, 0.24 + s * 0.05);
+          if (streak >= 2 && state.sweep === 0) state.sweep = 0.01;
+          kick();
+        },
+        pulseSettle() {
+          state.settle = 1;
+          state.targetFlow = 0;
+          state.impulse = Math.max(state.impulse, 0.12);
           kick();
         },
         pulseMiss() {
@@ -16095,6 +16721,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.active = state.targetActive;
           state.replayActive = state.targetReplayActive;
           state.tonalClarity = state.targetTonalClarity;
+          state.flow = state.targetFlow;
           state.paper = [...state.tPaper];
           state.accent = [...state.tAccent];
           state.glow = [...state.tGlow];
@@ -16111,6 +16738,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             morphActive: state.morph.active,
             morphScale: state.morph.scale,
             tonalClarity: state.tonalClarity,
+            flow: state.flow,
           };
         },
         getSpinState() {
@@ -16340,6 +16968,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       applySphereTheme(training.stage.number, isChrom);
       sphere3d?.setProgress(fill / 100);
       sphere3d?.setTonalClarity(isChrom ? training.tonalState.clarity : 0.72);
+      sphere3d?.setFlow(training.flowLevel);
       if (!ui['settings-panel'].hidden) {
         renderSettings();
       } else {
@@ -16798,6 +17427,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           announceAchievement({ title: `${isDe() ? 'Stufe' : 'Stage'} ${event.stage}` });
           sphere3d?.pulseAdvance();
         }
+        if (event.type === 'breakthrough') sphere3d?.pulseBreakthrough();
+        if (event.type === 'cleanRound') sphere3d?.pulseCleanRound(event.streak);
+        if (event.type === 'retreat') sphere3d?.pulseSettle();
       }
     }
 
@@ -17524,6 +18156,19 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const gauge = el(hero, 'div', 'stats-gauge');
       el(gauge, 'div', 'stats-gauge-fill').style.width = `${pctNum}%`;
 
+      if (!mState.completed && !st.restricted) {
+        const localPct = Math.round(stageLocalProgress(profile) * 100);
+        const stageBar = el(hero, 'div', 'stats-stage-bar');
+        const stageMeta = el(stageBar, 'div', 'stats-stage-meta');
+        const fastTag = st.challenge?.turbo
+          ? (de ? ' · Turbo' : ' · Fast-track')
+          : (st.challenge && st.challenge.progress > .05 ? (de ? ' · Tempo' : ' · Pace') : '');
+        el(stageMeta, 'span', '', `${de ? 'Aktuelle Stufe' : 'Current stage'}${fastTag}`);
+        el(stageMeta, 'strong', '', fmtPct(localPct));
+        const sGauge = el(stageBar, 'div', 'stats-stage-gauge');
+        el(sGauge, 'div', 'stats-stage-gauge-fill').style.width = `${localPct}%`;
+      }
+
       const summaryStrip = el(hero, 'div', 'stats-summary-strip');
       if (stage.paired) {
         const n = mState.stageLog.length;
@@ -17540,11 +18185,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         el(dot, 'span', '', rangeTxt);
       }
 
-      // Show the evidence behind automatic practice and the last independent check.
+      // Show the evidence behind automatic practice, flow, and recent breakthroughs.
       const study = mState.studies.find(q => stage.edges.includes(posMap.get(q.pos)));
       const checked = mState.attempts.findLast(a => (a.study === 'check' || a.study === 'retain') &&
         stage.edges.includes(posMap.get(a.pos)));
-      if (study || checked) {
+      const breakthroughs = recentBreakthroughs(profile, profile.mode, 3);
+      const activeFocus = !study ? mState.focus.find(f => f.misses >= 2 && stage.edges.some(e => e.position === f.pos)) : null;
+      const showFlow = training.cleanStreak >= 5;
+      if (study || checked || breakthroughs.length || activeFocus || showFlow) {
         const info = el(hero, 'div', 'stats-study');
         const passage = a => {
           const e = posMap.get(a.pos);
@@ -17553,6 +18201,15 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           const entry = stage.paired && !e.silent && a.lead != null && a.part !== 2;
           return prefix + formatNote(e.from.midi) + (entry ? silent : '') + ' → ' + formatNote(e.to.midi) + (e.silent ? silent : '');
         };
+        if (showFlow) {
+          el(info, 'strong', '', de
+            ? `Im Fluss · ${training.cleanStreak} Ersttreffer in Folge`
+            : `In flow · ${training.cleanStreak} first-try hits in a row`);
+        }
+        if (breakthroughs.length) {
+          const list = breakthroughs.map(b => `${formatInterval(b.edge)} ${dirArrow(b.edge)}`).join(', ');
+          el(info, 'span', '', `${de ? '✦ Durchbruch' : '✦ Breakthrough'} · ${list}`);
+        }
         if (study) {
           const labels = de
             ? { position: 'Tonpaar', sequence: 'Tonfolge', transition: 'Intervallfolge', direction: 'Intervall und Richtung', register: 'Tonlage' }
@@ -17561,6 +18218,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           el(info, 'span', '', labels[study.kind] + ' · ' + (de
             ? `${study.misses} von ${study.total} Erstversuchen verfehlt`
             : `${study.misses} of ${study.total} first attempts missed`));
+        } else if (activeFocus) {
+          const fe = posMap.get(activeFocus.pos);
+          if (fe) {
+            el(info, 'span', '', de
+              ? `Im Fokus · ${formatInterval(fe)} ${dirArrow(fe)} (wird gezielt gefestigt)`
+              : `In focus · ${formatInterval(fe)} ${dirArrow(fe)} (consolidating)`);
+          }
         }
         if (checked) {
           const result = checked.value === 1 ? (de ? 'auf Anhieb getroffen' : 'correct on the first try')

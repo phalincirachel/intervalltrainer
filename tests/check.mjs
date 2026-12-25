@@ -16,14 +16,14 @@ const {
   STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress,
   diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
-  jumpToStage, stageProgressSummary,
+  jumpToStage, stageProgressSummary, stageLocalProgress, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse,
 } = runInContext(`({ STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
-  jumpToStage, stageProgressSummary,
+  jumpToStage, stageProgressSummary, stageLocalProgress, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse })`, context);
@@ -3344,4 +3344,166 @@ test('pedagogical difficulty ladder models interval size, silent boost, pitch re
     if (e.steps === 2) weakThirds++;
   }
   assert.equal(weakThirds, 0, `Learner struggling on thirds should not receive thirds in recovery cushion (got ${weakThirds}/${weakChecked})`);
+});
+
+test('post-error and short-term repeats do not inflate statistics or trigger downward spirals', () => {
+  // 1. Post-error repeats: correction, transfer, and immediate regular re-tests must not credit hits
+  const p = createProfile();
+  p.stage = 7; // Seconds, thirds, fourths (effSkills = 12)
+  const g = new Training(p, randomSource(11));
+  const f4Up = makeInterval(note(64), note(69), note(62));   // E4 -> A4 (3:5:up)
+  const f4UpAlt = makeInterval(note(60), note(65), note(62)); // C4 -> F4 (3:5:up, different position)
+  const s2Down = makeInterval(note(69), note(67), note(64)); // A4 -> G4 (1:2:down)
+  const s3Up = makeInterval(note(62), note(65), note(60));   // D4 -> F4 (2:3:up)
+  const s2Up = makeInterval(note(65), note(67), note(64));   // F4 -> G4 (1:2:up)
+
+  // Initial independent miss on E4 -> A4
+  g.record({ stage: 7, note: f4Up.to, interval: f4Up, role: 'new', fresh: true, replays: 0 }, 0, null, 68);
+  assert.deepEqual([...p.skills['3:5:up']], [0]);
+  assert.deepEqual([...p.stageLog], [0]);
+  const memAfterMiss = { ...p.memory.directions['3:5:up'] };
+
+  // Correction hit right after miss: zero positive credit in skills, stageLog, evidence, timing, or memory
+  g.record({ stage: 7, note: f4Up.to, interval: f4Up, role: 'correction', fresh: true, replays: 0 }, 1, .4);
+  assert.deepEqual([...p.skills['3:5:up']], [0]);
+  assert.deepEqual([...p.stageLog], [0]);
+  assert.equal(p.evidence.all?.[f4Up.position], undefined);
+  assert.equal(p.memory.directions['3:5:up'].score, memAfterMiss.score);
+  assert.equal(p.memory.directions['3:5:up'].weight, memAfterMiss.weight);
+  assert.equal(p.attempts.at(-1).repeat, 'post-error');
+
+  // Transfer drill hit on another position of 3:5:up: also excluded from stats & memory hits
+  g.record({ stage: 7, note: f4UpAlt.to, interval: f4UpAlt, role: 'transfer', fresh: true, replays: 0 }, 1, .4);
+  assert.deepEqual([...p.skills['3:5:up']], [0]);
+  assert.deepEqual([...p.stageLog], [0]);
+  assert.equal(p.memory.directions['3:5:up'].score, memAfterMiss.score);
+
+  // Regular 'new' hit on E4 -> A4 still inside post-error cooldown: must NOT count as a hit
+  g.record({ stage: 7, note: f4Up.to, interval: f4Up, role: 'new', fresh: true, replays: 0 }, 1, .4);
+  assert.deepEqual([...p.skills['3:5:up']], [0]);
+  assert.deepEqual([...p.stageLog], [0]);
+  assert.equal(p.memory.directions['3:5:up'].score, memAfterMiss.score);
+
+  // Repeated miss during post-error cooldown must NOT pile duplicate 0s into skills/stageLog
+  g.record({ stage: 7, note: f4Up.to, interval: f4Up, role: 'new', fresh: true, replays: 0 }, 0, null, 68);
+  assert.deepEqual([...p.skills['3:5:up']], [0], 'Post-error repeat miss must not double-penalize skills');
+  assert.deepEqual([...p.stageLog], [0], 'Post-error repeat miss must not double-penalize stageLog');
+  assert.ok(p.focus.some(f => f.pos === f4Up.position), 'Teacher focus must still track repeated misses');
+
+  // Clear focus and space out with unrelated intervals -> later independent hit MUST count again
+  p.focus = [];
+  for (const spacer of [s2Down, s3Up, s2Up, makeInterval(note(67), note(64), note(65)), makeInterval(note(60), note(64), note(62))]) {
+    g.record({ stage: 7, note: spacer.to, interval: spacer, role: 'review', fresh: false, replays: 0 }, 1, .5);
+  }
+  const logLenBefore = p.stageLog.length;
+  g.record({ stage: 7, note: f4Up.to, interval: f4Up, role: 'new', fresh: true, replays: 0 }, 1, .5);
+  assert.deepEqual([...p.skills['3:5:up']], [0, 1], 'Spaced-out independent hit must count again');
+  assert.equal(p.stageLog.length, logLenBefore + 1);
+  assert.ok(p.evidence.all[f4Up.position].includes(62));
+
+  // 2. Short-term repeat without prior miss: excluded from skills/stageLog, only tiny memory weight
+  const memBeforeEcho = { ...p.memory.directions['3:5:up'] };
+  const stageLogBeforeEcho = p.stageLog.length;
+  // Immediate repeat of exact same position E4 -> A4 (still in auditory memory)
+  g.record({ stage: 7, note: f4Up.to, interval: f4Up, role: 'new', fresh: true, replays: 0 }, 1, .4);
+  assert.deepEqual([...p.skills['3:5:up']], [0, 1], 'Short-term repeat hit must not inflate skills');
+  assert.equal(p.stageLog.length, stageLogBeforeEcho, 'Short-term repeat hit must not inflate stageLog');
+  assert.equal(p.attempts.at(-1).repeat, 'recent');
+  const weightDelta = p.memory.directions['3:5:up'].weight - memBeforeEcho.weight;
+  assert.ok(weightDelta > 0 && weightDelta <= 0.25, `Expected small memory weight for short-term repeat, got ${weightDelta}`);
+
+  // Immediate leap reversal A4 -> E4 right after E4 -> A4 is also a short-term echo
+  const f4Down = makeInterval(note(69), note(64), note(64));
+  g.record({ stage: 7, note: f4Down.to, interval: f4Down, role: 'new', fresh: true, replays: 0 }, 1, .4);
+  assert.equal((p.skills['3:5:down'] || []).length, 0, 'Immediate leap reversal must not inflate skills');
+  assert.equal(p.attempts.at(-1).repeat, 'recent');
+
+  // Symmetric short-term repeat miss must not bias skills downward either
+  g.record({ stage: 7, note: f4Down.to, interval: f4Down, role: 'new', fresh: true, replays: 0 }, 0, null, 65);
+  assert.equal((p.skills['3:5:down'] || []).length, 0, 'Short-term repeat miss must stay symmetric');
+
+  // 3. Profile round-trip preserves repeat tags and rejects invalid repeat values
+  const roundTripped = parseProfile(JSON.stringify(p));
+  assert.equal(roundTripped.attempts.some(a => a.repeat === 'post-error'), true);
+  assert.equal(roundTripped.attempts.some(a => a.repeat === 'recent'), true);
+  const bad = JSON.parse(JSON.stringify(p));
+  bad.attempts[0].repeat = 'bogus';
+  assert.throws(() => parseProfile(JSON.stringify(bad)));
+});
+
+test('adaptive pedagogy upgrades: 6-mode fast-track, cross-mode prior, adaptive single-slip cushion, breakthroughs and flow', () => {
+  // 1. 6-mode Fast-Track: pairs and triples now have active challengeStatus and advance quickly when flawless
+  for (const mode of ['pairs', 'triples']) {
+    const p = createProfile();
+    p.mode = mode;
+    const g = new Training(p, randomSource(71));
+    for (let r = 0; r < 5 && p[mode].stage === 1; r++) {
+      while (!g.review) {
+        for (const n of g.current.notes) g.submitKey(n.midi, .28);
+      }
+      g.nextRound();
+    }
+    const chal = challengeStatus(p, activeStage(p, mode));
+    assert.ok(chal !== null, `${mode}: expected active challengeStatus`);
+    assert.ok(p[mode].stage >= 2, `${mode}: flawless learner should advance stage 1 within 5 rounds (got stage ${p[mode].stage})`);
+    assert.ok(stageLocalProgress(p, mode) >= 0 && stageLocalProgress(p, mode) <= 1);
+  }
+
+  // 2. Cross-mode transfer prior: strong diatonic mastery gives cautious starting confidence in chromatic mode
+  const pFresh = createProfile();
+  pFresh.mode = 'chromatic';
+  const pMastered = createProfile();
+  pMastered.mode = 'chromatic';
+  for (const k of ['1:1:up', '1:1:down', '1:2:up', '1:2:down']) {
+    pMastered.skills[k] = [1, 1, 1, 1, 1, 1];
+  }
+  const chromStage1 = activeStage(pMastered, 'chromatic');
+  assert.equal(crossModeStageTransfer(pMastered, chromStage1, 'chromatic'), 1);
+  assert.equal(crossModeStageTransfer(pFresh, chromStage1, 'chromatic'), 0);
+  const sampleEdge = chromStage1.edges.find(e => e.span === 2 && e.direction === 'up');
+  assert.ok(
+    estimateSuccess(pMastered, sampleEdge, 'chromatic') > estimateSuccess(pFresh, sampleEdge, 'chromatic') + 0.02,
+    'Cross-mode mastery should gently raise initial estimateSuccess before local observations accumulate',
+  );
+
+  // 3. Adaptive Wave Cushion: single slip during a strong 12+ clean run lifts after 1 relief step,
+  // while a 2nd miss in the same round or uncertain form keeps full cushioning
+  const pSlip = createProfile();
+  pSlip.stage = 10;
+  const gSlip = new Training(pSlip, randomSource(53));
+  for (let r = 0; r < 3; r++) playRound(gSlip); // 14 consecutive clean hits -> strong flow
+  assert.ok(gSlip.cleanStreak >= 12);
+  assert.ok(gSlip.flowLevel > 0.7);
+  // Intentional single slip on slot 0 of round 4
+  const slipTask = gSlip.current;
+  assert.equal(gSlip.submit(slipTask.note.midi + 1, .12, .5), 'wrong');
+  assert.equal(gSlip.submit(slipTask.note.midi, .075, .5), 'correct');
+  // Immediately after miss -> must cushion (1 relief step)
+  assert.equal(gSlip.shouldCushionRound(1, true), true);
+  assert.equal(gSlip.current.role, 'relief');
+  // Solve relief step cleanly -> cushion lifts for immediate redemption!
+  assert.equal(gSlip.submit(gSlip.current.note.midi, .075, .5), 'correct');
+  assert.equal(gSlip.shouldCushionRound(1, false), false, 'Single slip after strong clean streak should lift cushion after 1 relief step');
+  // A 2nd miss in the same round immediately re-engages full cushioning
+  assert.equal(gSlip.shouldCushionRound(2, false), true);
+
+  // 4. Clean-round & breakthrough events + reload persistence of cleanStreak and recentBreakthroughs
+  const pFlow = createProfile();
+  pFlow.stage = 7;
+  const gFlow = new Training(pFlow, randomSource(29));
+  const evClean = playRound(gFlow);
+  assert.ok(evClean.some(e => e.type === 'cleanRound' && e.streak === 1), 'Spotless round should emit cleanRound event');
+  // Simulate conquering a recurring focus weakness on delayed control
+  const targetEdge = gFlow.stage.edges.find(e => e.steps === 3 && e.direction === 'up');
+  pFlow.focus.push({ pos: targetEdge.position, wait: 0, misses: 2, tries: 0, hits: [60, 62], control: true });
+  gFlow.record({ stage: 7, note: targetEdge.to, interval: targetEdge, role: 'control', fresh: false, replays: 0 }, 1, .45);
+  const btEvents = gFlow.takeEvents();
+  assert.ok(btEvents.some(e => e.type === 'breakthrough' && e.key === targetEdge.keys.directions), 'Conquering delayed control must emit breakthrough event');
+  const bts = recentBreakthroughs(pFlow, 'diatonic');
+  assert.ok(bts.some(b => b.key === targetEdge.keys.directions), 'recentBreakthroughs should surface conquered weakness');
+  // Reload preserves profile integrity and cleanStreak derivation
+  const reloaded = parseProfile(JSON.stringify(pFlow));
+  const gReloaded = new Training(reloaded, randomSource(29));
+  assert.ok(gReloaded.cleanStreak >= 4, `Expected cleanStreak to survive reload, got ${gReloaded.cleanStreak}`);
+  assert.ok(recentBreakthroughs(reloaded, 'diatonic').length >= 1);
 });
