@@ -3384,10 +3384,15 @@
 
     function estimateSuccess(profile, interval, mode = intervalMode(profile, interval)) {
       const st = modeState(profile, mode);
+      const isSilentPrime = Boolean(interval.silent && interval.span === 0);
+      const silentPenalty = interval.silent && interval.span > 0 ? .08 + .012 * interval.span : 0;
+      const tritonePenalty = interval.span === 6 ? .03 : 0;
       if (usesChromaticScale(mode)) {
-        const regimePenalty = { anchored: 0, inflected: .06, floating: .09, alien: .13 }[interval.regime || 'floating'] ?? .08;
-        const surfPenalty = interval.surface === 'ww' ? 0 : interval.surface === 'bb' ? .04 : .02;
-        let probability = clamp(.91 - .018 * Math.max(1, interval.span - 1) - regimePenalty - surfPenalty, .25, .96);
+        const regimePenalty = isSilentPrime ? 0 : ({ anchored: 0, inflected: .06, floating: .09, alien: .13 }[interval.regime || 'floating'] ?? .08);
+        const surfPenalty = isSilentPrime || interval.surface === 'ww' ? 0 : interval.surface === 'bb' ? .04 : .02;
+        let probability = isSilentPrime
+          ? .94
+          : clamp(.91 - .018 * Math.max(1, interval.span - 1) - regimePenalty - surfPenalty - silentPenalty - tritonePenalty, .22, .96);
         const priors = { intervals: 3, directions: 6, regimes: 8, surface: 10, relDegrees: 14 };
         for (const type of CHROMATIC_MEMORY_TYPES) {
           const key = interval.keys[type];
@@ -3396,7 +3401,9 @@
         }
         return probability;
       }
-      let probability = .92 - .022 * Math.max(1, interval.span - 1);
+      let probability = isSilentPrime
+        ? .95
+        : clamp(.92 - .022 * Math.max(1, interval.span - 1) - silentPenalty - tritonePenalty, .22, .96);
       const priors = { intervals: 3, directions: 6, degrees: 10, contexts: 18 };
       for (const type of MEMORY_TYPES) {
         const stat = st.memory[type][interval.keys[type]];
@@ -3650,6 +3657,7 @@
         this.studyPause = 0;
         this.random = random;
         this.history = [];
+        this.recentPitches = [];
         this.review = null;
         this.round = [];
         this.lastTask = null;
@@ -3756,6 +3764,45 @@
           : makeInterval(from, to, previous);
       }
 
+      rememberPitches(midis) {
+        if (!midis?.length) return;
+        const limit = this.triple ? 24 : this.paired ? 18 : 12;
+        for (const m of midis) this.recentPitches.push(m);
+        if (this.recentPitches.length > limit) this.recentPitches.splice(0, this.recentPitches.length - limit);
+      }
+
+      // Auditory working-memory familiarity in [0, 1] for pitches sounded recently
+      // in this round or the previous round.
+      pitchFamiliarity(midi, extraRecent = null) {
+        let bestAge = Infinity;
+        let hits = 0;
+        const extraLen = extraRecent?.length || 0;
+        for (let i = extraLen - 1; i >= 0; i--) {
+          if (extraRecent[i] === midi) {
+            bestAge = Math.min(bestAge, extraLen - 1 - i);
+            hits++;
+          }
+        }
+        const len = this.recentPitches.length;
+        for (let i = len - 1; i >= 0; i--) {
+          if (this.recentPitches[i] === midi) {
+            bestAge = Math.min(bestAge, extraLen + (len - 1 - i));
+            hits++;
+          }
+        }
+        if (!Number.isFinite(bestAge)) return 0;
+        let score;
+        if (bestAge === 0) score = 1.0;
+        else if (bestAge === 1) score = .85;
+        else if (bestAge === 2) score = .70;
+        else if (bestAge === 3) score = .55;
+        else if (bestAge === 4) score = .44;
+        else if (bestAge === 5) score = .35;
+        else score = Math.max(.12, .32 - (bestAge - 6) * .02);
+        if (bestAge > 0 && hits >= 2) score = Math.min(.95, score + .07);
+        return score;
+      }
+
       addTask(note, interval = null, role = 'start', lookahead = false) {
         const stage = this.stage;
         const fresh = !this.preview && !lookahead && Boolean(interval) && !stage.final && stage.isNew(interval);
@@ -3763,6 +3810,7 @@
         if (this.preview) return;
         this.history.push(note);
         if (this.history.length > 6) this.history.shift();
+        this.rememberPitches([note.midi]);
         if (!interval || lookahead) return;
         if (this.chromatic) {
           const span = interval.span;
@@ -3854,8 +3902,8 @@
         return candidates[0].notes;
       }
 
-      // Whether the rest of the current 5-note round should be cushioned with reliable
-      // easy intervals so the learner stays within <= 1 error per 5-note round.
+      // Whether the rest of the current 5-note round should be cushioned with reliable,
+      // level-appropriate intervals so the learner recovers smoothly and stays <= 1 error.
       shouldCushionRound(roundMisses, justMissed = this.lastTask?.status === 'miss') {
         if (roundMisses <= 0) return false;
         const diff = this.difficulty;
@@ -3864,10 +3912,164 @@
         return (roundMisses >= 2 && this.random() < .80) || (justMissed && this.random() < .45);
       }
 
-      // Reliable easy-interval picker: always prefers seconds (diatonic steps === 1,
-      // chromatic span <= 2, with semitones preferred in chromatic mode) and allows
-      // at most thirds (diatonic steps <= 2, chromatic span <= 4).
-      pickEasyEdge(from, { excludePos = null, allowThird = true, preferSemitone = false, target = null, slotsLeft = 0, moves = null, missingPositions = null } = {}) {
+      // Natural interval difficulty ladder: larger intervals are harder, tritones harder than
+      // pure fourths/fifths, octaves easier than sevenths/ninths.
+      intervalBaseDifficulty(e) {
+        if (!e || e.span === 0) return 0;
+        if (this.chromatic) {
+          const table = [0, .90, 1.15, 2.05, 2.25, 3.15, 4.35, 3.45, 4.55, 4.70, 5.45, 5.75, 4.65];
+          return e.span < table.length ? table[e.span] : 5.70 + (e.span - 13) * .35;
+        }
+        if (e.steps === 1) return e.span === 1 ? .95 : 1.08;
+        if (e.steps === 2) return triadThird(e) ? 1.85 : 2.15;
+        if (e.steps === 3) return e.span === 6 ? 4.40 : 3.10;
+        if (e.steps === 4) return e.span === 6 ? 4.50 : 3.50;
+        if (e.steps === 5) return 4.60;
+        if (e.steps === 6) return 5.60;
+        if (e.steps === 7) return 4.80;
+        return 5.80 + (e.steps - 8) * .60;
+      }
+
+      // Composite pedagogical difficulty of a single sounding or silent edge:
+      // interval size + strong silent-interval boost + chromatic tonal friction
+      // - pitch-recency familiarity relief + learner-specific mastery adjustment.
+      edgeDifficulty(e, { ctxEdge = null, extraRecent = null } = {}) {
+        const ctx = ctxEdge || e;
+        let d = this.intervalBaseDifficulty(e);
+        if (e.silent && e.span > 0) d = d * 1.45 + .85;
+        if (this.chromatic && !(e.silent && e.span === 0)) {
+          const regPen = { anchored: 0, inflected: .30, floating: .45, alien: .75 }[ctx.regime || 'floating'] ?? .40;
+          const surfPen = ctx.surface === 'ww' ? 0 : ctx.surface === 'bb' ? .15 : .08;
+          d += regPen + surfPen;
+        }
+        const fam = this.pitchFamiliarity(e.to.midi, extraRecent);
+        if (fam > 0 && e.span > 0) {
+          d -= e.silent ? fam * Math.min(1.55, d * .52) : fam * Math.min(.80, d * .34);
+        }
+        const pSuccess = estimateSuccess(this.profile, ctx, this.trainingMode);
+        if (pSuccess < .85) d += (.85 - pSuccess) * 4.2;
+        else if (pSuccess > .88) d -= (pSuccess - .88) * 1.6;
+        return { diff: Math.max(0, d), pSuccess, fam, ctx };
+      }
+
+      intervalBucket(e) {
+        if (e.span === 0) return 'p';
+        const size = this.chromatic ? e.span : e.steps;
+        if (this.chromatic) {
+          if (size <= 2) return 'sec';
+          if (size <= 4) return 'third';
+          if (size === 5) return 'fourth';
+          if (size === 7) return 'fifth';
+          return 'large';
+        }
+        if (size === 1) return 'sec';
+        if (size === 2) return 'third';
+        if (size === 3) return 'fourth';
+        if (size === 4) return 'fifth';
+        return 'large';
+      }
+
+      // Stage-aware recovery profile: calibrates comfort budget to both the learner's
+      // current unlocked level and how cleanly they are recovering inside this round.
+      cushionProfile(roundMisses = null, justMissed = null) {
+        const s = this.playableStage;
+        const misses = roundMisses ?? this.round.filter(t => t.status === 'miss').length;
+        const freshMiss = justMissed ?? (this.lastTask?.status === 'miss');
+        const lastMissIdx = this.round.findLastIndex(t => t.status === 'miss');
+        const hitsSinceMiss = lastMissIdx < 0 ? 0
+          : this.round.slice(lastMissIdx + 1).filter(t => t.status === 'hit').length;
+
+        let maxOldSize = 0;
+        for (const e of s.edges) {
+          if (e.silent) continue;
+          if (!s.final && s.isNew(e)) continue;
+          const sz = this.chromatic ? e.span : e.steps;
+          if (sz > maxOldSize) maxOldSize = sz;
+        }
+        const depth = this.chromatic
+          ? (maxOldSize >= 9 ? 3 : maxOldSize >= 5 ? 2 : maxOldSize >= 3 ? 1 : 0)
+          : (maxOldSize >= 5 ? 3 : maxOldSize >= 3 ? 2 : maxOldSize >= 2 ? 1 : 0);
+
+        const diff = this.difficulty;
+        const fragile = misses >= 2 || this.struggling() || diff <= -2;
+        let step;
+        if (fragile || freshMiss) step = 0;
+        else if (hitsSinceMiss <= 1) step = diff < 0 ? .5 : 1;
+        else step = diff < 0 ? 1 : 2;
+
+        const focusPositions = new Set(this.state.focus.map(f => f.pos));
+        return { s, misses, freshMiss, hitsSinceMiss, depth, step, fragile, focusPositions };
+      }
+
+      soundingCushionOk(e, { s, depth, step, focusPositions }, { pSuccess, fam }, { allowThird = true, strictSecond = false } = {}) {
+        const maxSecond = this.chromatic ? 2 : 1;
+        const maxThird = this.chromatic ? 4 : 2;
+        const size = this.chromatic ? e.span : e.steps;
+        if (size <= maxSecond) return true;
+        if (strictSecond || !allowThird || depth < 1) return false;
+        if (!s.final && s.isNew(e)) return false;
+        if (e.span === 6) return false; // Never use tritones during recovery cushioning.
+        if (focusPositions.has(e.position)) return false;
+        if (size <= maxThird) return pSuccess >= (fam >= .5 ? .62 : .70);
+        const isPureFourth = this.chromatic ? e.span === 5 : (e.steps === 3 && e.span === 5);
+        if (isPureFourth) return depth >= 2 && step >= 2 && pSuccess >= (fam >= .5 ? .74 : .80);
+        return false;
+      }
+
+      silentCushionOk(link, { s, depth, step, fragile, focusPositions }, { pSuccess, fam, ctx }) {
+        if (link.span === 0) return true;
+        if (fragile) return false;
+        if (!s.final && s.isNew(link)) return false;
+        if (focusPositions.has(link.position)) return false;
+        if (this.chromatic && ctx.regime === 'alien') return false;
+        const linkSize = (this.chromatic || s.triple) ? link.span : link.steps;
+        const maxSilentSec = (this.chromatic || s.triple) ? 2 : 1;
+        const maxSilentThird = (this.chromatic || s.triple) ? 4 : 2;
+        if (linkSize <= maxSilentSec) {
+          // Formally unlocked past the dedicated silent-seconds lesson (or triples stage >= 3),
+          // or gently admitted once recovered on later pre-lesson stages (4-5) onto a familiar pitch.
+          const unlocked = !s.stepShare || (s.number >= 4 && step >= 1 && fam >= .65 && pSuccess >= .74);
+          return unlocked && (fam >= .65 || pSuccess >= .68);
+        }
+        if (linkSize <= maxSilentThird) {
+          const unlocked = !s.stepShare && (s.final || s.maxLink > maxSilentThird);
+          if (!unlocked) return false;
+          // Silent thirds during recovery only when recalling a just-heard pitch after 2+ hits.
+          return depth >= 2 && step >= 2 && fam >= .70 && pSuccess >= .74;
+        }
+        return false;
+      }
+
+      // Weighted bucket sampling around a target difficulty prevents combinatorics bias
+      // (e.g. many chromatic silent seconds drowning out silent unisons) while producing
+      // balanced, musical variety instead of collapsing to the absolute minimum.
+      sampleByTargetDiff(buckets, targetDiff, maxDiff, sigma, weightBoost = null) {
+        if (!buckets.size) return null;
+        let entries = [...buckets.entries()].filter(([, item]) => item.diff <= maxDiff);
+        if (!entries.length) {
+          entries = [[...buckets.entries()].sort((a, b) => a[1].diff - b[1].diff)[0]];
+        }
+        if (entries.length === 1) return entries[0][1];
+        const denom = 2 * sigma * sigma;
+        const weighted = entries.map(([key, item]) => {
+          const delta = item.diff - targetDiff;
+          let w = Math.exp(-(delta * delta) / denom);
+          if (weightBoost) w *= weightBoost(key, item);
+          return { item, w: Math.max(.02, w) };
+        });
+        const total = weighted.reduce((sum, x) => sum + x.w, 0);
+        let r = this.random() * total;
+        for (const x of weighted) {
+          r -= x.w;
+          if (r <= 0) return x.item;
+        }
+        return weighted.at(-1).item;
+      }
+
+      // Graduated, stage-aware easy-interval picker: balances seconds, unlocked thirds
+      // (and mastered fourths/fifths on higher stages once recovering), weighted by
+      // natural difficulty, learner mastery, and pitch recency.
+      pickEasyEdge(from, { excludePos = null, allowThird = true, preferSemitone = false, target = null, slotsLeft = 0, moves = null, missingPositions = null, roundMisses = null, justMissed = null } = {}) {
         const direct = moves || this.stage.moves.get(from) || [];
         if (!direct.length) return null;
         const filterExclude = list => {
@@ -3875,100 +4077,233 @@
           const filtered = list.filter(e => e.position !== excludePos);
           return filtered.length ? filtered : list;
         };
-        const maxThird = this.chromatic ? 4 : 2;
-        const maxSecond = this.chromatic ? 2 : 1;
-        const sizeOf = e => this.chromatic ? e.span : e.steps;
-
-        const thirdOk = e => allowThird && !this.stage.isNew(e);
-
-        // On the final slot of a cushioned round, land directly on a deferred correction's
-        // starting note if reachable via a second (or at most a mastered third).
-        if (target && slotsLeft === 1) {
-          const directToTarget = filterExclude(direct).filter(e =>
-            e.to === target && (sizeOf(e) <= maxSecond || (sizeOf(e) <= maxThird && thirdOk(e))));
-          if (directToTarget.length) {
-            directToTarget.sort((a, b) => a.span - b.span);
-            return directToTarget[0];
-          }
-        }
-
-        const tiers = this.chromatic
-          ? (preferSemitone
-            ? [e => e.span === 1, e => e.span === 2, e => e.span === 3 && thirdOk(e), e => e.span === 4 && thirdOk(e)]
-            : [e => e.span <= 2, e => e.span <= 3 && thirdOk(e), e => e.span <= 4 && thirdOk(e)])
-          : [e => e.steps === 1, e => e.steps === 2 && thirdOk(e)];
-
-        let pool = null;
-        for (const pred of tiers) {
-          const matches = filterExclude(direct.filter(pred));
-          if (matches.length) { pool = matches; break; }
-        }
-        if (!pool) {
-          const minSpan = Math.min(...direct.map(e => e.span));
-          pool = filterExclude(direct.filter(e => e.span === minSpan));
-        }
-
+        const prof = this.cushionProfile(roundMisses, justMissed);
+        const { s, depth, step, fragile } = prof;
+        const strictSecond = !allowThird;
         const previous = this.history.at(-2);
+        const beforePrevious = this.history.at(-3);
         const curDist = target ? Math.abs(from.index - target.index) : 0;
         const stepSize = this.chromatic ? 2 : 1;
-        return pool.map(e => {
+
+        const evaluate = e => {
           const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
-          let s = estimateSuccess(this.profile, ctxEdge, this.trainingMode);
-          if (this.chromatic) {
-            if (e.span === 1) s += .06;
-            if (ctxEdge.regime === 'anchored') s += .06;
-            else if (ctxEdge.regime === 'alien') s -= .08;
+          const info = this.edgeDifficulty(e, { ctxEdge });
+          return { e, info };
+        };
+
+        // On the final slot of a cushioned round, land directly on a deferred correction's
+        // starting note if reachable via an eligible comfort interval.
+        if (target && slotsLeft === 1) {
+          const directToTarget = filterExclude(direct)
+            .filter(e => e.to === target)
+            .map(evaluate)
+            .filter(({ e, info }) => this.soundingCushionOk(e, prof, info, { allowThird, strictSecond }));
+          if (directToTarget.length) {
+            directToTarget.sort((a, b) => a.info.diff - b.info.diff);
+            return directToTarget[0].e;
           }
-          if (e.to === previous) s -= .14;
-          if (missingPositions?.has(e.position)) s += .08;
+        }
+
+        const candidates = filterExclude(direct)
+          .map(evaluate)
+          .filter(({ e, info }) => this.soundingCushionOk(e, prof, info, { allowThird, strictSecond }));
+
+        if (!candidates.length) {
+          const minSpan = Math.min(...direct.map(e => e.span));
+          const fallback = filterExclude(direct.filter(e => e.span === minSpan));
+          return fallback[Math.floor(this.random() * fallback.length)];
+        }
+
+        const targetDiff = strictSecond ? 1.0
+          : depth === 0 ? 1.0
+          : depth === 1 ? (fragile ? .90 : step === 0 ? 1.08 : step === .5 ? 1.38 : step === 1 ? 1.58 : 1.78)
+          : (fragile ? .95 : step === 0 ? 1.15 : step === .5 ? 1.50 : step === 1 ? 1.78 : (depth >= 3 ? 2.10 : 1.95));
+        const maxDiff = strictSecond ? 1.75
+          : depth === 0 ? 1.75
+          : depth === 1 ? (fragile ? 1.85 : step === 0 ? 2.30 : step === .5 ? 2.60 : step === 1 ? 2.80 : 3.00)
+          : (fragile ? 1.95 : step === 0 ? 2.40 : step === .5 ? 2.85 : step === 1 ? 3.15 : (depth >= 3 ? 3.55 : 3.35));
+        const sigma = depth === 0 ? .65 : step === 0 ? .72 : step <= 1 ? .90 : 1.00;
+
+        // Group by interval category so seconds/thirds/fourths compete fairly regardless of candidate count.
+        const buckets = new Map();
+        const mustApproach = Boolean(target && slotsLeft >= 1 && curDist >= slotsLeft * stepSize);
+        for (const { e, info } of candidates) {
+          const bucket = (preferSemitone && this.chromatic && e.span === 1) ? 'semi' : this.intervalBucket(e);
+          // Value familiar pitches from earlier in this/last round, but don't reward immediate A->B->A ping-pong.
+          const famBonus = e.to !== previous ? info.fam * .12 : 0;
+          let quality = info.pSuccess + famBonus - info.diff * .04;
+          if (this.chromatic) {
+            if (preferSemitone && e.span === 1) quality += .12;
+            if (info.ctx.regime === 'anchored') quality += .08;
+            else if (info.ctx.regime === 'alien') quality -= .14;
+          }
+          if (e.to === previous && beforePrevious === from) quality -= .28;
+          else if (e.to === previous) quality -= .16;
+          const hitsMissing = Boolean(missingPositions?.has(e.position));
+          if (hitsMissing) quality += .16;
+          let canLandNext = false;
+          let movesCloser = false;
           if (target) {
             const nextDist = Math.abs(e.to.index - target.index);
+            movesCloser = nextDist < curDist;
             if (slotsLeft === 2) {
-              const canLandNext = (this.stage.moves.get(e.to) || []).some(m =>
-                m.to === target && (sizeOf(m) <= maxSecond || (sizeOf(m) <= maxThird && thirdOk(m))));
-              if (nextDist >= 1 && nextDist <= stepSize && canLandNext) s += .55;
-              else if (canLandNext) s += .35;
-              else if (nextDist === 0) s -= .50;
-              else if (nextDist < curDist) s += .25;
-            } else if (curDist >= slotsLeft * stepSize) {
-              if (nextDist < curDist) s += .45;
+              canLandNext = (s.moves.get(e.to) || []).some(m =>
+                m.to === target && this.soundingCushionOk(m, prof, this.edgeDifficulty(m), { allowThird, strictSecond }));
+              if (nextDist >= 1 && nextDist <= stepSize && canLandNext) quality += .75;
+              else if (canLandNext) quality += .55;
+              else if (nextDist === 0) quality -= .50;
+              else if (movesCloser) quality += .25;
+            } else if (slotsLeft === 0) {
+              if (movesCloser) quality += .40;
+            } else if (mustApproach) {
+              if (movesCloser) quality += .65;
+              else quality -= .45;
             } else if (nextDist > (slotsLeft - 1) * stepSize) {
-              s -= .35;
+              quality -= .40;
             }
           }
-          return { e, n: s + this.random() * .08 };
-        }).sort((a, b) => b.n - a.n)[0].e;
+          const score = quality + this.random() * .14;
+          const prev = buckets.get(bucket);
+          if (!prev || score > prev.score) {
+            buckets.set(bucket, { e, diff: info.diff, score, canLandNext, movesCloser, hitsMissing });
+          }
+        }
+
+        let activeBuckets = buckets;
+        if (target && slotsLeft === 2) {
+          const landable = new Map([...buckets].filter(([, item]) => item.canLandNext));
+          if (landable.size) activeBuckets = landable;
+        } else if (mustApproach) {
+          const closer = new Map([...buckets].filter(([, item]) => item.movesCloser));
+          if (closer.size) activeBuckets = closer;
+        }
+
+        const picked = this.sampleByTargetDiff(activeBuckets, targetDiff, maxDiff, sigma, (key, item) => {
+          let mult = 1;
+          if (preferSemitone && key === 'semi') mult *= 1.55;
+          if (item.hitsMissing) mult *= 1.45;
+          if (target && curDist > 0) {
+            if (item.movesCloser) mult *= 1.85;
+            else if (curDist > stepSize) mult *= .50;
+          }
+          return mult;
+        });
+        return picked.e;
       }
 
-      // Reliable easy phrase for pairs/triples: silent unison (Prime) + sounding seconds
-      // (and at most thirds) on every leg, without repeating the immediately preceding phrase.
+      // Graduated, stage-aware easy phrase picker for pairs & triples:
+      // evaluates full phrase load (silent link + sounding legs + pitch recency + learner mastery)
+      // so higher levels naturally mix in unlocked thirds and silent seconds without feeling patronizing.
       pickEasyPhrase(last) {
-        const s = this.playableStage;
-        const preferSemitone = this.chromatic && this.lastTask?.status === 'miss';
-        const first = last;
-        const firstMoves = s.moves.get(first) || [];
-        const secondEdge = this.pickEasyEdge(first, { preferSemitone, allowThird: true, moves: firstMoves });
-        if (!secondEdge) return null;
-        const second = secondEdge.to;
-        if (!this.triple) {
-          const notes = [first, second];
-          if (!this.repeatsPhrase(notes)) return notes;
-          const alt = this.pickEasyEdge(first, { excludePos: secondEdge.position, preferSemitone, allowThird: true, moves: firstMoves });
-          return alt && !this.repeatsPhrase([first, alt.to]) ? [first, alt.to] : null;
+        const prof = this.cushionProfile();
+        const { s, depth, step, fragile } = prof;
+        const entries = s.entries.get(last) || [];
+        if (!entries.length) return null;
+
+        const baseTarget = depth === 0 ? 1.0
+          : depth === 1 ? (fragile ? .95 : step === 0 ? 1.05 : step === .5 ? 1.35 : step === 1 ? 1.60 : 1.85)
+          : (fragile ? 1.00 : step === 0 ? 1.15 : step === .5 ? 1.50 : step === 1 ? 1.80 : (depth >= 3 ? 2.15 : 2.00));
+        const baseMax = depth === 0 ? 1.85
+          : depth === 1 ? (fragile ? 2.10 : step === 0 ? 2.55 : step === .5 ? 3.00 : step === 1 ? 3.35 : 3.65)
+          : (fragile ? 2.20 : step === 0 ? 2.80 : step === .5 ? 3.30 : step === 1 ? 3.70 : (depth >= 3 ? 4.15 : 3.90));
+        const targetDiff = this.triple ? baseTarget + .85 : baseTarget;
+        const maxDiff = this.triple ? baseMax + .95 : baseMax;
+        const sigma = this.triple ? (step === 0 ? .88 : 1.05) : (step === 0 ? .80 : 1.00);
+        const pruneLimit = maxDiff + .90;
+
+        const buckets = new Map();
+        const prevNote = this.history.at(-2);
+        const recentLinkSizes = this.round.slice(-2).map(t => t.link?.span ?? 0);
+
+        for (const rawLink of entries) {
+          const link = silentInterval(last, rawLink.to, prevNote, this.tonal.state);
+          const linkInfo = this.edgeDifficulty(link, { ctxEdge: link });
+          if (!this.silentCushionOk(link, prof, linkInfo)) continue;
+          if (linkInfo.diff > pruneLimit) continue;
+
+          const first = link.to;
+          const firstMoves = s.moves.get(first) || [];
+          if (!firstMoves.length) continue;
+          const linkBucket = this.intervalBucket(link);
+
+          let tonalAfterFirst = null;
+          if (this.chromatic) {
+            tonalAfterFirst = this.tonal.clone();
+            tonalAfterFirst.observe(first.midi);
+          }
+
+          for (const leg1 of firstMoves) {
+            const ctx1 = this.chromatic ? makeChromaticInterval(first, leg1.to, last, tonalAfterFirst.state) : leg1;
+            const info1 = this.edgeDifficulty(leg1, { ctxEdge: ctx1, extraRecent: [first.midi] });
+            if (!this.soundingCushionOk(leg1, prof, info1)) continue;
+            const leg1Bucket = this.intervalBucket(leg1);
+            // Don't stack a silent leap with a sounding fourth during recovery.
+            if (link.span > 0 && leg1Bucket === 'fourth') continue;
+            const second = leg1.to;
+
+            if (!this.triple) {
+              const notes = [first, second];
+              if (this.repeatsPhrase(notes)) continue;
+              const compound = (link.span > 0 && leg1Bucket !== 'sec') ? .32 : 0;
+              const phraseDiff = linkInfo.diff + info1.diff + compound;
+              if (phraseDiff > pruneLimit) continue;
+              const minP = Math.min(linkInfo.pSuccess, info1.pSuccess);
+              let quality = minP * 1.15 + (linkInfo.fam * .18 + info1.fam * .12) - phraseDiff * .03;
+              if (this.chromatic && info1.ctx.regime === 'anchored') quality += .07;
+              if (this.chromatic && info1.ctx.regime === 'alien') quality -= .14;
+              if (link.span > 0 && recentLinkSizes.length >= 2 && recentLinkSizes.every(x => x === 0)) quality += .08;
+              const score = quality + this.random() * .20;
+              const bKey = `${linkBucket}:${leg1Bucket}`;
+              const prev = buckets.get(bKey);
+              if (!prev || score > prev.score) {
+                buckets.set(bKey, { notes, diff: phraseDiff, score });
+              }
+            } else {
+              if (linkInfo.diff + info1.diff > pruneLimit) continue;
+              const secondMoves = s.moves.get(second) || [];
+              if (!secondMoves.length) continue;
+              let tonalAfterSecond = null;
+              if (this.chromatic) {
+                tonalAfterSecond = tonalAfterFirst.clone();
+                tonalAfterSecond.observe(second.midi);
+              }
+              for (const leg2 of secondMoves) {
+                const third = leg2.to;
+                const notes = [first, second, third];
+                if (this.repeatsPhrase(notes)) continue;
+                const ctx2 = this.chromatic ? makeChromaticInterval(second, third, first, tonalAfterSecond.state) : leg2;
+                const info2 = this.edgeDifficulty(leg2, { ctxEdge: ctx2, extraRecent: [first.midi, second.midi] });
+                if (!this.soundingCushionOk(leg2, prof, info2)) continue;
+                const leg2Bucket = this.intervalBucket(leg2);
+                if (link.span > 0 && leg2Bucket === 'fourth') continue;
+                if ((leg1Bucket === 'fourth' && leg2Bucket !== 'sec') || (leg2Bucket === 'fourth' && leg1Bucket !== 'sec')) continue;
+                const nonSecLegs = (leg1Bucket !== 'sec' ? 1 : 0) + (leg2Bucket !== 'sec' ? 1 : 0);
+                const compound = (link.span > 0 && nonSecLegs >= 1 ? .35 : 0) + (nonSecLegs >= 2 ? .38 : 0);
+                const phraseDiff = linkInfo.diff + info1.diff + info2.diff + compound;
+                if (phraseDiff > pruneLimit) continue;
+                const minP = Math.min(linkInfo.pSuccess, info1.pSuccess, info2.pSuccess);
+                let quality = minP * 1.15 + (linkInfo.fam * .16 + info1.fam * .09 + info2.fam * .09) - phraseDiff * .025;
+                if (third === first) quality -= .10;
+                if (this.chromatic && info1.ctx.regime === 'alien') quality -= .12;
+                if (this.chromatic && info2.ctx.regime === 'alien') quality -= .12;
+                const score = quality + this.random() * .20;
+                const legsKey = leg1Bucket <= leg2Bucket ? `${leg1Bucket}+${leg2Bucket}` : `${leg2Bucket}+${leg1Bucket}`;
+                const bKey = `${linkBucket}:${legsKey}`;
+                const prev = buckets.get(bKey);
+                if (!prev || score > prev.score) {
+                  buckets.set(bKey, { notes, diff: phraseDiff, score });
+                }
+              }
+            }
+          }
         }
-        const secondMoves = s.moves.get(second) || [];
-        const thirdEdge = this.pickEasyEdge(second, { preferSemitone, allowThird: true, moves: secondMoves });
-        if (!thirdEdge) return null;
-        const notes = [first, second, thirdEdge.to];
-        if (!this.repeatsPhrase(notes)) return notes;
-        const altThird = this.pickEasyEdge(second, { excludePos: thirdEdge.position, preferSemitone, allowThird: true, moves: secondMoves });
-        if (altThird && !this.repeatsPhrase([first, second, altThird.to])) return [first, second, altThird.to];
-        const altSecond = this.pickEasyEdge(first, { excludePos: secondEdge.position, preferSemitone, allowThird: true, moves: firstMoves });
-        if (altSecond) {
-          const altThird2 = this.pickEasyEdge(altSecond.to, { preferSemitone, allowThird: true, moves: s.moves.get(altSecond.to) || [] });
-          if (altThird2 && !this.repeatsPhrase([first, altSecond.to, altThird2.to])) return [first, altSecond.to, altThird2.to];
-        }
-        return null;
+
+        const picked = this.sampleByTargetDiff(buckets, targetDiff, maxDiff, sigma, (key) => {
+          if (key.startsWith('p:')) return step === 0 ? 1.45 : 1.15;
+          if (key.startsWith('third:')) return .65;
+          return 1;
+        });
+        return picked ? picked.notes : null;
       }
 
       // Direct minor-second recovery picker for Chromatic Mode after an error.
@@ -4037,22 +4372,28 @@
         const pendingFocus = focus && !focus.wait && focus.tries < 2 ? original : null;
         const hasHarder = s.edges.some(e => this.chromatic ? e.span > 1 : e.steps > 1);
         const isSecondFocus = Boolean(pendingFocus && (this.chromatic ? pendingFocus.span <= 2 : pendingFocus.steps <= 1));
-        // Once a 5-note round has a miss, cushion the rest of the round with reliable
-        // seconds (and at most thirds) so the learner stays at <= 1 error per round,
-        // while gently steering toward any pending correction's starting note for next round.
+        // Once a 5-note round has a miss, cushion the rest of the round with graduated,
+        // stage-appropriate easy intervals (not just seconds) so the learner recovers
+        // cleanly without feeling patronized, while steering toward any pending correction.
         // A missed second can still be corrected after one relief step since it is already a second.
         if (hasHarder && this.shouldCushionRound(roundMisses, justMissed) && (justMissed || !isSecondFocus)) {
           const slotsLeft = ROUND_SIZE - this.round.length;
-          const fallbackTarget = !pendingFocus && s.goals.length
-            ? s.goals.reduce((best, g) => !best || Math.abs(g.from.index - from.index) < Math.abs(best.index - from.index) ? g.from : best, null)
+          const missingGoals = !pendingFocus && status.missingPositions.size
+            ? s.goals.filter(g => status.missingPositions.has(g.position))
+            : null;
+          const fallbackPool = missingGoals?.length ? missingGoals : s.goals;
+          const fallbackTarget = !pendingFocus && fallbackPool.length
+            ? fallbackPool.reduce((best, g) => !best || Math.abs(g.from.index - from.index) < Math.abs(best.index - from.index) ? g.from : best, null)
             : null;
           const easy = this.pickEasyEdge(from, {
             excludePos: focus?.pos ?? null,
             allowThird: true,
-            preferSemitone: this.chromatic,
+            preferSemitone: this.chromatic && (justMissed || roundMisses >= 2),
             target: pendingFocus?.from ?? fallbackTarget,
             slotsLeft: pendingFocus ? slotsLeft : 0,
             missingPositions: status.missingPositions,
+            roundMisses,
+            justMissed,
           });
           if (easy) {
             const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
@@ -4068,11 +4409,11 @@
         }
         const direct = s.moves.get(from);
         if (focus && (focus.tries >= 2 || justMissed)) {
-          const easy = this.pickEasyEdge(from, { excludePos: focus.pos, allowThird: true, preferSemitone: this.chromatic });
+          const easy = this.pickEasyEdge(from, { excludePos: focus.pos, allowThird: true, preferSemitone: this.chromatic && justMissed, roundMisses, justMissed });
           if (easy) return { edge: easy, role: 'review' };
         }
         if (this.chromatic && justMissed) {
-          const semi = this.pickEasyEdge(from, { excludePos: focus?.pos ?? null, allowThird: true, preferSemitone: true });
+          const semi = this.pickEasyEdge(from, { excludePos: focus?.pos ?? null, allowThird: true, preferSemitone: true, roundMisses, justMissed });
           if (semi) return { edge: semi, role: last?.role === 'boost' ? 'relief' : 'review', lead: null };
         }
         if (focus?.control && [5, 3].includes(focus.wait) && last?.role !== 'transfer') {
@@ -4616,6 +4957,7 @@
           if (this.chromatic) for (const note of task.notes) this.tonal.observe(note.midi);
           this.history.push(...task.notes);
           if (this.history.length > 6) this.history.splice(0, this.history.length - 6);
+          this.rememberPitches(task.notes.map(n => n.midi));
           this.lastTask = task;
         }
         this.lastPlayedMidi = midi;
@@ -4758,9 +5100,10 @@
             if (toward.length && this.random() < semiProb) next = toward[0].to;
           }
           if (!next) {
+            const tighten = justMissed || roundMisses >= 2;
             const easyLimit = this.chromatic
-              ? ((justMissed || roundMisses > 0) ? 2 : 4)
-              : ((justMissed || roundMisses > 0) ? 1 : 2);
+              ? (tighten ? 2 : 4)
+              : (tighten ? 1 : 2);
             const easy = { moves: new Map([...s.moves].map(([n, edges]) => [n, edges.filter(e => (this.chromatic ? e.span : e.steps) <= easyLimit)])) };
             const wanted = e => e.from === target;
             let distance = movesUntil(easy, wanted);
@@ -4819,7 +5162,7 @@
           if (value === 1 && hits.length >= 2 &&
               unique(hits).length >= (this.paired ? 1 : Math.min(2, this.stage.moves.get(task.interval.from).length))) {
             f.wait = 5; f.control = true; f.tries = 0;
-          } else if (f.tries >= 2) { f.wait = 6; f.tries = 0; }
+          } else if (f.tries >= 2) { f.wait = Math.min(10, 6 + (f.misses >= 4 ? 4 : f.misses >= 2 ? 2 : 0)); f.tries = 0; }
         } else if (task.role === 'control' && value === 1) st.focus.splice(st.focus.indexOf(f), 1);
         else if (f.control && value === ASSISTED) f.wait = 5;
       }

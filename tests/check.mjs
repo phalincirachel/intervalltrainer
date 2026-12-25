@@ -2820,25 +2820,26 @@ test('Interval Focus-Boost raises frequency for 10 rounds without corrupting sta
   }
 });
 
-test('Chromatic mode strongly elevates minor seconds right after a mistake and during the rest of the 5-note round', () => {
-  let immediateTotal = 0, immediateSemi = 0;
-  let restTotal = 0, restSemi = 0;
-  let baselineTotal = 0, baselineSemi = 0;
+test('Chromatic mode cushions after a mistake with elevated seconds while smoothly mixing unlocked thirds', () => {
+  let immediateTotal = 0, immediateSemi = 0, immediateSec = 0;
+  let restTotal = 0, restSec = 0, restThird = 0, restSafe = 0;
+  let baselineTotal = 0, baselineSemi = 0, baselineSec = 0;
 
   for (let seed = 1; seed <= 12; seed++) {
     const p = createProfile();
     p.mode = 'chromatic';
     p.chromaticUnlocked = true;
-    p.chromatic.stage = 6; // Spans 1..9 (minor 2nd is normally a small fraction)
+    p.chromatic.stage = 6; // Spans 1..9 (seconds & thirds are unlocked; sixths are new)
     const g = new Training(p, randomSource(seed * 19));
 
-    // 4 clean rounds to measure baseline minor-second share
+    // 4 clean rounds to measure baseline second/minor-second share
     for (let r = 0; r < 4; r++) {
       while (!g.review) {
         const t = g.current;
         if (t.interval) {
           baselineTotal++;
           if (t.interval.span === 1) baselineSemi++;
+          if (t.interval.span <= 2) baselineSec++;
         }
         assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
       }
@@ -2855,12 +2856,17 @@ test('Chromatic mode strongly elevates minor seconds right after a mistake and d
           assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
         } else {
           if (t.interval) {
+            assert.ok(t.interval.span <= 5 && t.interval.span !== 6,
+              `Cushioned chromatic task should stay <= pure fourth, got span=${t.interval.span}`);
             if (step === 1) {
               immediateTotal++;
               if (t.interval.span === 1) immediateSemi++;
+              if (t.interval.span <= 2) immediateSec++;
             } else {
               restTotal++;
-              if (t.interval.span === 1) restSemi++;
+              if (t.interval.span <= 2) restSec++;
+              else if (t.interval.span <= 4) restThird++;
+              if (t.interval.span <= 4) restSafe++;
             }
           }
           assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
@@ -2871,12 +2877,19 @@ test('Chromatic mode strongly elevates minor seconds right after a mistake and d
     }
   }
 
-  const baseRate = baselineSemi / baselineTotal;
-  const immRate = immediateSemi / immediateTotal;
-  const restRate = restSemi / restTotal;
-  assert.ok(immRate >= 0.70, `Expected >=70% minor seconds immediately after chromatic error, got ${(immRate * 100).toFixed(1)}% (baseline ${(baseRate * 100).toFixed(1)}%)`);
-  assert.ok(restRate >= 0.45, `Expected >=45% minor seconds across rest of missed 5-note round, got ${(restRate * 100).toFixed(1)}%`);
-  assert.ok(immRate > baseRate + 0.40, `Expected drastic jump over baseline: imm=${immRate.toFixed(2)}, base=${baseRate.toFixed(2)}`);
+  const baseSemiRate = baselineSemi / baselineTotal;
+  const baseSecRate = baselineSec / baselineTotal;
+  const immSemiRate = immediateSemi / immediateTotal;
+  const immSecRate = immediateSec / immediateTotal;
+  const restSecRate = restSec / restTotal;
+  const restThirdRate = restThird / restTotal;
+  const restSafeRate = restSafe / restTotal;
+  assert.ok(immSecRate >= 0.70, `Expected >=70% seconds immediately after chromatic error, got ${(immSecRate * 100).toFixed(1)}% (baseline ${(baseSecRate * 100).toFixed(1)}%)`);
+  assert.ok(immSemiRate >= 0.35 && immSemiRate > baseSemiRate + 0.25,
+    `Expected elevated minor seconds immediately after error: imm=${(immSemiRate * 100).toFixed(1)}%, base=${(baseSemiRate * 100).toFixed(1)}%`);
+  assert.ok(restSafeRate >= 0.85, `Expected >=85% seconds/thirds across rest of missed round, got ${(restSafeRate * 100).toFixed(1)}%`);
+  assert.ok(restSecRate >= 0.30 && restThirdRate >= 0.25,
+    `Expected balanced seconds & unlocked thirds across rest of round, got sec=${(restSecRate * 100).toFixed(1)}% third=${(restThirdRate * 100).toFixed(1)}%`);
 });
 
 test('difficulty preference blends in-stage pressure and progression-safe lookahead across modes', () => {
@@ -3112,8 +3125,8 @@ test('direct stage jump preserves statistics, stage snapshots, honest progress, 
   }
 });
 
-test('after a miss in a 5-note round all six modes cushion the rest of the round with seconds (at most thirds) and silent unisons', () => {
-  const configs = [
+test('post-miss round cushion adapts to unlocked level across all six modes without getting stuck on seconds and unisons', () => {
+  const highConfigs = [
     { mode: 'diatonic', stage: 12, chromatic: false, paired: false },
     { mode: 'chromatic', stage: 6, chromatic: true, paired: false },
     { mode: 'pairs', stage: 14, chromatic: false, paired: true },
@@ -3122,12 +3135,11 @@ test('after a miss in a 5-note round all six modes cushion the rest of the round
     { mode: 'chromaticTriples', stage: 4, chromatic: true, paired: true },
   ];
 
-  for (const cfg of configs) {
-    let checkedSounding = 0;
-    let secondsCount = 0;
-    let checkedSilent = 0;
+  for (const cfg of highConfigs) {
+    let checkedSounding = 0, secondsCount = 0, thirdsCount = 0;
+    let immSilent = 0, immPrime = 0, restSilent = 0, restPrime = 0, restSilentSec = 0;
 
-    for (let seed = 1; seed <= 6; seed++) {
+    for (let seed = 1; seed <= 8; seed++) {
       const p = createProfile();
       p.mode = cfg.mode;
       p.chromaticUnlocked = true;
@@ -3135,15 +3147,17 @@ test('after a miss in a 5-note round all six modes cushion the rest of the round
       else p[cfg.mode].stage = cfg.stage;
       const g = new Training(p, randomSource(seed * 29));
 
-      // Finish initial anchor round cleanly first
-      while (!g.review) {
-        const t = g.current;
-        if (t.notes) for (const n of t.notes) g.submitKey(n.midi, .25);
-        else g.submit(t.note.midi, .12, .5);
+      // Finish two clean rounds to populate recent pitch memory
+      for (let r = 0; r < 2; r++) {
+        while (!g.review) {
+          const t = g.current;
+          if (t.notes) for (const n of t.notes) g.submitKey(n.midi, .25);
+          else g.submit(t.note.midi, .12, .5);
+        }
+        g.nextRound();
       }
-      g.nextRound();
 
-      // Now run 6 rounds where task 0 is missed intentionally; verify tasks 1..4
+      // Run 6 rounds where task 0 is missed intentionally; verify tasks 1..4
       for (let r = 0; r < 6; r++) {
         let step = 0;
         while (!g.review) {
@@ -3158,29 +3172,44 @@ test('after a miss in a 5-note round all six modes cushion the rest of the round
               assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
             }
           } else {
+            const maxSecond = cfg.chromatic ? 2 : 1;
+            const maxThird = cfg.chromatic ? 4 : 2;
+            const maxSafe = cfg.chromatic ? 5 : 3; // At most a pure fourth once recovered
             if (cfg.paired) {
               if (t.link) {
-                checkedSilent++;
-                assert.equal(t.link.steps, 0, `${cfg.mode} seed ${seed} r${r} s${step}: expected silent unison (Prime), got steps=${t.link.steps} span=${t.link.span}`);
+                const isTriple = cfg.mode.includes('Triple') || cfg.mode === 'triples';
+                const linkSize = (cfg.chromatic || isTriple) ? t.link.span : t.link.steps;
+                const maxSilentSec = (cfg.chromatic || isTriple) ? 2 : 1;
+                const maxSilentThird = (cfg.chromatic || isTriple) ? 4 : 2;
+                assert.ok(linkSize <= maxSilentThird,
+                  `${cfg.mode} seed ${seed} r${r} s${step}: silent link too large (${linkSize})`);
+                if (step === 1) {
+                  immSilent++;
+                  if (t.link.span === 0) immPrime++;
+                } else {
+                  restSilent++;
+                  if (t.link.span === 0) restPrime++;
+                  else if (linkSize <= maxSilentSec) restSilentSec++;
+                }
               }
               for (let i = 1; i < t.intervals.length; i++) {
                 const iv = t.intervals[i];
                 checkedSounding++;
                 const size = cfg.chromatic ? iv.span : iv.steps;
-                const maxThird = cfg.chromatic ? 4 : 2;
-                const maxSecond = cfg.chromatic ? 2 : 1;
-                assert.ok(size <= maxThird, `${cfg.mode} seed ${seed} r${r} s${step} leg ${i}: expected <= third, got size=${size}`);
+                assert.ok(size <= maxSafe && iv.span !== 6,
+                  `${cfg.mode} seed ${seed} r${r} s${step} leg ${i}: expected safe comfort interval, got size=${size} span=${iv.span}`);
                 if (size <= maxSecond) secondsCount++;
+                else if (size <= maxThird) thirdsCount++;
               }
               for (const n of t.notes) g.submitKey(n.midi, .25);
             } else {
               const iv = t.interval;
               checkedSounding++;
               const size = cfg.chromatic ? iv.span : iv.steps;
-              const maxThird = cfg.chromatic ? 4 : 2;
-              const maxSecond = cfg.chromatic ? 2 : 1;
-              assert.ok(size <= maxThird, `${cfg.mode} seed ${seed} r${r} s${step}: expected <= third, got size=${size}`);
+              assert.ok(size <= maxSafe && iv.span !== 6,
+                `${cfg.mode} seed ${seed} r${r} s${step}: expected safe comfort interval, got size=${size} span=${iv.span}`);
               if (size <= maxSecond) secondsCount++;
+              else if (size <= maxThird) thirdsCount++;
               assert.equal(g.submit(t.note.midi, .12, .5), 'correct');
             }
           }
@@ -3190,9 +3219,129 @@ test('after a miss in a 5-note round all six modes cushion the rest of the round
       }
     }
 
-    assert.ok(checkedSounding >= 100, `${cfg.mode}: expected >=100 checked intervals, got ${checkedSounding}`);
+    assert.ok(checkedSounding >= 120, `${cfg.mode}: expected >=120 checked intervals, got ${checkedSounding}`);
     const secRate = secondsCount / checkedSounding;
-    assert.ok(secRate >= 0.85, `${cfg.mode}: expected >=85% seconds during post-miss round cushion, got ${(secRate * 100).toFixed(1)}%`);
-    if (cfg.paired) assert.ok(checkedSilent >= 100, `${cfg.mode}: expected >=100 checked silent links, got ${checkedSilent}`);
+    const thirdRate = thirdsCount / checkedSounding;
+    assert.ok(secRate >= 0.35 && secRate <= 0.78,
+      `${cfg.mode}: expected balanced seconds (35-78%), got ${(secRate * 100).toFixed(1)}%`);
+    assert.ok(thirdRate >= 0.20,
+      `${cfg.mode}: expected unlocked thirds to appear (>=20%), got ${(thirdRate * 100).toFixed(1)}%`);
+    if (cfg.paired) {
+      const immPrimeRate = immPrime / immSilent;
+      const restPrimeRate = restPrime / restSilent;
+      const restSilSecRate = restSilentSec / restSilent;
+      assert.ok(immPrimeRate >= 0.75,
+        `${cfg.mode}: expected >=75% silent unison immediately after miss, got ${(immPrimeRate * 100).toFixed(1)}%`);
+      assert.ok(restPrimeRate >= 0.45 && restPrimeRate <= 0.85,
+        `${cfg.mode}: expected balanced silent unisons (45-85%) across rest of round, got ${(restPrimeRate * 100).toFixed(1)}%`);
+      assert.ok(restSilSecRate >= 0.15,
+        `${cfg.mode}: expected unlocked silent seconds (>=15%) across rest of round, got ${(restSilSecRate * 100).toFixed(1)}%`);
+    }
   }
+
+  // Verify stage-gating: never use silent seconds when they are still the new lesson (pairs stage 6)
+  // or not unlocked yet (triples stage 1)
+  for (const locked of [
+    { mode: 'pairs', stage: 6 },
+    { mode: 'chromaticPairs', stage: 6 },
+    { mode: 'triples', stage: 1 },
+  ]) {
+    const p = createProfile();
+    p.mode = locked.mode;
+    p.chromaticUnlocked = true;
+    p[locked.mode].stage = locked.stage;
+    const g = new Training(p, randomSource(77));
+    while (!g.review) { for (const n of g.current.notes) g.submitKey(n.midi, .25); }
+    g.nextRound();
+    for (let r = 0; r < 4; r++) {
+      let step = 0;
+      while (!g.review) {
+        const t = g.current;
+        if (step === 0) {
+          g.submitKey(t.notes[0].midi + 5, .3);
+          for (const n of t.notes) g.submitKey(n.midi, .25);
+        } else {
+          assert.equal(t.link.span, 0, `${locked.mode} stage ${locked.stage}: silent seconds are not yet mastered, expected Prime`);
+          for (const n of t.notes) g.submitKey(n.midi, .25);
+        }
+        step++;
+      }
+      g.nextRound();
+    }
+  }
+});
+
+test('pedagogical difficulty ladder models interval size, silent boost, pitch recency, 2-miss tightening and personal weakness', () => {
+  // 1. Natural difficulty ladder + silent boost + pitch recency
+  const p = createProfile();
+  p.mode = 'pairs';
+  p.pairs.stage = 14;
+  const g = new Training(p, randomSource(13));
+  g.recentPitches = []; // clean acoustic memory
+  const sil = (fromMidi, toMidi) => g.stage.entries.get(note(fromMidi)).find(e => e.to.midi === toMidi);
+  const dPrime = g.edgeDifficulty(sil(60, 60)).diff;
+  const dSec = g.edgeDifficulty(makeInterval(note(60), note(62))).diff;
+  const dThird = g.edgeDifficulty(makeInterval(note(60), note(64))).diff;
+  const dFourth = g.edgeDifficulty(makeInterval(note(60), note(65))).diff;
+  const dTritone = g.edgeDifficulty(makeInterval(note(65), note(71))).diff;
+  const dSilSec = g.edgeDifficulty(sil(60, 62)).diff;
+  const dSilThird = g.edgeDifficulty(sil(60, 64)).diff;
+  assert.ok(dPrime < dSec && dSec < dThird && dThird < dFourth && dFourth < dTritone,
+    `Expected Prime < Sec < Third < Fourth < Tritone: ${[dPrime, dSec, dThird, dFourth, dTritone].join(', ')}`);
+  assert.ok(dSilSec > dSec + 0.8 && dSilThird > dThird + 1.0,
+    `Expected strong silent difficulty boost: sec=${dSec.toFixed(2)} vs silSec=${dSilSec.toFixed(2)}, third=${dThird.toFixed(2)} vs silThird=${dSilThird.toFixed(2)}`);
+
+  // Pitch recency: hearing E4 (64) in the recent round lowers difficulty of reaching E4
+  const dThirdFresh = g.edgeDifficulty(makeInterval(note(60), note(64))).diff;
+  const dSilSecFresh = g.edgeDifficulty(sil(62, 64)).diff;
+  g.rememberPitches([64, 67, 62]);
+  const dThirdRecent = g.edgeDifficulty(makeInterval(note(60), note(64))).diff;
+  const dSilSecRecent = g.edgeDifficulty(sil(62, 64)).diff;
+  assert.ok(dThirdRecent < dThirdFresh - 0.25, `Recent pitch should ease sounding third: ${dThirdFresh.toFixed(2)} -> ${dThirdRecent.toFixed(2)}`);
+  assert.ok(dSilSecRecent < dSilSecFresh - 0.50, `Recent pitch should strongly ease silent second: ${dSilSecFresh.toFixed(2)} -> ${dSilSecRecent.toFixed(2)}`);
+
+  // 2. Two misses in the same round tighten back to silent unison and overwhelmingly seconds
+  let fragileSilent = 0, fragilePrime = 0, fragileSound = 0, fragileSec = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const p2 = createProfile();
+    p2.mode = 'pairs';
+    p2.pairs.stage = 14;
+    const g2 = new Training(p2, randomSource(seed * 17));
+    while (!g2.review) { for (const note of g2.current.notes) g2.submitKey(note.midi, .25); }
+    g2.nextRound();
+    for (let r = 0; r < 5; r++) {
+      let step = 0;
+      while (!g2.review) {
+        const t = g2.current;
+        if (step <= 1) {
+          g2.submitKey(t.notes[0].midi + 5, .3);
+          for (const note of t.notes) g2.submitKey(note.midi, .25);
+        } else {
+          fragileSilent++;
+          if (t.link.span === 0) fragilePrime++;
+          fragileSound++;
+          if (t.intervals[1].steps === 1) fragileSec++;
+          for (const note of t.notes) g2.submitKey(note.midi, .25);
+        }
+        step++;
+      }
+      g2.nextRound();
+    }
+  }
+  assert.equal(fragilePrime, fragileSilent, 'After 2 misses in a round, silent links must tighten to Prime');
+  assert.ok(fragileSec / fragileSound >= 0.70, `After 2 misses in a round, sounding intervals should tighten toward seconds, got ${(fragileSec * 100 / fragileSound).toFixed(1)}%`);
+
+  // 3. Personal weakness adaptation: poor history on thirds steers recovery back to seconds
+  const pWeak = createProfile();
+  pWeak.stage = 12;
+  for (const key of ['2:3', '2:4']) pWeak.memory.intervals[key] = { score: 1.0, weight: 8 };
+  for (const key of ['2:3:up', '2:3:down', '2:4:up', '2:4:down']) pWeak.memory.directions[key] = { score: 1.0, weight: 8 };
+  const gWeak = new Training(pWeak, randomSource(23));
+  let weakChecked = 0, weakThirds = 0;
+  for (let i = 0; i < 40; i++) {
+    const e = gWeak.pickEasyEdge(note(64), { roundMisses: 1, justMissed: false });
+    weakChecked++;
+    if (e.steps === 2) weakThirds++;
+  }
+  assert.equal(weakThirds, 0, `Learner struggling on thirds should not receive thirds in recovery cushion (got ${weakThirds}/${weakChecked})`);
 });

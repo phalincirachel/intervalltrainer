@@ -6,7 +6,7 @@ Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. D
 
 ## Training
 
-Beim ersten Besuch kannst du direkt loslegen oder die Kalibrierung starten. Das Mikrofon wird erst nach deiner Auswahl angefordert. Das Zahnrad öffnet Tonraum, Klang, Kalibrierung und Lernprofil. Ein Klick in die Mitte pausiert das Spiel. Der Kreispfeil spielt den Zielton erneut vor. Über den äußeren Ring gelangst du zur Statistik. Beim Öffnen der Einstellungen oder der Statistik pausiert das Training.
+Beim Öffnen der App kannst du direkt loslegen oder die Kalibrierung starten. Das Mikrofon wird schon beim Laden angefordert, damit die App sich vor deiner Auswahl einmessen kann. Das Training beginnt erst, wenn du „Los“ wählst. Das Zahnrad öffnet Tonraum, Klang, Kalibrierung und Lernprofil. Ein Klick in die Mitte pausiert das Spiel. Der Kreispfeil spielt den Zielton erneut vor. Über den äußeren Ring gelangst du zur Statistik. Beim Öffnen der Einstellungen oder der Statistik pausiert das Training.
 
 Spiele den gehörten Ton in derselben Oktave nach. Die App akzeptiert standardmäßig eine Abweichung von bis zu 36 Cent. Du kannst schon während der Vorgabe einsetzen. Wenn das Mikrofon viel Lautsprecherton aufnimmt, probiere „Erst nach Vorgabe zuhören“ oder Kopfhörer. Die kurze Einmessung beim Start des Trainings gehört zum Lautsprecherschutz und läuft auch ohne ausführliche Kalibrierung.
 
@@ -117,4 +117,4 @@ node tests/browser.mjs --flight-only
 
 ## Mikrofon
 
-Erlaube den Mikrofonzugriff, wenn dich der Browser nach dem Start darum bittet. Öffne die Seite über HTTPS oder lokal über `localhost`. Der Trainer wertet das Mikrofonsignal im Browser aus und verwendet dafür nach Möglichkeit AudioWorklet. Wenn dieser Aufnahmeweg ausfällt, versucht die App es mit AnalyserNode.
+Erlaube den Mikrofonzugriff, wenn dich der Browser beim Laden der Seite darum bittet. Öffne die Seite über HTTPS oder lokal über `localhost`. Der Trainer wertet das Mikrofonsignal im Browser aus und verwendet dafür nach Möglichkeit AudioWorklet. Wenn dieser Aufnahmeweg ausfällt, versucht die App es mit AnalyserNode.
