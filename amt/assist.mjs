@@ -171,8 +171,9 @@ function resolve(now, immediate = false) {
   if (p && !immediate && (now > p.deadline || performance.now() >= p.expires)) return finish('original');
   const opts = hit && training.answerOptions(task);
   const tracker = audio.tracker;
+  const multi = training.paired || task.notes?.length > 1;
   const matches = hit && checkAnswer(task.note.midi,hit.midi,opts.tuningToleranceCents,opts) === 'correct' &&
-    (!training.paired || !tracker.pairOverlap(now,task.note.midi,hit.midi,opts));
+    (!multi || !tracker.pairOverlap(now,task.note.midi,hit.midi,opts));
   const result = judge.verdict(now,tracker,opts,matches,!task.recovered && task.status === 'open');
   return result ? finish(result) : false;
 }
@@ -184,7 +185,8 @@ function frame(ob,time,trace) {
   const tracker = audio.tracker;
   const opts = training.answerOptions(task);
   const target = task.note.midi;
-  const overlap = ob.midi !== undefined && training.paired && tracker.pairOverlap(time,target,ob.midi,opts);
+  const multi = training.paired || task.notes?.length > 1;
+  const overlap = ob.midi !== undefined && multi && tracker.pairOverlap(time,target,ob.midi,opts);
   const decision = ob.midi === undefined || overlap ? null :
     responseDecision(target,ob.midi,ob.stableFor,ob.strongAttack,opts);
   // A normal hit always takes the original synchronous route, even when

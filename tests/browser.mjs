@@ -308,7 +308,7 @@ try {
       assert.equal(await page.evaluate('phase === "opening" && !!audio && !!window.allowMic'), true, JSON.stringify(await snapshot()));
       if (welcomeStart === 'early') {
         await page.evaluate('setLanguage("de", false)');
-        assert.equal(await page.evaluate('get("welcome-title").textContent'), 'Spielen Sie den Ton nach, den Sie hören.');
+        assert.equal(await page.evaluate('get("welcome-lead").textContent'), 'Ich spiele dir einen Ton vor, du spielst ihn nach. Das ist das ganze Spiel.');
         await click('#direct');
         assert.equal(await page.evaluate('welcome.open && !smoke.cues.length'), true);
         await page.evaluate('allowMic()');

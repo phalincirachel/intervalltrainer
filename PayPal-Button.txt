@@ -25,18 +25,20 @@ Warum kein klassischer „PayPal Spenden“-Button?
 
 2. Freischalten in index.html (bereits vorbereitet)
 ---------------------------------------------------
-In index.html (im Abschnitt <script id="application">) stehen bereits zwei Schalter:
+In index.html (im Abschnitt <script id="application">) steht bereits der Schalter:
 
-  const SHOW_WELCOME_DIALOG = false;
   const PAYPAL_SUPPORT_URL = '';
 
-Sobald du den Button aktivieren möchtest:
-1. Deinen Link eintragen, z. B.:
-   const PAYPAL_SUPPORT_URL = 'https://paypal.me/DeinName/2.50EUR';
-2. Start-Dialog bei Bedarf einschalten:
-   const SHOW_WELCOME_DIALOG = true;
+Sobald du den Button aktivieren möchtest, einfach deinen Link eintragen, z. B.:
 
-Solange PAYPAL_SUPPORT_URL leer ist, bleibt der PayPal-Button automatisch unsichtbar.
+  const PAYPAL_SUPPORT_URL = 'https://paypal.me/DeinName/2.50EUR';
+
+Solange PAYPAL_SUPPORT_URL leer ist, bleiben alle PayPal-Kaffee-Etiketten
+automatisch unsichtbar und inaktiv. Sobald ein Link eingetragen ist, erscheinen sie:
+  1. Ganz oben in den Einstellungen (kompaktes Etikett)
+  2. Im Anfangsetikett bei jedem neuen Start
+  3. Als Glückwunsch-Etikett bei größeren Errungenschaften (z. B. nach Abschluss
+     aller Stufen eines Modus vor dem Wechsel in den nächsten Modus)
 
 
 3. Steuerrecht in Deutschland – kurz & wichtig (keine Steuerberatung)

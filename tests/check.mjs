@@ -19,14 +19,18 @@ const {
   jumpToStage, stageProgressSummary, stageLocalProgress, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
-  RoomFilter, measureRoomResponse,
+  RoomFilter, measureRoomResponse, TIMBRES, PianoSound,
+  HARMONY_STAGES, CHROMATIC_HARMONY_STAGES, HARMONY_CHORD_BY_ID, hasVoiceParallels, NATURAL_PCS, mod,
+  PAD_TIMBRES, PAD_PRESETS, renderPadChord, padGain, responseDecision, DEFAULT_PREFERENCES,
 } = runInContext(`({ STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile,
   overallProgress, diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
   jumpToStage, stageProgressSummary, stageLocalProgress, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
-  RoomFilter, measureRoomResponse })`, context);
+  RoomFilter, measureRoomResponse, TIMBRES, PianoSound,
+  HARMONY_STAGES, CHROMATIC_HARMONY_STAGES, HARMONY_CHORD_BY_ID, hasVoiceParallels, NATURAL_PCS, mod,
+  PAD_TIMBRES, PAD_PRESETS, renderPadChord, padGain, responseDecision, DEFAULT_PREFERENCES })`, context);
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
@@ -390,7 +394,7 @@ test('triples graduate from unison through every silent span and preserve separa
     assert.equal(seen.size,18);
     assert.equal(spans.size,17);
     assert.equal(completionTarget(game.takeEvents().find(e => e.type === 'complete')),
-      mode === 'triples' ? 'chromatic' : null);
+      mode === 'triples' ? 'harmony' : 'chromaticHarmony');
     assert.equal(overallProgress(parseProfile(JSON.stringify(p))),1);
     assert.equal(p.pairs.attempts.length + p.chromaticPairs.attempts.length,0);
   }
@@ -3508,4 +3512,381 @@ test('adaptive pedagogy upgrades: 6-mode fast-track, cross-mode prior, adaptive 
   const gReloaded = new Training(reloaded, randomSource(29));
   assert.ok(gReloaded.cleanStreak >= 4, `Expected cleanStreak to survive reload, got ${gReloaded.cleanStreak}`);
   assert.ok(recentBreakthroughs(reloaded, 'diatonic').length >= 1);
+});
+
+test('all selectable timbres including piano render cleanly and preserve speaker-echo pitch detection', () => {
+  assert.ok(TIMBRES.includes('piano') && TIMBRES.includes('epiano') && TIMBRES.includes('harp') && TIMBRES.includes('organ'));
+  // Profile persistence validates every supported timbre.
+  for (const timbre of ['auto', ...TIMBRES]) {
+    const p = createProfile();
+    p.preferences.timbre = timbre;
+    assert.equal(parseProfile(JSON.stringify(p)).preferences.timbre, timbre);
+  }
+
+  // Every timbre renders finite, bounded waveforms for single notes, pairs, and triples.
+  const base = midiToHz(60), second = midiToHz(67), third = midiToHz(64);
+  for (const timbre of TIMBRES) {
+    const sound = SOUND[timbre];
+    assert.ok(sound, `Missing SOUND.${timbre}`);
+    for (const [b2, b3] of [[null, null], [second, null], [second, third]]) {
+      const buf = renderReference(base, sound, rate, .2, .045, null, b2, undefined, b3);
+      assert.ok(buf.length > 0);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) {
+        assert.ok(Number.isFinite(buf[i]), `${timbre}: non-finite sample`);
+        if (Math.abs(buf[i]) > peak) peak = Math.abs(buf[i]);
+      }
+      assert.ok(peak > .25 && peak <= .97, `${timbre}: unexpected peak ${peak}`);
+    }
+  }
+
+  // Sampled piano bank path mixes cleanly alongside synthetic fallback.
+  const synthBank = Array.from({ length: 11 }, (_, idx) => {
+    const midi = 44 + idx * 4;
+    return {
+      sampleRate: rate,
+      data: Float32Array.from({ length: Math.round(rate * 1.1) }, (_, i) => piano(midi, 0, .75, i / rate)),
+    };
+  });
+  PianoSound.bank = synthBank;
+  try {
+    const sampledPair = renderReference(base, SOUND.piano, rate, .2, .045, null, second);
+    let peak = 0;
+    for (let i = 0; i < sampledPair.length; i++) if (Math.abs(sampledPair[i]) > peak) peak = Math.abs(sampledPair[i]);
+    assert.ok(peak > .4 && peak <= .96, `Sampled piano pair peak=${peak}`);
+
+    // Speaker-echo rejection and player detection across rich & soft timbres after anchor calibration.
+    const hop = Math.round(ANALYSIS_INTERVAL * rate);
+    for (const timbre of ['piano', 'epiano', 'harp', 'organ', 'felt', 'bell', 'wood']) {
+      const sound = SOUND[timbre];
+      const pureCue = !sound.rich;
+      const delay = .06;
+      const speakerGain = .085;
+      const roomEcho = (src, idx) => {
+        const j = idx - Math.round(delay * rate);
+        const raw = (src[j] || 0) + .26 * (src[j - Math.round(.062 * rate)] || 0) - .11 * (src[j - Math.round(.145 * rate)] || 0);
+        return speakerGain * Math.tanh(1.5 * raw);
+      };
+
+      const runScenario = (cueMidi, playerNote = null, playerAt = 0.95) => {
+        const tracker = new PitchTracker(rate);
+        const prefs = createProfile().preferences;
+        tracker.configure(prefs);
+        const calRef = renderAnchorCalibration(rate, sound, false);
+        const calMic = Float32Array.from({ length: Math.ceil((1.75) * rate) }, (_, i) => roomEcho(calRef, i - Math.round(.05 * rate)));
+        tracker.beginAnchorCalibration({ start: .05, gain: .65 });
+        for (let i = CAPTURE_SIZE; i <= calMic.length; i += hop) {
+          tracker.process(calMic.subarray(i - CAPTURE_SIZE, i), i / rate);
+        }
+        if (tracker.anchorCalibration) tracker.finalizeAnchorCalibration();
+        assert.equal(tracker.speakerProfile.mode, 'speaker', `${timbre}: expected speaker calibration`);
+
+        const dur = prefs.cueDurationMs / 1000;
+        const cueHz = midiToHz(cueMidi);
+        const ref = renderReference(cueHz, sound, rate, dur, prefs.cueReleaseMs / 1000);
+        const start = .35;
+        tracker.cue({
+          start, end: start + dur, base: cueHz,
+          frequencies: sound.partials.map(([m]) => cueHz * m),
+          reference: ref, referenceRate: rate, referenceGain: .65, pureCue,
+        });
+        const mic = Float32Array.from({ length: Math.round(rate * 1.95) }, (_, i) => {
+          const t = i / rate;
+          return roomEcho(ref, i - Math.round(start * rate)) + (playerNote ? piano(playerNote, playerAt, .11, t) : 0);
+        });
+        const events = [];
+        for (let i = CAPTURE_SIZE; i <= mic.length; i += hop) {
+          const t = i / rate;
+          const obs = tracker.process(mic.subarray(i - CAPTURE_SIZE, i), t);
+          if (obs.midi !== undefined && obs.stableFor >= (Math.round(obs.midi) === cueMidi ? .05 : .085)) {
+            events.push({ time: t, midi: Math.round(obs.midi) });
+            tracker.commit(obs.midi);
+          }
+        }
+        return events;
+      };
+
+      // 1. Quiet room with loudspeaker echo alone -> ZERO self-triggers!
+      for (const cueMidi of [55, 60, 69]) {
+        const quiet = runScenario(cueMidi, null);
+        assert.equal(quiet.length, 0, `${timbre} midi=${cueMidi} self-triggered: ${JSON.stringify(quiet)}`);
+      }
+      // 2. Real piano answers (same pitch AND different pitch) -> cleanly recognized!
+      const sameHit = runScenario(60, 60, .98);
+      assert.deepEqual(sameHit.map(e => e.midi), [60], `${timbre} same-pitch answer: ${JSON.stringify(sameHit)}`);
+      assert.ok(sameHit[0].time >= .98 && sameHit[0].time < 1.35, `${timbre} latency: ${JSON.stringify(sameHit)}`);
+
+      const diffHit = runScenario(60, 64, .98);
+      assert.deepEqual(diffHit.map(e => e.midi), [64], `${timbre} diff-pitch answer: ${JSON.stringify(diffHit)}`);
+      assert.ok(diffHit[0].time >= .98 && diffHit[0].time < 1.35, `${timbre} latency: ${JSON.stringify(diffHit)}`);
+    }
+  } finally {
+    PianoSound.bank = [];
+  }
+});
+
+test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice leading and adaptive easing', () => {
+  // Legacy v5 profiles without harmony fields migrate cleanly and validate pad preferences.
+  const legacy = createProfile();
+  delete legacy.harmony;
+  delete legacy.chromaticHarmony;
+  const migrated = parseProfile(JSON.stringify(legacy));
+  assert.equal(migrated.harmony.stage, 1);
+  assert.equal(migrated.chromaticHarmony.stage, 1);
+  for (const pt of PAD_TIMBRES) {
+    const p = createProfile();
+    p.preferences.padTimbre = pt;
+    p.preferences.padLevel = 80;
+    const rt = parseProfile(JSON.stringify(p));
+    assert.equal(rt.preferences.padTimbre, pt);
+    assert.equal(rt.preferences.padLevel, 80);
+  }
+
+  // Stage progression invariants: C -> C/F/G -> Am/Dm/Em -> modes -> all diatonic -> G7 -> 2-note -> Romantic -> secDom -> all triads -> 3-note
+  assert.deepEqual([...HARMONY_STAGES[0].chordPool], ['C']);
+  assert.equal(HARMONY_STAGES[0].noteCount, 1);
+  assert.deepEqual([...HARMONY_STAGES[1].chordPool], ['C', 'F', 'G']);
+  assert.deepEqual([...HARMONY_STAGES[2].chordPool], ['Am', 'Dm', 'Em']);
+  assert.ok(!HARMONY_STAGES[2].chordPool.includes('Cm'), 'Stage 3 must move to A minor, not C minor');
+  assert.ok(HARMONY_STAGES[5].chordPool.includes('Bdim'));
+  assert.ok(HARMONY_STAGES[6].chordPool.includes('G7'));
+  assert.equal(HARMONY_STAGES[7].noteCount, 2);
+  assert.ok(HARMONY_STAGES[10].chordPool.includes('B7b5'));
+  assert.ok(!HARMONY_STAGES[15].chordPool.includes('Gb') && !HARMONY_STAGES[15].chordPool.includes('Ebm'));
+  assert.ok(CHROMATIC_HARMONY_STAGES[15].chordPool.includes('Gb') && CHROMATIC_HARMONY_STAGES[15].chordPool.includes('Ebm'));
+  assert.equal(HARMONY_STAGES[12].noteCount, 3);
+
+  for (const mode of ['harmony', 'chromaticHarmony']) {
+    const p = createProfile();
+    p.mode = mode;
+    const g = new Training(p, randomSource(mode === 'harmony' ? 11 : 23));
+    const seenStages = new Set();
+    const seenChords = new Set();
+    let prevVoices = null, prevChord = null, prevInv = null, prevOb = null, prevStage = 1;
+    let maxNotes = 0, minNotes = 99;
+    for (let i = 0; i < 1800 && !g.state.completed; i++) {
+      const task = g.current;
+      const ch = task.chord;
+      assert.ok(ch && ch.voices.length === 4, `${mode} stage ${task.stage}: missing 4-voice chord`);
+      seenStages.add(task.stage);
+      seenChords.add(ch.id);
+      const notes = task.notes || [task.note];
+      minNotes = Math.min(minNotes, notes.length);
+      maxNotes = Math.max(maxNotes, notes.length);
+      for (const n of notes) {
+        const pc = mod(n.midi, 12);
+        assert.ok(ch.pcs.includes(pc), `${mode} stage ${task.stage}: queried note ${n.midi} not in chord ${ch.id}`);
+        if (mode === 'harmony') assert.ok(NATURAL_PCS.has(pc), `Diatonic harmony queried black key ${n.midi}`);
+      }
+      if (prevVoices && prevStage === task.stage && !(prevChord === ch.id && prevInv === ch.inv)) {
+        assert.equal(hasVoiceParallels(prevVoices, ch.voices), false,
+          `${mode} stage ${task.stage}: parallel 5th/8ve or crossing ${prevChord}[${prevVoices}] -> ${ch.id}[${ch.voices}]`);
+      }
+      if (prevStage === task.stage) {
+        if (prevOb === 'cadential64') assert.ok(['G', 'G7', 'E', 'E7'].includes(ch.id), `Cadential 6/4 must resolve to V/V7, got ${ch.id}`);
+        if (prevOb === 'resolve42') assert.equal(ch.inv, 1, `4/2 chord must resolve to 1st inversion, got inv ${ch.inv}`);
+        if (prevOb === 'pedal64') assert.equal(mod(ch.voices[0], 12), mod(prevVoices[0], 12), `Pedal 6/4 must keep bass`);
+      }
+      prevVoices = ch.voices; prevChord = ch.id; prevInv = ch.inv; prevOb = ch.obligation; prevStage = task.stage;
+      for (const n of notes) g.submitKey(n.midi, .25);
+      if (g.review) g.nextRound();
+    }
+    assert.ok(g.state.completed, `${mode} did not complete (stuck at stage ${g.stage.number})`);
+    assert.equal(seenStages.size, 16);
+    assert.equal(minNotes, 1);
+    assert.equal(maxNotes, 3);
+    assert.ok(seenChords.has('B7b5'), `${mode} should exercise B7b5`);
+    if (mode === 'harmony') {
+      assert.ok(!seenChords.has('Gb') && !seenChords.has('Ebm'));
+    } else {
+      assert.ok(seenChords.has('Gb') && seenChords.has('Ebm'), 'chromaticHarmony should include Gb and Ebm');
+    }
+    assert.equal(completionTarget(g.takeEvents().find(e => e.type === 'complete')), mode === 'harmony' ? 'chromatic' : null);
+    assert.equal(overallProgress(parseProfile(JSON.stringify(p)), mode), 1);
+  }
+
+  // Adaptive harmonic easing: misses in a complex stage fall back to primary triads / C major root
+  const pEase = createProfile();
+  pEase.mode = 'harmony';
+  pEase.harmony.stage = 12;
+  const gEase = new Training(pEase, randomSource(71));
+  // Solve anchor
+  for (const n of (gEase.current.notes || [gEase.current.note])) gEase.submitKey(n.midi, .25);
+  // Miss two tasks in the same round -> comfortLevel = 3 -> must return to C major root!
+  for (let m = 0; m < 2; m++) {
+    const t = gEase.current;
+    const notes = t.notes || [t.note];
+    gEase.submitKey(notes[0].midi + 2, .3);
+    for (const n of notes) gEase.submitKey(n.midi, .3);
+  }
+  assert.equal(gEase.harmonyComfortLevel(), 3);
+  assert.equal(gEase.current.chord.id, 'C', 'Severe struggle in harmony mode should anchor back to C major');
+  assert.equal(gEase.current.chord.inv, 0, 'Severe struggle should use root position');
+});
+
+test('80s chord pad renders warm low-passed audio and preserves pitch detection across speaker rooms', () => {
+  // 1. Pad presets render finite, smooth, low-passed waveforms that decay gently to silence.
+  for (const preset of PAD_TIMBRES) {
+    const buf = renderPadChord([48, 55, 60, 64], preset, rate, 2.4);
+    assert.ok(buf.length >= Math.floor(rate * 2.4));
+    let peak = 0;
+    for (let i = 0; i < buf.length; i++) {
+      assert.ok(Number.isFinite(buf[i]), `${preset}: non-finite sample`);
+      if (Math.abs(buf[i]) > peak) peak = Math.abs(buf[i]);
+    }
+    assert.ok(peak > .5 && peak <= .92, `${preset}: peak=${peak}`);
+    // Tail fades cleanly to silence
+    let tailRms = 0;
+    const tailN = Math.round(rate * .05);
+    for (let i = buf.length - tailN; i < buf.length; i++) tailRms += buf[i] * buf[i];
+    assert.ok(Math.sqrt(tailRms / tailN) < .015, `${preset}: tail did not fade cleanly`);
+  }
+
+  // 2. Acoustic room simulation: 0 false positives from pad alone AND accurate detection of piano notes over active pad!
+  const hop = Math.round(ANALYSIS_INTERVAL * rate);
+  const readLerp = (buf, pos) => {
+    const idx = Math.floor(pos);
+    if (idx < 0 || idx >= buf.length) return 0;
+    const f = pos - idx;
+    return (buf[idx] || 0) * (1 - f) + (buf[idx + 1] || 0) * f;
+  };
+  const applyRoom = (refSig, room) => {
+    const out = new Float32Array(refSig.length);
+    if (!room.taps.length) return out;
+    for (let i = 0; i < refSig.length; i++) {
+      let s = 0;
+      for (const [delay, gain] of room.taps) {
+        const idx = i - delay * rate;
+        if (idx >= 0) s += gain * readLerp(refSig, idx);
+      }
+      if (room.saturation) s = room.saturation * Math.tanh(s / room.saturation);
+      if (room.asymmetric) s = s + 4 * s * s;
+      out[i] = s;
+    }
+    return out;
+  };
+  const runPadCase = ({ room, calRoom = true, preset = 'juno', padVoices, cueMidis, playerNotes = [] }) => {
+    const tracker = new PitchTracker(rate);
+    tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: calRoom, speakerGuard: true, pilotSignal: false });
+    if (calRoom) {
+      const sweep = renderCalibration(rate);
+      const s0 = .06, e0 = s0 + sweep.length / rate, n0 = Math.ceil((e0 + .65) * rate);
+      const r0 = new Float32Array(n0); r0.set(sweep, Math.round(s0 * rate));
+      const m0 = applyRoom(r0, room);
+      tracker.beginCalibration({ start: s0, end: e0, samples: sweep, referenceRate: rate, gain: 1 });
+      for (let i = CAPTURE_SIZE; i <= n0; i += hop) {
+        tracker.process(m0.subarray(i - CAPTURE_SIZE, i), i / rate, r0.subarray(Math.max(0, i - tracker.canceller.refRingSize), i));
+        if (!tracker.canceller.calibration) break;
+      }
+    }
+    const anc = renderAnchorCalibration(rate, SOUND.pure, false);
+    const sa = 2.0, na = Math.ceil((sa + anc.length / rate + .5) * rate);
+    const ra = new Float32Array(na); ra.set(anc, Math.round(sa * rate));
+    const ma = applyRoom(ra, room);
+    tracker.beginAnchorCalibration({ start: sa, gain: 1 });
+    for (let i = Math.round((sa - .02) * rate) + CAPTURE_SIZE; i <= na; i += hop) {
+      tracker.process(ma.subarray(i - CAPTURE_SIZE, i), i / rate, null);
+      if (!tracker.anchorCalibration) break;
+    }
+    const tCue = 5.0, tOrigin = 4.5, totalN = Math.ceil(3.2 * rate);
+    const padSamples = renderPadChord(padVoices, preset, rate, 3.0);
+    const pGain = padGain(65);
+    const padStart = tCue - .04;
+    const cueSamples = renderReference(
+      midiToHz(cueMidis[0]), SOUND.pure, rate, .20, .045, null,
+      cueMidis[1] ? midiToHz(cueMidis[1]) : null, .085,
+      cueMidis[2] ? midiToHz(cueMidis[2]) : null
+    );
+    const ref = new Float32Array(totalN);
+    const co = Math.round((tCue - tOrigin) * rate), po = Math.round((padStart - tOrigin) * rate);
+    for (let i = 0; i < cueSamples.length && co + i < totalN; i++) ref[co + i] += cueSamples[i];
+    for (let i = 0; i < padSamples.length && po + i < totalN; i++) ref[po + i] += padSamples[i] * pGain;
+    const mic = applyRoom(ref, room);
+    let rng = 12345;
+    for (let i = 0; i < totalN; i++) {
+      rng = (rng * 1664525 + 1013904223) >>> 0;
+      mic[i] += ((rng / 4294967296) - .5) * .0004;
+    }
+    for (const pn of playerNotes) {
+      const st = pn.start - tOrigin, hold = pn.hold ?? .55, lvl = pn.level ?? .063;
+      const hz = midiToHz(pn.midi);
+      for (let i = Math.max(0, Math.floor(st * rate)); i < Math.min(totalN, Math.ceil((st + hold) * rate)); i++) {
+        const age = i / rate - st;
+        const env = Math.min(1, age / .009, (hold - age) / .017) * Math.exp(-1.3 * age);
+        const ph = hz * age;
+        mic[i] += lvl * env * (.68 * Math.sin(2 * Math.PI * ph) + .32 * Math.sin(2 * Math.PI * 2.0004 * ph) +
+          .19 * Math.sin(2 * Math.PI * 3.001 * ph) + .10 * Math.sin(2 * Math.PI * 4.003 * ph));
+      }
+    }
+    tracker.setPad({
+      start: padStart, end: padStart + padSamples.length / rate, attackEnd: padStart + .15,
+      latency: room.latency ?? 0, voices: padVoices, freqs: padVoices.map(midiToHz),
+      reference: padSamples, referenceRate: rate, referenceGain: 1, padGain: pGain,
+    });
+    tracker.cue({
+      start: tCue, end: tCue + cueSamples.length / rate, frequencies: [midiToHz(cueMidis[0])],
+      latency: room.latency ?? 0, base: midiToHz(cueMidis[0]),
+      reference: cueSamples, referenceRate: rate, referenceGain: 1,
+      strictEcho: false, listenGapMs: 220, echoCanceller: calRoom, pureCue: true,
+      secondBase: cueMidis[1] ? midiToHz(cueMidis[1]) : null,
+      thirdBase: cueMidis[2] ? midiToHz(cueMidis[2]) : null,
+    });
+    const commits = [];
+    let partIdx = 0;
+    for (let i = CAPTURE_SIZE; i <= totalN; i += hop) {
+      const t = tOrigin + i / rate;
+      const refStart = Math.max(0, i - tracker.canceller.refRingSize);
+      let rs = ref.subarray(refStart, i);
+      if (rs.length < tracker.canceller.refRingSize) {
+        const padded = new Float32Array(tracker.canceller.refRingSize);
+        padded.set(rs, padded.length - rs.length);
+        rs = padded;
+      }
+      const ob = tracker.process(mic.subarray(i - CAPTURE_SIZE, i), t, rs);
+      if (!tracker.prompt.gateOpen || ob.midi === undefined) continue;
+      const target = cueMidis[Math.min(partIdx, cueMidis.length - 1)];
+      if (cueMidis.length > 1 && tracker.pairOverlap(t, target, ob.midi, DEFAULT_PREFERENCES)) continue;
+      const dec = responseDecision(target, ob.midi, ob.stableFor, ob.strongAttack, DEFAULT_PREFERENCES);
+      if (dec === 'correct' || dec === 'wrong') {
+        commits.push({ midi: Math.round(ob.midi), dec });
+        tracker.commit(ob.midi);
+        if (dec === 'correct') partIdx++;
+      }
+    }
+    return commits;
+  };
+
+  const roomCases = [
+    ['headphones', rooms.headphones, true],
+    ['laptop', rooms.laptop, true],
+    ['clipped', rooms.clipped, true],
+    ['asymmetric', rooms.asymmetric, true],
+    ['laptop-uncal', rooms.laptop, false],
+  ];
+  // Pad alone: zero false triggers across all rooms and chord types
+  for (const [rName, room, calRoom] of roomCases) {
+    for (const [voices, cue] of [[[48, 55, 60, 64], 64], [[43, 50, 53, 59], 65], [[44, 51, 54, 60], 60]]) {
+      const fp = runPadCase({ room, calRoom, padVoices: voices, cueMidis: [cue] });
+      assert.equal(fp.length, 0, `${rName} voices=${voices} self-triggered: ${JSON.stringify(fp)}`);
+    }
+  }
+  // Piano strikes over active pad: unison, soft piano, wrong note, and 2-/3-note phrases
+  for (const [rName, room, calRoom] of roomCases) {
+    const uni = runPadCase({ room, calRoom, padVoices: [48, 55, 60, 64], cueMidis: [64], playerNotes: [{ midi: 64, start: 5.7 }] });
+    assert.deepEqual(uni, [{ midi: 64, dec: 'correct' }], `${rName} unison E4: ${JSON.stringify(uni)}`);
+
+    const soft = runPadCase({ room, calRoom, padVoices: [48, 55, 60, 64], cueMidis: [64], playerNotes: [{ midi: 64, start: 5.7, level: .028 }] });
+    assert.deepEqual(soft, [{ midi: 64, dec: 'correct' }], `${rName} soft unison E4: ${JSON.stringify(soft)}`);
+
+    const wrong = runPadCase({ room, calRoom, padVoices: [48, 55, 60, 64], cueMidis: [64], playerNotes: [{ midi: 65, start: 5.7 }] });
+    assert.deepEqual(wrong, [{ midi: 65, dec: 'wrong' }], `${rName} wrong F4 over C: ${JSON.stringify(wrong)}`);
+
+    const pair = runPadCase({ room, calRoom, padVoices: [48, 55, 60, 64], cueMidis: [60, 67],
+      playerNotes: [{ midi: 60, start: 5.9, hold: .4 }, { midi: 67, start: 6.45, hold: .5 }] });
+    assert.deepEqual(pair, [{ midi: 60, dec: 'correct' }, { midi: 67, dec: 'correct' }], `${rName} 2-note over C: ${JSON.stringify(pair)}`);
+
+    const triple = runPadCase({ room, calRoom, padVoices: [48, 55, 60, 64], cueMidis: [60, 64, 67],
+      playerNotes: [{ midi: 60, start: 6.1, hold: .35 }, { midi: 64, start: 6.6, hold: .35 }, { midi: 67, start: 7.1, hold: .45 }] });
+    assert.deepEqual(triple, [{ midi: 60, dec: 'correct' }, { midi: 64, dec: 'correct' }, { midi: 67, dec: 'correct' }], `${rName} 3-note over C: ${JSON.stringify(triple)}`);
+  }
 });
