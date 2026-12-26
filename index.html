@@ -13223,10 +13223,11 @@
               await capture({ exact: device.deviceId });
             }
           } else if (device) {
-            await ctx.setSinkId(device.deviceId);
+            if (ctx.sinkId !== device.deviceId) await ctx.setSinkId(device.deviceId);
           } else if (ctx.sinkId) {
             await ctx.setSinkId('');
           }
+          if (!session.closed && ctx.state !== 'running') await ctx.resume();
         } catch {
           // Don't unexpectedly send calibration tones to the speaker.
           if (!session.closed) throw new Error('audio-route');
@@ -13569,6 +13570,7 @@
         const startDelay = Number.isFinite(opts.startDelayMs) ? Math.max(0, opts.startDelayMs) / 1000 : 0;
         const echoCanceller = opts.echoCanceller !== undefined ? Boolean(opts.echoCanceller) : this.tracker?.settings.echoCanceller;
         const context = this.context;
+        if (context.state !== 'running') context.resume().catch(() => {});
         const sound = SOUND[timbre] || SOUND.pure;
         const base = midiToHz(midi);
         const secondBase = Number.isInteger(opts.secondMidi) ? midiToHz(opts.secondMidi) : null;
@@ -19883,6 +19885,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!prefs.pianoSound || !prefs.volume || phase === 'opening' || flight?.active) return;
       const context = audio?.context ?? getPreviewContext();
       if (!context) return;
+      if (context.state !== 'running') context.resume().catch(() => {});
       if (pitchClassOnly) {
         // A matching letter sounds in the target octave. Prefer an unlocked key for other letters.
         const {low, high} = training.keyboardRange;
@@ -20149,19 +20152,63 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       renderStartHint();
     }
 
-    function getPreviewContext() {
+    function createPreviewContext() {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return null;
+      const sinkId = audioRouting.selected(true)?.deviceId;
+      if (sinkId) {
+        try {
+          return new AudioContext({ latencyHint: 'interactive', sinkId });
+        } catch {}
+      }
       try {
-        if (!previewContext || previewContext.state === 'closed') {
-          const sinkId = audioRouting.selected(true)?.deviceId;
-          previewContext = new AudioContext({ latencyHint: 'interactive', sinkId });
-        }
-        if (previewContext.state !== 'running') previewContext.resume().catch(() => {});
-        return previewContext;
+        return new AudioContext({ latencyHint: 'interactive' });
       } catch {
         return null;
       }
+    }
+
+    function getPreviewContext() {
+      if (!previewContext || previewContext.state === 'closed') {
+        previewContext = createPreviewContext();
+      }
+      if (previewContext && previewContext.state !== 'running') {
+        previewContext.resume().catch(() => {});
+      }
+      return previewContext;
+    }
+
+    async function ensurePreviewContext() {
+      let ctx = getPreviewContext();
+      if (!ctx) return null;
+      if (ctx.state === 'running') return { ctx, resumed: false };
+      const waitRunning = (target) => new Promise((resolve) => {
+        if (target.state === 'running') return resolve(true);
+        let settled = false;
+        const done = (ok) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          target.removeEventListener?.('statechange', onState);
+          resolve(ok);
+        };
+        const onState = () => {
+          if (target.state === 'running') done(true);
+          else if (target.state === 'closed') done(false);
+        };
+        const timer = setTimeout(() => done(target.state === 'running'), 500);
+        target.addEventListener?.('statechange', onState);
+        target.resume().then(() => done(target.state === 'running'), () => done(false));
+      });
+      if (await waitRunning(ctx)) return { ctx, resumed: true };
+      if (ctx === previewContext) {
+        if (ctx.state !== 'closed') ctx.close().catch(() => {});
+        previewContext = null;
+      }
+      ctx = getPreviewContext();
+      if (!ctx) return null;
+      if (await waitRunning(ctx)) return { ctx, resumed: true };
+      return null;
     }
 
     function showNextAchievement() {
@@ -20477,7 +20524,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       try {
         stopTimbrePreview();
         pianoSound.damp();
-        const context = previewContext?.state === 'closed' ? null : previewContext;
+        const context = previewContext?.state === 'running' ? previewContext : null;
+        if (!context && previewContext && previewContext.state !== 'closed') {
+          previewContext.close().catch(() => {});
+        }
         previewContext = null;
         await session.open({ playbackOnly, context, browserProcessing: profile.preferences.browserProcessing });
         if (audio !== session) return;
@@ -20768,16 +20818,22 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const select = get('audio-output');
       const label = d => d.kind === 'audioinput' ? d.label + ' (' + t('settings.outputMic') + ')' : d.label;
       const device = audioRouting.selected();
-      select.replaceChildren(new Option(t('settings.outputAuto'), 'auto'),
-        new Option(t('settings.outputSystem'), 'system'),
-        ...audioRouting.devices.map(d => new Option(label(d), d.deviceId)));
-      if (audioRouting.manual && !device) select.add(new Option(t('err.route'), audioRouting.choice));
-      select.value = audioRouting.choice;
+      const entries = [
+        [t('settings.outputAuto'), 'auto'],
+        [t('settings.outputSystem'), 'system'],
+        ...audioRouting.devices.map(d => [label(d), d.deviceId]),
+      ];
+      if (audioRouting.manual && !device) entries.push([t('err.route'), audioRouting.choice]);
+      const same = select.options.length === entries.length &&
+        entries.every(([text, val], i) => select.options[i].value === val && select.options[i].text === text);
+      if (!same) select.replaceChildren(...entries.map(([text, val]) => new Option(text, val)));
+      if (select.value !== audioRouting.choice) select.value = audioRouting.choice;
       get('audio-route').textContent = audioRouting.manual && !device ? t('err.route') :
         device ? label(device) : /Android/i.test(navigator.userAgent) ? t('settings.outputAndroid') : t('settings.outputHint');
     }
     langListeners.push(renderAudioRoutes);
     function closePreview() {
+      stopTimbrePreview();
       if (previewContext && previewContext.state !== 'closed') previewContext.close().catch(() => {});
       previewContext = null;
     }
@@ -20791,13 +20847,20 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       panel.hidden=false;
       panel.showModal();
       renderAudioRoutes();
-      audioRouting.refresh().then(renderAudioRoutes);
+      const previousRoute = audioRouting.selected(true)?.deviceId;
+      audioRouting.refresh().then(() => {
+        if (previousRoute !== audioRouting.selected(true)?.deviceId) closePreview();
+        renderAudioRoutes();
+      });
       ui['settings-toggle'].setAttribute('aria-expanded','true');
       showRange(profile.range);
       renderSettings();
+      if (profile.preferences.volume) getPreviewContext();
     };
     get('settings-close').onclick=()=>panel.close();
     panel.onclose=()=>{
+      applyTimbreSelection(false);
+      applyPadTimbreSelection(false);
       stopTimbrePreview();
       panel.hidden=true;
       ui['settings-toggle'].setAttribute('aria-expanded','false');
@@ -21284,6 +21347,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     ui['reset-settings'].addEventListener('click', () => {
       const { octaveIndependent, pianoSound, difficulty } = profile.preferences;
       profile.preferences = { ...DEFAULT_PREFERENCES, octaveIndependent, pianoSound, difficulty };
+      lastTimbreInput = null;
+      lastPadTimbreInput = null;
       if (audio?.output) audio.volume(profile.preferences.volume);
       syncTrackerSettings();
       renderSettings();
@@ -21296,79 +21361,124 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     });
 
     let timbrePreviewVoice = null;
+    let timbrePreviewSeq = 0;
     function stopTimbrePreview() {
-      if (!timbrePreviewVoice) return;
-      try {
-        const now = timbrePreviewVoice.ctx.currentTime;
-        timbrePreviewVoice.gain.gain.cancelScheduledValues(now);
-        timbrePreviewVoice.gain.gain.setTargetAtTime(0, now, .012);
-        timbrePreviewVoice.src.stop(now + .07);
-      } catch {}
+      timbrePreviewSeq++;
+      const voice = timbrePreviewVoice;
       timbrePreviewVoice = null;
+      if (!voice) return;
+      try {
+        if (voice.ctx.state === 'running') {
+          const now = voice.ctx.currentTime;
+          voice.gain.gain.cancelScheduledValues(now);
+          voice.gain.gain.setTargetAtTime(0, now, .012);
+          voice.src.stop(now + .07);
+        } else {
+          voice.src.stop();
+          voice.src.disconnect();
+          voice.gain.disconnect();
+        }
+      } catch {}
     }
-    function playTimbrePreview() {
-      stopTimbrePreview();
-      if (!profile.preferences.volume) return;
-      const ctx = getPreviewContext();
-      if (!ctx) return;
-      const sound = SOUND[currentTimbre()] || SOUND.pure;
-      const dur = Math.max(.34, (profile.preferences.cueDurationMs || 200) / 1000);
-      const rel = Math.min(.09, dur * .32);
-      const samples = renderReference(midiToHz(60), sound, ctx.sampleRate, dur, rel);
+    function startPreviewSamples(ctx, samples, level, leadIn = .012) {
       const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       buf.copyToChannel(samples, 0);
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const gain = ctx.createGain();
-      gain.gain.value = volumeGain(profile.preferences.volume);
+      gain.gain.value = level;
       src.connect(gain).connect(ctx.destination);
       const voice = { ctx, src, gain };
       timbrePreviewVoice = voice;
       src.onended = () => {
         if (timbrePreviewVoice === voice) timbrePreviewVoice = null;
-        src.disconnect();
-        gain.disconnect();
+        try { src.disconnect(); } catch {}
+        try { gain.disconnect(); } catch {}
       };
-      src.start();
+      src.start(ctx.currentTime + leadIn);
+    }
+    async function playTimbrePreview() {
+      stopTimbrePreview();
+      const seq = timbrePreviewSeq;
+      if (audio || !profile.preferences.volume) return;
+      const ready = await ensurePreviewContext();
+      if (!ready || seq !== timbrePreviewSeq || audio || !profile.preferences.volume) return;
+      const { ctx, resumed } = ready;
+      if (ctx.state !== 'running') return;
+      const sound = SOUND[currentTimbre()] || SOUND.pure;
+      const dur = Math.max(.38, (profile.preferences.cueDurationMs || 200) / 1000);
+      const rel = Math.min(.09, dur * .32);
+      const samples = renderReference(midiToHz(60), sound, ctx.sampleRate, dur, rel);
+      startPreviewSamples(ctx, samples, volumeGain(profile.preferences.volume), resumed ? .05 : .012);
     }
 
-    ui.timbre.addEventListener('change', () => {
-      profile.preferences.timbre = ui.timbre.value;
-      renderSettings();
-      saveProfile();
-      playTimbrePreview();
-    });
+    const warmPreview = () => { if (!audio && profile.preferences.volume) getPreviewContext(); };
+    ui.timbre.addEventListener('pointerdown', warmPreview);
+    ui['pad-timbre']?.addEventListener('pointerdown', warmPreview);
+    ui['pad-level']?.addEventListener('pointerdown', warmPreview);
 
-    function playPadPreview() {
+    let lastTimbreInput = null;
+    function applyTimbreSelection(preview = true, fromInput = false) {
+      const next = ui.timbre.value;
+      if (![AUTO_TIMBRE, ...TIMBRES].includes(next)) return;
+      const changed = profile.preferences.timbre !== next;
+      profile.preferences.timbre = next;
+      if (changed) {
+        renderSettings();
+        saveProfile();
+      }
+      if (!preview) return;
+      if (fromInput) {
+        lastTimbreInput = next;
+        if (changed) playTimbrePreview();
+      } else {
+        const alreadyPreviewed = lastTimbreInput === next && !changed;
+        lastTimbreInput = null;
+        if (!alreadyPreviewed) playTimbrePreview();
+      }
+    }
+    ui.timbre.addEventListener('input', () => applyTimbreSelection(true, true));
+    ui.timbre.addEventListener('change', () => applyTimbreSelection(true, false));
+
+    async function playPadPreview() {
       stopTimbrePreview();
+      const seq = timbrePreviewSeq;
       const gVal = padGain(profile.preferences.padLevel);
       if (audio || !profile.preferences.volume || gVal <= 0) return;
-      const ctx = getPreviewContext();
-      if (!ctx) return;
+      const ready = await ensurePreviewContext();
+      if (!ready || seq !== timbrePreviewSeq || audio || !profile.preferences.volume) return;
+      const { ctx, resumed } = ready;
+      if (ctx.state !== 'running') return;
+      const curGain = padGain(profile.preferences.padLevel);
+      if (curGain <= 0) return;
       const samples = renderPadChord([48, 55, 60, 64], profile.preferences.padTimbre || 'juno', ctx.sampleRate, 1.35);
-      const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-      buffer.copyToChannel(samples, 0);
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      const gain = ctx.createGain();
-      gain.gain.value = volumeGain(profile.preferences.volume) * gVal;
-      src.connect(gain).connect(ctx.destination);
-      const voice = { ctx, src, gain };
-      timbrePreviewVoice = voice;
-      src.onended = () => {
-        if (timbrePreviewVoice === voice) timbrePreviewVoice = null;
-        src.disconnect();
-        gain.disconnect();
-      };
-      src.start();
+      startPreviewSamples(ctx, samples, volumeGain(profile.preferences.volume) * curGain, resumed ? .05 : .012);
     }
 
-    ui['pad-timbre']?.addEventListener('change', () => {
-      profile.preferences.padTimbre = ui['pad-timbre'].value;
-      renderSettings();
-      saveProfile();
-      playPadPreview();
-    });
+    let lastPadTimbreInput = null;
+    function applyPadTimbreSelection(preview = true, fromInput = false) {
+      const sel = ui['pad-timbre'];
+      if (!sel) return;
+      const next = sel.value;
+      if (!PAD_TIMBRES.includes(next)) return;
+      const changed = profile.preferences.padTimbre !== next;
+      profile.preferences.padTimbre = next;
+      if (changed) {
+        renderSettings();
+        saveProfile();
+      }
+      if (!preview) return;
+      if (fromInput) {
+        lastPadTimbreInput = next;
+        if (changed) playPadPreview();
+      } else {
+        const alreadyPreviewed = lastPadTimbreInput === next && !changed;
+        lastPadTimbreInput = null;
+        if (!alreadyPreviewed) playPadPreview();
+      }
+    }
+    ui['pad-timbre']?.addEventListener('input', () => applyPadTimbreSelection(true, true));
+    ui['pad-timbre']?.addEventListener('change', () => applyPadTimbreSelection(true, false));
 
     ui['pad-level']?.addEventListener('input', () => {
       profile.preferences.padLevel = clamp(Number(ui['pad-level'].value), 0, 100);
