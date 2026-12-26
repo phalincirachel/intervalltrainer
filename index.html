@@ -410,7 +410,7 @@
     }
 
     .meter {
-      display: flex; align-items: center; gap: 6px; height: 24px; margin-top: clamp(20px, 3.2vh, 30px);
+      display: flex; align-items: center; gap: 6px; height: 24px; margin-top: clamp(10px, 1.6vh, 16px);
       transition: height var(--slide), margin-top var(--slide), opacity .24s ease .18s;
     }
     [data-phase="error"] .meter { margin-top: 4px; }
@@ -517,7 +517,7 @@
     /* Only the reserved space changes height. The entire key bed fades as one surface. */
     .piano {
       --case-height: clamp(110px, 20dvh, 176px);
-      --case-gap: clamp(14px, 2.4dvh, 26px);
+      --case-gap: clamp(38px, 5.2dvh, 52px);
       width: min(100%, calc(var(--key-count) * 52px + 20px));
       position: relative; height: 0; opacity: 0; visibility: hidden;
       transition: height var(--slide), opacity .18s ease, visibility 0s .18s;
@@ -600,38 +600,36 @@
       .piano-key:enabled:hover { filter: brightness(1.06); }
     }
 
-    /* ── Start-Note Pointer Arrows (Keyboard & Closed-Keyboard Pill) ── */
+    /* ── Start-Note Floating Arrows (Keyboard) & Bare Note Cue (Closed Keyboard) ── */
     .piano-start-pointer {
-      position: absolute; bottom: calc(100% - 3px); left: 0; z-index: 6;
-      display: grid; justify-items: center; gap: 1px;
+      position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 6;
+      display: grid; justify-items: center;
       transform: translateX(-50%);
       pointer-events: none;
       opacity: 0; visibility: hidden;
-      transition: opacity .26s ease, left .22s cubic-bezier(.25,.7,.3,1), visibility 0s .26s;
+      transition: opacity .28s ease, left .24s cubic-bezier(.25,.7,.3,1), visibility 0s .28s;
     }
     .piano-open .piano-start-pointer[data-visible="true"] {
       opacity: 1; visibility: visible;
-      transition: opacity .28s ease, left .22s cubic-bezier(.25,.7,.3,1), visibility 0s;
-    }
-    .piano-start-pill {
-      padding: 1px 6px;
-      border: 1px solid var(--accent); border-radius: 2px;
-      background: color-mix(in srgb, var(--surface) 95%, var(--paper) 5%);
-      color: var(--accent);
-      font: 600 .66rem/1.35 var(--font-mono); letter-spacing: .04em;
-      box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 14%, transparent),
-        0 0 10px color-mix(in srgb, var(--glow) 34%, transparent);
-      white-space: nowrap;
+      transition: opacity .32s ease, left .24s cubic-bezier(.25,.7,.3,1), visibility 0s;
     }
     .piano-start-arrows {
-      width: 18px; height: 16px; display: block;
+      width: clamp(54px, 7.6vw, 70px); height: auto; display: block; overflow: visible;
       color: var(--accent);
-      filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--glow) 75%, transparent));
-      animation: start-arrow-bob 2.1s ease-in-out infinite;
+      filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--glow) 46%, transparent));
     }
-    @keyframes start-arrow-bob {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(3px); }
+    .piano-start-arrow {
+      --a-min: .6; --a-max: 1;
+      animation: start-arrow-float 2.8s cubic-bezier(.42, 0, .58, 1) infinite;
+      will-change: transform, opacity;
+    }
+    .piano-start-arrow.outer {
+      --a-min: .42; --a-max: .82;
+      animation-delay: -.24s;
+    }
+    @keyframes start-arrow-float {
+      0%, 100% { transform: translate3d(0, 0, 0); opacity: var(--a-min); }
+      50% { transform: translate3d(var(--dx, 0px), var(--dy, 3px), 0); opacity: var(--a-max); }
     }
     .piano-key.white.start-hint {
       box-shadow: inset 0 3px 0 var(--accent),
@@ -644,26 +642,26 @@
         inset 1px 0 #ffffff38, inset -1px 0 #0009, 0 1px #ffffff50, 0 2px 2px #0008;
     }
     .start-note-hint {
-      display: inline-flex; align-items: center; gap: 7px;
-      margin-top: 8px; padding: 4px 11px;
-      border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--line-strong));
-      border-left: 2px solid var(--accent); border-radius: 2px;
-      background: color-mix(in srgb, var(--surface) 92%, var(--paper) 8%);
-      box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 10%, transparent),
-        0 0 12px color-mix(in srgb, var(--glow) 18%, transparent);
-      font-family: var(--font-display); font-size: .7rem; font-weight: 500;
-      letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
-      animation: start-hint-in .26s ease both;
+      display: grid; place-items: center;
+      height: 28px; margin-top: clamp(18px, 2.8vh, 28px);
+      opacity: 0; visibility: hidden; transform: translateY(-3px);
+      pointer-events: none;
+      transition: opacity .26s ease, transform .26s ease, visibility 0s .26s,
+        height var(--slide), margin-top var(--slide);
     }
-    .start-note-hint[hidden] { display: none; }
-    .start-note-hint svg { width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; }
+    .start-note-hint[data-visible="true"] {
+      opacity: 1; visibility: visible; transform: translateY(0);
+      transition: opacity .28s ease, transform .28s ease, visibility 0s,
+        height var(--slide), margin-top var(--slide);
+    }
+    .piano-open .start-note-hint,
+    [data-phase="error"] .start-note-hint {
+      height: 0; margin-top: 0; opacity: 0; visibility: hidden; overflow: hidden;
+    }
     .start-note-hint strong {
-      font-family: var(--font-mono); font-size: .82rem; font-weight: 600;
-      letter-spacing: .04em; text-transform: none; color: var(--accent);
-    }
-    @keyframes start-hint-in {
-      from { opacity: 0; transform: translateY(-4px); }
-      to { opacity: 1; transform: none; }
+      font-family: var(--font-mono); font-size: clamp(1.18rem, 2.5vw, 1.44rem);
+      font-weight: 600; letter-spacing: .04em; line-height: 1; color: var(--accent);
+      text-shadow: 0 0 16px color-mix(in srgb, var(--glow) 34%, transparent);
     }
 
     /* ── Stage-Transition Chapter Color Glow on Keyboard ── */
@@ -1006,10 +1004,13 @@
       backdrop-filter: blur(5px);
       cursor: pointer;
     }
-    #welcome { width: min(94vw, 456px); text-align: center; padding: clamp(18px, 3.6vw, 26px); }
+    #welcome {
+      width: min(94vw, 464px); text-align: center;
+      padding: clamp(22px, 4.2vw, 34px) clamp(24px, 4.8vw, 38px) clamp(22px, 4vw, 30px);
+    }
     .welcome-head {
       display: flex; align-items: center; justify-content: flex-end;
-      margin-bottom: 14px;
+      margin-bottom: 18px;
     }
     .welcome-lang {
       display: inline-flex; align-items: center; gap: 5px;
@@ -1022,25 +1023,29 @@
     .welcome-lang [data-active="true"] { color: var(--accent); font-weight: 600; }
     .welcome-lang [data-active="false"] { color: var(--muted); font-weight: 400; }
     .welcome-copy {
-      display: grid; gap: 10px;
-      margin: 0 0 18px;
-      text-align: left;
+      display: grid; justify-items: center; gap: 13px;
+      max-width: 34ch;
+      margin: 0 auto 26px;
+      text-align: center;
     }
     .welcome-copy p {
-      margin: 0; font-size: .92rem; line-height: 1.5; color: var(--muted);
-      text-wrap: pretty;
+      margin: 0; font-size: .92rem; line-height: 1.58; color: var(--muted);
+      text-wrap: balance;
     }
-    .welcome-copy p:first-child { color: var(--ink); font-weight: 500; }
+    .welcome-copy p:first-child {
+      color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.48;
+      margin-bottom: 2px;
+    }
     #direct {
       display: grid; justify-items: center; align-content: center; gap: 3px;
-      width: 78px; height: 78px; margin: 4px auto 0;
+      width: 78px; height: 78px; margin: 0 auto;
       border: 0; border-radius: 50%; background: var(--accent); color: var(--paper);
       font: 500 .76rem var(--font-display); letter-spacing: .16em; text-transform: uppercase;
       box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 28%, transparent);
       transition: transform .18s ease, box-shadow .18s ease;
     }
     #direct:hover { transform: scale(1.05); box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 34%, transparent); }
-    #welcome-status { margin: 8px 0 10px; min-height: 1.2em; color: var(--muted); font-size: .79rem; }
+    #welcome-status { margin: 13px 0 12px; min-height: 1.2em; color: var(--muted); font-size: .79rem; }
     #piano-opt { text-align: left; width: fit-content; margin: 0 auto 10px; padding: 6px 0; }
     #piano-opt small, #piano-net small { margin-top: 4px; }
     #piano-net[data-live] strong { color: var(--accent); }
@@ -1598,7 +1603,11 @@
       .round-slots { right: 0; --slot-size: clamp(22px, 3.8vw, 32px); gap: 1.4vw; margin: 0; }
       .round-slots::before { left: 14%; right: 14%; }
       .dial #session { font-size: .56rem; letter-spacing: .12em; row-gap: 0; }
-      .piano { --case-height: clamp(80px, 54dvh - 89px, 158px); --case-gap: 12px; }
+      .piano { --case-height: clamp(74px, 54dvh - 105px, 150px); --case-gap: 28px; }
+      .piano-start-pointer { bottom: calc(100% + 4px); }
+      .piano-start-arrows { width: 52px; }
+      .start-note-hint { height: 22px; margin-top: 10px; }
+      .meter { margin-top: 6px; }
       .mode-banner { top: 0; bottom: auto; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -1675,12 +1684,8 @@
               </button>
             </div>
             <p class="status" id="status" role="status">Ready</p>
-            <div class="start-note-hint" id="start-note-hint" aria-hidden="true" hidden>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8 2.5v8.5M4.5 7.5 8 11l3.5-3.5M4.5 11.2 8 14.2l3.5-3"/>
-              </svg>
+            <div class="start-note-hint" id="start-note-hint" aria-hidden="true">
               <strong id="start-note-hint-name"></strong>
-              <span id="start-note-hint-label"></span>
             </div>
             <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
@@ -1694,10 +1699,19 @@
           <div class="piano" id="piano" role="group" aria-label="Piano keyboard" data-i18n-aria="piano.label" inert>
             <div class="piano-case">
               <div class="piano-start-pointer" id="piano-start-pointer" aria-hidden="true">
-                <span class="piano-start-pill" id="piano-start-pill"></span>
-                <svg class="piano-start-arrows" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4.5 2.5 9 7l4.5-4.5" opacity=".58"/>
-                  <path d="M3.5 7.5 9 13l5.5-5.5"/>
+                <svg class="piano-start-arrows" viewBox="0 0 76 30" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <g class="piano-start-arrow outer" style="--dx:3px;--dy:2.6px">
+                    <path d="M10 12 20 20.6M15.4 20.2 20 20.6 18.9 16.1"/>
+                  </g>
+                  <g class="piano-start-arrow inner" style="--dx:1.6px;--dy:4.1px">
+                    <path d="M26 4.5 31.2 18.1M27.2 15.4 31.2 18.1 32.4 13.4"/>
+                  </g>
+                  <g class="piano-start-arrow inner" style="--dx:-1.6px;--dy:4.1px">
+                    <path d="M50 4.5 44.8 18.1M48.8 15.4 44.8 18.1 43.6 13.4"/>
+                  </g>
+                  <g class="piano-start-arrow outer" style="--dx:-3px;--dy:2.6px">
+                    <path d="M66 12 56 20.6M60.6 20.2 56 20.6 57.1 16.1"/>
+                  </g>
                 </svg>
               </div>
               <div class="piano-stage-sheen" aria-hidden="true"></div>
@@ -8784,6 +8798,21 @@
       setPad(info) {
         if (!info || !info.freqs?.length) { this.pad = null; return; }
         const nowStart = info.start;
+        const padUntil = info.end + Math.max(info.latency || 0, .20) + .65;
+        if (info.continuous && this.pad && info.sameVoices &&
+            this.pad.voices.length === (info.voices?.length || 0) &&
+            this.pad.voices.every((v, i) => v === info.voices[i])) {
+          this.pad.end = Math.max(this.pad.end, info.end);
+          this.pad.until = Math.max(this.pad.until, padUntil);
+          this.pad.cancelledAt = Infinity;
+          if (info.padGain !== undefined) this.pad.padGain = info.padGain;
+          if (info.referenceGain !== undefined) this.pad.referenceGain = info.referenceGain;
+          return;
+        }
+        const prevPartials = info.continuous && this.pad?.partials ? this.pad.partials : null;
+        const prevStart = info.continuous && this.pad ? this.pad.start : nowStart;
+        const prevHeardEcho = Boolean(info.continuous && this.pad?.heardEcho);
+        const prevEchoLevel = info.continuous && this.pad ? this.pad.echoLevel : 0;
         for (const old of this.padHistory) {
           if (old.cancelledAt === Infinity) old.cancelledAt = Math.max(old.start, nowStart);
         }
@@ -8799,6 +8828,8 @@
           if (!uniqueFreqs.some(u => Math.abs(u - f) < 3.5)) uniqueFreqs.push(f);
         }
         const partials = uniqueFreqs.map(hz => {
+          const carry = prevPartials?.find(p => Math.abs(p.hz - hz) < 2.0);
+          if (carry) return { ...carry, hz };
           const key = Math.round(hz * 2);
           const cached = this.bulkDelay !== null ? this.cache.get(key) : null;
           const warm = Boolean(cached && cached.framesSeen >= 6 && cached.delay === this.bulkDelay);
@@ -8811,10 +8842,10 @@
           };
         });
         const entry = {
-          start: info.start,
+          start: prevStart,
           end: info.end,
-          attackEnd: info.attackEnd ?? info.start + .16,
-          until: info.end + Math.max(info.latency || 0, .20) + .65,
+          attackEnd: info.attackEnd ?? nowStart + .16,
+          until: padUntil,
           cancelledAt: Infinity,
           voices: (info.voices || []).slice(),
           freqs: info.freqs.slice(),
@@ -8823,11 +8854,11 @@
           referenceGain: info.referenceGain ?? 1,
           padGain: info.padGain ?? .24,
           partials,
-          heardEcho: false,
-          echoLevel: 0,
+          heardEcho: prevHeardEcho,
+          echoLevel: prevEchoLevel,
         };
         this.pad = entry;
-        this.padHistory.push(entry);
+        if (entry.reference) this.padHistory.push(entry);
       }
 
       clearPad(atTime) {
@@ -10199,12 +10230,28 @@
         const delay = this.speakerProfile.mode === 'speaker'
           ? Math.max(this.speakerProfile.delay, this.speakerProfile.liveDelay || 0)
           : clamp(info.latency || .055, .01, .35);
+        const until = info.end + delay + .55;
+        if (info.continuous && info.sameVoices && this.pad &&
+            this.pad.voices.length === (info.voices?.length || 0) &&
+            this.pad.voices.every((v, i) => v === info.voices[i])) {
+          this.pad.end = Math.max(this.pad.end, info.end);
+          this.pad.until = Math.max(this.pad.until, until);
+          if (info.padGain !== undefined) this.pad.padGain = info.padGain;
+          if (info.referenceGain !== undefined) this.pad.referenceGain = info.referenceGain;
+          this.canceller.setPad(info);
+          return;
+        }
+        const voices = (info.voices || []).slice();
+        const fadingVoices = (info.fadingVoices || []).filter(v => !voices.includes(v));
+        const allVoices = fadingVoices.length ? voices.concat(fadingVoices) : voices;
         this.pad = {
-          start: info.start,
+          start: info.continuous && this.pad ? this.pad.start : info.start,
           end: info.end,
           attackEnd: info.attackEnd ?? info.start + .16,
-          until: info.end + delay + .55,
-          voices: (info.voices || []).slice(),
+          until,
+          voices,
+          allVoices,
+          fadingUntil: fadingVoices.length ? (info.fadingUntil ?? info.start + .32) : -Infinity,
           freqs: info.freqs.slice(),
           padGain: info.padGain ?? .22,
           referenceGain: info.referenceGain ?? 1,
@@ -10232,7 +10279,7 @@
         return {
           active: true,
           inAttack: time <= this.pad.attackEnd + delay + .055,
-          voices: this.pad.voices,
+          voices: time <= this.pad.fadingUntil + delay ? this.pad.allVoices : this.pad.voices,
           freqs: this.pad.freqs,
           padGain: this.pad.padGain,
         };
@@ -12506,21 +12553,22 @@
     }
 
     // Warm, nostalgic 1980s analog polysynth pad presets (24 dB/oct low-pass for velvet warmth & piano separation).
+    // Soft onset with zero bright filter spike and flat sustain so the pad lies smoothly under the melody.
     const PAD_PRESETS = {
       juno: {
         detune: [-4.4, 0, 4.7], sawMix: .56, harm2: 0,
-        cutStart: 340, cutPeak: 700, cutSustain: 465, q1: .72, q2: .62,
-        drive: 1.15, attack: .145, hold: 3.85, fade: 3.20,
+        cutStart: 370, cutSustain: 455, q1: .68, q2: .58,
+        drive: 1.12, attack: .155, hold: 4.60, fade: 3.60,
       },
       velvet: {
         detune: [-5.8, 0, 6.1], sawMix: .64, harm2: 0,
-        cutStart: 375, cutPeak: 760, cutSustain: 520, q1: .70, q2: .60,
-        drive: 1.08, attack: .155, hold: 3.95, fade: 3.25,
+        cutStart: 410, cutSustain: 510, q1: .66, q2: .56,
+        drive: 1.06, attack: .160, hold: 4.80, fade: 3.70,
       },
       glass: {
         detune: [-2.4, 2.4], sawMix: 0, harm2: .18,
-        cutStart: 300, cutPeak: 530, cutSustain: 415, q1: .68, q2: .58,
-        drive: 1.0, attack: .140, hold: 3.70, fade: 3.10,
+        cutStart: 340, cutSustain: 410, q1: .64, q2: .55,
+        drive: 1.0, attack: .150, hold: 4.40, fade: 3.50,
       },
     };
 
@@ -12529,12 +12577,59 @@
       return p <= 0 ? 0 : .32 * (p ** 1.25);
     }
 
-    // Render a mono-coherent warm 80s analog synth pad chord (zero trig in inner saw/tri loop; 4-pole LPF).
+    // Build 6 phase-rotated band-limited analog PeriodicWave tables per preset so starting detuned
+    // oscillators never produces a phase-coherent attack thump.
+    function buildPadWaves(context, presetName) {
+      const preset = PAD_PRESETS[presetName] || PAD_PRESETS.juno;
+      const harmonics = 24;
+      const baseRe = new Float32Array(harmonics + 1);
+      const baseIm = new Float32Array(harmonics + 1);
+      if (preset.sawMix > 0) {
+        const sawMix = preset.sawMix, triMix = 1 - sawMix;
+        for (let k = 1; k <= harmonics; k++) {
+          const soften = 1 - .28 * (k / harmonics);
+          baseIm[k] = sawMix * (2 / (Math.PI * k)) * soften;
+          if (k % 2 === 1) baseRe[k] = triMix * (8 / (Math.PI * Math.PI * k * k));
+        }
+      } else {
+        baseIm[1] = 1;
+        baseIm[2] = preset.harm2 || .18;
+        baseIm[3] = .035;
+      }
+      const phases = [0, 1.11, 2.29, 3.47, 4.61, 5.53];
+      return phases.map((theta) => {
+        const re = new Float32Array(harmonics + 1);
+        const im = new Float32Array(harmonics + 1);
+        for (let k = 1; k <= harmonics; k++) {
+          const c = Math.cos(k * theta), s = Math.sin(k * theta);
+          re[k] = baseRe[k] * c - baseIm[k] * s;
+          im[k] = baseRe[k] * s + baseIm[k] * c;
+        }
+        return context.createPeriodicWave(re, im, { disableNormalization: false });
+      });
+    }
+
+    // Evaluate a piecewise-linear automation curve at time t (used for click-free live pad redirects).
+    function evalPadCurve(points, t) {
+      if (!points || !points.length) return 0;
+      if (t <= points[0][0]) return points[0][1];
+      for (let i = 1; i < points.length; i++) {
+        const [t1, v1] = points[i];
+        if (t <= t1) {
+          const [t0, v0] = points[i - 1];
+          const span = t1 - t0;
+          return span > 1e-6 ? v0 + (v1 - v0) * ((t - t0) / span) : v1;
+        }
+      }
+      return points[points.length - 1][1];
+    }
+
+    // Render a mono-coherent warm 80s analog synth pad chord (used for settings preview & offline DSP checks).
     function renderPadChord(voices, presetName, sampleRate, durationOverrideSec = null) {
       const preset = PAD_PRESETS[presetName] || PAD_PRESETS.juno;
       const attack = preset.attack;
       const totalDur = durationOverrideSec !== null && Number.isFinite(durationOverrideSec)
-        ? clamp(durationOverrideSec, .4, 10)
+        ? clamp(durationOverrideSec, .4, 12)
         : attack + preset.hold + preset.fade;
       const hold = Math.max(.1, totalDur - attack - Math.min(preset.fade, totalDur * .45));
       const fade = Math.max(.15, totalDur - attack - hold);
@@ -12588,14 +12683,11 @@
       for (let i = 0; i < total; i++) {
         const age = i / sampleRate;
         if ((i & 63) === 0) {
-          let fc;
+          // Monotonic gentle warmup cutStart -> cutSustain with zero bright overshoot.
+          let fc = preset.cutSustain;
           if (age < attack) {
             const u = .5 - .5 * Math.cos(Math.PI * age / attack);
-            fc = preset.cutStart + (preset.cutPeak - preset.cutStart) * u;
-          } else {
-            const rel = clamp((age - attack) / 1.15, 0, 1);
-            const u = .5 - .5 * Math.cos(Math.PI * rel);
-            fc = preset.cutPeak + (preset.cutSustain - preset.cutPeak) * u;
+            fc = preset.cutStart + (preset.cutSustain - preset.cutStart) * u;
           }
           setLpf(fc);
         }
@@ -12628,16 +12720,16 @@
         s1x2 = s1x1; s1x1 = hp; s1y2 = s1y1; s1y1 = y1;
         const y2 = b0b * y1 + b1b * s2x1 + b2b * s2x2 - a1b * s2y1 - a2b * s2y2;
         s2x2 = s2x1; s2x1 = y1; s2y2 = s2y1; s2y1 = y2;
-        // Smooth envelope: raised-cosine swell during cue, strictly non-increasing hold & velvet fade-out
+        // Soft, rounded S-curve onset (~155 ms, zero punch/overshoot), steady lying sustain, gentle idle fade-out
         let env;
         if (age < attack) {
-          env = .5 - .5 * Math.cos(Math.PI * age / attack);
+          const s = .5 - .5 * Math.cos(Math.PI * age / attack);
+          env = s * (.45 + .55 * s);
         } else if (age < attack + hold) {
-          const h = (age - attack) / hold;
-          env = 1 - .10 * h;
+          env = 1;
         } else {
           const f = clamp((age - attack - hold) / fade, 0, 1);
-          env = .90 * (.5 + .5 * Math.cos(Math.PI * f)) * Math.exp(-1.15 * f);
+          env = (.5 + .5 * Math.cos(Math.PI * f)) * Math.exp(-1.15 * f);
         }
         const out = y2 * env;
         samples[i] = out;
@@ -12645,7 +12737,7 @@
         if (a > peak) peak = a;
       }
       if (peak > 1e-6) {
-        const scale = .90 / peak;
+        const scale = .86 / peak;
         for (let i = 0; i < total; i++) samples[i] *= scale;
       }
       return samples;
@@ -13155,10 +13247,21 @@
         this.capturePath = '—';
         this.recorder = recorder;
         this.cueBuffers = new Map();
-        this.padBuffers = new Map();
-        this.padVoice = null;
+        this.padWaves = new Map();
+        this.padState = {
+          bus: null, hp: null, lpf1: null, lpf2: null, master: null,
+          masterPoints: [[0, 0]], preset: null, levelPercent: 65,
+          notes: new Map(), fading: new Set(),
+          lastVoices: null, start: 0, fadeEnd: 0, idleTimer: null, waveSeq: 0,
+        };
         this.padCloseTimer = null;
+        this.lastPadTouchAt = -Infinity;
         this.micLiveAt = null;
+      }
+
+      get padVoice() {
+        const s = this.padState;
+        return s.notes.size ? { notes: s.notes, voices: [...s.notes.keys()], start: s.start, end: s.fadeEnd } : null;
       }
 
       async open(options = {}) {
@@ -13507,10 +13610,10 @@
         const padInfo = opts.pad?.voices?.length && (opts.padLevel ?? 65) > 0 ? opts.pad : null;
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         if (padInfo) {
-          const padStart = Math.max(now + .008, start - Math.min(.055, startDelay * .5));
+          const padStart = Math.max(now + .008, start - Math.min(.080, startDelay * .55));
           this.playPad(padInfo.voices, opts.padTimbre || 'juno', opts.padLevel ?? 65, padStart, latency);
-        } else if (this.padVoice) {
-          this.fadeOutPad(.22);
+        } else if (this.padState.notes.size) {
+          this.fadeOutPad(.28);
         }
         if (!this.tracker) {
           const lastJoin = start + (thirdBase ? 2 : secondBase ? 1 : 0) * (durationSec + PAIR_EXTRA_SEC);
@@ -13538,67 +13641,338 @@
         return prompt;
       }
 
+      padVoiceWeight(index, count, detuneCount) {
+        const balance = index === 0 ? 1.08 : index === count - 1 ? .82 : .94;
+        return (balance * 1.18) / (Math.max(1, count) * Math.max(1, detuneCount));
+      }
+
+      rampPadParam(param, currentPoints, startTime, segments) {
+        const cur = evalPadCurve(currentPoints, startTime);
+        param.cancelScheduledValues(startTime);
+        param.setValueAtTime(cur, startTime);
+        const next = [[startTime, cur]];
+        for (const [dt, val] of segments) {
+          const t = startTime + dt;
+          param.linearRampToValueAtTime(val, t);
+          next.push([t, val]);
+        }
+        return next;
+      }
+
+      ensurePadBus(presetName, startTime) {
+        const context = this.context;
+        const s = this.padState;
+        const preset = PAD_PRESETS[presetName] || PAD_PRESETS.juno;
+        if (!s.bus) {
+          s.bus = context.createGain();
+          s.bus.gain.value = 1;
+          s.hp = context.createBiquadFilter();
+          s.hp.type = 'highpass';
+          s.hp.frequency.value = 86;
+          s.hp.Q.value = .707;
+          s.lpf1 = context.createBiquadFilter();
+          s.lpf1.type = 'lowpass';
+          s.lpf1.frequency.value = preset.cutSustain;
+          s.lpf1.Q.value = preset.q1;
+          s.lpf2 = context.createBiquadFilter();
+          s.lpf2.type = 'lowpass';
+          s.lpf2.frequency.value = preset.cutSustain;
+          s.lpf2.Q.value = preset.q2;
+          s.master = context.createGain();
+          s.master.gain.value = 0;
+          s.masterPoints = [[0, 0]];
+          s.bus.connect(s.hp).connect(s.lpf1).connect(s.lpf2).connect(s.master).connect(this.output);
+        } else if (s.preset !== presetName) {
+          const t = Math.max(context.currentTime, startTime);
+          s.lpf1.frequency.setTargetAtTime(preset.cutSustain, t, .045);
+          s.lpf1.Q.setTargetAtTime(preset.q1, t, .045);
+          s.lpf2.frequency.setTargetAtTime(preset.cutSustain, t, .045);
+          s.lpf2.Q.setTargetAtTime(preset.q2, t, .045);
+        }
+        if (!this.padWaves.has(presetName)) {
+          this.padWaves.set(presetName, buildPadWaves(context, presetName));
+        }
+      }
+
+      createPadNote(midi, weight, presetName, start, attackSec) {
+        const context = this.context;
+        const s = this.padState;
+        const preset = PAD_PRESETS[presetName] || PAD_PRESETS.juno;
+        const waves = this.padWaves.get(presetName);
+        const gainNode = context.createGain();
+        gainNode.gain.setValueAtTime(0, Math.max(context.currentTime, start - .002));
+        gainNode.connect(s.bus);
+        const freq = midiToHz(midi);
+        const oscStart = Math.max(context.currentTime, start - .002);
+        const oscs = preset.detune.map((cents) => {
+          const osc = context.createOscillator();
+          osc.setPeriodicWave(waves[(s.waveSeq++) % waves.length]);
+          osc.frequency.value = freq;
+          osc.detune.value = cents;
+          osc.connect(gainNode);
+          osc.start(oscStart);
+          return osc;
+        });
+        // Soft, rounded S-curve onset with zero initial punch and zero overshoot above sustain.
+        const a = Math.max(.08, attackSec);
+        const points = this.rampPadParam(gainNode.gain, [[oscStart, 0]], start, [
+          [a * .25, weight * .08],
+          [a * .50, weight * .36],
+          [a * .75, weight * .78],
+          [a, weight],
+        ]);
+        return { midi, oscs, gain: gainNode, points, weight, preset: presetName };
+      }
+
+      fadeOutPadNote(note, start, fadeSec = .215) {
+        const s = this.padState;
+        s.fading.add(note);
+        const cur = evalPadCurve(note.points, start);
+        const f = Math.max(.04, fadeSec);
+        note.points = this.rampPadParam(note.gain.gain, note.points, start, [
+          [f * .22, cur * .84],
+          [f * .47, cur * .46],
+          [f * .74, cur * .13],
+          [f, 0],
+        ]);
+        const stopAt = start + f + .035;
+        let pending = note.oscs.length;
+        for (const osc of note.oscs) {
+          osc.onended = () => {
+            try { osc.disconnect(); } catch {}
+            if (--pending === 0) {
+              try { note.gain.disconnect(); } catch {}
+              s.fading.delete(note);
+            }
+          };
+          try { osc.stop(stopAt); } catch {}
+        }
+      }
+
+      stopSilentPad() {
+        const s = this.padState;
+        clearTimeout(s.idleTimer);
+        s.idleTimer = null;
+        if (!s.notes.size) return;
+        const now = this.context?.currentTime ?? 0;
+        if (now + .05 < s.fadeEnd) return;
+        for (const note of s.notes.values()) {
+          for (const osc of note.oscs) {
+            try { osc.stop(); } catch {}
+            try { osc.disconnect(); } catch {}
+          }
+          try { note.gain.disconnect(); } catch {}
+        }
+        s.notes.clear();
+        if (s.master && this.context) {
+          s.master.gain.cancelScheduledValues(now);
+          s.master.gain.setValueAtTime(0, now);
+          s.masterPoints = [[now, 0]];
+        }
+      }
+
+      schedulePadMaster(start, gainVal, preset, smoothLift) {
+        const s = this.padState;
+        clearTimeout(s.idleTimer);
+        s.idleTimer = null;
+        const segments = [];
+        let holdFrom;
+        if (!smoothLift) {
+          s.master.gain.cancelScheduledValues(start);
+          s.master.gain.setValueAtTime(gainVal, start);
+          s.masterPoints = [[start, gainVal]];
+          holdFrom = preset.attack + preset.hold;
+        } else {
+          const cur = evalPadCurve(s.masterPoints, start);
+          if (Math.abs(cur - gainVal) > .0015) {
+            const lift = .26;
+            const d = gainVal - cur;
+            segments.push(
+              [lift * .25, cur + d * .12],
+              [lift * .50, cur + d * .48],
+              [lift * .75, cur + d * .86],
+              [lift, gainVal],
+            );
+            holdFrom = lift + preset.hold;
+          } else {
+            holdFrom = preset.hold;
+          }
+        }
+        const f = preset.fade;
+        segments.push(
+          [holdFrom, gainVal],
+          [holdFrom + f * .25, gainVal * .80],
+          [holdFrom + f * .50, gainVal * .45],
+          [holdFrom + f * .75, gainVal * .14],
+          [holdFrom + f, 0],
+        );
+        if (!smoothLift) {
+          for (const [dt, val] of segments) {
+            const t = start + dt;
+            s.master.gain.linearRampToValueAtTime(val, t);
+            s.masterPoints.push([t, val]);
+          }
+        } else {
+          s.masterPoints = this.rampPadParam(s.master.gain, s.masterPoints, start, segments);
+        }
+        const fadeEnd = start + holdFrom + f;
+        s.fadeEnd = fadeEnd;
+        const ms = Math.max(80, (fadeEnd - this.context.currentTime) * 1000 + 140);
+        s.idleTimer = setTimeout(() => this.stopSilentPad(), ms);
+        return fadeEnd;
+      }
+
       playPad(voices, presetName = 'juno', levelPercent = 65, startTime = null, latency = 0) {
         const context = this.context;
         if (!context || this.closed) return null;
         const gainVal = padGain(levelPercent);
-        if (gainVal <= 0) { this.fadeOutPad(.18); return null; }
-        const preset = PAD_PRESETS[presetName] ? presetName : 'juno';
-        const key = `${preset}/${voices.join(',')}`;
-        if (!this.padBuffers.has(key)) {
-          if (this.padBuffers.size >= 16) {
-            const oldest = this.padBuffers.keys().next().value;
-            this.padBuffers.delete(oldest);
-          }
-          const samples = renderPadChord(voices, preset, context.sampleRate);
-          const buffer = context.createBuffer(1, samples.length, context.sampleRate);
-          buffer.copyToChannel(samples, 0);
-          this.padBuffers.set(key, { buffer, samples });
-        }
-        const { buffer, samples } = this.padBuffers.get(key);
+        if (gainVal <= 0) { this.fadeOutPad(.22); return null; }
+        const presetKey = PAD_PRESETS[presetName] ? presetName : 'juno';
+        const preset = PAD_PRESETS[presetKey];
+        const vList = [];
+        for (const v of (voices || [])) if (!vList.includes(v)) vList.push(v);
+        if (!vList.length) return null;
+        const s = this.padState;
         const now = context.currentTime;
-        const start = Math.max(now + .006, startTime ?? now + .010);
-        const previous = this.padVoice;
-        if (previous) {
-          previous.gain.gain.cancelScheduledValues(start);
-          previous.gain.gain.setTargetAtTime(0, start, .045);
-          const oldSrc = previous.source;
-          try { oldSrc.stop(start + .34); } catch {}
+        const samePreset = s.preset === presetKey;
+        const sameChord = samePreset && s.notes.size === vList.length && vList.every(m => s.notes.has(m));
+        s.lastVoices = vList.slice();
+        s.levelPercent = levelPercent;
+
+        // 1) Same chord already sounding: DO NOT re-attack! Just extend sustain / gently swell back if fading.
+        if (sameChord) {
+          const refreshAt = Math.max(now + .006, s.start, Math.min(startTime ?? now + .008, now + .020));
+          const fadeEnd = this.schedulePadMaster(refreshAt, gainVal, preset, true);
+          this.tracker?.setPad({
+            start: s.start, end: fadeEnd, latency,
+            voices: vList, freqs: vList.map(midiToHz),
+            referenceGain: this.outputLevel, padGain: gainVal,
+            continuous: true, sameVoices: true,
+          });
+          return this.padVoice;
         }
-        const gainNode = context.createGain();
-        gainNode.gain.setValueAtTime(gainVal, start);
-        gainNode.connect(this.output);
-        const source = context.createBufferSource();
-        source.buffer = buffer;
-        source.connect(gainNode);
-        const entry = { gain: gainNode, source, start, end: start + buffer.duration };
-        this.padVoice = entry;
-        source.onended = () => {
-          source.disconnect();
-          gainNode.disconnect();
-          if (this.padVoice === entry) this.padVoice = null;
-        };
-        source.start(start);
-        const attackEnd = start + (PAD_PRESETS[preset]?.attack ?? .15);
+
+        const start = Math.max(now + .006, startTime ?? now + .010);
+        this.ensurePadBus(presetKey, start);
+        const detuneCount = preset.detune.length;
+
+        // 2) Pad was silent: start all voices with a soft, non-punchy onset (~155 ms).
+        if (!s.notes.size) {
+          s.preset = presetKey;
+          s.start = start;
+          const fadeEnd = this.schedulePadMaster(start, gainVal, preset, false);
+          for (let i = 0; i < vList.length; i++) {
+            const midi = vList[i];
+            const weight = this.padVoiceWeight(i, vList.length, detuneCount);
+            s.notes.set(midi, this.createPadNote(midi, weight, presetKey, start, preset.attack));
+          }
+          this.tracker?.setPad({
+            start, end: fadeEnd, attackEnd: start + preset.attack, latency,
+            voices: vList, freqs: vList.map(midiToHz),
+            referenceGain: this.outputLevel, padGain: gainVal,
+            continuous: true, sameVoices: false,
+          });
+          return this.padVoice;
+        }
+
+        // 3) Chord changed while pad is lying: keep common tones uninterrupted, crossfade only changed voices!
+        const newSet = new Set(vList);
+        const leavingVoices = [];
+        for (const [midi, note] of [...s.notes.entries()]) {
+          if (samePreset && newSet.has(midi)) {
+            const nextWeight = this.padVoiceWeight(vList.indexOf(midi), vList.length, detuneCount);
+            if (Math.abs(nextWeight - note.weight) > .003) {
+              note.points = this.rampPadParam(note.gain.gain, note.points, start, [[.14, nextWeight]]);
+              note.weight = nextWeight;
+            }
+          } else {
+            s.notes.delete(midi);
+            leavingVoices.push(midi);
+            this.fadeOutPadNote(note, start, .215);
+          }
+        }
+        s.preset = presetKey;
+        const enterAttack = Math.max(preset.attack, .175);
+        for (let i = 0; i < vList.length; i++) {
+          const midi = vList[i];
+          if (!s.notes.has(midi)) {
+            const weight = this.padVoiceWeight(i, vList.length, detuneCount);
+            s.notes.set(midi, this.createPadNote(midi, weight, presetKey, start, enterAttack));
+          }
+        }
+        const fadeEnd = this.schedulePadMaster(start, gainVal, preset, true);
         this.tracker?.setPad({
-          start, end: entry.end, attackEnd, latency,
-          voices, freqs: voices.map(midiToHz),
-          reference: samples, referenceRate: context.sampleRate,
+          start, end: fadeEnd, attackEnd: start + enterAttack, latency,
+          voices: vList, fadingVoices: leavingVoices, fadingUntil: start + .32,
+          freqs: vList.map(midiToHz),
           referenceGain: this.outputLevel, padGain: gainVal,
+          continuous: true, sameVoices: false,
         });
-        return entry;
+        return this.padVoice;
       }
 
-      fadeOutPad(fadeSec = .24) {
-        const previous = this.padVoice;
-        if (!previous || !this.context) return;
+      touchPad(levelPercent = null) {
+        const context = this.context;
+        const s = this.padState;
+        if (!context || this.closed || !s.lastVoices?.length) return;
+        const now = context.currentTime;
+        if (now - this.lastPadTouchAt < .18 && s.notes.size && now + s.fadeEnd - s.start > 0) {
+          // Allow immediate touch when fading has already begun; throttle rapid bursts while holding.
+          const preset = PAD_PRESETS[s.preset] || PAD_PRESETS.juno;
+          if (s.fadeEnd - now > preset.fade + preset.hold - .35) return;
+        }
+        this.lastPadTouchAt = now;
+        const lvl = levelPercent ?? s.levelPercent;
+        const gainVal = padGain(lvl);
+        if (gainVal <= 0) return;
+        const presetKey = s.preset || 'juno';
+        const preset = PAD_PRESETS[presetKey] || PAD_PRESETS.juno;
+        if (s.notes.size) {
+          const t = Math.max(now + .008, s.start);
+          const fadeEnd = this.schedulePadMaster(t, gainVal, preset, true);
+          const vList = [...s.notes.keys()];
+          this.tracker?.setPad({
+            start: s.start, end: fadeEnd, latency: this.reportedLatency,
+            voices: vList, freqs: vList.map(midiToHz),
+            referenceGain: this.outputLevel, padGain: gainVal,
+            continuous: true, sameVoices: true,
+          });
+        } else {
+          this.playPad(s.lastVoices, presetKey, lvl, now + .010, this.reportedLatency);
+        }
+      }
+
+      fadeOutPad(fadeSec = .28) {
+        const s = this.padState;
+        clearTimeout(s.idleTimer);
+        s.idleTimer = null;
+        if (!this.context) return;
         const now = this.context.currentTime;
-        const tau = Math.max(.02, fadeSec / 4.2);
-        previous.gain.gain.cancelScheduledValues(now);
-        previous.gain.gain.setTargetAtTime(0, now, tau);
-        try { previous.source.stop(now + fadeSec + .08); } catch {}
-        this.padVoice = null;
-        this.tracker?.clearPad(now + fadeSec);
+        const f = Math.max(.04, fadeSec);
+        if (s.master) {
+          const cur = evalPadCurve(s.masterPoints, now);
+          s.masterPoints = this.rampPadParam(s.master.gain, s.masterPoints, now, [
+            [f * .25, cur * .78],
+            [f * .55, cur * .36],
+            [f, 0],
+          ]);
+        }
+        const stopAt = now + f + .04;
+        const toStop = [...s.notes.values(), ...s.fading];
+        s.notes.clear();
+        s.fading.clear();
+        for (const note of toStop) {
+          const curN = evalPadCurve(note.points, now);
+          note.points = this.rampPadParam(note.gain.gain, note.points, now, [[f, 0]]);
+          if (curN <= 0) note.gain.gain.setValueAtTime(0, now);
+          for (const osc of note.oscs) {
+            osc.onended = () => { try { osc.disconnect(); } catch {} };
+            try { osc.stop(stopAt); } catch {}
+          }
+          setTimeout(() => { try { note.gain.disconnect(); } catch {} }, Math.ceil((f + .09) * 1000));
+        }
+        s.fadeEnd = now + f;
+        this.tracker?.clearPad(now + f);
       }
 
       silenceCue() {
@@ -13616,18 +13990,20 @@
         this.finishCalibration?.();
         clearInterval(this.interval);
         clearTimeout(this.padCloseTimer);
+        clearTimeout(this.padState.idleTimer);
+        this.padState.idleTimer = null;
         this.worklet?.port.close();
         this.stream?.getTracks().forEach((track) => track.stop());
         const ctx = this.context;
         if (ctx && ctx.state !== 'closed') {
-          if (fadePad && this.padVoice && ctx.state === 'running') {
+          if (fadePad && (this.padState.notes.size || this.padState.fading.size) && ctx.state === 'running') {
             this.silenceCue();
-            this.fadeOutPad(.22);
+            this.fadeOutPad(.28);
             this.padCloseTimer = setTimeout(() => {
               if (ctx.state !== 'closed') ctx.close().catch(() => {});
-            }, 250);
+            }, 330);
           } else {
-            this.padVoice = null;
+            this.fadeOutPad(.01);
             ctx.close().catch(() => {});
           }
         }
@@ -16644,7 +17020,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     function syncTrackerSettings() {
-      audio?.tracker?.configure(profile.preferences);
+      audio?.tracker?.configure({
+        ...profile.preferences,
+        echoCanceller: profile.preferences.echoCanceller || isHarmonyMode(profile.mode),
+      });
     }
 
     const modeId = mode => 'mode-' + mode.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
@@ -16706,7 +17085,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         ui['difficulty-value'].textContent = diffLabel;
         ui['difficulty-desc'].textContent = t(`settings.difficultyDesc${diffVal}`);
       }
-      ui['recalibrate-row'].hidden = !p.speakerGuard && !p.echoCanceller;
+      ui['recalibrate-row'].hidden = !p.speakerGuard && !p.echoCanceller && !isHarmonyMode(profile.mode);
       const totalMs = Math.round(p.cueDurationMs + p.listenGapMs);
       const timbreName = t('timbre.' + currentTimbre());
       const guardLabel = isDe()
@@ -16808,7 +17187,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         }
       }
 
-      if (!p.echoCanceller) {
+      if (!p.echoCanceller && !isHarmonyMode(profile.mode)) {
         ui['diag-room'].textContent = de ? 'Aus' : 'Off';
       } else if (!audio?.tracker) {
         ui['diag-room'].textContent = de ? 'Aktiv (misst bei Start)' : 'Active (measures on start)';
@@ -19019,7 +19398,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             chromatic: state.chromatic,
             paired: state.paired,
             triple: state.triple,
+            harmony: state.harmony,
             split: state.split,
+            halo: state.halo,
             morphActive: state.morph.active,
             morphScale: state.morph.scale,
             tonalClarity: state.tonalClarity,
@@ -19345,16 +19726,15 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           key.classList.toggle('start-hint', pianoOpen && midi !== null && !key.disabled && Number(key.dataset.midi) === midi);
         }
       }
-      const pill = get('piano-start-pill');
-      if (pill && midi !== null) pill.textContent = formatNote(midi);
       positionStartPointer(midi);
       const badge = get('start-note-hint');
       if (badge) {
         const showBadge = Boolean(audio && cue && !pianoOpen && midi !== null && phase !== 'opening' && phase !== 'error');
-        badge.hidden = !showBadge;
         if (showBadge) {
           get('start-note-hint-name').textContent = formatNote(midi);
-          get('start-note-hint-label').textContent = t('hint.startNote');
+          badge.dataset.visible = 'true';
+        } else {
+          delete badge.dataset.visible;
         }
       }
     }
@@ -19543,6 +19923,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     function playKey(midi, pitchClassOnly = false, touchId = null) {
       if (sphere3d?.getModeState().morphActive) return;
+      if (audio && training.harmony) audio.touchPad(profile.preferences.padLevel);
       const task = answerableKeyTask(midi, pitchClassOnly);
       const pairStart = task?.notes && task.index < task.notes.length - 1 &&
         (pitchClassOnly ? task.note.midi % 12 === midi : task.note.midi === midi);
@@ -19742,7 +20123,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         cueReleaseMs: p.cueReleaseMs,
         listenGapMs: p.listenGapMs,
         startDelayMs,
-        echoCanceller: p.echoCanceller,
+        echoCanceller: p.echoCanceller || isHarmonyMode(profile.mode),
       });
       const task = training.current;
       if (task.played && ['start','settings'].includes(reason)) task.replays++;
@@ -19921,6 +20302,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (trace) trace.decision = !cue.gateOpen ? 'before-listen' : 'no-pitch';
         return;
       }
+      if (training.harmony) audio.touchPad(profile.preferences.padLevel);
 
       const multiNote = Boolean(task.notes?.length > 1);
       const answerOptions = trace || multiNote ? training.answerOptions(task) : null;
@@ -19980,6 +20362,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         cue.heardAt = undefined;
         cue.suspect = null;
         if (time < cue.end) audio.silenceCue?.();
+        if (training.harmony) audio?.touchPad(profile.preferences.padLevel);
         sphere3d?.pulseHit();
         clearTimeout(listenTimer);
         cue.partAt = time;

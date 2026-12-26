@@ -3735,6 +3735,18 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
       if (Math.abs(buf[i]) > peak) peak = Math.abs(buf[i]);
     }
     assert.ok(peak > .5 && peak <= .92, `${preset}: peak=${peak}`);
+    // Soft onset with zero loud attack overshoot: early attack window must stay softer than steady sustain.
+    const rmsOf = (s0, s1) => {
+      const a = Math.max(0, Math.floor(s0 * rate)), b = Math.min(buf.length, Math.floor(s1 * rate));
+      let e = 0;
+      for (let i = a; i < b; i++) e += buf[i] * buf[i];
+      return Math.sqrt(e / Math.max(1, b - a));
+    };
+    const earlyRms = rmsOf(0, .06);
+    const attackEndRms = rmsOf(.12, .24);
+    const sustainRms = rmsOf(.45, 1.15);
+    assert.ok(earlyRms < sustainRms * .45, `${preset}: onset starts too abruptly (${earlyRms} vs sustain ${sustainRms})`);
+    assert.ok(attackEndRms <= sustainRms * 1.15, `${preset}: attack overshoots sustain (${attackEndRms} vs ${sustainRms})`);
     // Tail fades cleanly to silence
     let tailRms = 0;
     const tailN = Math.round(rate * .05);
