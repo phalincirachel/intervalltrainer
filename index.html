@@ -978,7 +978,6 @@
     .setting-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; }
     .setting-check input { accent-color: var(--accent); margin-top: 3px; width: 16px; height: 16px; cursor: pointer; }
     .setting-check strong { display: block; font-size: .82rem; font-weight: 600; }
-    .piano-sound-option { margin-top: 16px; }
     .setting-inline-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .live-meter-wrap { display: grid; gap: 5px; }
     .live-bar-track { position: relative; height: 8px; border-radius: 1px; background: var(--line); overflow: hidden; }
@@ -1721,9 +1720,9 @@
           <dialog class="settings-panel" id="settings-panel" aria-label="Settings" data-i18n-aria="settings.title" hidden>
             <div class="suite-head"><h2 data-i18n="settings.title">Settings</h2><button class="control" id="settings-close" data-i18n="common.close">Close</button></div>
             <div class="settings-stack">
-              <div class="coffee-etikett" id="settings-coffee" hidden>
+              <div class="coffee-etikett" id="settings-coffee">
                 <p class="coffee-text" data-i18n="coffee.text">This app is free. If you'd like to help keep it running, feel free to buy me a coffee.</p>
-                <a class="coffee-btn" id="settings-coffee-link" href="#" target="_blank" rel="noopener noreferrer">
+                <a class="coffee-btn" id="settings-coffee-link" href="#">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M5 9.5h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5Z"/>
                     <path d="M16 10.8h2.2a2.2 2.2 0 0 1 0 4.4H16"/>
@@ -1769,7 +1768,6 @@
                     <small class="mode-option-meta" id="mode-chromatic-harmony-meta">0%</small>
                   </button>
                 </div>
-                <p class="mode-hint" id="mode-hint" data-i18n="settings.modeHint">Play the notes back in the order you hear them.</p>
               </fieldset>
 
               <fieldset class="settings-group" id="practice-group">
@@ -1828,12 +1826,8 @@
                 <legend data-i18n="settings.audioLegend">Sound &amp; audio</legend>
                 <div class="settings-pair">
                   <label class="setting-slider">
-                    <span class="setting-head"><span data-i18n="settings.volume">Volume</span><output id="volume-value">70%</output></span>
-                    <input id="volume" type="range" min="0" max="100" step="1" value="70">
-                  </label>
-                  <label class="setting-slider">
-                    <span class="setting-head"><span data-i18n="settings.sound">Sound</span></span>
-                    <select id="timbre" class="stage-jump-select" aria-label="Sound" data-i18n-aria="settings.sound">
+                    <span class="setting-head"><span data-i18n="settings.sound">Prompted sound</span></span>
+                    <select id="timbre" class="stage-jump-select" aria-label="Prompted sound" data-i18n-aria="settings.sound">
                       <option value="auto" data-i18n="timbre.auto">Automatic (Sine)</option>
                       <option value="pure" data-i18n="timbre.pure">Pure (Sine)</option>
                       <option value="piano" data-i18n="timbre.piano">Piano</option>
@@ -1845,19 +1839,23 @@
                       <option value="organ" data-i18n="timbre.organ">Flute organ</option>
                     </select>
                   </label>
+                  <label class="setting-slider">
+                    <span class="setting-head"><span data-i18n="settings.volume">Volume</span><output id="volume-value">70%</output></span>
+                    <input id="volume" type="range" min="0" max="100" step="1" value="70">
+                  </label>
                 </div>
                 <div class="settings-pair" id="pad-settings-row">
                   <label class="setting-slider">
-                    <span class="setting-head"><span data-i18n="settings.padLevel">Chord pad level</span><output id="pad-level-value">65%</output></span>
-                    <input id="pad-level" type="range" min="0" max="100" step="1" value="65">
-                  </label>
-                  <label class="setting-slider">
-                    <span class="setting-head"><span data-i18n="settings.padTimbre">Chord pad sound</span></span>
-                    <select id="pad-timbre" class="stage-jump-select" aria-label="Chord pad sound" data-i18n-aria="settings.padTimbre">
+                    <span class="setting-head"><span data-i18n="settings.padTimbre">Chord pad</span></span>
+                    <select id="pad-timbre" class="stage-jump-select" aria-label="Chord pad" data-i18n-aria="settings.padTimbre">
                       <option value="juno" data-i18n="padTimbre.juno">80s Warm Pad (Analog)</option>
                       <option value="velvet" data-i18n="padTimbre.velvet">Velvet Strings (soft)</option>
                       <option value="glass" data-i18n="padTimbre.glass">Warm Organ (pure)</option>
                     </select>
+                  </label>
+                  <label class="setting-slider">
+                    <span class="setting-head"><span data-i18n="settings.padLevel">Chord pad level</span><output id="pad-level-value">65%</output></span>
+                    <input id="pad-level" type="range" min="0" max="100" step="1" value="65">
                   </label>
                 </div>
                 <div class="settings-audio-output">
@@ -1873,11 +1871,6 @@
                   </div>
                   <p class="settings-route-note" id="audio-route" role="status"></p>
                 </div>
-                <div class="settings-divider" aria-hidden="true"></div>
-                <label class="setting-check">
-                  <input id="piano-sound" type="checkbox" checked>
-                  <span><strong data-i18n="settings.pianoSound">Piano sound</strong><small data-i18n="settings.pianoSoundDesc">For the on-screen piano and computer keyboard.</small></span>
-                </label>
                 <div class="settings-subcheck" id="piano-net" hidden>
                   <label class="setting-check">
                     <input type="checkbox" id="net-toggle" checked>
@@ -2080,9 +2073,9 @@
       </span>
     </label>
     <button class="control control-sm" id="welcome-suite" type="button" data-i18n="welcome.suite">Calibration</button>
-    <div class="coffee-etikett coffee-etikett-welcome" id="welcome-coffee" hidden>
+    <div class="coffee-etikett coffee-etikett-welcome" id="welcome-coffee">
       <p class="coffee-text" data-i18n="coffee.text">This app is free. If you'd like to help keep it running, feel free to buy me a coffee.</p>
-      <a class="coffee-btn" id="welcome-coffee-link" href="#" target="_blank" rel="noopener noreferrer">
+      <a class="coffee-btn" id="welcome-coffee-link" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 9.5h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5Z"/>
           <path d="M16 10.8h2.2a2.2 2.2 0 0 1 0 4.4H16"/>
@@ -2096,7 +2089,7 @@
   <dialog id="milestone-dialog" aria-label="Next level" data-i18n-aria="coffee.milestoneAria">
     <p id="milestone-body" data-i18n="coffee.milestoneBody">Good work. Your ear is developing. Before we move to the next level, I could really use a coffee. You too? Shoot, I don't have any change on me right now. Ahem...</p>
     <div class="milestone-actions">
-      <a class="coffee-btn coffee-btn-milestone" id="milestone-coffee-link" href="#" target="_blank" rel="noopener noreferrer">
+      <a class="coffee-btn coffee-btn-milestone" id="milestone-coffee-link" href="#">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 9.5h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5Z"/>
           <path d="M16 10.8h2.2a2.2 2.2 0 0 1 0 4.4H16"/>
@@ -16271,7 +16264,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'points', 'profile-menu', 'export', 'import', 'reset', 'profile-file', 'progress-value', 'progress', 'level-name',
       'stage-picker-open', 'stage-picker', 'stage-picker-close', 'stage-picker-mode', 'stage-picker-list', 'stage-select', 'stage-select-meta',
       'card', 'session', 'session-label', 'status', 'replay', 'timbre', 'pad-timbre', 'pad-level', 'pad-level-value', 'pad-settings-row', 'volume', 'settings-toggle', 'settings-panel', 'lang-toggle',
-      'piano-toggle', 'piano', 'piano-keys', 'piano-sound',
+      'piano-toggle', 'piano', 'piano-keys',
       'timing-summary', 'reset-settings', 'cue-duration', 'cue-duration-value', 'listen-gap', 'listen-gap-value',
       'listen-gap-row', 'cue-release', 'cue-release-value', 'next-delay', 'next-delay-value', 'volume-value',
       'mic-threshold', 'mic-threshold-value', 'stable-correct', 'stable-correct-value', 'stable-wrong', 'stable-wrong-value',
@@ -16280,7 +16273,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'diag-level-bar', 'diag-threshold-mark', 'diag-gate', 'diag-pitch', 'diag-floor', 'diag-rates', 'diag-path',
       'diag-latency', 'diag-anchor', 'diag-pilot', 'diag-room', 'diag-stage-range', 'diag-analysis', 'achievement-feed', 'bonus', 'notice',
       'boost-badge', 'mode-banner', 'mode-banner-title',
-      'mode-diatonic', 'mode-chromatic', 'mode-pairs', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-pairs-meta', 'mode-hint',
+      'mode-diatonic', 'mode-chromatic', 'mode-pairs', 'mode-diatonic-meta', 'mode-chromatic-meta', 'mode-pairs-meta',
       'mode-chromatic-pairs', 'mode-chromatic-pairs-meta',
       'mode-triples', 'mode-triples-meta', 'mode-chromatic-triples', 'mode-chromatic-triples-meta',
       'mode-harmony', 'mode-harmony-meta', 'mode-chromatic-harmony', 'mode-chromatic-harmony-meta',
@@ -16380,7 +16373,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'issue.failed': 'Could not start the download. Tap “Report error” again.',
         'settings.title': 'Settings',
         'settings.modeLegend': 'Training mode',
-        'settings.modeHint': 'Play the notes back in the order you hear them.',
         'mode.triples': 'Diatonic triples',
         'mode.chromaticTriples': 'Chromatic triples',
         'mode.harmony': 'Diatonic harmony',
@@ -16396,9 +16388,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.bannerChromaticTitle': 'Chromatic Mode',
         'mode.bannerDiatonicTitle': 'Diatonic Mode',
         'mode.bannerDoneTitle': 'Chromatic harmony mastered',
-        'settings.modeHintHarmony': 'A warm chord pad sounds in the background — play back only the queried note(s).',
         'settings.padLevel': 'Chord pad level',
-        'settings.padTimbre': 'Chord pad sound',
+        'settings.padTimbre': 'Chord pad',
         'padTimbre.juno': '80s Warm Pad (Analog)',
         'padTimbre.velvet': 'Velvet Strings (soft)',
         'padTimbre.glass': 'Warm Organ (pure)',
@@ -16433,9 +16424,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.rangeDefault': 'Default · F3 to C6',
         'settings.octaveIndependent': 'Octave-independent mode',
         'settings.octaveIndependentDesc': 'Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).',
-        'settings.sound': 'Sound',
-        'settings.pianoSound': 'Piano sound',
-        'settings.pianoSoundDesc': 'For the on-screen piano and computer keyboard.',
+        'settings.sound': 'Prompted sound',
         'settings.volume': 'Volume',
       'settings.output': 'Audio output',
       'settings.outputAuto': 'Automatic',
@@ -16632,7 +16621,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'issue.failed': 'Download konnte nicht gestartet werden. Tippe erneut auf „Fehler melden“.',
         'settings.title': 'Einstellungen',
         'settings.modeLegend': 'Trainingsmodus',
-        'settings.modeHint': 'Spiele die Töne in der gehörten Reihenfolge nach.',
         'mode.triples': 'Diatonische Dreitonfolgen',
         'mode.chromaticTriples': 'Chromatische Dreitonfolgen',
         'mode.harmony': 'Diatonische Harmonie',
@@ -16648,9 +16636,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'mode.bannerChromaticTitle': 'Chromatischer Modus',
         'mode.bannerDiatonicTitle': 'Diatonischer Modus',
         'mode.bannerDoneTitle': 'Chromatische Harmonie gemeistert',
-        'settings.modeHintHarmony': 'Im Hintergrund klingt ein warmes Akkord-Pad – spiele nur den oder die abgefragten Töne nach.',
         'settings.padLevel': 'Akkord-Pad Lautstärke',
-        'settings.padTimbre': 'Akkord-Pad Klang',
+        'settings.padTimbre': 'Akkord-Pad',
         'padTimbre.juno': '80er Warm-Pad (Analog)',
         'padTimbre.velvet': 'Samt-Streicher (weich)',
         'padTimbre.glass': 'Warme Orgel (klar)',
@@ -16685,9 +16672,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.rangeDefault': 'Standard · f bis c‴',
         'settings.octaveIndependent': 'Oktavunabhängig spielen',
         'settings.octaveIndependentDesc': 'Akzeptiert den Zielton in jeder Oktave (z. B. für Kontrabass, Cello, Gitarre oder Geige).',
-        'settings.sound': 'Klang',
-        'settings.pianoSound': 'Klavierklang',
-        'settings.pianoSoundDesc': 'Für die Klaviatur und die Computertastatur.',
+        'settings.sound': 'Abgefragter Klang',
         'settings.volume': 'Lautstärke',
       'settings.output': 'Tonausgabe',
       'settings.outputAuto': 'Automatisch',
@@ -16921,23 +16906,40 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       syncCoffeeSupport();
     }
 
-    // PayPal coffee support label — enter your PayPal.Me link to activate (e.g. 'https://paypal.me/DeinName/2.50EUR').
+    // PayPal coffee support labels — set PAYPAL_SUPPORT_URL (e.g. 'https://paypal.me/DeinName/2.50EUR') when ready.
+    const COFFEE_SUPPORT_ENABLED = true;
     const PAYPAL_SUPPORT_URL = '';
     const welcome = get('welcome');
     const milestoneDialog = get('milestone-dialog');
     let activeMilestone = null;
     function syncCoffeeSupport() {
       const url = typeof PAYPAL_SUPPORT_URL === 'string' ? PAYPAL_SUPPORT_URL.trim() : '';
-      const active = Boolean(url);
+      const active = COFFEE_SUPPORT_ENABLED;
       for (const id of ['settings-coffee', 'welcome-coffee']) {
         const el = get(id);
         if (el) el.hidden = !active;
       }
       for (const id of ['settings-coffee-link', 'welcome-coffee-link', 'milestone-coffee-link']) {
         const link = get(id);
-        if (link) link.href = active ? url : '#';
+        if (!link) continue;
+        if (url) {
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+        } else {
+          link.href = '#';
+          link.removeAttribute('target');
+          link.removeAttribute('rel');
+        }
       }
       if (activeMilestone && milestoneDialog?.open) renderMilestoneDialog();
+    }
+    for (const id of ['settings-coffee-link', 'welcome-coffee-link', 'milestone-coffee-link']) {
+      get(id)?.addEventListener('click', (event) => {
+        if (!(typeof PAYPAL_SUPPORT_URL === 'string' && PAYPAL_SUPPORT_URL.trim())) {
+          event.preventDefault();
+        }
+      });
     }
     function renderMilestoneDialog() {
       if (!activeMilestone || !milestoneDialog) return;
@@ -16946,8 +16948,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       get('milestone-continue').textContent = nextMode ? t('coffee.milestoneContinue') : t('coffee.milestoneDone');
     }
     function openMilestoneDialog(completedMode, nextMode = null) {
-      const url = typeof PAYPAL_SUPPORT_URL === 'string' ? PAYPAL_SUPPORT_URL.trim() : '';
-      if (!url || !milestoneDialog) return;
+      if (!COFFEE_SUPPORT_ENABLED || !milestoneDialog) return;
       activeMilestone = { completedMode, nextMode };
       syncCoffeeSupport();
       renderMilestoneDialog();
@@ -17045,8 +17046,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         ui['pad-level-value'].textContent = fmtPct(Math.round(p.padLevel ?? 65));
       }
       if (ui['pad-settings-row']) ui['pad-settings-row'].classList.toggle('is-dimmed', !isHarmonyMode(profile.mode));
-      if (ui['mode-hint']) ui['mode-hint'].textContent = t(isHarmonyMode(profile.mode) ? 'settings.modeHintHarmony' : 'settings.modeHint');
-      ui['piano-sound'].checked = p.pianoSound;
       ui.volume.value = p.volume;
       ui['volume-value'].textContent = fmtPct(Math.round(p.volume));
       ui['cue-duration'].value = p.cueDurationMs;
@@ -19841,7 +19840,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       pianoOpen = !pianoOpen;
       if (pianoOpen) {
         renderPiano();
-        if (!audio && profile.preferences.pianoSound) getPreviewContext();
+        if (!audio) getPreviewContext();
       }
       ui['piano-toggle'].setAttribute('aria-expanded', String(pianoOpen));
       ui.piano.inert = !pianoOpen;
@@ -19882,7 +19881,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     function soundKey(midi, pitchClassOnly, pairStart) {
       const prefs = profile.preferences;
-      if (!prefs.pianoSound || !prefs.volume || phase === 'opening' || flight?.active) return;
+      if (!prefs.volume || phase === 'opening' || flight?.active) return;
       const context = audio?.context ?? getPreviewContext();
       if (!context) return;
       if (context.state !== 'running') context.resume().catch(() => {});
@@ -21487,12 +21486,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     ui['pad-level']?.addEventListener('change', () => {
       saveProfile();
       playPadPreview();
-    });
-
-    ui['piano-sound'].addEventListener('change', () => {
-      profile.preferences.pianoSound = ui['piano-sound'].checked;
-      if (!profile.preferences.pianoSound) pianoSound.damp();
-      saveProfile();
     });
 
     const setVolume = (value) => {
