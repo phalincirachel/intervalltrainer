@@ -19143,10 +19143,13 @@
             vec3 L2 = normalize(vec3(0.72, -0.32, 0.52));
             vec3 H1 = normalize(L1 + V);
             vec3 H2 = normalize(L2 + V);
-            float spec1 = pow(max(dot(N, H1), 0.0), 170.0);
-            float specSoft = pow(max(dot(N, H1), 0.0), 26.0);
-            float spec2 = pow(max(dot(N, H2), 0.0), 38.0);
-            float fresnel = pow(1.0 - NdotV, 2.75);
+            float nh1 = max(dot(N, H1), 0.0);
+            float nh2 = max(dot(N, H2), 0.0);
+            float spec1 = nh1 > 0.0 ? pow(nh1, 170.0) : 0.0;
+            float specSoft = nh1 > 0.0 ? pow(nh1, 26.0) : 0.0;
+            float spec2 = nh2 > 0.0 ? pow(nh2, 38.0) : 0.0;
+            float oneMinusNV = clamp(1.0 - NdotV, 0.0, 1.0);
+            float fresnel = oneMinusNV > 0.0 ? pow(oneMinusNV, 2.75) : 0.0;
             float meniscus = smoothstep(0.32, 0.03, NdotV);
 
             float pRipple = 0.0;
@@ -19163,10 +19166,14 @@
               float nW = fbm3(cP * 0.85 + vec3(uTime * 0.15, -uTime * 0.12, uTime * 0.10));
               float wA = sin(cP.x * 2.6 + cP.y * 2.1 + uTime * 0.48 + 3.2 * nW);
               float wB = sin(cP.z * 2.8 - cP.y * 2.3 - uTime * 0.40 + 3.2 * nW);
-              float caustic = clamp(pow(1.0 - min(abs(wA), abs(wB)), 6.5) * 0.85 + pow(max(0.0, 1.0 - abs(wA + wB) * 0.55), 5.0) * 0.55, 0.0, 1.0);
+              float c1 = clamp(1.0 - min(abs(wA), abs(wB)), 0.0, 1.0);
+              float c2 = clamp(1.0 - abs(wA + wB) * 0.55, 0.0, 1.0);
+              float caustic = clamp((c1 > 0.0 ? pow(c1, 6.5) : 0.0) * 0.85 + (c2 > 0.0 ? pow(c2, 5.0) : 0.0) * 0.55, 0.0, 1.0);
               float outerShadow = smoothstep(0.23, 0.025, NdotV);
-              float photonRing = exp(-pow((NdotV - 0.17) / 0.055, 2.0));
-              float innerLens = exp(-pow((NdotV - 0.34) / 0.11, 2.0));
+              float dPR = (NdotV - 0.17) / 0.055;
+              float photonRing = exp(-dPR * dPR);
+              float dIL = (NdotV - 0.34) / 0.11;
+              float innerLens = exp(-dIL * dIL);
               float doppler = 0.48 + 0.52 * cos(atan(N.y, N.x) - uTime * 0.34);
               float causticMask = smoothstep(0.84, 0.20, NdotV) * smoothstep(0.03, 0.18, NdotV);
               if (uFront < 0.5) {
@@ -19198,7 +19205,9 @@
               float dSweep = abs(dot(pU, normalize(vec3(0.45, 0.85, 0.26))) - sweepPos);
               float sweepMask = exp(-dSweep * dSweep * 11.5);
               float reveal = clamp(fresnel * 1.15 + sweepMask * 1.05 + pRipple * 1.45 + uHit * 0.72 + uSlosh * 0.48 + uStageGlow * 0.75, 0.0, 1.0);
-              float facetGlint = pow(0.5 + 0.5 * sin(cellId * 31.4 + uTime * 2.2 + dot(N, H1) * 4.0), 6.0) * reveal;
+              float fg = clamp(0.5 + 0.5 * sin(cellId * 31.4 + uTime * 2.2 + dot(N, H1) * 4.0), 0.0, 1.0);
+              fg *= fg;
+              float facetGlint = fg * fg * fg * reveal;
 
               if (uFront < 0.5) {
                 cHoltz = mix(uAccent * 0.34, uGlow * 0.75, 0.42 + 0.48 * cellEdge);
@@ -19224,7 +19233,7 @@
             // Subtle crimson meniscus dissonance on miss
             col += vec3(0.92, 0.28, 0.22) * fresnel * uWrong * 0.85;
             a = clamp((a + fresnel * uWrong * 0.22) * uHalo, 0.0, 0.82);
-            if (a < 0.002) discard;
+            if (!(a >= 0.002)) discard;
             col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
           }
@@ -19234,7 +19243,7 @@
         const LIQ_WAVE_GLSL = `
           float smootherstep(float e0, float e1, float x) {
             float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
-            return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+            return clamp(t * t * t * (t * (t * 6.0 - 15.0) + 10.0), 0.0, 1.0);
           }
           float liqWave(vec2 xz, float t, float slosh, vec2 tilt, float env) {
             float w1 = sin(xz.x * 4.2 - t * 4.8) * cos(xz.y * 3.8 + t * 4.0);
@@ -19250,8 +19259,8 @@
             if (prog <= 0.002) return 0.0;
             float gate = smootherstep(0.0, 0.035, prog);
             float fullBlend = smootherstep(0.90, 0.996, prog);
-            float tFade = 1.0 - smootherstep(-0.06, 0.34, dH);
-            float softFill = pow(tFade, 1.25);
+            float tFade = clamp(1.0 - smootherstep(-0.06, 0.34, dH), 0.0, 1.0);
+            float softFill = tFade * sqrt(sqrt(tFade));
             return mix(softFill * gate, 1.0, fullBlend);
           }
         `;
@@ -19303,7 +19312,8 @@
             if (!gl_FrontFacing) N = -N;
             vec3 V = normalize(uCamPos - vWorldPos);
             float NdotV = clamp(dot(N, V), 0.001, 1.0);
-            float fresnel = pow(1.0 - NdotV, 2.0);
+            float oneMinusNV = clamp(1.0 - NdotV, 0.0, 1.0);
+            float fresnel = oneMinusNV * oneMinusNV;
             float rim = smoothstep(0.36, 0.04, NdotV);
 
             float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
@@ -19313,7 +19323,8 @@
             float fill = liqFillMask(dH, uProgress);
 
             float yN = clamp(vLocalPos.y / R * 0.5 + 0.5, 0.0, 1.0);
-            float swpWave = uSweep > 0.002 ? exp(-pow((yN - uSweep) / 0.13, 2.0)) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
+            float dSwp = (yN - uSweep) / 0.13;
+            float swpWave = uSweep > 0.002 ? exp(-dSwp * dSwp) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
 
             vec3 col = vec3(0.0);
             float a = 0.0;
@@ -19330,9 +19341,10 @@
               col = (bodyCol * bodyA + swpCol * sA) / max(a, 0.0005);
             } else {
               // Front wall: substantial, evenly present jewel-tinted mass thickening smoothly toward the rim, fading seamlessly to zero!
-              float wallGrad = mix(0.68, 1.0, pow(1.0 - NdotV, 1.30));
+              float wallGrad = mix(0.68, 1.0, oneMinusNV > 0.0 ? pow(oneMinusNV, 1.30) : 0.0);
               vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
-              float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), 96.0) * fill * fill;
+              float nh = max(dot(N, normalize(L1 + V)), 0.0);
+              float spec = (nh > 0.0 ? pow(nh, 96.0) : 0.0) * fill * fill;
               vec3 bodyCol = mix(uAccent * 0.32, uGlow, 0.36 + 0.28 * fresnel) + uGlow * pulse * 0.45;
               float bodyA = fill * (0.56 * wallGrad + 0.22 * rim);
               float sA = swpWave * 0.38 + uStageGlow * 0.20 * fresnel;
@@ -19342,7 +19354,7 @@
 
             col = mix(col, vec3(0.92, 0.30, 0.24), uWrong * 0.42);
             a = clamp(a, 0.0, 0.86);
-            if (a < 0.001) discard;
+            if (!(a >= 0.001)) discard;
             col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
           }
@@ -19408,12 +19420,13 @@
             float mask = liqFillMask(dH, uProgress);
 
             float yNorm = clamp(pN.y * 0.5 + 0.5, 0.0, 1.0);
-            float swpWave = uSweep > 0.002 ? exp(-pow((yNorm - uSweep) / 0.13, 2.0)) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
+            float dSwp = (yNorm - uSweep) / 0.13;
+            float swpWave = uSweep > 0.002 ? exp(-dSwp * dSwp) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
 
             float ambientPulse = 0.18 * uHit + 0.12 * uStatsHover + 0.38 * uMorphFlash + 0.78 * uStageGlow;
             float breath = 0.94 + 0.06 * sin(uTime * 1.4) + 0.24 * uHit;
             float energy = (haloRing * (0.58 * mask * breath + 0.75 * swpWave + 0.55 * ambientPulse)) * uHalo * (1.0 - 0.25 * uWrong);
-            if (energy < 0.003) discard;
+            if (!(energy >= 0.003)) discard;
 
             vec3 col = mix(uAccent * 0.52, uGlow, 0.52 + 0.35 * swpWave);
             col = mix(col, vec3(0.95, 0.34, 0.26), uWrong * 0.45);
