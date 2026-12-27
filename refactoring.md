@@ -2,13 +2,13 @@
 
 **Ziel** ist ein verhaltensgleiches Refactoring in kleinen, überprüfbaren Änderungen. Ein Entwickler soll eine Entscheidung über die Tonhöhe, die Bewertung einer Antwort oder die Speicherung einer Lektion jeweils an einer klar erkennbaren Stelle ändern und isoliert testen können.
 
-**Ausgangsstand** ist Commit `9178740` auf `main`. Der Plan beschreibt künftige Arbeiten. Die Beispiele mit neuen Funktionsnamen sind Vorschläge. Der Stand im Arbeitsverzeichnis hat Vorrang vor den Zeilennummern hier.
+**Bezugsstand** ist `bf072d1` auf `main` einschließlich der anschließenden lokalen Änderungen an `index.html` (Git-Blob `e4da02494869`). Berücksichtigt sind acht Modi, die Akkordbegleitung, Fortschrittsrekorde und die geänderte Mikrofonverwaltung. Alle Pakete sind Arbeitsaufträge. Die Beispiele mit neuen Funktionsnamen sind Vorschläge. Prüfe vor dem Einsatz die aktuellen Symbole und ihre Aufrufer.
 
-**Zuerst ausführen** sollte man R00 bis R03. Danach lässt sich die Profilmigration mit echten Vergleichswerten prüfen. Bei knappem Zeitbudget folgen R05 und R13. Sie beseitigen doppelte Berechnungen in zwei voneinander unabhängigen Bereichen. Die empfindliche Tonerkennung kommt zuletzt.
+**Empfohlener Einstieg** ist R00 bis R03. Danach lässt sich die Profilmigration mit echten Vergleichswerten prüfen. Bei knappem Zeitbudget folgen R05 und R13. Sie beseitigen doppelte Berechnungen in zwei voneinander unabhängigen Bereichen. Für einen isolierten Eingriff an der Begleitung zuerst R02 lesen und dann R06a, R10 und R14a heranziehen. Die empfindliche Tonerkennung kommt zuletzt.
 
 ## Arbeitsweise für ein LLM
 
-1. Lies `AGENTS.md`, die Tabelle unten, die Verträge des betroffenen Bereichs und genau das Paket unter `### Rnn `. Suche im Code nach dessen Symbolen. Prüfe, welche Voraussetzungen bereits im aktuellen Stand erfüllt sind.
+1. Lies `AGENTS.md`, die Tabelle unten, die Verträge des betroffenen Bereichs und das Paket mit seiner exakten ID, etwa `### R06a `. Suche im Code nach dessen Symbolen. Prüfe, welche Voraussetzungen bereits im aktuellen Stand erfüllt sind.
 2. Ermittle vor der Änderung die Aufrufer, die gelesenen und geschriebenen Felder und die extern sichtbaren Ergebnisse. Führe die passenden kurzen Tests am unveränderten Stand aus. Fehlt ein Nachweis, ergänze erst einen Test für das heutige Verhalten.
 3. Bearbeite pro Teilschritt eine zusammenhängende Änderung. Verschiebe bestehende Ausdrücke möglichst wörtlich. Ein Umbau der Datenstruktur, neue Grenzwerte oder eine Fehlerkorrektur bekommen jeweils einen eigenen begründeten Auftrag. Behalte vorhandene Änderungen anderer bei.
 4. Prüfe erst den engsten Fall und dann die für den betroffenen Bereich genannten Prüfungen. Vergleiche mit der Ausgangsmessung. Ein leerer Testfilter, ein übersprungener Browser oder ein abgebrochener Lauf zählen nicht als Erfolg.
@@ -27,6 +27,26 @@ Berichte geänderte Symbole, Testergebnisse, Abweichungen und nächste ID.
 Verändere keine Test-Sollwerte, um eine unerklärte Abweichung zu verdecken.
 ```
 
+### Ein Paket gezielt nachschlagen
+
+Das folgende PowerShell-Beispiel gibt nur das angeforderte Paket aus. Für eine andere Aufgabe `$id` ändern. Die Tabellenzeile nennt die Vorgänger. Bei langen Paketen zuerst die Symbole und die Abnahme lesen.
+
+```powershell
+$id = 'R06a'
+$reader = [System.IO.File]::OpenText((Resolve-Path -LiteralPath 'refactoring.md').Path)
+try {
+  $found = $false
+  while ($null -ne ($line = $reader.ReadLine())) {
+    if ($found -and $line -match '^#{1,3} ') { break }
+    if ($line.StartsWith("### $id ")) { $found = $true }
+    if ($found) { $line.Substring(0, [Math]::Min(500, $line.Length)) }
+  }
+  if (-not $found) { throw "Paket $id fehlt" }
+} finally {
+  $reader.Dispose()
+}
+```
+
 ### Reihenfolge und Abhängigkeiten
 
 Die Nummern geben eine empfohlene Reihenfolge an. Die Spalte „Benötigt“ nennt die fachlichen Voraussetzungen. Jede Zeile ist einzeln beauftragbar. Ein hohes Risiko bedeutet, dass ein Fehler Lernstände, Zeitverhalten, Audio oder mehrere Ausführungskontexte betreffen kann.
@@ -35,12 +55,13 @@ Die Nummern geben eine empfohlene Reihenfolge an. Die Spalte „Benötigt“ nen
 |---|---|---|---|
 | R00 | Ausgangsstand und Testauswahl festhalten | – | gering |
 | R01 | Gemeinsamer Skriptlader für zwei Node-Tests | R00 | gering |
-| R02 | Sechs reproduzierbare Trainingsverläufe | R00 | gering |
+| R02 | Acht reproduzierbare Trainingsverläufe | R00 | gering |
 | R03 | Profilversionen und Audioeinstellungen getrennt einlesen | R02 | hoch |
 | R04 | Speicherzugriffe, Profiltausch und Import abgrenzen | R03 | hoch |
 | R05 | Tasteneingabe und Antwortverarbeitung entflechten | R02 | mittel |
 | R06 | Auswahlregeln in `Training.plan` und `planPair` trennen | R02 | hoch |
-| R07 | Rundenabschluss und Moduswechsel absichern | R04, R05, R06 | hoch |
+| R06a | Phrasenlänge, Stimmführung und Akkordwahl einzeln prüfen | R02 | hoch |
+| R07 | Rundenabschluss und Moduswechsel absichern | R04, R05, R06, R06a | hoch |
 | R08 | Fortschritt und Statistik aus denselben Daten bilden | R02 | mittel |
 | R09 | Regler und sprachabhängige Anzeige vereinheitlichen | R08 | mittel |
 | R10 | Start, Kalibrierung und Stoppen einer Sitzung ordnen | R00 | hoch |
@@ -48,13 +69,14 @@ Die Nummern geben eine empfohlene Reihenfolge an. Die Spalte „Benötigt“ nen
 | R12 | Integration der optionalen Klavierassistenz absichern | R11 | hoch |
 | R13 | Gemeinsame Audiofilter und Abtastrate | R00 | mittel |
 | R14 | AudioWorklet und Analyser gemeinsam konfigurieren | R10, R13 | hoch |
+| R14a | Akkordbegleitung, Vorschau und Tracker synchron halten | R06a, R10 | hoch |
 | R15 | Diagnoseaufzeichnung und Dateiformate absichern | R14 | hoch |
 | R16 | Tatsächlichen Analyse-Worker und Abbruchpfade testen | R01, R14 | hoch |
 | R17 | Bewertung, Empfehlung und Übernahme trennen | R03, R16 | hoch |
 | R18 | Modusanimation und Renderer entkoppeln | R07 | hoch |
 | R19 | Layout, Tastatur und Bedienhilfen stabilisieren | R09, R11, R18 | mittel |
 | R20 | Einzelne Schritte aus `PitchTracker.process` lösen | R11, R14, R15 | hoch |
-| R21 | Referenzwahl der Echokompensation isolieren | R20 | hoch |
+| R21 | Referenzwahl der Echokompensation isolieren | R14a, R20 | hoch |
 | R22 | Optional den Median ohne temporäre Arrays berechnen | R20, Messbedarf | hoch |
 | R23 | Vollständigen Vergleich und Übergabe durchführen | umgesetzte Pakete | mittel |
 
@@ -64,13 +86,13 @@ Die Hauptanwendung bleibt direkt als `index.html` nutzbar. Es gibt keinen Build-
 
 | Bereich in `index.html` | Ungefähre Zeilen am Ausgangsstand | Zuständigkeit nach dem Umbau |
 |---|---:|---|
-| `style` und `body` | 9–1907 | Layout, native Bedienelemente, Dialoge, sichtbare und zugängliche Texte |
-| `training-model` | 1908–6078 | Tonraum, Lehrplan, Profilschema, Lernfortschritt, Auswahl und Benotung |
-| `pitch-analysis` | 6079–10777 | Frequenzanalyse, Kalibrierung, Echo, Anschläge und Kandidaten |
-| `browser-audio` | 10778–11578 | Signalerzeugung, Routing, Erfassung, Wiedergabe und Freigabe |
-| `flight-recorder` | 11579–12064 | Diagnoseereignisse, Ringpuffer und WAV-Format |
-| `testsuite-engine` | 12065–13822 | Audio-Check, Szenarien, Optimierung und Bericht |
-| `application` | 13829–20015 | Sitzung, Adapter, Darstellung, Interaktionen und Audio-Check-Dialog |
+| `style` und `body` | 9–2238 | Layout, native Bedienelemente, Dialoge, sichtbare und zugängliche Texte |
+| `training-model` | 2239–7508 | Tonraum, Lehrplan, Harmonie, Profilschema, Lernfortschritt, Auswahl und Benotung |
+| `pitch-analysis` | 7509–12576 | Frequenzanalyse, Kalibrierung, Echo von Vorgabe und Begleitung, Anschläge und Kandidaten |
+| `browser-audio` | 12577–14118 | Signalerzeugung, Pad-Stimmen, Routing, Erfassung, Wiedergabe und Freigabe |
+| `flight-recorder` | 14119–14604 | Diagnoseereignisse, Ringpuffer und WAV-Format |
+| `testsuite-engine` | 14605–16363 | Audio-Check, Szenarien, Optimierung und Bericht |
+| `application` | 16370–23050 | Sitzung, Adapter, Darstellung, Interaktionen und Audio-Check-Dialog |
 
 ### Ausführungskontexte
 
@@ -78,7 +100,7 @@ Die Hauptanwendung bleibt direkt als `index.html` nutzbar. Es gibt keinen Build-
 - **Node.** `tests/check.mjs` kompiliert auch `application`, führt den Block aber nicht aus. `tests/testsuite.mjs` überspringt ihn ganz. `tests/analyze-recording.mjs` lädt für `loadAppPitchEngine` nur Modell und Tonanalyse. `tests/thirds.mjs` nutzt die ersten drei Blöcke. Neue gemeinsam benötigte Helfer müssen vor ihren Verbrauchern erreichbar sein.
 - **Analyse-Worker.** `buildWorkerScript` verbindet `training-model`, `pitch-analysis`, `browser-audio` und `testsuite-engine` in dieser Reihenfolge. DOM, Speicher, Recorder und `application` stehen dort nicht zur Verfügung. Browser-APIs in Methoden erst bei deren Aufruf verwenden.
 - **AudioWorklet.** `workletSource()` liefert eigenen Quelltext. Konstanten über `processorOptions` übergeben. `interval-capture` kennt keine umgebenden Hilfsfunktionen der Seite.
-- **Klavierassistenz.** `amt/assist.mjs?v=4` wird als Modul geladen. Es liest laufend Bindungen der klassischen Skripte. Ein pauschaler Wechsel zu ES-Modulen oder das Einschließen der gesamten Anwendung in eine Funktion würde diese Zugriffe unterbrechen.
+- **Klavierassistenz.** `amt/assist.mjs?v=5` wird als Modul geladen. Es liest laufend Bindungen der klassischen Skripte. Ein pauschaler Wechsel zu ES-Modulen oder das Einschließen der gesamten Anwendung in eine Funktion würde diese Zugriffe unterbrechen.
 
 ### Weg einer Antwort
 
@@ -106,6 +128,9 @@ promptNote → PracticeAudio.cue → PitchTracker.cue (nur mit Mikrofon)
 | `task.id` und `cue.playbackId` | Aufgabe und einzelne Wiedergabe | Wiederholung behält die Aufgabe und erhält eine neue Wiedergabe-ID |
 | `training.trainingMode` und `training.mode` | Lektion und Schlüssel für Reaktionszeiten | `training.mode` stammt aus `timeMode` und kann z. B. auf `-speaker` enden |
 | `profile.points` | gespeicherte ganze Punkte | `fmtPoints` zeigt den zehnfachen Wert mit `BigInt` an |
+| `task.notes` und `task.chord.voices` | nachzuspielende Töne und klingende Begleitstimmen | In der Harmonie kann eine Aufgabe einen, zwei oder drei Zielklänge haben. `training.paired` ist dort falsch. |
+| `stagePeak` und `peakProgress` | bisheriger Stufen- und Gesamtfortschritt im Intervall [0, 1] | Rohwerte bleiben für die Leistungsbeurteilung verfügbar. R03 und R08 beschreiben die Grenzen. |
+| `openedWallAt` und `lastFrameWallAt` | Millisekunden ab `performance.now()` | Die Prüfung der Mikrofonaktivität muss auch bei angehaltener Audiozeit funktionieren. |
 
 ## Prüfungen
 
@@ -116,6 +141,7 @@ promptNote → PracticeAudio.cue → PitchTracker.cue (nur mit Mikrofon)
 ```powershell
 git status --short --branch
 git log -1 --format='%h %s'
+git hash-object index.html
 node --version
 Select-String -LiteralPath 'index.html' -Pattern '^    (class Training |function parseProfile\(|class PitchTracker |class PracticeAudio |function createArmillary3D\()' |
   Select-Object -First 20 |
@@ -124,11 +150,13 @@ Select-String -LiteralPath 'index.html' -Pattern '^    (class Training |function
 
 Lies gezielt Fenster von 50 bis 200 Zeilen. Begrenze ausgegebene Zeilen auf 500 Zeichen. Überspringe eingebettete Audiodaten vor jeder Ausgabe, auch bei Diffs. Zeige bei Tests die Zusammenfassung und im Fehlerfall die relevanten Details. Bewahre den Prozess-Exitcode. Verwende keine vollständigen Dateiausgaben oder automatischen Neuformatierungen.
 
-**Schnelltest am Ausgangsstand** mit Node `v24.12.0` ergab 13 bestandene Fälle in `check.mjs` und 5 in `piano-judge.mjs`. Das sind Teilprüfungen. Für Node wird mindestens Version 22 benötigt.
+**Messungen** mit Node `v24.12.0` und `tests/check.mjs` im Stand `14e79cf26d3a`. Beim ersten Befehl mit `index.html` im Stand `5f746ddb61ca` bestanden 16 von 18 Fällen. Die fünf Fälle in `piano-judge.mjs` bestanden. Nach der lokalen Änderung der Fortschrittsberechnung im Stand `e4da02494869` bestanden beim kürzeren Kontrolllauf 12 von 14 Fällen. Dieselben zwei Fälle scheiterten erneut. Das sind Teilprüfungen. Für Node wird mindestens Version 22 benötigt.
 
 ```powershell
-node --test --test-name-pattern="older profiles|piano sound defaults|piano keys score|only the first error|after the anchor|direct stage jump|Issue recorder|three-note prompts|pair speaker guard" tests/check.mjs
+node --test-name-pattern="older profiles|piano sound defaults|piano keys score|only the first error|after the anchor|direct stage jump|Issue recorder|three-note prompts|pair speaker guard|without retreating|diatonic harmony keeps|harmony and chromaticHarmony graduate|all selectable timbres|80s chord pad" tests/check.mjs
 node tests/piano-judge.mjs
+# Kürzerer Kontrolllauf für Lernen, Fortschritt, Profil und Erkennung
+node --test-name-pattern="older profiles|piano sound defaults|piano keys score|only the first error|after the anchor|direct stage jump|Issue recorder|three-note prompts|pair speaker guard|without retreating" tests/check.mjs
 ```
 
 Führe jeden Befehl einzeln aus und prüfe jeweils `$LASTEXITCODE`. Bei `spawn EPERM` durch die Prozessisolation funktioniert für diese einzelne Datei unter Node 24 auch `node --test-name-pattern="piano keys score" tests/check.mjs`. Den gewünschten Filter einsetzen und die Trefferzahl kontrollieren.
@@ -138,6 +166,9 @@ Führe jeden Befehl einzeln aus und prüfe jeweils `$LASTEXITCODE`. Bei `spawn E
 | Profil | `older profiles\|v3 migration\|piano sound defaults\|direct stage jump\|migrate old profiles\|refactor profile` |
 | Training | `refactor round\|after the anchor\|only the first error\|piano keys score\|note pairs require order\|triples graduate\|Octave-independent` |
 | Planung | `refactor round\|post-miss round\|adaptive pedagogy\|Focus-Boost\|later intervals\|two-key range` |
+| Harmonie | `harmony and chromaticHarmony graduate\|diatonic harmony keeps\|refactor harmony` |
+| Fortschritt | `without retreating\|diatonic harmony keeps\|direct stage jump\|refactor progress` |
+| Klang | `all selectable timbres\|80s chord pad\|refactor pad` |
 | Signale | `three-note prompts\|pair speaker guard\|pair recognition\|a late pilot\|room calibration\|partitioned echo\|3-anchor calibration\|refactor DSP` |
 | Diagnose | `Issue recorder` und bei Browseränderungen `node tests/browser.mjs` |
 | Oberfläche | `node tests/browser.mjs` |
@@ -153,7 +184,53 @@ node --test --test-name-pattern="older profiles|v3 migration|piano sound default
 
 Für Änderungen nur an `application`, CSS oder HTML ist die Browserprüfung entscheidend. Bei WebGL zusätzlich R18 beachten. Verwende bei Bedarf `$env:CHROME_PATH` für ein lokal installiertes Chrome, Chromium oder Edge. Schwere Benchmarks nur bei DSP-Änderungen oder ausdrücklichem Auftrag einsetzen. Keine lokalen Aufnahmen als Testdaten einchecken.
 
-**Abnahme.** Basiscommit, Node-Version, passende Prüfgruppen und vorhandene Fehler sind bekannt. Ein bereits fehlschlagender Test bekommt einen isolierten Reproduktionsfall. Vergleiche bei der Abnahme mit genau demselben Befehl.
+#### Zwei reproduzierte Fehler vor dem Umbau
+
+```powershell
+node --test-name-pattern="without retreating|direct stage jump" tests/check.mjs
+```
+
+**A · Lernprotokoll.** Bei Seed 8 auf Stufe 4 enthält `newLog` nach der erfolgreichen Anfangsrunde `[1, 1, 1]` und nach zwölf weiteren Runden `[1, 1, 1, 0, 0, 0]`. Der Test bei Zeile 876 verlangt ausschließlich Nullen. Das Fenster fasst zehn Einträge. Nur ein Teil der Aufgaben schreibt einen neuen Wert. Die ersten Treffer liegen noch darin. Die Stufe bleibt 4 und `ready` ist falsch.
+
+**B · Gespeichertes Profil.** Nach dem Sprung von 1 auf 11 und zurück scheitert der Zeichenkettenvergleich bei Zeile 3072. `stagePeak` steht nach dem Einlesen weiter vorn unter den Objektschlüsseln. Der Vergleich der beiden geparsten JSON-Daten war vollständig gleich. Der folgende Schleifendurchlauf im Test nennt zudem nur sechs Modi.
+
+**Vorschlag für einen separaten Testschritt vor R03.** Reproduziere beide Fälle zuerst. Falls die beschriebenen Verträge noch gelten, trenne die Teständerung von der Produktivänderung. Bei A direkt nach dem ersten `playRound(game)` die ersten drei Werte sichern.
+
+```js
+const warmupLog = [...profile.newLog];
+assert.deepEqual(warmupLog, [1, 1, 1]);
+```
+
+Ersetze nur die Prüfung von `profile.newLog.every(...)` durch die Prüfung beider Abschnitte. Behalte die bisherigen Aussagen zu Schwierigkeit, Aufstieg, Fokus und sichtbarem Fortschritt.
+
+```js
+const failedLog = Array.from(profile.newLog).slice(warmupLog.length);
+assert.deepEqual(Array.from(profile.newLog).slice(0, warmupLog.length), warmupLog);
+assert.deepEqual(failedLog, [0, 0, 0]);
+```
+
+Bei B die vollständigen Profilvergleiche durch `assertProfileData(restored, p)` und `assertProfileData(reparsedMulti, multi)` ersetzen. Die Schleife über `multi.mode` liest `for (const mode of runInContext('TRAINING_MODES', context))`. Das prüft auch beide Harmonie-Modi. Die Reihenfolge von Listen und jeder Feldwert bleiben Teil des Vergleichs.
+
+```js
+function assertProfileData(actual, expected) {
+  assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(JSON.stringify(expected)));
+}
+```
+
+Beide modifizierten Testfälle liefen im Speicher mit dem unveränderten Modell durch. Die Dateien im Repository enthalten weiterhin die ursprünglichen Tests. Prüfe mit einer absichtlich veränderten Kopie, dass ein fehlender `stagePeak` und ein zusätzlicher Treffer weiterhin auffallen. Beim Vergleich von gespeicherten Texten in R04 und WAV-Bytes in R15 gilt weiterhin exakte Gleichheit.
+
+#### Welche Beispiele bereits erprobt wurden
+
+Die folgenden Ergebnisse stammen aus temporären Vergleichen im Speicher beim Erstellen des Plans. Sie dienen als Orientierung für die nächsten Tests. Im Repository müssen die Tests bei Umsetzung des jeweiligen Pakets noch angelegt werden.
+
+| Pakete | Vergleich am Bezugsstand | Grenze der Aussage |
+|---|---|---|
+| R02 bis R07 | Alle acht Startfolgen, Profilleser, Fortschrittsfelder, Tastenzuordnung und Bonus. Für R06a zusätzlich 100 Aufgaben auf fünf Stufen in beiden Harmonie-Modi. | Die 100 Aufgaben wurden korrekt beantwortet. Fehlversuche und Vorschau gesondert vergleichen. |
+| R08 bis R14a | Anzeigegrenzen, neun Reglerbindungen, Startverzögerungen, Filterkette und wiederholter Akkord. | Die Audioknoten waren Testdoppel. Sichtprüfung und Gerätewechsel stehen aus. |
+| R15 bis R17 | Zwölf bytegleiche WAV-Ausgaben, Fehlernachricht aus dem produktiven Worker-Quelltext und fünf Fälle der Freigabeentscheidung. | Der Worker lief in einer Node-VM. Browserstart, erfolgreicher Analyseablauf und Abbruch bleiben separat zu prüfen. |
+| R20 bis R22 | 80 synthetische Frames mit Diagnosedaten, fünf Fälle der Referenzwahl und 800 Medianvergleiche. | Keine Aussage über die Laufzeit im Browser oder eine Verbesserung der Tonerkennung. |
+
+**Abnahme.** Basiscommit, Node-Version, passende Prüfgruppen und vorhandene Fehler sind bekannt. Vergleiche bei der Abnahme mit demselben Befehl. Bewerte nach einer separaten Testkorrektur den neuen Ausgangsstand erneut.
 
 ### R01 Skriptlader der Node-Tests vereinheitlichen
 
@@ -195,7 +272,7 @@ In `check.mjs` lautet der Ersatz `const context = createTrainerContext(html, { c
 
 **Abnahme.** Teste den Schnelltest aus R00 und `node tests/testsuite.mjs`. Prüfe mit künstlichen, kurzen Skriptblöcken, dass fehlende oder doppelte IDs auffallen, ein Syntaxfehler in `application` nur bei aktivierter Kompilierung auffällt und kein DOM-Code läuft. Frische Aufrufe erhalten getrennte Kontexte.
 
-### R02 Sechs Trainingsverläufe als Referenz sichern
+### R02 Acht Trainingsverläufe als Referenz sichern
 
 **Einfügeort** ist `tests/check.mjs` hinter `randomSource`. Verwende den vorhandenen Generator. `playRound` macht pro Aufgabe nur eine Einreichung und deckt damit die Mehrtonaufgaben dieses Vergleichs nicht ab.
 
@@ -223,14 +300,16 @@ function firstRoundTrace(mode) {
   return [tasks.join(' '), p.points, draws];
 }
 
-test('refactor round preserves six opening sequences and RNG use', () => {
+test('refactor round preserves eight opening sequences and RNG use', () => {
   const cases = {
     diatonic: ['60 62 64 65 64', 131, 6],
     chromatic: ['60 61 63 61 60', 131, 9],
     pairs: ['60-62 62-64 65-64 64-65 67-65', 155, 41],
     chromaticPairs: ['60-61 61-63 65-64 64-62 62-60', 155, 195],
-    triples: ['60-64-60 60-62-64 64-65-67 67-69-65 65-62-65', 155, 91],
+    triples: ['60-62-64 64-65-64 64-65-67 67-69-71 71-69-67', 155, 57],
     chromaticTriples: ['60-61-60 60-62-64 64-65-66 66-64-63 63-61-60', 155, 111],
+    harmony: ['60 64 67 72 67', 131, 17],
+    chromaticHarmony: ['60 64 67 72 67', 131, 17],
   };
   for (const [mode, expected] of Object.entries(cases)) {
     assert.deepEqual(firstRoundTrace(mode), expected, mode);
@@ -243,11 +322,13 @@ Lege zusätzlich einen Test für die Reihenfolge der Freischaltung an. `TRAINING
 | Modus | Stufen bei Standardumfang | Zustand | Abschluss führt zu |
 |---|---:|---|---|
 | `diatonic` | 16 | `p` | `pairs` |
-| `pairs` | 20 | `p.pairs` | `triples` |
-| `triples` | 18 | `p.triples` | `chromatic` |
+| `pairs` | 14 | `p.pairs` | `triples` |
+| `triples` | 10 | `p.triples` | `harmony` |
+| `harmony` | 16 | `p.harmony` | `chromatic` |
 | `chromatic` | 12 | `p.chromatic` | `chromaticPairs` |
 | `chromaticPairs` | 20 | `p.chromaticPairs` | `chromaticTriples` |
-| `chromaticTriples` | 18 | `p.chromaticTriples` | `null` |
+| `chromaticTriples` | 18 | `p.chromaticTriples` | `chromaticHarmony` |
+| `chromaticHarmony` | 16 | `p.chromaticHarmony` | `null` |
 
 **Abnahme.** Gruppe Training. Prüfe `completionTarget({ type: 'complete', mode })` gegen jede Tabellenzeile sowie ein fremdes Ereignis gegen `null`. Für `modeStageCount` und `modeState` bei Bedarf `runInContext('({modeStageCount, modeState})', context)` im Test verwenden. Bei einer Abweichung zuerst die erste unterschiedliche Aufgabe und die Zahl der Zufallsaufrufe vor dieser Aufgabe vergleichen.
 
@@ -293,10 +374,38 @@ test('refactor profile keeps audio migration independent of version', () => {
 | 1 und 2 | Punkte, Rundenzahl, zulässige Präferenzen und diatonisches Gedächtnis lesen, Lehrplan neu beginnen |
 | 3 | Fähigkeiten lesen, Tonraum 45–76 wiederherstellen, Stufenprotokolle bei 7 bis 11 zurücksetzen |
 | 4 | Historie validieren, Freischaltung aus dem Abschluss ableiten |
-| 5 | Modus und Freischaltstatus prüfen, optionale Teilzustände lesen, Studien und Stufensicherungen je Modus validieren |
+| 5 | Modus und Freischaltstatus prüfen, optionale Teilzustände lesen, Studien, Fortschrittsrekorde und Stufensicherungen je Modus validieren |
 | Unbekannt oder defekt | Bestehende Ausnahme auslösen, keinen teilweise gelesenen Zustand zurückgeben |
 
-**Abnahme.** Profil und Kern. Ergänze beschädigte `stageBackups`, einen ungültigen Modus und fehlende optionale Teilzustände. `parseProfile(JSON.stringify(p))` erzeugt unabhängige Listen und erhält die erlaubten Lernstände. Die Tabellen mit `Object.create(null)` behalten ihren Prototyp. Die Ausgabe bleibt `format: 'intervalltrainer'` mit `version: 5` und `audioModel: 5`.
+**Erweiterungen innerhalb von Version 5.** Alte v5-Profile können beide Harmonie-Zweige vermissen. `createProfile` legt sie an. Für `harmony` werden `readDiatonicSkills` und `validateHistory` mit beiden Flags auf `true` und der Länge von `HARMONY_STAGES` aufgerufen. Für `chromaticHarmony` gilt das entsprechend für `validateChromaticState` und `CHROMATIC_HARMONY_STAGES`. Diese Flags beschreiben das Speicherformat. Die Laufzeitmerkmale `paired` und `triple` weichen davon ab.
+
+`readPreferences` enthält auch die Prüfung von `padTimbre` gegen `PAD_TIMBRES`. Gültig sind `juno`, `velvet` und `glass`. `padLevel` durchläuft `PREFERENCE_RANGES`. Null Prozent muss stumm bleiben. Prüfe getrennt alle Werte von `TIMBRES` und `AUTO_TIMBRE`. `readStageJumpState` akzeptiert fehlende Rekorde und endliche Werte von 0 bis 1. Gespeichert werden nur positive Werte. Der folgende Test ergänzt den Bestand.
+
+```js
+test('refactor progress preserves mode peaks and rejects corrupt snapshots', () => {
+  const p = createProfile();
+  p.mode = 'harmony';
+  p.preferences.padLevel = 0;
+  p.harmony.peakProgress = .72;
+  p.harmony.stagePeak = .6;
+  p.harmony.stageBackups = {
+    2: { stageNew: 0, stageLog: [], newLog: [], stagePeak: .31 },
+  };
+  const read = () => parseProfile(JSON.stringify(p));
+  const copy = read();
+  assert.equal(copy.preferences.padLevel, 0);
+  assert.equal(copy.harmony.peakProgress, .72);
+  assert.equal(copy.harmony.stagePeak, .6);
+  assert.equal(copy.harmony.stageBackups[2].stagePeak, .31);
+  assert.equal(copy.chromaticHarmony.peakProgress, undefined);
+  for (const bad of [-.01, 1.01, '0.5', null]) {
+    p.harmony.stageBackups[2].stagePeak = bad;
+    assert.throws(read);
+  }
+});
+```
+
+**Abnahme.** Profil, Fortschritt, Harmonie und Kern. Ergänze einen ungültigen Modus und fehlende optionale Teilzustände. `parseProfile(JSON.stringify(p))` erzeugt unabhängige Listen und erhält die erlaubten Lernstände. Die Tabellen mit `Object.create(null)` behalten ihren Prototyp. Die Ausgabe bleibt `format: 'intervalltrainer'` mit `version: 5` und `audioModel: 5`.
 
 ### R04 Speichern, Import und Profiltausch abgrenzen
 
@@ -343,7 +452,7 @@ function keyAnswerMidi(target, midi, pitchClassOnly) {
 
 1. In `Training.submitKey` die Prüfungen auf Aufgabe und Ganzzahl beibehalten. Danach `midi = keyAnswerMidi(target, midi, pitchClassOnly);` verwenden. In `submitPianoKey` nur den gleichlautenden Ausdruck im Recorder-Aufruf ersetzen. `target` und `part` wie bisher **vor** der Einreichung lesen. Die Aufgabe kann bei der Rückkehr bereits den nächsten Ton enthalten.
 2. `matchesKeyTarget` entscheidet über die frühe Eingabe vor einer Wiederholung. Diesen Test separat lassen. Sichere insbesondere `keyAnswerMidi(60, 6, true) === 54`, `keyAnswerMidi(60, 11, true) === 59` und `keyAnswerMidi(60, 72, false) === 72`.
-3. In einem zweiten Schritt `Training.applyAnswer` bis einschließlich der Verzweigung für `this.paired` stehen lassen. Ersetze den Rest durch `return this.answerSingle(task, midi, elapsed, answer);`. Verschiebe den bisherigen Rest wörtlich in die neue Methode. Behalte die Rundung an den vorhandenen Stellen.
+3. In einem zweiten Schritt `Training.applyAnswer` bis einschließlich `if (this.paired || (task.notes && task.notes.length > 1))` stehen lassen. Ersetze den Rest durch `return this.answerSingle(task, midi, elapsed, answer);`. Verschiebe den bisherigen Rest wörtlich in die neue Methode. Behalte die Rundung an den vorhandenen Stellen. Eine einstimmige Harmonieaufgabe läuft über `answerSingle`, mehrtönige Harmonieaufgaben über `answerPair`.
 
 | Ergebnis des Modells | Wann es vorkommt | Reaktion der Anwendung |
 |---|---|---|
@@ -381,6 +490,33 @@ function singlePlanFocus(st, stage) {
 
 **Abnahme.** Planung, Training und Kern. Ergänze zur ersten Runde längere Läufe mit Seeds 1, 41 und 71. Spiele mindestens einen Fehler nach dem Anker, zwei Fehler in einer Runde, eine Vorschau mit Rückkehr und eine enge Tonlage. Vergleiche je Schritt `notes` bzw. `note`, `role`, `interval.position` falls vorhanden, `status`, `review` und die Ereignisfolge. Ein unveränderter Endpunktestand allein reicht dafür nicht.
 
+### R06a Harmonieaufgaben und Stimmführung trennen
+
+**Symbole** im Modell sind `harmonyCurriculum`, `Training.addHarmonyTask`, `harmonyComfortLevel`, `HarmonyEngine.candidates`, `commit`, `scoreVoiceLeading` und `solveVoicing`. Die Hauptgefahr ist eine geänderte Auswahl durch einen zusätzlichen Zufallsaufruf oder einen zu frühen Schreibzugriff auf `engine.prev`.
+
+1. Ergänze R02 um Verläufe für beide Harmonie-Modi auf den Stufen 1, 3, 8, 13 und 16. Stelle vor `new Training` die Stufe am richtigen `modeState` ein. Notiere je Aufgabe `role`, MIDI-Folge, `chord.id`, `inv`, Kopien von `voices` und `pcs`, `obligation` sowie die Anzahl der Zufallsaufrufe. Vergleiche dieselben Eingaben bei fehlerfreien Antworten, nach zwei Fehlern und in einer Vorschau. Die Tonfolgen der ersten Stufe allein decken keine Stimmwechsel ab.
+2. Ziehe zuerst nur die lokale Funktion `preferPhraseLen` als Methode von `Training` heraus. Sie bleibt an denselben beiden Aufrufstellen im Startzweig und in der Kandidatenschleife. Das Filtern zählt erreichbare Noten einschließlich verschiedener Oktavlagen. Ein Set von Tonklassen hätte eine andere Größe.
+
+```js
+// Methode in Training neben harmonyComfortLevel
+harmonyPhraseLength(stage, allNotes, chord) {
+  const pcs = chordTargetPcs(chord, this.chromatic);
+  const count = allNotes.filter(n => pcs.includes(mod(n.midi, 12))).length;
+  if (stage.noteCount === 1 || count < 2) return 1;
+  if (!this.chromatic && pcs.length === 1) return 1;
+  if (stage.noteCount === 2 || count < 3) return 2;
+  if (stage.final && this.random() < .25) return 2;
+  return 3;
+}
+```
+
+Ersetze `preferPhraseLen(choice.chord)` durch `this.harmonyPhraseLength(s, allNotes, choice.chord)` und `preferPhraseLen(ch.chord)` analog. Entferne `prevNoteCount` und die lokale Funktion nach Prüfung aller Verwendungen. Prüfe am finalen Dreitonfall Zufallswerte von .249 und .25. Nur der erste ergibt zwei Töne. Bei zu wenigen erreichbaren Tönen darf kein Zufallswert verbraucht werden.
+
+3. Trenne als Nächstes den Startzweig in `addHarmonyAnchor`. Die Kandidaten mit `forceRoot`, die modale Tonika, a-Moll auf Stufe 3, die Rückfälle bei fehlender Verbindung und der Zeitpunkt von `commit` bleiben erhalten. Bei Folgeaufgaben bleiben zunächst die Gewichtung von Fähigkeiten, die Rangfolge der Kanten, die Begrenzung der Kandidaten und das Sortieren zusammen.
+4. Isoliere erst danach die abschließende Verfeinerung mit `solveVoicing(engine.prev, …)`. Erhalte den Rückfall auf die gewählte Variante, wenn keine Lösung gefunden wird. Pro angelegter Aufgabe darf genau ein `commit` erfolgen. `prev.voices` und die Stimmen in `task.chord` müssen voneinander unabhängig bleiben. `VOICING_CACHE` darf nicht durch Sortieren im Aufrufer verändert werden.
+
+**Abnahme.** Harmonie, Planung, Training und Kern. Den vorhandenen Test über alle 16 Stufen beider Modi ausführen. Die Akkorde auf Stufe 3, der Übergang zu zwei und drei Tönen, die erlaubten Akkorde in der letzten Stufe und die Erleichterung nach Fehlern bleiben gleich. Vergleiche zusätzlich bei gleichem Seed eine frische Instanz mit einer Instanz nach bereits gefülltem Cache.
+
 ### R07 Runden beenden und die nächste Lektion konsistent speichern
 
 **Symbole** sind `finishRound`, `nextRound`, `takeEvents`, `handleAnswer`, `showTeacherEvents`, `switchTrainingMode` und `pendingModeSave`.
@@ -394,11 +530,13 @@ function roundBonus(graded, hits, cleanRound, streak) {
 }
 ```
 
-2. Halte die Reihenfolge fest. Zuerst wird über die Stufe entschieden, dann werden Fokuszähler und Rundenzahl aktualisiert, danach Serie, Bonus und `review`. `training.current` ist bei gesetztem `review` leer. Vor `nextRound()` die Ergebnisse für `spawnRoundDrop` sichern.
+2. Halte die Reihenfolge fest. Außerhalb der Vorschau zuerst bei `status.ready` aufsteigen, danach bei vorhandener Engine `harmonyEngine.advanceRound(this.stage)` aufrufen. Fehler lösen keinen automatischen Stufenabstieg aus. Nun Fokuszähler und Rundenzahl aktualisieren, danach Serie, Bonus und `review`. `training.current` ist bei gesetztem `review` leer. Vor `nextRound()` die Ergebnisse für `spawnRoundDrop` sichern.
 3. Extrahiere in `application` den Erfolgszweig von `handleAnswer` als `handleCompletedTask()`. Lass `saveProfile()` für falsche Antworten im Fehlerzweig. Die Funktion für Erfolg muss das Speichern einschließlich des frühen Ausstiegs bei `nextMode` selbst übernehmen. Prüfe, dass ein regulärer Speichervorgang direkt nach `saveProfile({ mode: nextMode })` den Folgemodus nicht überschreibt.
 4. `takeEvents()` leert die Liste. Übergib dieselbe entnommene Liste an die Ermittlung des Zielmodus und `showTeacherEvents(events)`. `onSwap` tauscht die Lektion, `onDone` schreibt eine ausstehende Änderung. `pagehide` sichert sie bei vorzeitigem Verlassen. Bei einem Abschluss wird der Zielmodus bereits während der Feier gespeichert.
 
-**Abnahme.** Training, Planung, Kern und Oberfläche. Erwarte `roundBonus(4,4,true,1) === 51`, `roundBonus(5,5,true,4) === 70`, `roundBonus(5,3,false,0) === 32` und bei null bewerteten Aufgaben null. Prüfe regulären Wechsel, Abschluss, sofortigen Wechsel, fehlende `sphere3d`, Neuladen während der Feier und das Ende von `chromaticTriples`. Pro erfolgreichem Rundenschluss genau eine Gutschrift.
+5. Beim Abschluss mit Folgemodus öffnet `onDone` nach `flushSave` den Meilensteindialog. Ohne `sphere3d` folgen `applySwap` und `onDone` direkt aufeinander. Beim Abschluss von `chromaticHarmony` bleibt der Modus erhalten. Der Dialog folgt nach 1.200 ms mit `nextMode === null`. Prüfe in diesem Zeitfenster auch einen Profilwechsel. Falls sich ein veralteter Dialog öffnen lässt, protokolliere das als getrennten Fehler.
+
+**Abnahme.** Training, Planung, Harmonie, Fortschritt, Kern und Oberfläche. Erwarte `roundBonus(4,4,true,1) === 51`, `roundBonus(5,5,true,4) === 70`, `roundBonus(5,3,false,0) === 32` und bei null bewerteten Aufgaben null. Prüfe regulären Wechsel, Abschluss, sofortigen Wechsel, fehlende `sphere3d`, Neuladen während der Feier und beide letzten Modi. Pro erfolgreichem Rundenschluss genau eine Gutschrift.
 
 ## Darstellung und Bedienung
 
@@ -406,7 +544,18 @@ function roundBonus(graded, hits, cleanRound, streak) {
 
 **Symbole** in `application` sind `render`, `renderSettings`, `renderStatisticsContent` und `expandedStatsRows`. `renderStatisticsContent` liest den Fortschritt aus `ui['progress-value'].textContent` zurück. Andere Ansichten berechnen ihn selbst.
 
-1. Teste zunächst die Übereinstimmung von Anzeige und Modell beim Öffnen, nach Fokuswechsel, Stufensprung und Sprachwechsel. Bei Abweichungen die auslösende Renderreihenfolge klären.
+**Vertrag für den Fortschritt.** Charakterisiere zuerst die folgenden Fälle in `tests/check.mjs`. Das Rendern bleibt frei von Änderungen am Profil.
+
+| Fall | Zu erhaltendes Ergebnis |
+|---|---|
+| Serie von Fehlern | `rawStageLocalProgress`, `rawOverallProgress` und die Trefferquote können sinken. `overallProgress` berücksichtigt weiter `peakProgress`. `stageStatus` entscheidet mit den Leistungsdaten über den Aufstieg. |
+| Rekordwerte | `stageLocalProgress` begrenzt den gespeicherten Spitzenwert regulär auf .98, in der letzten Stufe auf .99. `overallProgress` begrenzt den Rekord auf .99, bei freiem und abgeschlossenem Kurs auf 1. Die Begrenzung des Rekords erfolgt vor dem Vergleich mit dem Rohwert. |
+| Manueller Sprung und Rückkehr | `jumpToStage` sichert vor dem Wechsel den lokalen Höchstwert mit den Stufenprotokollen. Bei Rückkehr wird er wiederhergestellt und der verwendete Sicherungseintrag entfernt. Der Gesamtwert gehört dem jeweiligen Modus. |
+| Zu kleiner Tonraum | `course(...).blocked` begrenzt die Gesamtanzeige auf .99. In `renderSettings` zeigt `completed` separat 100 % mit Stern. Diese bestehende Unterscheidung erhalten. |
+
+1. Teste zunächst die Übereinstimmung von Anzeige und Modell beim Öffnen, nach Fokuswechsel, Stufensprung und Sprachwechsel. Bei Abweichungen die auslösende Renderreihenfolge klären. Lasse die Aufrufe von `recordProgressPeak` in der Modelllogik an ihren bisherigen Stellen.
+
+   In `record` und `recordPair` gilt vor der Aktualisierung die Bedingung `st.peakProgress === undefined` und am Ende `value > 0`. Bereits vorhandene frühe Rückgaben bleiben erhalten. `recordProgressPeak` reicht `rawLocal` als drittes Argument an `rawOverallProgress` weiter. Ein zweiter Aufruf von `stageStatus` für denselben Rohwert würde hier die bereits eingesparte Arbeit wieder einführen. Teste eine alte Speicherung ohne Rekord, danach Fehler, Hilfe und Treffer.
 2. Extrahiere die Berechnung neben `renderSettings`. Verwende sie für `render`, die Modusangaben in `renderSettings` und die Statistik. Der Fortschrittsring benötigt den ungerundeten Wert. Sichtbare Prozentzahl und ARIA verwenden das abgerundete Ergebnis.
 
 ```js
@@ -454,7 +603,7 @@ function renderPreferenceSliders(p) {
 ```
 
 - Ersetze die neun `bindSlider`-Aufrufe nach Definition der Funktion durch `for (const [id, key, , onLive] of preferenceSliders) bindSlider(id, key, onLive);`. `renderPreferenceSliders(p)` ersetzt die korrespondierenden Wertzuweisungen. Der Aufruf für `listen-gap-row` und `is-dimmed` bleibt erhalten.
-- `PREFERENCE_RANGES` ist weiterhin die Quelle der Grenzen. `input` ändert den aktuellen Wert und gegebenenfalls den Tracker. `change` speichert. Lautstärke, Schwierigkeit, Checkboxen und Rekalibrierung behalten ihre eigenen Nebenwirkungen.
+- `PREFERENCE_RANGES` ist weiterhin die Quelle der Grenzen. `input` ändert den aktuellen Wert und gegebenenfalls den Tracker. `change` speichert. Lautstärke, Schwierigkeit, Checkboxen und Rekalibrierung behalten ihre eigenen Nebenwirkungen. Auch `pad-level`, `pad-timbre` und `timbre` bleiben separat. Die Klangvorschau und das Abblenden von `pad-settings-row` außerhalb der Harmonie-Modi werden in R14a geprüft.
 - Ziehe den identischen Ausdruck für `session-label` aus `showPhase` und `setLanguage` in `sessionLabelKey(phase, active)`. Priorität haben `opening`, dann eine aktive Sitzung, dann `paused`, dann Start. Lasse `t(...)` beim Rendern auswerten. `lastStatusKey` kann bei freiem Text `null` sein.
 - Verschiebe danach je Dialog zusammengehörige feste DE/EN-Texte in `I18N`. Prüfe vorab die jeweilige Sprache, Platzhalter und zugängliche Beschriftung. Die Reihenfolge von `syncStaticTranslations`, `render` und `langListeners` bewahren.
 
@@ -482,13 +631,13 @@ function renderPreferenceSliders(p) {
 
 ```js
 // Ersatz des gemeinsamen Blocks in toggleSession und calibrateActiveSession
-async function showCalibration(session, runAnchors) {
+async function showCalibration(session, runAnchors, runRoom) {
   ui.card.dataset.calibrating = 'true';
   showPhase('opening', 'status.calibrating');
   try {
     await session.calibrate({
       anchors: runAnchors,
-      room: profile.preferences.echoCanceller,
+      room: runRoom,
       timbre: currentTimbre(),
     });
   } finally {
@@ -497,10 +646,18 @@ async function showCalibration(session, runAnchors) {
 }
 ```
 
-An beiden Stellen folgt auf `await showCalibration(session, runAnchors);` die vorhandene Identitätsprüfung `if (audio !== session) return;`. Prüfe den Sonderfall, dass A im `finally` die Anzeige einer neuen Kalibrierung B löscht. Tritt dieser Fehler schon am Ausgangsstand auf, dokumentiere ihn mit dem Reproduktionstest. Die gesonderte Korrektur wäre das Löschen nur bei `audio === session`. `stopSession` räumt die Anzeige beim Abbruch ohnehin auf.
+An beiden Stellen folgt auf `await showCalibration(session, runAnchors, runRoom);` die Identitätsprüfung `if (audio !== session) return;`. `runRoom` ergibt sich jeweils aus `profile.preferences.echoCanceller || isHarmonyMode(profile.mode)`. Prüfe den Sonderfall, dass A im `finally` die Anzeige einer neuen Kalibrierung B löscht. Einen vorbestehenden Fehler separat reproduzieren. Eine mögliche Korrektur löscht nur bei `audio === session`.
 
 4. Unterteile `stopSession` in Abbruch der Eingabe, Schließen der Medien und Zurücksetzen der Anzeige. Die Reihenfolge von `restartPair`, `pianoSound.damp`, Assistenz-Trennung, `close` und `recorder.finish` erhalten. Audiozeit und Recorder bleiben bis zum Abschluss erreichbar. `audio` und `cue` vor der abschließenden UI-Aktualisierung leeren. Wake Lock freigeben.
-5. Prüfe `visibilitychange`, `devicechange` und `pagehide` einzeln. Der Audio-Check besitzt eigene Timer, Streams und eine eigene Freigabe. Den Vorschaukontext bei Übergabe an eine Sitzung genau einmal übernehmen.
+5. Prüfe `visibilitychange`, `devicechange` und `pagehide` einzeln. Der Audio-Check besitzt eigene Timer, Streams und eine eigene Freigabe. Beim Start zuerst die Vorschau stoppen und `PracticeAudio.flushClosing()` ausführen. Ein laufender Vorschaukontext darf ausschließlich in `playbackOnly` übernommen werden. Für Mikrofonbetrieb den alten Kontext schließen und einen frischen verwenden.
+6. Sichere die zeitkritischen Schritte von `audioRouting.open`. `ctx.resume()` muss synchron aus der Benutzeraktion starten. Danach auf die Aufnahme und das Resume-Promise warten, `session.closed` prüfen und gegebenenfalls erneut fortsetzen. `statechange` behandelt `suspended` und `interrupted`. `close` entfernt den Listener. Die Prüfung mit Audio-Doppeln deckt die tatsächliche Mikrofonumschaltung unter iOS Safari nur teilweise ab.
+
+| Übergang | Kontrollpunkte für Tests mit steuerbarer Uhr |
+|---|---|
+| Virtuelles Klavier schließen | Ohne Tracker oder bei gestörtem Mikrofon `stopSession('idle', 'status.ready', { fadePad: false })` und neue Sitzung. Mit gesundem Mikrofon denselben Tracker behalten und `pianoEchoUntil` begrenzen. |
+| `isMicHealthy()` | Mindestens ein aktiver, nicht stummgeschalteter Track. Vor dem ersten Frame zählt `openedWallAt`, danach `lastFrameWallAt`. 1.500 ms sind noch zulässig, 1.501 ms zu lang. Den Sonderwert 0 beim Öffnen separat prüfen. |
+| `close(true)` mit laufender Begleitung | Tracks, Worklet und Listener sofort freigeben. Pad über .28 s ausblenden. Der Kontext wird nach 330 ms oder beim früheren `flushClosing()` geschlossen. Danach enthält `pendingCloses` diesen Eintrag nicht mehr. |
+| `close(false)` und erneuter Aufruf | Ohne Wartezeit schließen. Zweites Schließen muss folgenlos sein. Einen neuen Kontext darf kein Timer der alten Sitzung schließen. |
 
 **Abnahme.** Oberfläche und Browserteil des Audio-Checks. Teste verweigerte Erlaubnis, getrenntes Mikrofon, Routenwechsel, doppeltes Stoppen und Start mit offenem Klavier. Bei Änderungen an `browser-audio` zusätzlich Kern. Weder ein abgelöster Aufruf noch ein Timer der vorigen Sitzung darf eine neue Vorgabe abspielen.
 
@@ -534,13 +691,17 @@ function promptDelayMs(reason, nextDelayMs) {
 
 **Zeitvertrag.** Mikrofonzeit bezieht sich auf `cue.partAt ?? (cue.strictEcho ? cue.openAt : task.firstStart)`. Die Tastenzeit bezieht sich auf `cue.partAt ?? task.firstStart` und wird bei null begrenzt. Bewahre `playerAt === null`. Der erste Start einer Aufgabe überlebt Wiederholungen. `cue` bleibt dasselbe Objekt wie `tracker.prompt`. Eine Kopie würde die Identitätsprüfung scheitern lassen.
 
+**Inaktivität.** Prüfe `scheduleInactivityHint` mit einer steuerbaren Uhr. Der Timer startet mit der Vorlaufzeit plus der tatsächlichen Vorgabedauer plus `RESPONSE_TIME_LIMIT_SEC * 1000`. Eine offene erste Note wird zum Anker mit `timeInvalid`. Bei fortgeschrittener Folge erscheint ein Hinweis. Prüfe die Identität von `training.current` und die zulässigen Phasen im Callback. Beim Stopp, bei einer neuen Aufgabe und bei einer Wiederholung darf kein alter Hinweis erscheinen.
+
+Teste in `recordTime` und beiden Profilvalidatoren die Zeitgrenzen 0, 15 und 15,001 Sekunden. Nur 15 liegt im zulässigen Intervall, sofern die übrigen Bedingungen erfüllt sind. Eine weiterhin richtige Tonhöhe bleibt unabhängig von der Speicherung der Reaktionszeit bewertbar.
+
 **Abnahme.** Oberfläche, Training und Assistenz. Bei Mikrofonantworten erst Diagnose schreiben, dann Assistenz bestätigen, `tracker.commit` ausführen und schließlich `handleAnswer` aufrufen. Bei `null` entfällt dieser Abschluss. Prüfe frühe korrekte Taste bei Retry, falsche frühe Taste, erneuten Anschlag, Überlappung, zweiten und dritten Ton und Antwort während einer ausklingenden Vorgabe. Die Prüfung muss auf beiden Erfassungspfaden laufen.
 
 ### R12 Optionale Klavierassistenz absichern
 
 **Grenze** zwischen `index.html`, `amt/assist.mjs` und `amt/judge.mjs`. Der Server in `tests/browser.mjs` liefert im Ausgangsstand nur Anfragen an `/?case=…` aus. Ein bestandener Browserlauf belegt deshalb den Betrieb ohne geladenes Assistenzmodul. `tests/piano-judge.mjs` prüft die Entscheidungslogik separat.
 
-1. Behalte diese Fälle. Ergänze einen eigenen Browserfall, der ausschließlich die zwei Module über eine feste Zuordnung von URL-Pfad zu lokaler Datei als JavaScript ausliefert. Ermittle den Pfad ohne Querystring, damit `?v=4` und `?v=3` funktionieren. In allen anderen Fällen muss der bisherige Server unverändert reagieren.
+1. Behalte diese Fälle. Ergänze einen eigenen Browserfall, der ausschließlich die zwei Module über eine feste Zuordnung von URL-Pfad zu lokaler Datei als JavaScript ausliefert. Ermittle den Pfad ohne Querystring, damit `?v=5` und `?v=3` funktionieren. In allen anderen Fällen muss der bisherige Server unverändert reagieren.
 2. Setze vor dem Laden des Dokuments für diesen Test `localStorage.setItem('ear.pianoAssist.v1', '0')`, etwa über `Page.addScriptToEvaluateOnNewDocument`. So wird das Modul geladen, ohne das Modell zu starten. Entferne die Testinjektion nach dem Fall und prüfe das API im Seitenkontext.
 
 ```js
@@ -554,6 +715,9 @@ assert.equal(await page.evaluate(`
 
 3. Kapsle anschließend in `amt/assist.mjs` zunächst nur die Prüfung in `current()`. Trenne Gültigkeit von Sitzung und Vorgabe von der fachlichen Freigabe. Behalte die Prüfung von `tap.session`, `lastCue`, `tracker.prompt`, `cue.taskId`, `gateOpen`, `phase`, `pianoOpen` und `pianoEchoUntil`. Werte den aktuellen Zustand bei jedem Aufruf aus.
 4. Eine regulär richtige Antwort bleibt synchron. Prüfe mit einem kontrollierten Testdoppel für verspätete Ergebnisse die Rückgaben `original`, `repeat` und `supported` sowie den Wechsel der Aufgabe. `supported` entwertet die Zeit und übergibt `null` als Dauer. `disconnect` löscht ausstehende Entscheidungen. Keine spätere Aufwertung einer bereits abgeschlossenen Aufgabe.
+
+5. Trenne bei `connect` und `disconnect` die Eigentümerschaft der Audioquelle. Eine vorhandene `session.microphone` wird wiederverwendet. Beim Abbau nur ihre Verbindung zu `firstFilter` lösen. Ausschließlich bei `ownSource` darf die Assistenz alle Ausgänge der Quelle trennen. Prüfe mit protokollierenden Knoten auch den Fehlerpfad während des Aufbaus. Das Hauptmikrofon muss nach dem Abschalten der Assistenz weiterhin Frames liefern.
+6. Prüfe in beiden Überlappungstests `training.paired || task.notes?.length > 1`. Ein Einzeltontreffer über einem Akkord und der zweite Ton einer Harmoniephrase benötigen verschiedene Behandlung.
 
 **Abnahme.** Assistenz und Oberfläche. Modul fehlt, Modul geladen und ausgeschaltet sowie verspätetes Ergebnis werden getrennt geprüft. Das echte Netz mit Mikrofon, Modell und Worker bleibt ein gesonderter Integrationstest. Erfolgreiche Tests mit einem Doppel ausdrücklich als solche ausweisen.
 
@@ -584,7 +748,7 @@ function connectCaptureBand(context, source) {
 }
 ```
 
-1. Ersetze in `PracticeAudio.open` die lokale Filterfunktion und ihre Aufrufe durch den folgenden Block. `microphone` bleibt für den ungefilterten Piloteingang verfügbar.
+1. Ersetze in `PracticeAudio.open` die lokale Filterfunktion und ihre Aufrufe durch den folgenden Block. `microphone` bleibt für den ungefilterten Piloteingang verfügbar. Behalte `this.microphone = microphone` vor dem Filteraufbau bei. Die Assistenz greift auf genau diesen Knoten zu.
 
 ```js
 const lowpass = connectCaptureBand(context, microphone);
@@ -656,6 +820,62 @@ function captureNodeOptions(stride, refSize, diagnostic) {
 5. In `PracticeAudio.analyse` weiter vor der Prüfung auf verfrühte oder vertauschte Frames aufzeichnen. Nur gültige Frames an `tracker.process` weitergeben. `recorder.afterFrame` kommt erst nach `onFrame`. Die über `postMessage` übertragenen ArrayBuffer darf der Worklet nach der Übergabe nicht wiederverwenden.
 
 **Abnahme.** Signale, Diagnose, Kern, Oberfläche und Audio-Check. Pro Pfad mit und ohne Recorder testen. Ein abgelehntes `addModule` muss den Analyser-Pfad aktivieren. Kein zweiter Timer, keine doppelte Übergabe, keine Wertung aus veralteten Frames. Der Abstand bleibt `ANALYSIS_INTERVAL = .018`, das Analysefenster `FRAME_SIZE = 1024` und die Erfassung `CAPTURE_SIZE = 3072`.
+
+### R14a Akkordbegleitung, Vorschau und Tracker synchron halten
+
+**Symbole** sind `renderPadChord`, `PAD_PRESETS`, `PracticeAudio.cue`, `playPad`, `touchPad`, `schedulePadMaster`, `fadeOutPad`, `PitchTracker.setPad` und `CleanEchoCanceller.setPad`. Die Vorschau erzeugt einen endlichen Klang. Die laufende Übung hält einzelne Stimmen über Aufgaben hinweg. Erhalte diese unterschiedlichen Lebensdauern.
+
+1. Sichere den Fall einer Akkordwiederholung vor dem Umbau. Das folgende Beispiel in `tests/check.mjs` verwendet die echte Entscheidung in `playPad` mit einem vereinfachten Ausgang. Eine erneute Stimmenerzeugung würde den Test scheitern lassen.
+
+```js
+test('refactor pad keeps common voices on a repeated chord', () => {
+  const Practice = runInContext('PracticeAudio', context);
+  const session = new Practice(() => {}, () => {});
+  const sent = [];
+  session.context = { currentTime: 2 };
+  session.outputLevel = .6;
+  session.tracker = { setPad: info => sent.push(info) };
+  const state = session.padState;
+  state.start = 1;
+  state.preset = 'juno';
+  const held = {};
+  state.notes.set(60, held);
+  state.notes.set(64, {});
+  session.schedulePadMaster = (at, gain, preset, smooth) => {
+    assert.equal(smooth, true);
+    state.fadeEnd = at + 3;
+    return state.fadeEnd;
+  };
+  session.createPadNote = () => assert.fail('unexpected new voice');
+  session.playPad([64, 60, 60], 'juno', 65, 2.5, .04);
+  assert.equal(state.notes.get(60), held);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].start, 1);
+  assert.equal(sent[0].end, state.fadeEnd);
+  assert.equal(sent[0].latency, .04);
+  assert.equal(sent[0].sameVoices, true);
+  assert.deepEqual(Array.from(sent[0].voices), [64, 60]);
+});
+```
+
+2. Ziehe nur das identische `tracker?.setPad` der Zweige für bereits klingende Stimmen in eine Methode von `PracticeAudio`. Rufe in `playPad` die Methode mit `this.reportHeldPad(vList, fadeEnd, gainVal, latency)` auf. In `touchPad` ist das letzte Argument `this.reportedLatency`. Das bestehende `schedulePadMaster` bleibt an beiden Stellen. Die Auswertung von `vList.map` bleibt hinter der optionalen Verkettung.
+
+```js
+reportHeldPad(voices, end, gain, latency) {
+  this.tracker?.setPad({
+    start: this.padState.start, end, latency, voices,
+    freqs: voices.map(midiToHz),
+    referenceGain: this.outputLevel, padGain: gain,
+    continuous: true, sameVoices: true,
+  });
+}
+```
+
+3. Teste danach die drei übrigen Fälle. Beim ersten Akkord setzt `attackEnd` die Einschwingzeit. Beim Wechsel mit demselben Preset bleiben gemeinsame Knoten erhalten. Auslaufende Stimmen werden .215 s ausgeblendet und im Tracker bis `start + .32` berücksichtigt. Bei einem Presetwechsel werden auch gemeinsame Tonhöhen neu aufgebaut. Prüfe Knotenidentität, `fadingVoices`, Frequenzen, Gain und absolute Zeiten.
+4. Erhalte den Unterschied zwischen `cue` ohne aktive Begleitung und dem direkten Aufruf von `playPad` mit Pegel 0. Die bestehenden Ausblendzeiten sind .28 und .22 Sekunden. Die Begrenzung schneller `touchPad`-Aufrufe und `clearPad(now + f)` bleiben bestehen. Der Wechsel zum virtuellen Klavier ohne Tracker muss weiter Ton ausgeben.
+5. Prüfe `playTimbrePreview` und `playPadPreview` mit wechselnden Einstellungen. Stoppe vor Sitzungsbeginn den laufenden Vorschauklang. Bei `renderReference` müssen `mixSampledPianoLeg` und `mixStruckSynthLeg` im jeweiligen Ausführungskontext funktionieren. Prüfe die acht Klangfarben und `auto` getrennt. Greife bei der Prüfung der Sample-Wiedergabe nur auf numerische Resultate zu.
+
+**Abnahme.** Klang, Harmonie, Signale, Kern und Oberfläche. Prüfe synthetisch und im Browser die Folge „gleicher Akkord, Akkordwechsel mit gemeinsamem Ton, Pegel 0, erneuter Start, unmittelbarer Stopp“. Reine Begleitung löst keine Wertung aus. Ein gespielter Zielton über dem Akkord muss erkennbar bleiben. Für Änderungen an der Signalverarbeitung zusätzlich die Matrix aus R20 verwenden.
 
 ### R15 Diagnoseformate erhalten und gemeinsame WAV-Struktur extrahieren
 
@@ -734,15 +954,13 @@ assert.equal(failureType, 'error');
 1. Extrahiere zuerst die reine Freigabeentscheidung direkt hinter der Robustheitsprüfung. `winner` ist hier bereits das Ergebnis dieser Prüfung. Bei verweigerter Freigabe weiterhin `winner = initial` vor Diagnose und Bericht setzen.
 
 ```js
-function canApplyWinner(winner, initial, recording, coverage, recordedBrowserProc) {
-  const browserMatch = !recording.preferences ||
-    recording.preferences.browserProcessing === recordedBrowserProc;
+function canApplyWinner(winner, initial, recording, coverage, browserMatch) {
   return winner !== initial && !recording.meta?.clippingDetected &&
     coverage.complete && browserMatch;
 }
 ```
 
-2. Verwende `canApplyWinner(winner, initial, recording, suite.coverage, recordedBrowserProc)`. Teste alle vier Ausschlussgründe einzeln. `safeUpgrade` bleibt vorgelagert. Die drei besten geeigneten Kandidaten werden höchstens mit den bisherigen vier Störungen geprüft, darunter Verzögerungen um ±12 ms. Ein abgebrochener Robustheitsvergleich qualifiziert keinen Kandidaten.
+2. Behalte `const browserMatch = …` im Aufrufer. Auch `leadStatus` benötigt diese Information. Ersetze allein die nächste Zuweisung durch `const canApply = canApplyWinner(winner, initial, recording, suite.coverage, browserMatch);`. Teste alle vier Ausschlussgründe einzeln. `safeUpgrade` bleibt vorgelagert. Prüfe auch die Meldung für geänderte Browserfilter. Ein abgebrochener Robustheitsvergleich qualifiziert keinen Kandidaten.
 3. Verschiebe dann nacheinander Segmentierung, Konfigurationsbildung und Berichtserstellung in benannte Funktionen. Halte Startzeit, gemeinsamen Endzeitpunkt, Cache aus `configKey` und Störung, Auswertungszähler, `shouldStop` sowie `maybeYield` im bisherigen Ablauf. `evaluationSteps` bleibt unterbrechbar.
 4. In der UI zuerst `lastReport.canApply` und den Vergleich der aktuellen Präferenzen mit `cachedRecording.preferences` beibehalten. Erst danach `previousAudio` sichern. Nur die heute übernommenen Präferenzen aus `winner.config.prefs` kopieren. `audioModel`, `octaveIndependent`, `pianoSound` und `difficulty` bleiben unangetastet. Wiederherstellen muss den gesicherten Zustand zurückbringen.
 
@@ -754,7 +972,7 @@ function canApplyWinner(winner, initial, recording, coverage, recordedBrowserPro
 
 **Symbole** innerhalb von `createArmillary3D` sind `renderFrame`, `setMode`, `syncPalette`, `computeTransforms`, `tracePackets`, `syncReplayOverlay`, `initWebGL`, `drawFallback2D`, `loop` und `kick`. Der Wechsel der Lektion hängt aktuell an der Animation. Ein Fehler im zeitlichen Ablauf kann den Lernstand betreffen.
 
-1. Sichere in `tests/browser.mjs` zuerst die öffentlich beobachtbaren Zustände über `sphere3d.getModeState()` und `getSpinState()`. Prüfe Wechsel zwischen Einzelton, Paar und Dreierfolge in beiden Tonsystemen. Ergänze einen getrennten Versuch für `instant`, einen schon aktiven Modus und eine laufende Abschlussanimation.
+1. Sichere in `tests/browser.mjs` zuerst die öffentlich beobachtbaren Zustände über `sphere3d.getModeState()` und `getSpinState()`. Prüfe Wechsel zwischen Einzelton, Paar, Dreierfolge und Harmonie in beiden Tonsystemen. `targetHarmony` steuert `halo` und beeinflusst `kite`. Beim Wechsel muss `state.harmony` vor `onSwap` gesetzt sein. Ergänze Versuche für `instant`, einen aktiven Modus und den Dialog nach der Abschlussanimation.
 2. Extrahiere ausschließlich den vorhandenen `if (m.active)`-Block von der Initialisierung von `m.started` bis zur Ausführung von `done?.()` als lokale Funktion `advanceModeMorph(m, dtRaw, calm)`. Platziere sie in der Closure neben `renderFrame`. In `renderFrame` bleibt `const m = state.morph;` stehen. Direkt danach folgt `advanceModeMorph(m, dtRaw, calm);`. Der spätere Aura-Code verwendet `m` weiter.
 3. Bewahre die erste Zeitprobe ohne Fortschritt, die Begrenzung auf 0,08 s pro Animationsschritt, die Interpolationsformel und den Wechsel bei `u >= .5`. `m.swapped` vor dem Callback setzen. Am Ende `m.active` zurücksetzen, beide Callback-Referenzen leeren und erst dann `done` aufrufen. Bei `instant` und identischem Ziel die bestehenden synchronen Wege erhalten.
 4. Löse im nächsten Schritt nur die Aura-Berechnung in `syncAura(m, calm)` aus. Die Farbinterpolation und die Reihenfolge `computeTransforms → tracePackets → syncReplayOverlay → Aura → Zeichnen` bleiben bestehen. Matrizen, Quaternionen, Lichtimpulse, Geometriepuffer und zwischengespeicherte Style-Werte bleiben in derselben Closure. Keine Objekte für die Übergabe je Frame zusammenbauen.
@@ -813,14 +1031,13 @@ Für R20 bis R22 gilt eine zusätzliche Prüfung. Nutze bei den jeweiligen DSP-�
 
 ### R20 Tonwechsel in PitchTracker.process isolieren
 
-**Fundstelle.** `PitchTracker.process(input, time, reference, trace, pilot)` reicht am Ausgangsstand von Zeile 8811 bis 9669. Ein sinnvoller erster Schnitt liegt direkt nach der Echokompensation. Er hat wenige Eingaben und eine prüfbare Wirkung auf dieselbe Vorgabe.
+**Fundstelle.** `PitchTracker.process(input, time, reference, trace, pilot)` reicht am Bezugsstand von Zeile 10560 bis 11450. Ein sinnvoller erster Schnitt liegt direkt nach der Echokompensation. Er hat wenige Eingaben und eine prüfbare Wirkung auf dieselbe Vorgabe.
 
-1. Schreibe zunächst einen Test über `cue` und `process`. Verwende eine synthetische Dreierfolge. Prüfe vor und nach den beiden Übergängen die aktive Grundfrequenz, `onLast`, den Zeitpunkt der Hörfreigabe und die Objektidentität. Wiederhole mit verzögertem Eingangssignal.
-2. Verschiebe den Block von `const pair = this.prompt?.secondBase` bis unmittelbar vor die Felder von `trace.room` in eine Methode der Klasse. Der folgende Code ist eine vollständige Methode.
+1. Schreibe zunächst einen Test über `cue` und `process`. Verwende eine synthetische Dreierfolge. Prüfe vor und nach den beiden Übergängen die aktive Grundfrequenz, `onLast`, den Zeitpunkt der Hörfreigabe und die Objektidentität. Wiederhole mit verzögertem Eingangssignal. Falls du die Diagnose mit vergleichst, initialisiere je Testframe `const trace = { sources: [] };`. Der Canceller schreibt in diese Liste.
+2. Lass `let echoState = this.echoWindowState(time);` und `const pair = this.prompt?.secondBase ? this.prompt : null;` in `process` stehen. Nachfolgende Prüfungen verwenden `pair` etwa für `inPair`. Verschiebe nur `if (pair && !pair.onLast)` bis unmittelbar vor die Felder von `trace.room` in eine Methode der Klasse.
 
 ```js
-advancePromptTone(time, echoState) {
-  const pair = this.prompt?.secondBase ? this.prompt : null;
+advancePromptTone(pair, time, echoState) {
   if (!pair || pair.onLast) return echoState;
   const arrival = pair.pilotFirstSeen ?? pair.speakerFirstSeen ?? echoState.acousticStart;
   const delay = Math.max(0, arrival - pair.start);
@@ -839,7 +1056,7 @@ advancePromptTone(time, echoState) {
 }
 ```
 
-Ersetze die Initialisierung von `echoState` samt verschobenem Block durch `let echoState = this.advancePromptTone(time, this.echoWindowState(time));`. Spätere Neuzuweisungen bleiben erhalten. Die erste Berechnung erfolgt nach `updatePilotState` und `canceller.process`. Die zweite Berechnung erfolgt nur nach einem tatsächlichen Tonwechsel.
+Setze an Stelle des verschobenen Blocks `echoState = this.advancePromptTone(pair, time, echoState);`. Spätere Neuzuweisungen bleiben erhalten. Die erste Berechnung erfolgt nach `updatePilotState` und `canceller.process`. Die zweite Berechnung erfolgt nur nach einem tatsächlichen Tonwechsel.
 
 3. Ergänze nach der Extraktion einen kleinen Grenztest. Er isoliert die Verzögerung von der sonstigen Analyse.
 
@@ -852,12 +1069,12 @@ test('refactor DSP changes prompt tones only after acoustic arrival', () => {
   });
   q.pilotFirstSeen = 1.05;
   const original = tr.echoWindowState(1);
-  assert.equal(tr.advancePromptTone(q.join + .049, original), original);
+  assert.equal(tr.advancePromptTone(q, q.join + .049, original), original);
   assert.equal(q.base, midiToHz(60));
-  tr.advancePromptTone(q.join + .051, original);
+  tr.advancePromptTone(q, q.join + .051, original);
   assert.equal(q.base, midiToHz(62));
   assert.equal(q.onLast, false);
-  tr.advancePromptTone(q.lastJoin + .051, original);
+  tr.advancePromptTone(q, q.lastJoin + .051, original);
   assert.equal(q.base, midiToHz(64));
   assert.equal(q.onLast, true);
   assert.equal(tr.prompt, q);
@@ -872,27 +1089,121 @@ test('refactor DSP changes prompt tones only after acoustic arrival', () => {
 
 **Symbole** sind `CleanEchoCanceller.process`, `buildSyntheticRef`, `alignRoomEcho`, `subtractRoomEcho` und `measureDelay`. Der Canceller behält die Wahl einer synthetischen Referenz zwischen Frames. Eine stumme Referenz außerhalb des aktiven Wiedergabefensters darf diese Entscheidung nicht neu setzen.
 
-1. Lass die Entfernung abgelaufener Quellen, das Kopieren nach `this.clean`, `rawLevel` und den frühen Rücksprung ohne Quelle am Anfang von `process`.
+1. Lass die Entfernung abgelaufener Quellen, das Kopieren nach `this.clean`, `rawLevel` und die Berechnung von `hasSources` und `padActive` am Anfang von `process`. Der frühe Rücksprung gilt nur bei `!hasSources && !padActive`.
 2. Ziehe nur die Prüfung von `last` bis zur Zuweisung an `this.useSyntheticReference` in eine Methode mit folgender Form. `refRing` wurde bereits auf die Mindestlänge geprüft.
 
 ```js
-updateReferenceMode(refRing, time) {
+updateReferenceMode(refRing, time, padActive) {
   const last = this.sources.at(-1);
-  const activeRender = time > last.start + .035 &&
-    time < Math.min(last.end - .16, last.cancelledAt);
+  const activeRender = last
+    ? time > last.start + .035 && time < Math.min(last.end - .16, last.cancelledAt)
+    : padActive && time > this.pad.start + .12 &&
+      time < Math.min(this.pad.end - .4, this.pad.cancelledAt);
   if (refRing && activeRender) {
     const tail = Math.round(.02 * this.sampleRate);
     let power = 0;
     for (let i = refRing.length - tail; i < refRing.length; i++) {
       power += refRing[i] ** 2;
     }
-    this.useSyntheticReference = Math.sqrt(power / tail) < .00015;
+    this.useSyntheticReference = Math.sqrt(power / tail) < .00004;
   }
 }
 ```
 
-3. Rufe `this.updateReferenceMode(refRing, time);` vor `const missingReference = !refRing || this.useSyntheticReference;` auf. Belasse die Erzeugung der Ersatzreferenz, `trace.referenceSource` und die Prüfung von `this.room.syntheticReference` im Aufrufer.
+3. Rufe `this.updateReferenceMode(refRing, time, padActive);` vor `const missingReference = !refRing || this.useSyntheticReference;` auf. Belasse die Erzeugung der Ersatzreferenz, `trace.referenceSource` und die Prüfung von `this.room.syntheticReference` im Aufrufer. Bei gleichzeitig vorhandener Vorgabe und Begleitung hat `last` Vorrang, auch wenn nur das Pad in seinem aktiven Messfenster liegt.
 4. Prüfe getrennt die exakten Grenzen am Anfang, Ende und Abbruch der Wiedergabe. Erzeuge Fälle mit fehlender, zu kurzer, stiller und aktiver Referenz. Wechsle innerhalb derselben Instanz zwischen ihnen. Bei `null` wird für diesen Frame eine synthetische Referenz verwendet, ohne das gespeicherte Flag zwangsläufig zu ändern.
 5. Betrachte die lineare Raumfilterung erst als eigenen Folgeschritt. Behalte Rundung, Reihenfolge der Summen, Verzögerung, Fenstergrenzen, Doppelsprache und Pufferidentität bei. Keine gleichzeitige Änderung an Frequenzschwellen oder der Lautsprechersperre.
 
-**Abnahme.** Signale, Kern, Audio-Matrix und Diagnose. Vergleiche `referenceSource`, `echoLevel`, `rawLevel`, `doubleTalk` und `suppressedBands` sowie die ausgegebenen Kandidaten. Bei reiner Lautsprecherwiedergabe darf keine neue Antwort entstehen. Eine frühe echte Antwort muss weiter genau einmal gezählt werden.
+6. Prüfe bei 12 kHz eine konstante Referenz von .00003 und .00005 über mindestens 240 Samples am Ende eines gültigen Puffers. Innerhalb des Messfensters setzt nur der erste Wert das Flag auf `true`. Prüfe eine isolierte Begleitung zusätzlich mit `!hasSources && padActive` als drittem Argument von `subtractRoomEcho`. `cancelPadPartials`, `padEchoWindow` und `isPadResidualPitch` bleiben unangetastet.
+
+**Abnahme.** Signale, Klang, Kern, Audio-Matrix und Diagnose. Vergleiche `referenceSource`, `echoLevel`, `rawLevel`, `padEchoLevel`, `doubleTalk` und `suppressedBands` sowie die ausgegebenen Kandidaten. Bei reiner Lautsprecherwiedergabe darf keine neue Antwort entstehen. Eine frühe echte Antwort muss weiter genau einmal gezählt werden.
+
+### R22 Optional den Median ohne temporäre Arrays berechnen
+
+**Entscheidung vorab.** Das ist eine Leistungsoptimierung. Sie lohnt sich, wenn Messungen die wiederholten Arrays in `PitchTracker.process` als relevante Quelle von Speicherbelegungen zeigen. Fehlt dieser Nachweis, R22 als „ausgelassen“ kennzeichnen und R23 ausführen. Für ein rein strukturelles Refactoring genügt R20.
+
+**Fundstelle.** Unmittelbar nach `this.stable.push(...)` und der Begrenzung auf 25 Einträge folgen `slice(-5)`, `map` und `sort`. Die folgenden Berechnungen von `stableFor` und `strongAttack` lesen die chronologische Reihenfolge. Sortiere deshalb ausschließlich die letzten maximal fünf MIDI-Werte in einem separaten Puffer. Prüfe vorab, dass beim Aufruf mindestens ein Eintrag existiert und alle verwendeten Werte endlich sind. Ist das ungeklärt, die alte Berechnung beibehalten.
+
+1. Lege im Konstruktor von `PitchTracker` neben `this.stable = [];` einmal `this.recentMidiScratch = new Float64Array(5);` an. Der Puffer gehört einer Instanz. `Float64Array` bewahrt die Genauigkeit von JavaScript-Zahlen. Das folgende Beispiel gehört in `pitch-analysis` direkt vor `class PitchTracker`.
+
+```js
+function recentStableMidi(stable, scratch) {
+  const n = Math.min(5, stable.length);
+  const start = stable.length - n;
+  for (let i = 0; i < n; i++) {
+    const value = stable[start + i].midi;
+    let j = i;
+    while (j > 0 && scratch[j - 1] > value) {
+      scratch[j] = scratch[j - 1];
+      j--;
+    }
+    scratch[j] = value;
+  }
+  return (scratch[Math.floor(n / 2)] + scratch[Math.floor((n - 1) / 2)]) / 2;
+}
+```
+
+2. Ersetze nur die drei Zeilen von `const recent = this.stable.slice(-5)` bis einschließlich `const midi = …` durch `const midi = recentStableMidi(this.stable, this.recentMidiScratch);`. Belasse `push`, `shift`, das Leeren bei einer Zeitlücke und die übrigen Felder der Einträge unverändert. Im selben Schritt keine zurückgegebenen Beobachtungsobjekte wiederverwenden. Die Assistenz kann diese bis zu einer späteren Entscheidung behalten.
+3. Lege den folgenden direkten Vergleich in `tests/check.mjs` an. Er verwendet absichtlich die alte Berechnung als unabhängige Referenz. Die wechselnde Fenstergröße deckt auch irrtümlich mitgelesene Reste des Puffers ab.
+
+```js
+test('refactor DSP matches the last five pitches without reordering frames', () => {
+  const median = runInContext('recentStableMidi', context);
+  const rnd = randomSource(41);
+  const scratch = new Float64Array(5);
+  for (const n of [25, 1, 5, 2, 4, 3, 6, 12]) {
+    for (let k = 0; k < 100; k++) {
+      const stable = Array.from({ length: n }, (_, i) =>
+        Object.freeze({ time: i * .018, midi: k % 5 ? 60 + rnd() : 61 }));
+      Object.freeze(stable);
+      const sorted = stable.slice(-5).map(f => f.midi).sort((a, b) => a - b);
+      const expected = (sorted[Math.floor(sorted.length / 2)] +
+        sorted[Math.floor((sorted.length - 1) / 2)]) / 2;
+      assert.equal(median(stable, scratch), expected);
+    }
+  }
+});
+```
+
+4. Vergleiche vor und nach dem Eingriff mehrere Durchläufe mit derselben synthetischen Eingabe im selben Browser. Nutze eine Aufwärmphase, anschließend gleiche Laufzeiten und abwechselnde Reihenfolge. Erfasse Anzahl der Kandidaten, zugewiesenen Speicher und Laufzeitverteilung für `process`. Verwende den Browser-Profiler außerhalb der Messung der Laufzeiten. Keine Zeitmessung und kein Logging in der Sampleschleife hinterlassen.
+
+**Abnahme.** Signale, Klang, Kern, Audio-Matrix und Oberfläche. Neben dem direkten Vergleich müssen Kandidaten, Zeitpunkt der ersten Wertung und alle Entscheidungen für die gleichen Signale übereinstimmen. Berichte die tatsächlichen Messwerte mitsamt Streuung. Bei einem Verlust an Genauigkeit, einer Verschlechterung oder einem unklaren Nutzen die Änderung an der Produktionsfunktion weglassen.
+
+## Abschluss und Übergabe
+
+### R23 Auswirkungen prüfen und den nächsten Schritt festhalten
+
+**Ziel** ist ein nachvollziehbarer Nachweis für die tatsächlich bearbeiteten Pakete. R23 eignet sich auch nach einem einzelnen Paket. Verwende die Ergebnisse von R00 und dieselben Testdaten. Die vollständige Ausführung aller Pakete ist keine Voraussetzung.
+
+1. Prüfe zuerst `git status --short`, `git diff --stat` und `git diff --check`. Kontrolliere neu angelegte Dateien gesondert. Bei bereits vorgemerkten Änderungen den vorgemerkten Stand getrennt betrachten. Vergleiche nur eigene, betroffene Ausschnitte. Keine Audiodaten, privaten Profile oder erzeugten Diagnosedateien in den Bericht aufnehmen.
+2. Führe für jede berührte Grenze die engste passende Gruppe aus R00 aus. Nach Änderungen an den fünf Kernskripten genügt ein gemeinsamer abschließender vollständiger Kernlauf für den integrierten Stand. Halte jeden fehlgeschlagenen, abgebrochenen oder übersprungenen Test fest. Ein Erfolg im VM-Kontext deckt die Seite, den Mikrofonzugriff und die GPU jeweils nur mit ergänzenden Prüfungen ab.
+3. Wähle aus der Tabelle die durch die Änderung berührten Abläufe. Verwende reproduzierbare Eingaben, getrennte Testprofile und identische Ausgabegeräte für Vorher und Nachher. Schließe Dialoge und Sitzungen abschließend und prüfe auf laufende Timer, Worker, Tracks und doppelte Listener.
+
+| Bereich | Kürzester aussagekräftiger Ablauf | Beobachtung |
+|---|---|---|
+| Lernstand | Treffer und Fehler, Stufensprung, Speichern, Neuladen und Rückkehr | Rohwerte, Spitzenwerte, Einträge der Stufensicherung, Punkte und aktive Lektion |
+| Wahl der Aufgaben | Alle acht Startfolgen, anschließend eine schwierige Harmoniestufe, Fehler, Korrektur und Vorschau | Reihenfolge, Zufallsaufrufe, Akkordstimmen, Teilantworten und Bonus |
+| Sitzung | Erlaubnis verzögern, abbrechen, neu starten, Klavier öffnen und schließen, Mikrofon unterbrechen | Genau eine aktive Sitzung und keine Wertung aus der alten Sitzung |
+| Klang und Diagnose | Gleicher Akkord, Akkordwechsel, leise Antwort, reines Echo und synthetischer Export | Aktive Stimmen, Freigabezeit, Antwortzahl, Chunk-Längen und Bytevergleich |
+| Audio-Check | Aufnahme, Abbruch, Neustart, übernehmbare Empfehlung und Wiederherstellung | Nur das aktuelle Ergebnis erscheint. Die ursprünglichen Präferenzen kehren zurück. |
+| Darstellung | DE und EN, Hoch- und Querformat, Moduswechsel mit Abschluss und Dialog, WebGL und 2D bei Rendereränderungen | Fokus, Fortschritt, Lesbarkeit, Bedienung und korrekter Modus nach Neuladen |
+
+**Bei einer Abweichung.** Vergleiche zuerst den ersten abweichenden Schritt. Bei einer anderen Tonfolge prüfe zuerst die Eingaben, dann die Zahl und Reihenfolge der Zufallsaufrufe. Bei einer anderen Wertung vergleiche die erste abweichende Phase, `playbackId`, Audiouhr und Kandidaten. Bei einem Profilunterschied prüfe Schlüssel, Typ, Wert und Listenreihenfolge. Ändere einen Sollwert nur mit unabhängig begründeter fachlicher Änderung.
+
+**Rücknahme.** Trenne die Charakterisierungstests von der Extraktion. Lässt sich eine Regression nicht direkt beseitigen, nimm nur die betroffene eigene Extraktion gezielt zurück. Erhalte fremde Änderungen und bereits hilfreiche, zum alten Verhalten passende Tests. Wiederhole den Reproduktionsfall. Halte den ersten abweichenden Wert und die kleinste noch offene Änderung fest.
+
+**Kopiervorlage für den Arbeitsbericht**
+
+```text
+Paket und Status           R__ · erledigt / teilweise / offen / ausgelassen
+Bezugsstand                Commit, lokale Abweichungen, Node und ggf. Browser
+Veränderte Stellen         Datei, Skript-ID und Funktionsnamen
+Erhaltener Vertrag         Eingabe, beobachtbares Ergebnis, relevante Grenze
+Prüfungen vorher           Befehl, Trefferzahl, Fehler und übersprungene Fälle
+Prüfungen nachher          Befehl, Trefferzahl, Fehler und übersprungene Fälle
+Erster Unterschied         Fall, Schritt, Soll, Ist oder „keiner beobachtet“
+Offene Nachweise           z. B. Mikrofonwechsel unter iOS Safari
+Nächstes Paket             ID und erfüllte Voraussetzungen
+```
+
+**Abnahme.** Für jede bearbeitete ID sind Ergebnis und offene Nachweise erkennbar. Aus einem dokumentierten Altfehler ist keine neu entstandene Regression geworden. Ein nachfolgendes LLM kann mit der nächsten ID, den genannten Symbolen und einem passenden Testbefehl weiterarbeiten.

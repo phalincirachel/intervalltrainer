@@ -4612,18 +4612,17 @@
       return Math.max(raw, peak);
     }
 
-    function rawOverallProgress(profile, mode = profile?.mode || 'diatonic') {
-      const status = stageStatus(profile, mode);
+    function rawOverallProgress(profile, mode = profile?.mode || 'diatonic', local = rawStageLocalProgress(profile, mode)) {
       const c = course(profile, mode);
       const totalStages = c.stages.length;
+      const stageNum = activeStage(profile, mode).number;
       const st = modeState(profile, mode);
-      const local = rawStageLocalProgress(profile, mode);
       if (!Array.isArray(st.masteredStages)) {
-        return (status.stage.number - 1 + local) / totalStages;
+        return (stageNum - 1 + local) / totalStages;
       }
       if (st.completed && !c.blocked) return 1;
       const mastered = new Set(st.masteredStages.filter(n => n >= 1 && n <= totalStages));
-      const activeLocal = mastered.has(status.stage.number) ? 0 : local;
+      const activeLocal = mastered.has(stageNum) ? 0 : local;
       return Math.min(c.blocked ? .99 : 1, (mastered.size + activeLocal) / totalStages);
     }
 
@@ -4639,7 +4638,7 @@
     function recordProgressPeak(profile, mode = profile?.mode || 'diatonic') {
       const st = modeState(profile, mode);
       const rawLocal = rawStageLocalProgress(profile, mode);
-      const rawOverall = rawOverallProgress(profile, mode);
+      const rawOverall = rawOverallProgress(profile, mode, rawLocal);
       if (rawLocal > (st.stagePeak || 0)) st.stagePeak = rawLocal;
       if (rawOverall > (st.peakProgress || 0)) st.peakProgress = rawOverall;
     }
@@ -6583,7 +6582,7 @@
       recordPair(task, value, elapsed, playedMidi = null) {
         if (this.preview) return;
         const st = this.state, p = this.profile;
-        recordProgressPeak(p, this.trainingMode);
+        if (st.peakProgress === undefined) recordProgressPeak(p, this.trainingMode);
         const regular = !practiceRole(task.role);
         const step = ++this.taskStep;
         const observed = [];
@@ -6689,7 +6688,7 @@
           }
           this.events.push({ type: 'complete', mode: this.trainingMode });
         }
-        recordProgressPeak(p, this.trainingMode);
+        if (value > 0) recordProgressPeak(p, this.trainingMode);
       }
 
       answerPair(task, midi, elapsed, answer) {
@@ -7228,7 +7227,7 @@
         const e = task.interval;
         if (!e || this.preview) return;
         const p = this.profile, st = this.state, mode = this.trainingMode;
-        recordProgressPeak(p, mode);
+        if (st.peakProgress === undefined) recordProgressPeak(p, mode);
         const isBoost = task.role === 'boost';
         const regular = !practiceRole(task.role);
         const step = ++this.taskStep;
@@ -7328,7 +7327,7 @@
             this.events.push({ type: 'complete', mode: this.trainingMode });
           }
         }
-        recordProgressPeak(p, mode);
+        if (value > 0) recordProgressPeak(p, mode);
       }
 
       answerOptions(task = this.current) {
