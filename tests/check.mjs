@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Script, createContext, runInContext } from 'node:vm';
+import { runInContext } from 'node:vm';
+import { createTrainerContext } from './trainer-context.mjs';
 import { test } from 'node:test';
 import { primeRoom, rooms } from './audio-matrix.mjs';
 import { loadEngine } from './analyze-corpus.mjs';
 import { replayCard } from './klangprobe.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const context = createContext();
-for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/script>/g)) {
-  const script = new Script(source, { filename: id });
-  if (id !== 'application') script.runInContext(context);
-}
+const context = createTrainerContext(html, { compileApplication: true });
 const {
   STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress, rawOverallProgress,
   diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
@@ -34,6 +32,225 @@ const {
 
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
+
+test('refactor DSP changes prompt tones only after acoustic arrival', () => {
+  const tr = new PitchTracker(12000);
+  const q = tr.cue({
+    start: 1, end: 1.77, base: midiToHz(60),
+    secondBase: midiToHz(62), thirdBase: midiToHz(64), pureCue: true,
+  });
+  q.pilotFirstSeen = 1.05;
+  const original = tr.echoWindowState(1);
+  assert.equal(tr.advancePromptTone(q, q.join + .049, original), original);
+  assert.equal(q.base, midiToHz(60));
+  tr.advancePromptTone(q, q.join + .051, original);
+  assert.equal(q.base, midiToHz(62));
+  assert.equal(q.onLast, false);
+  tr.advancePromptTone(q, q.lastJoin + .051, original);
+  assert.equal(q.base, midiToHz(64));
+  assert.equal(q.onLast, true);
+  assert.equal(tr.prompt, q);
+});
+
+test('refactor DSP preserves synthetic reference selection between active render windows', () => {
+  const c = new PitchTracker(12000).canceller;
+  const ref = new Float32Array(FRAME_SIZE);
+  c.pad = { start: 0, end: 3, cancelledAt: Infinity };
+  c.sources.push({ start: 1, end: 2, cancelledAt: Infinity });
+  c.useSyntheticReference = false;
+  function verify(t, level, expected) {
+    c.updateReferenceMode(level === null ? null : ref.fill(level), t, true);
+    assert.equal(c.useSyntheticReference, expected, 'reference at ' + t);
+  }
+  verify(.5, 0, false);
+  verify(1 + .035, 0, false);
+  verify(1.04, .00003, true);
+  verify(1.05, null, true);
+  verify(2 - .16, .00005, true);
+  verify(1.8, .00005, false);
+  c.sources[0].cancelledAt = 1.5;
+  verify(1.5, 0, false);
+  c.sources.length = 0;
+  verify(.12, 0, false);
+  verify(.13, 0, true);
+  verify(3 - .4, .00005, true);
+  verify(2, .00005, false);
+});
+
+test('refactor DSP tracks three cue tones and gate timing with and without speaker delay', () => {
+  for (const delay of [0, .05]) {
+    const tr = new PitchTracker(12000);
+    const reference = renderReference(midiToHz(60), SOUND.pure, 12000, .2, .045, null, midiToHz(62), undefined, midiToHz(64));
+    const q = tr.cue({ start: 1, end: 1.77, base: midiToHz(60),
+      reference, referenceRate: 12000, frequencies: [midiToHz(60)], echoCanceller: true,
+      secondBase: midiToHz(62), thirdBase: midiToHz(64), pureCue: true });
+    q.speakerFirstSeen = q.start + delay;
+    const frame = new Float32Array(CAPTURE_SIZE);
+    for (const [t, midi] of [[q.join - .001,60], [q.join + .001,62], [q.lastJoin - .001,62], [q.lastJoin + .001,64]]) {
+      const trace = { sources: [] };
+      tr.process(frame, t + delay, null, trace);
+      assert.equal(tr.prompt, q);
+      assert.equal(q.base, midiToHz(midi));
+      assert.equal(!!q.onLast, midi === 64);
+      assert.equal(q.gateOpen, midi === 64 && t + delay >= q.responseAt);
+      assert.equal(trace.referenceSource, 'synthetic');
+    }
+  }
+});
+
+test('refactor DSP uses fresh capture buffers per channel and reuses them on every read', () => {
+  const { createCaptureReader, captureNodeOptions } = runInContext('({createCaptureReader, captureNodeOptions})', context);
+  const a = { connect() {}, getFloatTimeDomainData(raw) { for (let i=0; i<raw.length; i++) raw[i]=i; } };
+  const ctx = { createAnalyser: () => a }, src = { connect: () => a };
+  const read = () => createCaptureReader(ctx, src, 3, 4, {});
+  const mic = read(), ref = read(), first = mic.output;
+  assert.notEqual(first, ref.output);
+  assert.equal(a.fftSize, 16);
+  for (let i=0; i<2; i++) {
+    mic.read();
+    mic.downsample();
+    assert.equal(first, mic.output);
+    assert.deepEqual([...first], [5.5, 9.5, 13.5]);
+  }
+  for (const diagnostic of [true,false]) {
+    const options = captureNodeOptions(4, 9600, diagnostic);
+    const p = options.processorOptions;
+    assert.deepEqual([options.numberOfInputs, p.size, p.refSize, p.interval, p.stride, p.diagnostic],
+      [3, 3072, 9600, .018, 4, diagnostic]);
+  }
+});
+
+test('refactor DSP keeps capture rates and filter order', () => {
+  const { captureStride, connectCaptureBand } =
+    runInContext('({ captureStride, connectCaptureBand })', context);
+  for (const [rate, stride, expected] of [
+    [16000, 1, 16000], [44100, 4, 11025], [48000, 4, 12000], [96000, 8, 12000],
+  ]) {
+    assert.equal(captureStride(rate), stride);
+    assert.equal(rate / stride, expected);
+    const path = [];
+    function makeNode() {
+      return { frequency: {}, Q: {}, connect(next) { path.push(next); return next; } };
+    }
+    const ctx = { sampleRate: rate, createBiquadFilter: makeNode };
+    const output = connectCaptureBand(ctx, makeNode());
+    assert.equal(output, path[1]);
+    assert.deepEqual(path.map(n => [n.type, n.frequency.value, n.Q.value]), [
+      ['highpass', 36, .707], ['lowpass', Math.min(3900, rate * .19), .707],
+    ]);
+  }
+});
+
+test('refactor pad keeps common voices on a repeated chord', () => {
+  const Practice = runInContext('PracticeAudio', context);
+  const session = new Practice(() => {}, () => {});
+  const sent = [];
+  session.context = { currentTime: 2 };
+  session.outputLevel = .6;
+  session.tracker = { setPad: info => sent.push(info) };
+  const state = session.padState;
+  state.start = 1;
+  state.preset = 'juno';
+  const held = {};
+  state.notes.set(60, held);
+  state.notes.set(64, {});
+  session.schedulePadMaster = (at, gain, preset, smooth) => {
+    assert.equal(smooth, true);
+    state.fadeEnd = at + 3;
+    return state.fadeEnd;
+  };
+  session.createPadNote = () => assert.fail('unexpected new voice');
+  session.playPad([64, 60, 60], 'juno', 65, 2.5, .04);
+  assert.equal(state.notes.get(60), held);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].start, 1);
+  assert.equal(sent[0].end, state.fadeEnd);
+  assert.equal(sent[0].latency, .04);
+  assert.equal(sent[0].sameVoices, true);
+  assert.deepEqual(Array.from(sent[0].voices), [64, 60]);
+});
+
+test('refactor pad tracks changed voices, preset changes and fade times', () => {
+  const Practice = runInContext('PracticeAudio', context);
+  const a = new Practice(() => {}, () => {});
+  const sent = [], faded = [];
+  a.context = { currentTime: 1 };
+  a.tracker = { setPad: info => sent.push(info) };
+  a.ensurePadBus = () => {};
+  a.schedulePadMaster = at => at + 3;
+  a.createPadNote = (midi, weight) => ({ midi, weight });
+  a.fadeOutPadNote = (n, start, duration) => faded.push([n.midi, start, duration]);
+  a.playPad([60, 64, 67], 'juno', 65, 1.5, .04);
+  const first = a.padState.notes.get(60);
+  assert.equal(sent[0].attackEnd, 1.5 + PAD_PRESETS.juno.attack);
+  a.playPad([60, 65, 69], 'juno', 65, 2, .04);
+  assert.equal(a.padState.notes.get(60), first);
+  assert.deepEqual(faded, [[64, 2, .215], [67, 2, .215]]);
+  assert.deepEqual([...sent[1].fadingVoices], [64, 67]);
+  assert.equal(sent[1].fadingUntil, 2.32);
+  assert.deepEqual([...sent[1].freqs], [60, 65, 69].map(midiToHz));
+  assert.equal(sent[1].padGain, padGain(65));
+  a.playPad([60, 65, 69], 'glass', 65, 2.5, .04);
+  assert.notEqual(a.padState.notes.get(60), first);
+  assert.deepEqual([...sent[2].fadingVoices], [60, 65, 69]);
+  let fade;
+  a.fadeOutPad = seconds => { fade = seconds; };
+  a.playPad([60], 'glass', 0);
+  assert.equal(fade, .22);
+});
+
+test('refactor session health uses the wall clock and closing immediately releases the stream', () => {
+  const vm = createTrainerContext(html);
+  let now = 1600, closed = 0, stopped = 0;
+  Object.assign(vm, { performance: { now: () => now }, clearInterval, setTimeout, clearTimeout });
+  const Practice = runInContext('PracticeAudio', vm);
+  const a = new Practice(() => {}, () => {});
+  const track = { readyState: 'live', muted: false, stop() { stopped++; } };
+  a.stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+  a.context = { state: 'running', close: async () => { closed++; } };
+  a.tracker = {};
+  a.openedWallAt = 100;
+  assert.ok(a.isMicHealthy());
+  now++;
+  assert.equal(a.isMicHealthy(), false);
+  a.openedWallAt = 0;
+  assert.ok(a.isMicHealthy());
+  a.lastFrameWallAt = 101;
+  assert.ok(a.isMicHealthy());
+  track.muted = true;
+  assert.equal(a.isMicHealthy(), false);
+  track.muted = false;
+  now++;
+  assert.equal(a.isMicHealthy(), false);
+  a.silenceCue = () => {};
+  a.padState.notes.set(60, {});
+  a.fadeOutPad = fade => assert.equal(fade, .28);
+  a.close(true);
+  a.close(false);
+  assert.deepEqual([stopped, closed, Practice.pendingCloses.size], [1, 0, 1]);
+  Practice.flushClosing();
+  assert.deepEqual([stopped, closed, Practice.pendingCloses.size], [1, 1, 0]);
+});
+
+test('refactor round stores response times in (0, 15] in both pitch systems', () => {
+  for (const mode of ['diatonic', 'chromatic']) {
+    const p = createProfile();
+    p.mode = mode;
+    p.chromaticUnlocked = true;
+    const g = new Training(p, randomSource(41));
+    g.submitKey(g.current.note.midi, .4);
+    const interval = g.current.interval;
+    const key = interval.keys.directions;
+    for (const sec of [0, 15, 15.001]) recordTime(p, { interval }, sec, g.mode);
+    const series = g.state.timing[g.mode][key];
+    assert.deepEqual(Array.from(series, t => t.sec), [15]);
+    assert.doesNotThrow(() => parseProfile(JSON.stringify(p)));
+    for (const bad of [0, 15.001]) {
+      series[0].sec = bad;
+      assert.throws(() => parseProfile(JSON.stringify(p)));
+    }
+  }
+});
 
 const IssueRecorder = runInContext('IssueRecorder', context);
 function issueSession() {
@@ -237,6 +454,244 @@ function randomSource(seed = 42) {
   };
 }
 
+function lessonTrace(mode, stage, seed, mistakes, preview, narrow = false) {
+  const p = createProfile();
+  p.chromaticUnlocked = true;
+  p.mode = mode;
+  const st = mode === 'diatonic' ? p : p[mode];
+  st.stage = stage;
+  if (narrow) p.range = { low: 60, high: 62 };
+  let draws = 0;
+  const next = randomSource(seed);
+  const g = new Training(p, () => { draws++; return next(); });
+  const steps = [];
+  for (let i = 0; i < 10; i++) {
+    if (g.review) g.nextRound();
+    if (preview && i === 3) {
+      const key = g.chromatic ? '12' : '7:12';
+      const original = g.current;
+      assert.ok(toggleIntervalBoost(p, key));
+      g.syncBoosts();
+      assert.ok(g.preview, mode);
+      playTask(false);
+      clearIntervalBoosts(p);
+      g.syncBoosts();
+      assert.equal(g.current, original);
+    }
+    playTask(mistakes && (i === 1 || i === 3));
+  }
+  function playTask(fail) {
+    const t = g.current;
+    const notes = Array.from(t.notes ?? [t.note], n => n.midi);
+    if (t.chord) assert.notEqual(t.chord.voices, g.harmonyEngine.prev.voices);
+    const start = [draws, notes, t.role, t.interval?.position, t.chord];
+    const results = [];
+    if (fail) results.push(g.submitKey(36, .42));
+    for (const midi of notes) results.push(g.submitKey(midi, .42));
+    assert.equal(results.at(-1), 'correct', mode + ' ' + notes);
+    steps.push([...start, results, t.status, g.review, g.takeEvents(), p.points, draws]);
+  }
+  return JSON.stringify([steps, st.attempts, st.focus, st.studies, st.evidence, st.timing]);
+}
+
+function lessonCases() {
+  const cases = [];
+  for (const mode of runInContext('TRAINING_MODES', context)) {
+    const harmony = mode.toLowerCase().includes('harmony');
+    for (const stage of harmony ? [1, 3, 8, 13, 16] : [1, 4]) {
+      for (const seed of harmony ? [41] : [1, 41, 71]) {
+        for (const fail of [true, false]) cases.push([mode, stage, seed, fail, stage === 1 && fail]);
+      }
+    }
+  }
+  for (const mode of ['diatonic', 'pairs', 'triples']) cases.push([mode, 1, 71, true, false, true]);
+  return cases;
+}
+
+test('refactor round and harmony reproduce task, grading and memory traces', () => {
+  // One fingerprint per ten-task trace from bd6d22f. Keep inputs in lessonCases order.
+  const expected = {
+    diatonic: ['4821b162aaced430', '6159f52fbef3efc2', '42cd7b87357affb2', '6159f52fbef3efc2', '2801b2dcc82cebd5', '1127d7889669f574', '812a2aa3c8b4f476', 'b688ca44a1f9330b', '812a2aa3c8b4f476', '700d20202b087bfd', '444df4b095b981d5', '700d20202b087bfd', 'f4f7f261ef664b69'],
+    chromatic: ['cb418a888638f2d3', '79cd3ab202e7da57', 'ca92b728a1e428a2', '5f55572cbf06b8a4', 'e138f05d6f96fd8b', '1988c37a79e2aecf', '3e8c9c8e301b3b75', 'f896f7d8df441812', '911e6468db184aee', '2e4685fd4ddc2cb3', '21cb6879814e84ec', '3d8badce63ade6cd'],
+    pairs: ['b6ad8a67a8999001', 'cdebc1fde89fef70', '2355a283134a430f', '8ad1e4fb6c81e15e', 'e63700ef92e149dd', '668623e94bb4f8a9', '16d7ce7d073a591d', 'f5b5196b87315fd9', '51f6a9560dbf6d1f', '477aa5af24b566d4', 'c65052fe2da43df4', '1bc7225aac39f6e5', 'c134a164f44e7cbe'],
+    chromaticPairs: ['b1cb766a0e09a287', '3499f539c07a2458', 'd1f9507a4c2d237e', 'f832fbd5d278663b', 'd4d9dca5f4d5f9ae', '87ba213a117108be', 'd70de1dbabbd7c9a', '050ccaf75a3c18ca', '8728ad5d3c58e169', '016668a97da113a6', 'e5d0937f1c10db60', '9667f318e5835c5c'],
+    triples: ['c638c0316111530d', '16da448286fd545d', 'ad95942a82139f2b', 'cbc3d275f3ae2acd', 'd2dd08ec01d92d75', 'd9457ad11b8825b3', 'c77c61ba1ab670dc', '68e97867c344e377', 'a0c833ae40375345', 'ab56fe6be650c65f', 'b08a3ad85fee712c', 'ce7a83fee46ad54c', '6599d1e4e73570c4'],
+    chromaticTriples: ['673421314253adb4', 'f74c05188b09ec02', 'af20bc0447713373', 'd921ea984fc783c8', 'ea7ded4679facf5c', 'fdd055455a60986c', '72bfb48d0235974e', '3fe30e207109a87b', 'd9be30a6b4035a77', 'ea3e9a1e1e44683e', '55364efb944dc060', '72da1d7657d11483'],
+    harmony: ['cb3d125a5583d18a', 'd714e3afb093ab29', 'e501678d81ec0e83', '83eced1419371a66', 'b03437b345ba7b46', '043b51a1a12f3e94', '0fd90c399c520254', '29abea636d691d6c', 'd2d949d5375fa472', 'bfdb4274afe80a41'],
+    chromaticHarmony: ['6f0841caae281da3', 'd86682a28708273b', '152c19c8ad4b5a91', 'a41e4838cc1eaa03', '30109101c1c5e823', '40ee0622bf6a2781', 'b1b54d4ccf2dc52a', 'f8cf13149f1e89e5', 'dc68c8cd1752289e', 'a3b6ae3b24ee1a3d'],
+  };
+  for (const args of lessonCases()) {
+    const trace = lessonTrace(...args);
+    const digest = createHash('sha256').update(trace).digest('hex').slice(0, 16);
+    assert.equal(digest, expected[args[0]].shift(), JSON.stringify(args));
+  }
+  assert.ok(Object.values(expected).every(list => !list.length));
+});
+
+test('refactor round key mapping, flow cap and final harmony length boundaries', () => {
+  const { keyAnswerMidi, roundBonus } = runInContext('({keyAnswerMidi, roundBonus})', context);
+  assert.equal(keyAnswerMidi(60, 6, true), 54);
+  assert.equal(keyAnswerMidi(60, 11, true), 59);
+  assert.equal(keyAnswerMidi(60, 72, false), 72);
+  assert.equal(roundBonus(4, 4, true, 1), 51);
+  assert.equal(roundBonus(5, 5, true, 4), 70);
+  assert.equal(roundBonus(5, 3, false, 0), 32);
+  assert.equal(roundBonus(0, 0, true, 5), 0);
+  const g = new Training(createProfile(), randomSource(3));
+  const chord = { diatonicPcs: [0, 4, 7] }, stage = { noteCount: 3, final: true };
+  const draws = [.249, .25];
+  g.random = () => draws.shift();
+  assert.equal(g.harmonyPhraseLength(stage, [note(60)], chord), 1);
+  assert.equal(g.harmonyPhraseLength(stage, [60, 64, 67].map(note), chord), 2);
+  assert.equal(g.harmonyPhraseLength(stage, [60, 64, 67].map(note), chord), 3);
+  assert.equal(draws.length, 0);
+});
+
+function firstRoundTrace(mode) {
+  const p = createProfile();
+  p.chromaticUnlocked = true;
+  p.mode = mode;
+  let draws = 0;
+  const next = randomSource(41);
+  const g = new Training(p, () => { draws++; return next(); });
+  const tasks = [];
+  for (let i = 0; i < 5; i++) {
+    const task = g.current;
+    const notes = Array.from(task.notes ?? [task.note], n => n.midi);
+    tasks.push(notes.join('-'));
+    for (const [j, midi] of notes.entries()) {
+      const expected = j === notes.length - 1 ? 'correct' : 'partial';
+      assert.equal(g.submitKey(midi, .42), expected);
+    }
+  }
+  assert.ok(g.review);
+  return [tasks.join(' '), p.points, draws];
+}
+
+test('refactor round preserves eight opening sequences and RNG use', () => {
+  const cases = {
+    diatonic: ['60 62 64 65 64', 131, 6],
+    chromatic: ['60 61 63 61 60', 131, 9],
+    pairs: ['60-62 62-64 65-64 64-65 67-65', 155, 41],
+    chromaticPairs: ['60-61 61-63 65-64 64-62 62-60', 155, 195],
+    triples: ['60-62-64 64-65-64 64-65-67 67-69-71 71-69-67', 155, 57],
+    chromaticTriples: ['60-61-60 60-62-64 64-65-66 66-64-63 63-61-60', 155, 111],
+    harmony: ['60 64 67 72 67', 131, 17],
+    chromaticHarmony: ['60 64 67 72 67', 131, 17],
+  };
+  for (const [mode, expected] of Object.entries(cases)) {
+    assert.deepEqual(firstRoundTrace(mode), expected, mode);
+  }
+});
+
+test('refactor profile keeps audio migration independent of version', () => {
+  function restore(audioModel, extra = {}) {
+    const p = createProfile();
+    Object.assign(p.preferences, {
+      audioModel, cueDurationMs: 320, nextDelayMs: 300,
+      volume: 125, difficulty: 1.6, speakerGuard: false, pianoSound: false,
+    }, extra);
+    return parseProfile(JSON.stringify(p)).preferences;
+  }
+  assert.equal(restore(2).speakerGuard, true);
+  assert.equal(restore(2).pianoSound, false);
+  assert.equal(restore(3).cueDurationMs, 200);
+  assert.equal(restore(3).nextDelayMs, 500);
+  assert.equal(restore(4).cueDurationMs, 320);
+  assert.equal(restore(4).nextDelayMs, 500);
+  assert.equal(restore(5).nextDelayMs, 300);
+  assert.equal(restore(5).volume, 100);
+  assert.equal(restore(5).difficulty, 2);
+  assert.equal(restore(5, { volume: '12' }).volume, 70);
+  assert.equal(restore(5, { speakerGuard: 'false' }).speakerGuard, true);
+});
+
+test('refactor progress preserves mode peaks and rejects corrupt snapshots', () => {
+  const p = createProfile();
+  p.mode = 'harmony';
+  p.preferences.padLevel = 0;
+  p.harmony.peakProgress = .72;
+  p.harmony.stagePeak = .6;
+  p.harmony.stageBackups = {
+    2: { stageNew: 0, stageLog: [], newLog: [], stagePeak: .31 },
+  };
+  const read = () => parseProfile(JSON.stringify(p));
+  const copy = read();
+  assert.equal(copy.preferences.padLevel, 0);
+  assert.equal(copy.harmony.peakProgress, .72);
+  assert.equal(copy.harmony.stagePeak, .6);
+  assert.equal(copy.harmony.stageBackups[2].stagePeak, .31);
+  assert.equal(copy.chromaticHarmony.peakProgress, undefined);
+  for (const bad of [-.01, 1.01, '0.5', null]) {
+    p.harmony.stageBackups[2].stagePeak = bad;
+    assert.throws(read);
+  }
+});
+
+test('refactor loader enforces script order, isolates runs and never executes application', () => {
+  const ids = ['training-model', 'pitch-analysis', 'browser-audio', 'flight-recorder', 'testsuite-engine', 'application'];
+  const blocks = ids.map(id => '<script id="' + id + '">' +
+    (id === 'application' ? 'document.body;' : '') + '</script>');
+  const source = blocks.join('');
+  for (const bad of [blocks.slice(1), [...blocks, blocks[0]], blocks.toReversed()]) {
+    assert.throws(() => createTrainerContext(bad.join('')), assert.AssertionError);
+  }
+  const broken = source.replace('document.body;', 'let = ;');
+  assert.throws(() => createTrainerContext(broken, { compileApplication: true }), SyntaxError);
+  const a = createTrainerContext(source, { compileApplication: true });
+  runInContext('let local = 1', a);
+  assert.equal(runInContext('typeof local', createTrainerContext(broken)), 'undefined');
+});
+
+test('refactor round follows the lesson chain independently of display order', () => {
+  const { modeStageCount, modeState } = runInContext('({modeStageCount, modeState})', context);
+  const chain = ['diatonic', 'pairs', 'triples', 'harmony', 'chromatic', 'chromaticPairs', 'chromaticTriples', 'chromaticHarmony'];
+  const p = createProfile();
+  for (const [i, mode] of chain.entries()) {
+    assert.equal(modeState(p, mode), i ? p[mode] : p);
+    assert.equal(modeStageCount(mode), [16, 14, 10, 16, 12, 20, 18, 16][i]);
+    assert.equal(completionTarget({ type: 'complete', mode }), chain[i + 1] ?? null);
+    assert.equal(completionTarget({ type: 'advance', mode }), null);
+  }
+});
+
+test('refactor profile defaults optional lessons and copies validated preferences', () => {
+  const p = createProfile();
+  delete p.harmony;
+  delete p.chromaticHarmony;
+  const read = () => parseProfile(JSON.stringify(p));
+  for (const timbre of [...TIMBRES, runInContext('AUTO_TIMBRE', context)]) {
+    p.preferences.timbre = timbre;
+    assert.equal(read().preferences.timbre, timbre);
+  }
+  for (const pad of PAD_TIMBRES) {
+    p.preferences.padTimbre = pad;
+    assert.equal(read().preferences.padTimbre, pad);
+  }
+  const restored = read();
+  assert.equal(restored.harmony.stage, 1);
+  assert.equal(restored.chromaticHarmony.stage, 1);
+  assert.equal(restored.version, 5);
+  assert.equal(restored.preferences.audioModel, 5);
+  assert.notEqual(restored.stageLog, p.stageLog);
+  assert.equal(Object.getPrototypeOf(restored.memory.intervals), null);
+  p.mode = 'invalid';
+  assert.throws(read, /Modus/);
+});
+
+test('refactor progress caps saved peaks before comparing raw progress', () => {
+  const p = createProfile();
+  p.stagePeak = p.peakProgress = 1;
+  assert.equal(stageLocalProgress(p), .98);
+  assert.equal(overallProgress(p), .99);
+  p.stage = STAGES.length;
+  assert.equal(stageLocalProgress(p), .99);
+  p.completed = true;
+  assert.equal(overallProgress(p), 1);
+  p.range = { low: 60, high: 62 };
+  assert.equal(overallProgress(p), .99);
+});
+
 // Plays one round of five notes. `fails` decides whether the first answer to a task is wrong.
 function playRound(game, fails = () => false, seen = () => {}) {
   for (let index = 0; index < 5; index++) {
@@ -263,7 +718,7 @@ test('note pairs keep both intervals independent, traverse every stage and survi
       assert.equal(task.link.from, task.recall ? g.lastTask.notes[0] : last);
       assert.ok(!g.repeatsPhrase(task.notes));
       assert.ok(task.link.steps <= g.stage.maxLink);
-      if (task.stage <= 8) assert.ok(task.link.steps <= 1);
+      assert.ok(task.link.steps <= (task.stage < 8 ? 1 : task.stage < 12 ? 3 : 7));
     }
     assert.ok(g.stage.moves.get(task.notes[0]).some(e => e.to === task.notes[1]));
     const before = p.points;
@@ -273,7 +728,7 @@ test('note pairs keep both intervals independent, traverse every stage and survi
     last = task.notes[1];
     if (g.review) g.nextRound();
   }
-  assert.equal(stages.size, 20, 'stuck in stage ' + g.stage.number);
+  assert.equal(stages.size, 14, 'stuck in stage ' + g.stage.number);
   assert.ok(p.pairs.completed);
   assert.equal(completionTarget(g.takeEvents().find(e => e.type === 'complete')), 'triples');
   assert.equal(overallProgress(p), 1);
@@ -284,12 +739,12 @@ test('note pairs keep both intervals independent, traverse every stage and survi
   assert.equal(restored.mode, 'pairs');
   assert.equal(overallProgress(restored), 1);
   assert.equal(restored.pairs.rounds, p.pairs.rounds);
-  p.pairs.stage = 21;
+  p.pairs.stage = 15;
   assert.throws(() => parseProfile(JSON.stringify(p)));
 });
 
 test('both pair modes start with a unison and reach an even mix of silent steps and unisons', () => {
-  for (const mode of ['pairs','chromaticPairs']) for (let stage = 1; stage <= 5; stage++) {
+  for (const mode of ['pairs','chromaticPairs']) for (let stage = 1; stage <= (mode === 'pairs' ? 4 : 5); stage++) {
     let seconds = 0, early = 0, later = 0;
     const sizes = new Set();
     for (let seed = 1; seed <= 30; seed++) {
@@ -325,13 +780,19 @@ test('both pair modes start with a unison and reach an even mix of silent steps 
       assert.ok(Math.abs(later / 150 - .50) < .07);
     }
   }
-  for (const stage of [6,7,8,9]) {
+  for (const [mode, stage, low, high] of [
+    ['pairs', 5, 1, 1], ['pairs', 8, 2, 3], ['pairs', 12, 4, 7],
+    ['chromaticPairs', 6, 1, 2], ['chromaticPairs', 9, 3, 4],
+  ]) {
     const p = createProfile();
-    p.mode = 'pairs';
-    p.pairs.stage = stage;
+    p.mode = mode;
+    p[mode].stage = stage;
     const lesson = new Training(p, randomSource()).stage;
-    assert.equal(lesson.maxLink, stage === 9 ? 2 : 1);
-    if (stage === 6 || stage === 9) assert.ok(lesson.goals.every(e => e.silent && e.steps === lesson.maxLink));
+    assert.equal(lesson.maxLink, high);
+    assert.ok(lesson.goals.length > 0 && lesson.goals.every(e => {
+      const size = mode === 'pairs' ? e.steps : e.span;
+      return e.silent && size >= low && size <= high;
+    }));
   }
 });
 
@@ -358,7 +819,7 @@ test('after the anchor a microphone that hears note two first gets one neutral r
   }
 });
 
-test('triples graduate from unison through every silent span and preserve separate progress', () => {
+test('triples graduate from unison through diatonic steps or chromatic spans and preserve separate progress', () => {
   const legacy = createProfile();
   delete legacy.triples;
   delete legacy.chromaticTriples;
@@ -375,8 +836,11 @@ test('triples graduate from unison through every silent span and preserve separa
       assert.equal(task.link?.from ?? null,task.recall ? game.lastTask.notes[0] : last);
       assert.ok(!game.repeatsPhrase(task.notes));
       if (last) {
-        assert.ok(task.link.silent && task.link.span <= Math.min(16,task.stage-1));
-        spans.add(task.link.span);
+        const chromatic = mode === 'chromaticTriples';
+        const size = chromatic ? task.link.span : task.link.steps;
+        const max = chromatic ? Math.min(16, task.stage - 1) : [0,1,1,2,2,3,4,5,7,7][task.stage - 1];
+        assert.ok(task.link.silent && size <= max);
+        spans.add(size);
       }
       assert.ok(game.stage.moves.get(a).some(e => e.to === b));
       assert.ok(game.stage.moves.get(b).some(e => e.to === c));
@@ -391,8 +855,8 @@ test('triples graduate from unison through every silent span and preserve separa
       if (game.review) game.nextRound();
     }
     assert.ok(game.state.completed,mode + ' stuck at stage ' + game.stage.number);
-    assert.equal(seen.size,18);
-    assert.equal(spans.size,17);
+    assert.equal(seen.size, mode === 'triples' ? 10 : 18);
+    assert.equal(spans.size, mode === 'triples' ? 8 : 17);
     assert.equal(completionTarget(game.takeEvents().find(e => e.type === 'complete')),
       mode === 'triples' ? 'harmony' : 'chromaticHarmony');
     assert.equal(overallProgress(parseProfile(JSON.stringify(p))),1);
@@ -858,6 +1322,8 @@ test('the teacher offers less new material while it fails without retreating a s
   profile.stage = 4;
   const game = new Training(profile, randomSource(8));
   playRound(game);
+  const warmupLog = [...profile.newLog];
+  assert.deepEqual(warmupLog, [1, 1, 1]);
   const peakOverall = overallProgress(profile);
   const peakLocal = stageLocalProgress(profile);
   const initialShare = game.newShare();
@@ -873,7 +1339,9 @@ test('the teacher offers less new material while it fails without retreating a s
   assert.equal(retreat, null, 'must never automatically retreat a stage');
   assert.equal(profile.stage, 4, 'stage must stay at 4 despite misses');
   assert.ok(Math.min(...shares) < initialShare, JSON.stringify(shares));
-  assert.ok(profile.newLog.length > 0 && profile.newLog.some(v => v === 0), 'underlying newLog must remain truthful');
+  const failedLog = Array.from(profile.newLog).slice(warmupLog.length);
+  assert.deepEqual(Array.from(profile.newLog).slice(0, warmupLog.length), warmupLog);
+  assert.deepEqual(failedLog, [0, 0, 0]);
   assert.equal(stageStatus(profile).ready, false, 'stage must not advance while new skills fail');
   assert.ok(profile.focus.length > 0, 'problematic intervals must still be tracked in focus');
 });
@@ -3112,16 +3580,16 @@ test('direct stage jump preserves statistics, stage snapshots, honest progress, 
   assert.equal(jumpToStage(narrow, summary.blocked.number), false);
   assert.equal(jumpToStage(narrow, STAGES.length), false);
 
-  // 5. All 6 modes isolate their stage jumps cleanly and pass parseProfile round-trip
+  // 5. All modes isolate their stage jumps cleanly and pass parseProfile round-trip
   const multi = createProfile();
-  for (const mode of ['diatonic', 'chromatic', 'pairs', 'chromaticPairs', 'triples', 'chromaticTriples']) {
+  for (const mode of runInContext('TRAINING_MODES', context)) {
     multi.mode = mode;
     assert.equal(jumpToStage(multi, 3, mode), true, `${mode}: jump to stage 3`);
     const gMode = new Training(multi, randomSource(88));
     assert.equal(gMode.stage.number, 3, `${mode}: training starts on jumped stage`);
   }
   const reparsedMulti = parseProfile(JSON.stringify(multi));
-  assert.equal(JSON.stringify(reparsedMulti), JSON.stringify(multi));
+  assert.deepEqual(reparsedMulti, multi);
 
   // 6. Advancing naturally after a jump records the newly mastered stage and restores saved next-stage progress
   const prog = createProfile();
@@ -3260,11 +3728,10 @@ test('post-miss round cushion adapts to unlocked level across all six modes with
     }
   }
 
-  // Verify stage-gating: never use silent seconds when they are still the new lesson (pairs stage 6)
-  // or not unlocked yet (triples stage 1)
+  // Before the dedicated silent lessons, the early stages only recover via unisons.
   for (const locked of [
-    { mode: 'pairs', stage: 6 },
-    { mode: 'chromaticPairs', stage: 6 },
+    { mode: 'pairs', stage: 3 },
+    { mode: 'chromaticPairs', stage: 3 },
     { mode: 'triples', stage: 1 },
   ]) {
     const p = createProfile();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { syntheticRecording } from './synthetic-recording.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
@@ -87,8 +88,10 @@ try {
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
   await delay(800);
 
-  assert.equal(await evalJs('get("welcome").open'),false);
-  assert.equal(await evalJs('get("paypal-support").hidden'),true);
+  assert.equal(await evalJs('get("welcome").open'), true);
+  await evalJs('dismissWelcome(); setLanguage("en", false)');
+  assert.equal(await evalJs('get("welcome").open'), false);
+  assert.equal(await evalJs('get("paypal-support")'),null);
   assert.equal(await evalJs('audio===null'),true);
   await evalJs('get("settings-toggle").click(); get("testsuite-open").click(); get("suite-start").click()');
   await delay(1100);
@@ -96,7 +99,9 @@ try {
   await evalJs('get("suite-close").click(); get("settings-close").click()');
   await send('Page.reload');
   await delay(700);
-  assert.equal(await evalJs('get("welcome").open'),false);
+  assert.equal(await evalJs('get("welcome").open'), true);
+  await evalJs('dismissWelcome(); setLanguage("en", false)');
+  assert.equal(await evalJs('get("welcome").open'), false);
   for (const width of [360,1280]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:760,deviceScaleFactor:1,mobile:width<500});
     await evalJs('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))', true);
@@ -104,12 +109,16 @@ try {
       const r=get('stats-open').getBoundingClientRect();
       const id=(x,y)=>document.elementFromPoint(x,y)?.closest("button")?.id;
       const x=r.left+r.width/2;
-      return [id(x,r.top+5),id(x,r.top+r.height/2),id(x,r.top+r.height*.82)];
+      const replay = get('replay').getBoundingClientRect();
+      const hit = id(replay.left + replay.width/2, replay.top + replay.height/2);
+      const visible = sphere3d.getSpinState().orbVis >= .35;
+      return [id(x,r.top+5),id(x,r.top+r.height/2), visible ? hit === 'replay' : hit !== 'replay'];
     })()`);
-    assert.deepEqual(zones,['stats-open','session','replay']);
+    assert.deepEqual(zones,['stats-open','session',true]);
   }
   await evalJs('get("stats-open").click()');
-  assert.equal(await evalJs('get("statistics").querySelectorAll("details").length'),10);
+  assert.equal(await evalJs('get("statistics").querySelectorAll("details.stats-later").length'), 1);
+  assert.equal(await evalJs('get("statistics").querySelectorAll(".stats-iv-item,.stats-later-chip").length === INTERVAL_KEYS.length'), true);
   await evalJs('get("stats-close").click(); get("settings-toggle").click()');
   assert.equal(await evalJs('document.documentElement.lang'),'en');
   assert.equal(await evalJs('get("range-end").textContent'),'C6');
@@ -180,6 +189,98 @@ try {
   assert.equal(workerCheck.scaleLen, 4);
   assert.equal(workerCheck.events, 6);
   assert.ok(workerCheck.totalSec > 7 && workerCheck.totalSec < 10);
+
+  const workerRun = await evalJs(`(async () => {
+    const build = (${syntheticRecording.toString()});
+    const { recording } = build({
+      SUITE_CHECK_SEQ, midiToHz, ANALYSIS_INTERVAL, buildPhase1Plan, volumeGain, renderCalibration,
+      renderAnchorCalibration, SOUND, renderReference, DEFAULT_PREFERENCES,
+    });
+    const blob = new Blob([buildWorkerScript()], { type: 'text/javascript' });
+    const url = URL.createObjectURL(blob);
+    let worker, timer;
+    try {
+      worker = new Worker(url);
+      return await new Promise((resolve, reject) => {
+        let failed = false, progress = 0;
+        timer = setTimeout(() => reject(Error('Analysis worker timeout')), 45000);
+        worker.onerror = e => reject(Error(e.message));
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'error' && !failed) {
+            failed = true;
+            worker.postMessage({ type: 'run', recording, budgetSeconds: 15, lang: 'en' });
+          } else if (data.type === 'progress' && !('report' in data.progress)) {
+            progress++;
+          } else if (data.type === 'done') {
+            resolve([failed, progress > 0, data.report.format, data.report.version]);
+          } else {
+            reject(Error(data.message || 'Invalid worker response'));
+          }
+        };
+        worker.postMessage({ type: 'run', recording: null, budgetSeconds: 1, lang: 'de' });
+      });
+    } finally {
+      clearTimeout(timer);
+      worker?.terminate();
+      URL.revokeObjectURL(url);
+    }
+  })()`, true);
+  assert.deepEqual(workerRun, [true, true, 'intervalltrainer-audiocheck-report', 2]);
+
+  // Deliver results after cancellation on both analysis paths.
+  assert.equal(await evalJs(`(async () => {
+    const nativeWorker = Worker, run = runOptimizationPipeline;
+    const before = { ...profile.preferences };
+    const workers = [], completions = [];
+    const start = () => get('suite-rerun-cached').click();
+    const stop = () => get('suite-ana-stop').click();
+    cachedRecording = { preferences: { ...before } };
+    try {
+      window.Worker = class {
+        constructor() { workers.push(this); }
+        postMessage() {}
+        terminate() { this.closed = true; }
+      };
+      start();
+      stop();
+      start();
+      workers[0].onmessage({ data: { type: 'done', report: { stale: true } } });
+      if (lastReport || !workers[0].closed || workers[1].closed) return false;
+      workers[1].onmessage({ data: { type: 'error', message: 'invalid input' } });
+      if (!workers[1].closed || get('suite-ana-sub').textContent !== 'invalid input') return false;
+      stop();
+      window.Worker = class { constructor() { throw Error('unavailable'); } };
+      runOptimizationPipeline = () => new Promise(resolve => completions.push(resolve));
+      start();
+      stop();
+      start();
+      completions[0]({ stale: true });
+      await Promise.resolve();
+      if (lastReport) return false;
+      stop();
+      completions[1]({ stale: true });
+      await Promise.resolve();
+      if (lastReport) return false;
+      lastReport = { canApply: true, winner: { config: { prefs: {
+        ...before, volume: 39, difficulty: 2, audioModel: 1,
+        octaveIndependent: !before.octaveIndependent, pianoSound: !before.pianoSound,
+      } } } };
+      const apply = get('suite-apply-prefs');
+      apply.disabled = false;
+      profile.preferences.volume = 42;
+      apply.click();
+      if (profile.preferences.volume !== 42) return false;
+      profile.preferences.volume = before.volume;
+      apply.click();
+      if (JSON.stringify(profile.preferences) !== JSON.stringify({ ...before, volume: 39 })) return false;
+      get('restore-audio').click();
+      return JSON.stringify(profile.preferences) === JSON.stringify(before);
+    } finally {
+      window.Worker = nativeWorker;
+      runOptimizationPipeline = run;
+      cachedRecording = lastReport = null;
+    }
+  })()`, true), true);
 
   // 3. Verify clicking Start opens fake microphone & AudioWorklet capture, enters Phase 1 cleanly, and cancels cleanly!
   await evalJs(`document.getElementById('suite-start').click()`);

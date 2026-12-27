@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { PianoJudge, MAX_EXTRA } from '../amt/judge.mjs';
 
@@ -76,4 +78,62 @@ test('Live and replay verdicts never turn an ambiguous network hit into a direct
   assert.equal(j.verdict(.29,t,opts,true,true),'original');
   j.block(.33,[68,69]);
   assert.equal(j.verdict(.33,t,opts,true,true),'original');
+});
+
+test('assist ignores stale tasks, defers only disputed grades and disconnects its own branch', async () => {
+  const calls = [], disconnected = [], controls = new Map();
+  const source = { connect: x => x, disconnect: (...args) => disconnected.push(args) };
+  const filter = () => ({ connect: x => x, disconnect() {}, frequency: {}, Q: {} });
+  const session = {
+    tracker: { prompt: { gateOpen: true, taskId: 7 }, lastTime: 1.1, pairOverlap: () => false },
+    stream: {}, microphone: source, pianoEchoUntil: 0,
+    context: { currentTime: 1, createMediaStreamSource: () => source, createBiquadFilter: filter,
+      audioWorklet: { addModule: async () => {} } },
+  };
+  const task = { id: 7, note: { midi: 60 }, status: 'open' };
+  const vm = createContext({
+    PianoJudge, peakBin: () => 0, window: {}, welcome: { open: true }, langListeners: [], isDe: () => false,
+    URL, performance, clearTimeout, setTimeout, localStorage: { getItem: () => '0' },
+    get: id => {
+      if (!controls.has(id)) controls.set(id, { classList: { toggle() {} }, toggleAttribute() {} });
+      return controls.get(id);
+    },
+    AudioWorkletNode: class { connect() {} disconnect() {} },
+    audio: session, cue: session.tracker.prompt, phase: 'listen', pianoOpen: false,
+    training: { current: task, answerOptions: () => ({}) }, responseDecision: () => 'correct',
+    gradeMicrophone: (ob, time, trace, task, options, kind) => calls.push([kind, ob.midi, ob.playerAt]),
+  });
+  const url = new URL('../amt/assist.mjs', import.meta.url);
+  // Inject the real imported judge into a fresh classic-script context.
+  const sourceText = readFileSync(url, 'utf8').replace(/^import .*$/m, '')
+    .replaceAll('import.meta.url', JSON.stringify(url.href));
+  runInContext(sourceText, vm);
+  runInContext('ready = true; worker = { postMessage() {}, terminate() {} }', vm);
+  const api = vm.window.pianoAssist;
+  await api.connect(session);
+  const first = runInContext('tap.firstFilter', vm);
+  assert.equal(api.frame({ midi: 60 }, 1), false);
+  for (const kind of ['original','repeat','supported']) {
+    runInContext('judge.pending = { ob: { midi: 59, playerAt: .8 }, at: 0 }; judge.hit = { midi: 60 }', vm);
+    assert.ok(vm.finish(kind));
+  }
+  assert.deepEqual(calls, [[null,59,.8], ['repeat',59,.8], ['supported',60,null]]);
+  task.id++;
+  runInContext('judge.hit = { midi: 60 }', vm);
+  assert.equal(vm.finish('supported'), false);
+  api.disconnect();
+  assert.deepEqual(disconnected, [[first]]);
+  assert.equal(vm.finish('supported'), false);
+  assert.equal(calls.length, 3);
+  session.microphone = null;
+  await api.connect(session);
+  api.disconnect();
+  assert.deepEqual(disconnected.at(-1), []);
+  session.microphone = source;
+  const failed = filter();
+  session.context.createBiquadFilter = () => failed;
+  source.connect = () => { throw Error('setup failed'); };
+  await api.connect(session);
+  assert.deepEqual(disconnected.at(-1), [failed]);
+  assert.equal(runInContext('tap', vm), null);
 });

@@ -3744,7 +3744,64 @@
     }
 
     function parseProfile(text) {
-      const data = JSON.parse(text);
+      return profileFromData(JSON.parse(text));
+    }
+
+    function readPreferences(raw, target) {
+      if ([AUTO_TIMBRE, ...TIMBRES].includes(raw.timbre)) {
+        target.timbre = raw.timbre;
+      }
+      if (PAD_TIMBRES.includes(raw.padTimbre)) {
+        target.padTimbre = raw.padTimbre;
+      }
+      const currentAudioModel = [3, 4, 5].includes(raw.audioModel);
+      const legacySkipRange = currentAudioModel
+        ? []
+        : ['cueDurationMs', 'listenGapMs', 'cueReleaseMs', 'minStableCorrectMs', 'minStableWrongMs', 'tuningToleranceCents'];
+      for (const [key, [low, high]] of Object.entries(PREFERENCE_RANGES)) {
+        if (legacySkipRange.includes(key)) continue;
+        if (key === 'cueDurationMs' && raw.audioModel === 3 && raw[key] === 320) continue;
+        if (key === 'nextDelayMs' && [3, 4].includes(raw.audioModel) && raw[key] === 300) continue;
+        if (Number.isFinite(raw[key])) target[key] = clamp(raw[key], low, high);
+      }
+      target.difficulty = Math.round(target.difficulty);
+      const boolKeys = currentAudioModel
+        ? ['speakerGuard', 'pilotSignal', 'strictEcho', 'echoCanceller', 'browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound']
+        : ['browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound'];
+      for (const key of boolKeys) {
+        if (typeof raw[key] === 'boolean') target[key] = raw[key];
+      }
+    }
+
+    function readVersion5Modes(data, profile) {
+      if (!TRAINING_MODES.includes(data.mode)) throw new Error('Ungültiger Modus');
+      if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
+      profile.mode = data.mode;
+      profile.chromaticUnlocked = data.chromaticUnlocked || profile.completed;
+      if (data.chromatic !== undefined) validateChromaticState(data.chromatic, profile.chromatic);
+      if (data.chromaticPairs !== undefined) validateChromaticState(data.chromaticPairs, profile.chromaticPairs, true);
+      if (data.chromaticTriples !== undefined) validateChromaticState(data.chromaticTriples, profile.chromaticTriples, true, true);
+      if (data.chromaticHarmony !== undefined) validateChromaticState(data.chromaticHarmony, profile.chromaticHarmony, true, true, CHROMATIC_HARMONY_STAGES.length);
+      for (const mode of ['pairs', 'triples', 'harmony']) {
+        const d = data[mode], st = profile[mode];
+        if (d === undefined) continue;
+        if (!Number.isSafeInteger(d?.rounds) || d.rounds < 0 || !d.memory)
+          throw new Error('Ungültiger Lernstand für Tonfolgen');
+        st.rounds = d.rounds;
+        const harm = mode === 'harmony';
+        const count = harm ? HARMONY_STAGES.length : undefined;
+        readDiatonicMemory(d, st);
+        readDiatonicSkills(d, st, true, isTripleMode(mode) || harm, count);
+        validateHistory(d, st, true, isTripleMode(mode) || harm, count);
+      }
+      for (const mode of TRAINING_MODES) {
+        const src = modeState(data, mode), dst = modeState(profile, mode);
+        if (src?.studies !== undefined) dst.studies = readStudies(src.studies, mode);
+        readStageJumpState(src, dst, mode);
+      }
+    }
+
+    function profileFromData(data) {
       if (data?.format !== 'intervalltrainer' || ![1, 2, 3, 4, 5].includes(data.version) || !data.memory || !data.preferences) {
         throw new Error('Unbekanntes Profilformat');
       }
@@ -3754,29 +3811,7 @@
         if (!Number.isInteger(value) || value < 0) throw new Error('Ungültiger Profilwert');
         profile[name] = Math.min(Number.MAX_SAFE_INTEGER, value);
       }
-      if ([AUTO_TIMBRE, ...TIMBRES].includes(data.preferences.timbre)) {
-        profile.preferences.timbre = data.preferences.timbre;
-      }
-      if (PAD_TIMBRES.includes(data.preferences.padTimbre)) {
-        profile.preferences.padTimbre = data.preferences.padTimbre;
-      }
-      const currentAudioModel = [3, 4, 5].includes(data.preferences.audioModel);
-      const legacySkipRange = currentAudioModel
-        ? []
-        : ['cueDurationMs', 'listenGapMs', 'cueReleaseMs', 'minStableCorrectMs', 'minStableWrongMs', 'tuningToleranceCents'];
-      for (const [key, [low, high]] of Object.entries(PREFERENCE_RANGES)) {
-        if (legacySkipRange.includes(key)) continue;
-        if (key === 'cueDurationMs' && data.preferences.audioModel === 3 && data.preferences[key] === 320) continue;
-        if (key === 'nextDelayMs' && [3, 4].includes(data.preferences.audioModel) && data.preferences[key] === 300) continue;
-        if (Number.isFinite(data.preferences[key])) profile.preferences[key] = clamp(data.preferences[key], low, high);
-      }
-      profile.preferences.difficulty = Math.round(profile.preferences.difficulty);
-      const boolKeys = currentAudioModel
-        ? ['speakerGuard', 'pilotSignal', 'strictEcho', 'echoCanceller', 'browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound']
-        : ['browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound'];
-      for (const key of boolKeys) {
-        if (typeof data.preferences[key] === 'boolean') profile.preferences[key] = data.preferences[key];
-      }
+      readPreferences(data.preferences, profile.preferences);
       readDiatonicMemory(data, profile);
       // Older versions unlocked material too quickly; their curriculum starts again with seconds.
       if (data.version < 3) return profile;
@@ -3788,33 +3823,7 @@
       }
       validateHistory(data, profile);
       if (profile.completed) profile.chromaticUnlocked = true;
-      if (data.version >= 5) {
-        if (!TRAINING_MODES.includes(data.mode)) throw new Error('Ungültiger Modus');
-        if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
-        profile.mode = data.mode;
-        profile.chromaticUnlocked = data.chromaticUnlocked || profile.completed;
-        if (data.chromatic !== undefined) validateChromaticState(data.chromatic, profile.chromatic);
-        if (data.chromaticPairs !== undefined) validateChromaticState(data.chromaticPairs, profile.chromaticPairs, true);
-        if (data.chromaticTriples !== undefined) validateChromaticState(data.chromaticTriples, profile.chromaticTriples, true, true);
-        if (data.chromaticHarmony !== undefined) validateChromaticState(data.chromaticHarmony, profile.chromaticHarmony, true, true, CHROMATIC_HARMONY_STAGES.length);
-        for (const mode of ['pairs', 'triples', 'harmony']) {
-          const d = data[mode], st = profile[mode];
-          if (d === undefined) continue;
-          if (!Number.isSafeInteger(d?.rounds) || d.rounds < 0 || !d.memory)
-            throw new Error('Ungültiger Lernstand für Tonfolgen');
-          st.rounds = d.rounds;
-          const harm = mode === 'harmony';
-          const count = harm ? HARMONY_STAGES.length : undefined;
-          readDiatonicMemory(d, st);
-          readDiatonicSkills(d, st, true, isTripleMode(mode) || harm, count);
-          validateHistory(d, st, true, isTripleMode(mode) || harm, count);
-        }
-          for (const mode of TRAINING_MODES) {
-            const src = modeState(data, mode), dst = modeState(profile, mode);
-            if (src?.studies !== undefined) dst.studies = readStudies(src.studies, mode);
-            readStageJumpState(src, dst, mode);
-          }
-      }
+      if (data.version >= 5) readVersion5Modes(data, profile);
       return profile;
     }
 
@@ -4822,6 +4831,10 @@
       return probability;
     }
 
+    function keyAnswerMidi(target, midi, pitchClassOnly) {
+      return pitchClassOnly ? target + mod(midi - target + 6, 12) - 6 : midi;
+    }
+
     function checkAnswer(targetMidi, midi, tuningTolerance = TUNING_TOLERANCE, options = null) {
       const note = Math.round(midi);
       const cents = (midi - note) * 100;
@@ -5079,6 +5092,20 @@
         STAGE_REPEAT_COUNTS.set(stage, counts);
       }
       return counts;
+    }
+
+    function singlePlanFocus(st, stage) {
+      const guided = st.attempts.slice(-10);
+      const sinceRegular = guided.findLastIndex(a => !practiceRole(a.role));
+      const recentDrills = guided.slice(sinceRegular + 1)
+        .filter(a => a.role === 'correction').length;
+      if (recentDrills >= 2 || guided.length - sinceRegular > 9) return null;
+      return st.focus.find(f => stage.edges.some(e => e.position === f.pos));
+    }
+
+    function roundBonus(graded, hits, cleanRound, streak) {
+      const flowBonus = cleanRound ? Math.min(15, (streak - 1) * 5) : 0;
+      return graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) + flowBonus : 0;
     }
 
     class Training {
@@ -5960,20 +5987,162 @@
       }
 
       // Goals persist across round boundaries. A lead-in is an actual edge, never a jump.
+      planRelief(from, s, status, focus, pendingFocus, roundMissTasks, justMissed) {
+        const roundMisses = roundMissTasks.length;
+        const slotsLeft = ROUND_SIZE - this.round.length;
+        const missingGoals = !pendingFocus && status.missingPositions.size
+          ? s.goals.filter(g => status.missingPositions.has(g.position))
+          : null;
+        const fallbackPool = missingGoals?.length ? missingGoals : s.goals;
+        const fallbackTarget = !pendingFocus && fallbackPool.length
+          ? fallbackPool.reduce((best, g) => !best || Math.abs(g.from.index - from.index) < Math.abs(best.index - from.index) ? g.from : best, null)
+          : null;
+        const easy = this.pickEasyEdge(from, {
+          excludePos: focus?.pos ?? null,
+          allowThird: true,
+          preferSemitone: this.chromatic && (justMissed || roundMisses >= 2),
+          target: pendingFocus?.from ?? fallbackTarget,
+          slotsLeft: pendingFocus ? slotsLeft : 0,
+          missingPositions: status.missingPositions,
+          roundMisses,
+          justMissed,
+        });
+        if (easy) {
+          const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
+          return { edge: easy, role: (justMissed || boostOnlyMiss) ? 'relief' : 'review', lead: null };
+        }
+        return null;
+      }
+
+      planContrast(from, s, st, focus, original) {
+        // One-shot 1-step confusion contrast from the same starting note when a
+        // recurring error on a larger interval repeatedly lands on an adjacent neighbor
+        // in the same direction (e.g. major third vs perfect fourth).
+        if (focus.tries === 0 && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focus.pos) &&
+            !this.struggling() && from === original.from &&
+            (this.chromatic ? original.span > 2 : original.steps > 1)) {
+          const playedCounts = new Map();
+          for (let i = st.attempts.length - 1; i >= 0; i--) {
+            const a = st.attempts[i];
+            if (a.pos === focus.pos && a.value === 0 && Number.isInteger(a.played)) {
+              playedCounts.set(a.played, (playedCounts.get(a.played) || 0) + 1);
+            }
+          }
+          const confusedMidi = [...playedCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+          if (confusedMidi && confusedMidi[1] >= 2) {
+            const contrastEdge = (s.moves.get(from) || []).find(m =>
+              m.to.midi === confusedMidi[0] && m.position !== focus.pos &&
+              m.direction === original.direction && Math.abs(m.span - original.span) <= 2);
+            if (contrastEdge) {
+              this.contrastedFocus.add(focus.pos);
+              return { edge: contrastEdge, role: 'relief', lead: null, contrastFor: focus.pos };
+            }
+          }
+        }
+        return null;
+      }
+
+      planCorrection(from, s, st, focus, original) {
+        const contrast = this.planContrast(from, s, st, focus, original);
+        if (contrast) return contrast;
+        const leads = s.moves.get(original.from).map(a => a.to);
+        const maxLeadStep = this.chromatic ? 3 : 2;
+        const alternate = leads.filter(n => !focus.hits.includes(n.midi) && Math.abs(n.index - original.from.index) <= maxLeadStep);
+        const nearAlt = alternate.slice().sort((a, b) => Math.abs(a.index - from.index) - Math.abs(b.index - from.index));
+        const lead = !focus.control && focus.hits.some(Boolean) && nearAlt.length ? nearAlt[0] : null;
+        return { edge: original, role: focus.control ? 'control' : 'correction', lead };
+      }
+
+      planTransfer(from, s, focus, original) {
+        const others = s.edges.filter(e => e.keys.directions === original.keys.directions && e.position !== focus.pos);
+        let edge = null;
+        if (this.chromatic && others.length) {
+          if (focus.errorType === 'tonal_pull') {
+            // Wait 5: reinforce cleanly anchored in current key; Wait 3: re-test against tonal friction (inflected/alien).
+            const wantAnchored = focus.wait === 5;
+            const matches = others.filter(e => {
+              const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+              return wantAnchored ? reg === 'anchored' : (reg === 'inflected' || reg === 'alien');
+            });
+            edge = (matches.length ? matches : others).sort((a, b) => Math.abs(a.from.midi - from.midi) - Math.abs(b.from.midi - from.midi))[0];
+          } else if (focus.errorType === 'interval_confusion') {
+            // Transpose 3-6 semitones away to enforce pure relative interval size over memorized keys.
+            const transposed = others.filter(e => {
+              const dPc = mod(e.from.pc - original.from.pc, 12);
+              return dPc >= 3 && dPc <= 9;
+            });
+            edge = (transposed.length ? transposed : others).sort((a, b) => Math.abs(a.from.midi - from.midi) - Math.abs(b.from.midi - from.midi))[0];
+          }
+        }
+        if (!edge) {
+          const dist = e => Math.abs(e.from.midi - original.from.midi);
+          const routeDist = e => Math.abs(e.from.index - from.index);
+          const near = focus.wait === 5;
+          const maxReach = !this.chromatic && s.number <= 2 ? 3 : Infinity;
+          const reachable = others.filter(e => routeDist(e) <= maxReach);
+          const pool = reachable.length ? reachable : others;
+          edge = pool.sort((a, b) => (near ? 1 : -1) * (dist(a) - dist(b)))[0] ??
+            s.edges.find(e => e.keys.intervals === original.keys.intervals && e.direction !== original.direction);
+        }
+        if (edge) return { edge, role: 'transfer' };
+        return null;
+      }
+
+      planWarmup(direct, p, mode, s) {
+        const warmPool = direct.filter(e => this.repeatStatus(e) === 'independent' &&
+          estimateSuccess(p, this.chromatic ? makeChromaticInterval(e.from, e.to, this.history.at(-2), this.tonal.state) : e, mode) >= .82);
+        if (warmPool.length) {
+          const bestWarm = warmPool.map(e => ({
+            e,
+            n: estimateSuccess(p, e, mode) + (s.isNew(e) ? .15 : .35) + this.random() * .2,
+          })).sort((a, b) => b.n - a.n)[0].e;
+          return { edge: bestWarm, role: s.isNew(bestWarm) && !s.final ? 'new' : 'review', lead: null };
+        }
+        return null;
+      }
+
+      planLookahead(from, diff) {
+        const roundLookahead = this.round.filter(t => t.lookahead).length;
+        if (roundLookahead < diff && this.random() < (diff === 1 ? .24 : .40)) {
+          const la = this.pickLookaheadEdge(from);
+          if (la) return { edge: la, role: 'boost', lead: null, lookahead: true };
+        }
+        return null;
+      }
+
+      planDirectBoost(directBoosts, boostedIvs, p, st, mode) {
+        const recentBoosts = st.attempts.slice(-8).filter(a => a.role === 'boost');
+        const lastBoost = recentBoosts.at(-1);
+        const lastBoostEdge = lastBoost ? edgeByPosition(lastBoost.pos, mode) : null;
+        const boostScore = e => {
+          const weak = 1 - skillStrength(p, e.keys.directions, mode);
+          const samePosCount = recentBoosts.slice(-6).filter(a => a.pos === e.position).length;
+          const sameLastPos = lastBoost?.pos === e.position ? 1.1 : 0;
+          const sameLastIv = boostedIvs.length > 1 && lastBoostEdge?.keys.intervals === e.keys.intervals ? .9 : 0;
+          const recentTarget = this.history.slice(-3).filter(n => n === e.to).length;
+          let chromBonus = 0;
+          if (this.chromatic) {
+            const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
+            const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
+            if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) chromBonus += .5;
+            if (!e.from.natural) chromBonus += .25;
+          }
+          return weak * 2.2 + chromBonus - sameLastPos - .65 * samePosCount - sameLastIv - .35 * recentTarget + this.random() * .75;
+        };
+        const edge = directBoosts.map(edge => ({ edge, n: boostScore(edge) })).sort((a, b) => b.n - a.n)[0].edge;
+        return { edge, role: 'boost', lead: null };
+      }
+
       plan(from) {
         const p = this.profile, st = this.state, s = this.stage;
         const mode = this.trainingMode;
         const status = stageStatus(p, mode);
-        const guided = st.attempts.slice(-10);
-        const sinceRegular = guided.findLastIndex(a => !practiceRole(a.role));
-        const recentDrills = guided.slice(sinceRegular + 1).filter(a => a.role === 'correction').length;
-        const focus = recentDrills >= 2 || guided.length - sinceRegular > 9 ? null : st.focus.find(f => s.edges.some(e => e.position === f.pos));
+        const focus = singlePlanFocus(st, s);
         const original = focus ? edgeByPosition(focus.pos, mode) : null;
         const last = this.lastTask;
         const roundMissTasks = this.round.filter(t => t.status === 'miss');
         const roundMisses = roundMissTasks.length;
         const justMissed = last?.status === 'miss';
-        const choose = list => list[Math.floor(this.random() * list.length)];
         const diff = this.difficulty;
         const pendingFocus = focus && !focus.wait && focus.tries < 2 ? original : null;
         const hasHarder = s.edges.some(e => this.chromatic ? e.span > 1 : e.steps > 1);
@@ -5983,62 +6152,12 @@
         // cleanly without feeling patronized, while steering toward any pending correction.
         // A missed second can still be corrected after one relief step since it is already a second.
         if (hasHarder && this.shouldCushionRound(roundMisses, justMissed) && (justMissed || !isSecondFocus)) {
-          const slotsLeft = ROUND_SIZE - this.round.length;
-          const missingGoals = !pendingFocus && status.missingPositions.size
-            ? s.goals.filter(g => status.missingPositions.has(g.position))
-            : null;
-          const fallbackPool = missingGoals?.length ? missingGoals : s.goals;
-          const fallbackTarget = !pendingFocus && fallbackPool.length
-            ? fallbackPool.reduce((best, g) => !best || Math.abs(g.from.index - from.index) < Math.abs(best.index - from.index) ? g.from : best, null)
-            : null;
-          const easy = this.pickEasyEdge(from, {
-            excludePos: focus?.pos ?? null,
-            allowThird: true,
-            preferSemitone: this.chromatic && (justMissed || roundMisses >= 2),
-            target: pendingFocus?.from ?? fallbackTarget,
-            slotsLeft: pendingFocus ? slotsLeft : 0,
-            missingPositions: status.missingPositions,
-            roundMisses,
-            justMissed,
-          });
-          if (easy) {
-            const boostOnlyMiss = roundMissTasks.every(t => t.role === 'boost');
-            return { edge: easy, role: (justMissed || boostOnlyMiss) ? 'relief' : 'review', lead: null };
-          }
+          const relief = this.planRelief(from, s, status, focus, pendingFocus, roundMissTasks, justMissed);
+          if (relief) return relief;
         }
         if (focus && !focus.wait && focus.tries < 2) {
-          // One-shot 1-step confusion contrast from the same starting note when a
-          // recurring error on a larger interval repeatedly lands on an adjacent neighbor
-          // in the same direction (e.g. major third vs perfect fourth).
-          if (focus.tries === 0 && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focus.pos) &&
-              !this.struggling() && from === original.from &&
-              (this.chromatic ? original.span > 2 : original.steps > 1)) {
-            const playedCounts = new Map();
-            for (let i = st.attempts.length - 1; i >= 0; i--) {
-              const a = st.attempts[i];
-              if (a.pos === focus.pos && a.value === 0 && Number.isInteger(a.played)) {
-                playedCounts.set(a.played, (playedCounts.get(a.played) || 0) + 1);
-              }
-            }
-            const confusedMidi = [...playedCounts.entries()].sort((a, b) => b[1] - a[1])[0];
-            if (confusedMidi && confusedMidi[1] >= 2) {
-              const contrastEdge = (s.moves.get(from) || []).find(m =>
-                m.to.midi === confusedMidi[0] && m.position !== focus.pos &&
-                m.direction === original.direction && Math.abs(m.span - original.span) <= 2);
-              if (contrastEdge) {
-                this.contrastedFocus.add(focus.pos);
-                return { edge: contrastEdge, role: 'relief', lead: null, contrastFor: focus.pos };
-              }
-            }
-          }
-          const leads = s.moves.get(original.from).map(a => a.to);
-          const maxLeadStep = this.chromatic ? 3 : 2;
-          const alternate = leads.filter(n => !focus.hits.includes(n.midi) && Math.abs(n.index - original.from.index) <= maxLeadStep);
-          const nearAlt = alternate.slice().sort((a, b) => Math.abs(a.index - from.index) - Math.abs(b.index - from.index));
-          const lead = !focus.control && focus.hits.some(Boolean) && nearAlt.length ? nearAlt[0] : null;
-          return { edge: original, role: focus.control ? 'control' : 'correction', lead };
+          return this.planCorrection(from, s, st, focus, original);
         }
-        const direct = s.moves.get(from);
         if (focus && (focus.tries >= 2 || justMissed)) {
           const easy = this.pickEasyEdge(from, { excludePos: focus.pos, allowThird: true, preferSemitone: this.chromatic && justMissed, roundMisses, justMissed });
           if (easy) return { edge: easy, role: 'review' };
@@ -6048,37 +6167,8 @@
           if (semi) return { edge: semi, role: last?.role === 'boost' ? 'relief' : 'review', lead: null };
         }
         if (focus?.control && [5, 3].includes(focus.wait) && last?.role !== 'transfer') {
-          const others = s.edges.filter(e => e.keys.directions === original.keys.directions && e.position !== focus.pos);
-          let edge = null;
-          if (this.chromatic && others.length) {
-            if (focus.errorType === 'tonal_pull') {
-              // Wait 5: reinforce cleanly anchored in current key; Wait 3: re-test against tonal friction (inflected/alien).
-              const wantAnchored = focus.wait === 5;
-              const matches = others.filter(e => {
-                const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
-                return wantAnchored ? reg === 'anchored' : (reg === 'inflected' || reg === 'alien');
-              });
-              edge = (matches.length ? matches : others).sort((a, b) => Math.abs(a.from.midi - from.midi) - Math.abs(b.from.midi - from.midi))[0];
-            } else if (focus.errorType === 'interval_confusion') {
-              // Transpose 3-6 semitones away to enforce pure relative interval size over memorized keys.
-              const transposed = others.filter(e => {
-                const dPc = mod(e.from.pc - original.from.pc, 12);
-                return dPc >= 3 && dPc <= 9;
-              });
-              edge = (transposed.length ? transposed : others).sort((a, b) => Math.abs(a.from.midi - from.midi) - Math.abs(b.from.midi - from.midi))[0];
-            }
-          }
-          if (!edge) {
-            const dist = e => Math.abs(e.from.midi - original.from.midi);
-            const routeDist = e => Math.abs(e.from.index - from.index);
-            const near = focus.wait === 5;
-            const maxReach = !this.chromatic && s.number <= 2 ? 3 : Infinity;
-            const reachable = others.filter(e => routeDist(e) <= maxReach);
-            const pool = reachable.length ? reachable : others;
-            edge = pool.sort((a, b) => (near ? 1 : -1) * (dist(a) - dist(b)))[0] ??
-              s.edges.find(e => e.keys.intervals === original.keys.intervals && e.direction !== original.direction);
-          }
-          if (edge) return { edge, role: 'transfer' };
+          const transfer = this.planTransfer(from, s, focus, original);
+          if (transfer) return transfer;
         }
 
         const missingQuality = s.goals.find(e => !st.attempts.some(a => a.stage === s.number &&
@@ -6091,24 +6181,14 @@
         if (this.sessionWarmup > 0 && !introduce && !focus && !activeBoosts.length && !roundMisses &&
             s.number >= 2 && !status.challenge) {
           this.sessionWarmup = 0;
-          const warmPool = direct.filter(e => this.repeatStatus(e) === 'independent' &&
-            estimateSuccess(p, this.chromatic ? makeChromaticInterval(e.from, e.to, this.history.at(-2), this.tonal.state) : e, mode) >= .82);
-          if (warmPool.length) {
-            const bestWarm = warmPool.map(e => ({
-              e,
-              n: estimateSuccess(p, e, mode) + (s.isNew(e) ? .15 : .35) + this.random() * .2,
-            })).sort((a, b) => b.n - a.n)[0].e;
-            return { edge: bestWarm, role: s.isNew(bestWarm) && !s.final ? 'new' : 'review', lead: null };
-          }
+          const warmup = this.planWarmup(s.moves.get(from), p, mode, s);
+          if (warmup) return warmup;
         } else if (this.sessionWarmup > 0) {
           this.sessionWarmup = 0;
         }
         if (diff > 0 && !introduce && !activeBoosts.length && !focus && !justMissed && last?.role !== 'boost') {
-          const roundLookahead = this.round.filter(t => t.lookahead).length;
-          if (roundLookahead < diff && this.random() < (diff === 1 ? .24 : .40)) {
-            const la = this.pickLookaheadEdge(from);
-            if (la) return { edge: la, role: 'boost', lead: null, lookahead: true };
-          }
+          const lookahead = this.planLookahead(from, diff);
+          if (lookahead) return lookahead;
         }
         let boostStarts = null;
         if (!introduce && activeBoosts.length) {
@@ -6131,29 +6211,18 @@
             else if (roundBoosts >= maxTarget) boostProb = .12;
             const directBoosts = boostChoices.filter(e => e.from === from);
             if (directBoosts.length && this.random() < boostProb) {
-              const recentBoosts = st.attempts.slice(-8).filter(a => a.role === 'boost');
-              const lastBoost = recentBoosts.at(-1);
-              const lastBoostEdge = lastBoost ? edgeByPosition(lastBoost.pos, mode) : null;
-              const boostScore = e => {
-                const weak = 1 - skillStrength(p, e.keys.directions, mode);
-                const samePosCount = recentBoosts.slice(-6).filter(a => a.pos === e.position).length;
-                const sameLastPos = lastBoost?.pos === e.position ? 1.1 : 0;
-                const sameLastIv = boostedIvs.length > 1 && lastBoostEdge?.keys.intervals === e.keys.intervals ? .9 : 0;
-                const recentTarget = this.history.slice(-3).filter(n => n === e.to).length;
-                let chromBonus = 0;
-                if (this.chromatic) {
-                  const reg = this.tonal.classifyRegime(e.from.midi, e.to.midi);
-                  const regStat = st.memory.regimes[`${e.keys.directions}:${reg}`];
-                  if (regStat && regStat.weight >= 1 && regStat.score / regStat.weight < .78) chromBonus += .5;
-                  if (!e.from.natural) chromBonus += .25;
-                }
-                return weak * 2.2 + chromBonus - sameLastPos - .65 * samePosCount - sameLastIv - .35 * recentTarget + this.random() * .75;
-              };
-              const edge = directBoosts.map(edge => ({ edge, n: boostScore(edge) })).sort((a, b) => b.n - a.n)[0].edge;
-              return { edge, role: 'boost', lead: null };
+              return this.planDirectBoost(directBoosts, boostedIvs, p, st, mode);
             }
           }
         }
+        return this.planWeighted(from, status, focus, roundMisses, introduce, missingQuality, boostStarts);
+      }
+
+      planWeighted(from, status, focus, roundMisses, introduce, missingQuality, boostStarts) {
+        const p = this.profile, st = this.state, s = this.stage;
+        const mode = this.trainingMode, diff = this.difficulty;
+        const direct = s.moves.get(from);
+        const choose = list => list[Math.floor(this.random() * list.length)];
         const oldSkills = s.pool.filter(k => !s.skills.includes(k));
         const oldReady = oldSkills.length > 0 && oldSkills.every(k => skillReady(p, k, mode));
         const baseShare = this.newShare();
@@ -6287,6 +6356,12 @@
 
       // Pick the skill first, then reach its starting note through playable pairs.
       // This also lets a rare silent leap be practised in both directions.
+      planPairPreview(audible, reachable, pick) {
+        const targets = audible.filter(e => e.keys.intervals === this.preview.key);
+        const direct = targets.filter(reachable);
+        return { edge: pick(direct.length ? direct : targets), role: 'boost' };
+      }
+
       planPair(last, starts) {
         const s = this.playableStage, st = this.state, mode = this.trainingMode;
         if (s.triple && s.moves.size === 2 && !this.preview)
@@ -6295,9 +6370,7 @@
         const audible = s.edges.filter(e => !e.silent);
         const reachable = e => e.silent ? e.from === last : starts.includes(e.from);
         if (this.preview) {
-          const targets = audible.filter(e => e.keys.intervals === this.preview.key);
-          const direct = targets.filter(reachable);
-          return { edge: pick(direct.length ? direct : targets), role: 'boost' };
+          return this.planPairPreview(audible, reachable, pick);
         }
         const focus = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
         if (focus && this.lastTask?.role !== 'correction') {
@@ -6996,6 +7069,54 @@
           : !secondCombos.length ? thirdCombos
           : (this.random() < secondShare ? secondCombos : thirdCombos);
         const picked = bucket[0];
+        this.commitHarmonyTask(engine, s, picked, from, previous);
+        return true;
+      }
+
+      harmonyPhraseLength(stage, allNotes, chord) {
+        const pcs = chordTargetPcs(chord, this.chromatic);
+        const count = allNotes.filter(n => pcs.includes(mod(n.midi, 12))).length;
+        if (stage.noteCount === 1 || count < 2) return 1;
+        if (!this.chromatic && pcs.length === 1) return 1;
+        if (stage.noteCount === 2 || count < 3) return 2;
+        if (stage.final && this.random() < .25) return 2;
+        return 3;
+      }
+
+      addHarmonyAnchor(startNote, s, engine, allNotes) {
+        const openingCandidates = engine.candidates(s, { comfortLevel: 0, difficulty: this.difficulty, forceRoot: true })
+          .filter(c => chordTargetPcs(c.chord, this.chromatic).includes(mod(startNote.midi, 12)));
+        const fallback = openingCandidates.length ? openingCandidates
+          : engine.candidates(s, { comfortLevel: 0, difficulty: 0, forceRoot: true });
+        const homeId = engine.activeModal(s)?.tonic ?? (s.number === 3 ? 'Am' : 'C');
+        const choice = fallback.find(c => c.chord.id === homeId && c.inv === 0)
+          ?? fallback.sort((a, b) => b.score - a.score)[0];
+        const committed = engine.commit(choice, s);
+        const validPcs = chordTargetPcs(choice.chord, this.chromatic);
+        const len = this.harmonyPhraseLength(s, allNotes, choice.chord);
+        if (len === 1) {
+          this.addTask(startNote, null, 'start');
+          this.round.at(-1).chord = committed;
+          return;
+        }
+        const m1 = (s.moves.get(startNote) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
+        if (!m1.length) {
+          this.addTask(startNote, null, 'start');
+          this.round.at(-1).chord = committed;
+          return;
+        }
+        const e1 = m1[Math.floor(this.random() * m1.length)];
+        const phrase = [startNote, e1.to];
+        if (len === 3) {
+          const m2 = (s.moves.get(e1.to) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)) && e.to !== startNote);
+          const pool2 = m2.length ? m2 : (s.moves.get(e1.to) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
+          if (pool2.length) phrase.push(pool2[Math.floor(this.random() * pool2.length)].to);
+        }
+        this.pushPhrase(phrase, null, 'review');
+        this.round.at(-1).chord = committed;
+      }
+
+      commitHarmonyTask(engine, s, picked, from, previous) {
         const refined = solveVoicing(engine.prev, picked.ch.chord, picked.ch.inv, picked.notes.map(n => n.midi));
         const finalChoice = refined ? { ...picked.ch, voices: refined.voices } : picked.ch;
         const committed = engine.commit(finalChoice, s);
@@ -7006,7 +7127,6 @@
           this.pushPhrase(picked.notes, from, picked.role);
           this.round.at(-1).chord = committed;
         }
-        return true;
       }
 
       addHarmonyTask(startNote = null) {
@@ -7031,57 +7151,7 @@
           : null;
         const activeBoosts = !this.preview ? activeBoostKeys(p, mode) : [];
         const focusPos = focus && this.lastTask?.role !== 'correction' ? focus.pos : null;
-        const prevNoteCount = s.noteCount;
-        // Stage 16 blends 3-note, 2-note, and occasional 1-note remote-triad tasks.
-        const preferPhraseLen = (chord) => {
-          const validPcs = chordTargetPcs(chord, this.chromatic);
-          const chordNotes = allNotes.filter(n => validPcs.includes(mod(n.midi, 12)));
-          if (prevNoteCount === 1) return 1;
-          if (chordNotes.length < 2) return 1;
-          if (!this.chromatic && validPcs.length === 1) {
-            // 1-white-key remote triads (Db, Ab, Eb, B, F#m, C#m, G#m, Bbm): clean 1-note task in Diatonic mode
-            return 1;
-          }
-          if (prevNoteCount === 2) return 2;
-          if (chordNotes.length < 3) return 2;
-          if (s.final && this.random() < .25) return 2;
-          return 3;
-        };
-
-        // Opening anchor task of a session
-        if (startNote) {
-          const openingCandidates = engine.candidates(s, { comfortLevel: 0, difficulty: this.difficulty, forceRoot: true })
-            .filter(c => chordTargetPcs(c.chord, this.chromatic).includes(mod(startNote.midi, 12)));
-          const fallback = openingCandidates.length ? openingCandidates
-            : engine.candidates(s, { comfortLevel: 0, difficulty: 0, forceRoot: true });
-          const homeId = engine.activeModal(s)?.tonic ?? (s.number === 3 ? 'Am' : 'C');
-          const choice = fallback.find(c => c.chord.id === homeId && c.inv === 0)
-            ?? fallback.sort((a, b) => b.score - a.score)[0];
-          const committed = engine.commit(choice, s);
-          const validPcs = chordTargetPcs(choice.chord, this.chromatic);
-          const len = preferPhraseLen(choice.chord);
-          if (len === 1) {
-            this.addTask(startNote, null, 'start');
-            this.round.at(-1).chord = committed;
-            return;
-          }
-          const m1 = (s.moves.get(startNote) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
-          if (!m1.length) {
-            this.addTask(startNote, null, 'start');
-            this.round.at(-1).chord = committed;
-            return;
-          }
-          const e1 = m1[Math.floor(this.random() * m1.length)];
-          const phrase = [startNote, e1.to];
-          if (len === 3) {
-            const m2 = (s.moves.get(e1.to) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)) && e.to !== startNote);
-            const pool2 = m2.length ? m2 : (s.moves.get(e1.to) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
-            if (pool2.length) phrase.push(pool2[Math.floor(this.random() * pool2.length)].to);
-          }
-          this.pushPhrase(phrase, null, 'review');
-          this.round.at(-1).chord = committed;
-          return;
-        }
+        if (startNote) return this.addHarmonyAnchor(startNote, s, engine, allNotes);
 
         // Precompute skill need ranks across current stage pool
         const rank = new Map();
@@ -7169,7 +7239,7 @@
 
         for (const ch of cands) {
           const validPcs = chordTargetPcs(ch.chord, this.chromatic);
-          const len = preferPhraseLen(ch.chord);
+          const len = this.harmonyPhraseLength(s, allNotes, ch.chord);
           if (len === 1) {
             const directMoves = (s.moves.get(from) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
             let edgesToTry = directMoves;
@@ -7255,16 +7325,7 @@
         poolCombos.sort((a, b) => b.total - a.total);
         const picked = poolCombos[0];
         // Re-solve voicing lightly aware of the final target MIDI register
-        const refined = solveVoicing(engine.prev, picked.ch.chord, picked.ch.inv, picked.notes.map(n => n.midi));
-        const finalChoice = refined ? { ...picked.ch, voices: refined.voices } : picked.ch;
-        const committed = engine.commit(finalChoice, s);
-        if (picked.notes.length === 1) {
-          this.addTask(picked.notes[0], this.buildEdge(from, picked.notes[0], previous), picked.role);
-          this.round.at(-1).chord = committed;
-        } else {
-          this.pushPhrase(picked.notes, from, picked.role);
-          this.round.at(-1).chord = committed;
-        }
+        this.commitHarmonyTask(engine, s, picked, from, previous);
       }
 
       addNextTask() {
@@ -7530,7 +7591,7 @@
         if (!task || !Number.isInteger(midi)) return null;
         // A letter carries no register. Use the nearest occurrence for the error history.
         const target = task.note.midi;
-        if (pitchClassOnly) midi = target + mod(midi - target + 6, 12) - 6;
+        midi = keyAnswerMidi(target, midi, pitchClassOnly);
         return this.applyAnswer(task, midi, elapsed, midi === target ? 'correct' : 'wrong');
       }
 
@@ -7539,6 +7600,10 @@
         if (answer === 'wrong' && task.anchor && !task.index) return 'repeat';
         if (task.index > 0 && Math.round(midi) === this.lastPlayedMidi) return null;
         if (this.paired || (task.notes && task.notes.length > 1)) return this.answerPair(task, Math.round(midi), elapsed, answer);
+        return this.answerSingle(task, midi, elapsed, answer);
+      }
+
+      answerSingle(task, midi, elapsed, answer) {
         if (answer === 'wrong') {
           const playedMidi = Math.round(midi);
           if (task.status !== 'miss') this.record(task, 0, null, playedMidi);
@@ -7659,8 +7724,7 @@
         } else if (!this.preview && this.round.some(t => t.status === 'miss')) {
           this.cleanRounds = 0;
         }
-        const flowBonus = cleanRound ? Math.min(15, (this.cleanRounds - 1) * 5) : 0;
-        const bonus = graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) + flowBonus : 0;
+        const bonus = roundBonus(graded, hits, cleanRound, this.cleanRounds);
         this.addPoints(bonus);
         this.review = { bonus, cleanRound, streak: this.cleanRounds };
       }
@@ -9924,6 +9988,19 @@
         return false;
       }
 
+      updateReferenceMode(refRing, time, padActive) {
+        const last = this.sources.at(-1);
+        const activeRender = last
+          ? (time > last.start + .035 && time < Math.min(last.end - .16, last.cancelledAt))
+          : (padActive && time > this.pad.start + .12 && time < Math.min(this.pad.end - .4, this.pad.cancelledAt));
+        if (refRing && activeRender) {
+          const tail = Math.round(.02 * this.sampleRate);
+          let power = 0;
+          for (let i = refRing.length - tail; i < refRing.length; i++) power += refRing[i] ** 2;
+          this.useSyntheticReference = Math.sqrt(power / tail) < .00004;
+        }
+      }
+
       process(micRing, time, externalRef = null, trace = null) {
         this.sources = this.sources.filter(source => source.until >= time);
         const frameStart = micRing.length - FRAME_SIZE;
@@ -9941,16 +10018,7 @@
         }
 
         let refRing = externalRef && externalRef.length >= FRAME_SIZE ? externalRef : null;
-        const last = this.sources.at(-1);
-        const activeRender = last
-          ? (time > last.start + .035 && time < Math.min(last.end - .16, last.cancelledAt))
-          : (padActive && time > this.pad.start + .12 && time < Math.min(this.pad.end - .4, this.pad.cancelledAt));
-        if (refRing && activeRender) {
-          const tail = Math.round(.02 * this.sampleRate);
-          let power = 0;
-          for (let i = refRing.length - tail; i < refRing.length; i++) power += refRing[i] ** 2;
-          this.useSyntheticReference = Math.sqrt(power / tail) < .00004;
-        }
+        this.updateReferenceMode(refRing, time, padActive);
         const missingReference = !refRing || this.useSyntheticReference;
         if (missingReference) refRing = this.buildSyntheticRef(time);
         if (trace) trace.referenceSource = missingReference ? 'synthetic' : 'render';
@@ -10728,6 +10796,38 @@
         this.clearAttack();
       }
 
+      advancePromptTone(pair, time, echoState) {
+        if (!pair || pair.onLast) return echoState;
+        const arrival = pair.pilotFirstSeen ?? pair.speakerFirstSeen ?? echoState.acousticStart;
+        const delay = Math.max(0, arrival - pair.start);
+        const onLast = time >= pair.lastJoin + delay;
+        if (onLast || time >= pair.join + delay && pair.base !== pair.secondBase) {
+          pair.onLast = onLast;
+          pair.base = onLast ? pair.lastBase : pair.secondBase;
+          pair.referenceLevel = null;
+          pair.overlap = null;
+          pair.peakCueAmp = 0;
+          pair.tailMinFund = Infinity;
+          this.clearAttack();
+          return this.echoWindowState(time);
+        }
+        return echoState;
+      }
+
+      writeEchoTrace(trace, ec, echoState) {
+        trace.room = this.canceller.room.mode;
+        trace.calibrationError = this.canceller.room.errorRatio;
+        trace.linearEcho = this.canceller.linearRoomFrame;
+        trace.echoCoherence = this.canceller.echoCoherence;
+        trace.bulkDelay = this.canceller.bulkDelay;
+        trace.delayConfidence = this.canceller.delayConfidence;
+        trace.echoLevel = ec.echoLevel;
+        trace.doubleTalk = ec.doubleTalk;
+        trace.suppressedBands = ec.suppressedBands;
+        trace.pilotActive = this.pilotState.active;
+        trace.speakerEchoActive = echoState.active;
+      }
+
       process(input, time, reference = null, trace = null, pilot = null) {
         this.lastTime = time;
         if (this.anchorCalibration) {
@@ -10744,34 +10844,8 @@
         const ec = this.canceller.process(input, time, reference, trace);
         let echoState = this.echoWindowState(time);
         const pair = this.prompt?.secondBase ? this.prompt : null;
-        if (pair && !pair.onLast) {
-          const arrival = pair.pilotFirstSeen ?? pair.speakerFirstSeen ?? echoState.acousticStart;
-          const delay = Math.max(0, arrival - pair.start);
-          const onLast = time >= pair.lastJoin + delay;
-          if (onLast || time >= pair.join + delay && pair.base !== pair.secondBase) {
-            pair.onLast = onLast;
-            pair.base = onLast ? pair.lastBase : pair.secondBase;
-            pair.referenceLevel = null;
-            pair.overlap = null;
-            pair.peakCueAmp = 0;
-            pair.tailMinFund = Infinity;
-            this.clearAttack();
-            echoState = this.echoWindowState(time);
-          }
-        }
-        if (trace) {
-          trace.room = this.canceller.room.mode;
-          trace.calibrationError = this.canceller.room.errorRatio;
-          trace.linearEcho = this.canceller.linearRoomFrame;
-          trace.echoCoherence = this.canceller.echoCoherence;
-          trace.bulkDelay = this.canceller.bulkDelay;
-          trace.delayConfidence = this.canceller.delayConfidence;
-          trace.echoLevel = ec.echoLevel;
-          trace.doubleTalk = ec.doubleTalk;
-          trace.suppressedBands = ec.suppressedBands;
-          trace.pilotActive = this.pilotState.active;
-          trace.speakerEchoActive = echoState.active;
-        }
+        echoState = this.advancePromptTone(pair, time, echoState);
+        if (trace) this.writeEchoTrace(trace, ec, echoState);
         this.updateHeldNotes(ec.signal, time);
         const signal = ec.signal;
         const rawFrame = input.subarray(input.length - FRAME_SIZE);
@@ -13461,6 +13535,55 @@
       },
     };
 
+    function captureStride(sampleRate) {
+      return Math.max(1, Math.round(sampleRate / 12000));
+    }
+
+    function connectCaptureBand(context, source) {
+      const high = context.createBiquadFilter();
+      high.type = 'highpass';
+      high.frequency.value = 36;
+      high.Q.value = .707;
+      const low = context.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = Math.min(3900, context.sampleRate * .19);
+      low.Q.value = .707;
+      source.connect(high).connect(low);
+      return low;
+    }
+
+    function captureNodeOptions(stride, refSize, diagnostic) {
+      return {
+        numberOfInputs: 3, numberOfOutputs: 1, outputChannelCount: [1],
+        channelCount: 1, channelCountMode: 'explicit',
+        processorOptions: {
+          size: CAPTURE_SIZE, refSize, interval: ANALYSIS_INTERVAL, stride, diagnostic,
+          pilotFreqs: PILOT_CANDIDATES, pilotGuardOffset: PILOT_GUARD_OFFSET,
+          pilotWindow: PILOT_WINDOW,
+        },
+      };
+    }
+
+    function createCaptureReader(context, node, size, stride, silent) {
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 2 ** Math.ceil(Math.log2(size * stride));
+      const input = new Float32Array(analyser.fftSize);
+      const output = new Float32Array(size);
+      const offset = input.length - size * stride;
+      node.connect(analyser).connect(silent);
+      return {
+        output,
+        read() { analyser.getFloatTimeDomainData(input); },
+        downsample() {
+          for (let i = 0; i < size; i++) {
+            let sum = 0;
+            for (let j = 0; j < stride; j++) sum += input[offset + i * stride + j];
+            output[i] = sum / stride;
+          }
+        },
+      };
+    }
+
     class PracticeAudio {
       static pendingCloses = new Set();
 
@@ -13527,23 +13650,9 @@
 
           const microphone = context.createMediaStreamSource(this.stream);
           this.microphone = microphone;
-          const filterCutoff = Math.min(3900, context.sampleRate * .19);
-          const makeBandpass = (sourceNode) => {
-            const highpass = context.createBiquadFilter();
-            highpass.type = 'highpass';
-            highpass.frequency.value = 36;
-            highpass.Q.value = .707;
-            const lowpass = context.createBiquadFilter();
-            lowpass.type = 'lowpass';
-            lowpass.frequency.value = filterCutoff;
-            lowpass.Q.value = .707;
-            sourceNode.connect(highpass).connect(lowpass);
-            return lowpass;
-          };
-          const lowpass = makeBandpass(microphone);
-          const refLowpass = makeBandpass(this.output);
-
-          const stride = Math.max(1, Math.round(context.sampleRate / 12000));
+          const lowpass = connectCaptureBand(context, microphone);
+          const refLowpass = connectCaptureBand(context, this.output);
+          const stride = captureStride(context.sampleRate);
           this.analysisRate = context.sampleRate / stride;
           this.tracker = new PitchTracker(this.analysisRate);
           this.recorder?.configure(context, tracks[0], stride, this.tracker.canceller.refRingSize);
@@ -13578,20 +13687,7 @@
           URL.revokeObjectURL(script);
         }
         if (this.closed) return;
-        const node = new AudioWorkletNode(this.context, 'interval-capture', {
-          numberOfInputs: 3, numberOfOutputs: 1, outputChannelCount: [1],
-          channelCount: 1, channelCountMode: 'explicit',
-          processorOptions: {
-            size: CAPTURE_SIZE,
-            refSize: this.tracker.canceller.refRingSize,
-            interval: ANALYSIS_INTERVAL,
-            stride,
-            diagnostic: Boolean(this.recorder),
-            pilotFreqs: PILOT_CANDIDATES,
-            pilotGuardOffset: PILOT_GUARD_OFFSET,
-            pilotWindow: PILOT_WINDOW,
-          },
-        });
+        const node = new AudioWorkletNode(this.context, 'interval-capture', captureNodeOptions(stride, this.tracker.canceller.refRingSize, Boolean(this.recorder)));
         node.port.onmessage = ({ data }) => this.analyse(data.samples, data.time, data.reference, data.capture, data.pilot || null);
         node.addEventListener('processorerror', this.onInterruption, { once: true });
         this.worklet = node;
@@ -13608,28 +13704,9 @@
         const silent = context.createGain();
         silent.gain.value = 0;
         silent.connect(context.destination);
-        const capture = (node, size) => {
-          const analyser = context.createAnalyser();
-          analyser.fftSize = 2 ** Math.ceil(Math.log2(size * stride));
-          const input = new Float32Array(analyser.fftSize);
-          const output = new Float32Array(size);
-          const offset = input.length - size * stride;
-          node.connect(analyser).connect(silent);
-          return {
-            output,
-            read() { analyser.getFloatTimeDomainData(input); },
-            downsample() {
-              for (let i = 0; i < size; i++) {
-                let sum = 0;
-                for (let j = 0; j < stride; j++) sum += input[offset + i * stride + j];
-                output[i] = sum / stride;
-              }
-            },
-          };
-        };
-        const microphone = capture(source, CAPTURE_SIZE);
+        const microphone = createCaptureReader(context, source, CAPTURE_SIZE, stride, silent);
         const referenceSize = this.tracker.canceller.refRingSize;
-        const reference = capture(refSource, Math.min(referenceSize, Math.floor(32768 / stride)));
+        const reference = createCaptureReader(context, refSource, Math.min(referenceSize, Math.floor(32768 / stride)), stride, silent);
         let rawPilotAnalyser = null;
         let rawPilotBuf = null;
         if (rawMic && context.sampleRate >= PILOT_MIN_SAMPLE_RATE) {
@@ -14073,6 +14150,15 @@
         return fadeEnd;
       }
 
+      reportHeldPad(voices, end, gain, latency) {
+        this.tracker?.setPad({
+          start: this.padState.start, end, latency, voices,
+          freqs: voices.map(midiToHz),
+          referenceGain: this.outputLevel, padGain: gain,
+          continuous: true, sameVoices: true,
+        });
+      }
+
       playPad(voices, presetName = 'juno', levelPercent = 65, startTime = null, latency = 0) {
         const context = this.context;
         if (!context || this.closed) return null;
@@ -14094,12 +14180,7 @@
         if (sameChord) {
           const refreshAt = Math.max(now + .006, s.start, Math.min(startTime ?? now + .008, now + .020));
           const fadeEnd = this.schedulePadMaster(refreshAt, gainVal, preset, true);
-          this.tracker?.setPad({
-            start: s.start, end: fadeEnd, latency,
-            voices: vList, freqs: vList.map(midiToHz),
-            referenceGain: this.outputLevel, padGain: gainVal,
-            continuous: true, sameVoices: true,
-          });
+          this.reportHeldPad(vList, fadeEnd, gainVal, latency);
           return this.padVoice;
         }
 
@@ -14182,12 +14263,7 @@
           const t = Math.max(now + .008, s.start);
           const fadeEnd = this.schedulePadMaster(t, gainVal, preset, true);
           const vList = [...s.notes.keys()];
-          this.tracker?.setPad({
-            start: s.start, end: fadeEnd, latency: this.reportedLatency,
-            voices: vList, freqs: vList.map(midiToHz),
-            referenceGain: this.outputLevel, padGain: gainVal,
-            continuous: true, sameVoices: true,
-          });
+          this.reportHeldPad(vList, fadeEnd, gainVal, this.reportedLatency);
         } else {
           this.playPad(s.lastVoices, presetKey, lvl, now + .010, this.reportedLatency);
         }
@@ -14299,7 +14375,6 @@
     function encodeFlightWav(wave, frames, micWindows, refWindows, meta) {
       const wavRate = Math.round(meta.audio.analysisRate);
       const audio = new Uint8Array(wave.buffer, 0, frames * 8);
-      const json = new TextEncoder().encode(JSON.stringify(meta));
       const encodeWindows = (windows, size) => {
         const view = new DataView(new ArrayBuffer(windows.length * size * 4));
         let offset = 0;
@@ -14313,7 +14388,11 @@
       };
       const mic = encodeWindows(micWindows, CAPTURE_SIZE);
       const ref = encodeWindows(refWindows, meta.audio.refWindowSize);
+      return encodeStereoFloatWav(wavRate, frames, audio, meta, mic, ref);
+    }
 
+    function encodeStereoFloatWav(wavRate, frames, audio, meta, mic, ref) {
+      const json = new TextEncoder().encode(JSON.stringify(meta));
       const header = new DataView(new ArrayBuffer(58));
       function fourCC(view, offset, id) {
         for (let i = 0; i < id.length; i++) view.setUint8(offset + i, id.charCodeAt(i));
@@ -14327,7 +14406,7 @@
 
       const jsonPad = new Uint8Array(json.length % 2);
       fourCC(header, 0, 'RIFF');
-      header.setUint32(4, header.byteLength - 8 + audio.length + 8 + json.length + jsonPad.length +
+      header.setUint32(4, header.byteLength - 8 + audio.byteLength + 8 + json.length + jsonPad.length +
         (mic.byteLength ? 8 + mic.byteLength : 0) + (ref.byteLength ? 8 + ref.byteLength : 0), true);
       fourCC(header, 8, 'WAVE');
       fourCC(header, 12, 'fmt ');
@@ -14342,7 +14421,7 @@
       header.setUint32(42, 4, true);
       header.setUint32(46, frames, true);
       fourCC(header, 50, 'data');
-      header.setUint32(54, audio.length, true);
+      header.setUint32(54, audio.byteLength, true);
       const parts = [header, audio, chunk('JMET', json.length), json, jsonPad];
       if (mic.byteLength) parts.push(chunk('MICF', mic.byteLength), mic);
       if (ref.byteLength) parts.push(chunk('REFF', ref.byteLength), ref);
@@ -14563,6 +14642,17 @@
 
     // AudioContext sample positions are absolute. Only the interleaved audio wraps.
     // A scheduled follow-up must not evict a played note until it actually starts.
+    function selectIssueNote(notes, frames, events, trigger, time) {
+      const latest = events.findLast(e => e.type === 'answer') ?? trigger;
+      const submitted = latest ? notes.findIndex(n => n.playbackId === latest.playbackId && n.part === latest.part) : -1;
+      const current = notes.findIndex(n => n.playbackId === notes.at(-1).playbackId && !n.result);
+      const recent = latest && time - latest.time <= 1.5;
+      const nextPitch = recent && current >= 0 && frames.some(f => f.time > latest.time &&
+        f.playbackId === notes[current].playbackId && f.part === notes[current].part &&
+        f.observation?.midi !== undefined && f.decision !== 'before-listen' && f.decision !== 'no-cue');
+      return current < 0 || (recent && !nextPitch) ? submitted : current;
+    }
+
     class IssueRecorder {
       constructor() {
         this.active = true;
@@ -14711,14 +14801,7 @@
         // Prefer a fresh submission, unless a newer note has its own pitch evidence.
         const trigger = this.trigger && this.trigger.time >= time - 30
           ? { ...this.trigger, inClip: this.trigger.time >= offset, secondsAgo: time - this.trigger.time } : null;
-        const latest = this.events.findLast(e => e.type === 'answer') ?? trigger;
-        const submitted = latest ? notes.findIndex(n => n.playbackId === latest.playbackId && n.part === latest.part) : -1;
-        const current = notes.findIndex(n => n.playbackId === notes.at(-1).playbackId && !n.result);
-        const recent = latest && time - latest.time <= 1.5;
-        const nextPitch = recent && current >= 0 && frames.some(f => f.time > latest.time &&
-          f.playbackId === notes[current].playbackId && f.part === notes[current].part &&
-          f.observation?.midi !== undefined && f.decision !== 'before-listen' && f.decision !== 'no-cue');
-        const selected = current < 0 || (recent && !nextPitch) ? submitted : current;
+        const selected = selectIssueNote(notes, frames, this.events, trigger, time);
         const meta = {
           format: 'intervalltrainer-issue', version: 2, engine: ECHO_ENGINE, markedAt: new Date().toISOString(),
           trigger,
@@ -16216,6 +16299,93 @@
       return notes.map((line) => line.replace(/null (?:%|ms)/g, en ? 'unknown' : 'unbekannt'));
     }
 
+    function canApplyWinner(winner, initial, recording, coverage, browserMatch) {
+      return winner !== initial && !recording.meta?.clippingDetected &&
+        coverage.complete && browserMatch;
+    }
+
+    function segmentRecording(recording, seq, en) {
+      const plan = recording.plan;
+      const ambRmsApprox = Math.max(MIN_SIGNAL / 2, suiteRms(
+        recording.mic,
+        (recording.phase1StartSample || 0) + Math.round(.15 * recording.analysisRate),
+        (recording.phase1StartSample || 0) + Math.round(((plan.silenceEndRel || 1.5) - .08) * recording.analysisRate),
+      ));
+      const noteName = en ? englishNote : germanNote;
+      const legatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.legatoStartSample, recording.legatoEndSample, 'legato', ambRmsApprox, seq, noteName);
+      const staccatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.staccatoStartSample, recording.staccatoEndSample, 'staccato', ambRmsApprox, [...seq].reverse(), noteName);
+      return { legatoSeg, staccatoSeg, noteName };
+    }
+
+    function analysisConfigs(recording, en) {
+      const plan = recording.plan;
+      const recordedBrowserProc = Boolean(recording.browserProcessing);
+      const current = {
+        ...DEFAULT_PREFERENCES,
+        ...recording.preferences,
+        volume: plan.baseVolume,
+        browserProcessing: recordedBrowserProc,
+        octaveIndependent: false,
+      };
+      const makeConfig = (name, patch) => ({
+        name,
+        prefs: { ...current, ...patch, browserProcessing: recordedBrowserProc, octaveIndependent: false },
+        dsp: { ...DEFAULT_DSP },
+      });
+      const baselineConfig = makeConfig(en ? 'Defaults' : 'Standard', { ...DEFAULT_PREFERENCES, volume: plan.baseVolume });
+      const actual = makeConfig(en ? 'Current' : 'Aktuell', {});
+      return { current, makeConfig, baselineConfig, actual, recordedBrowserProc };
+    }
+
+    function buildAnalysisReport({
+      recording, suite, lang, browserMatch, canApply, acoustics, initial, winner, baselineEntry,
+      legatoSeg, staccatoSeg, verified, startMs, evalCount, timings,
+    }) {
+      const en = lang === 'en';
+      const diagnosis = generateDiagnosis(acoustics, initial.full, winner, recording.meta, canApply, lang);
+      const leadStatus = recording.meta?.clippingDetected
+        ? (en ? 'Recording is clipping. Play slightly softer and repeat the audio check.' : 'Die Aufnahme übersteuert. Spiele etwas leiser und wiederhole den Audiocheck.')
+        : !suite.coverage.complete
+        ? (en ? 'Some notes were not captured clearly. Please repeat the audio check.' : 'Einige Töne wurden nicht klar erfasst. Bitte den Audiocheck wiederholen.')
+        : !browserMatch
+        ? (en ? 'Browser filter test complete. Enable/disable browser filters manually in Settings if you want to switch.' : 'Test mit geänderten Browser-Filtern abgeschlossen. Schalte die Browser-Filter bei Bedarf manuell in den Einstellungen um.')
+        : canApply
+        ? (en ? 'Verified improvement found — safer or more accurate on your recording.' : 'Geprüfte Verbesserung gefunden – nachweislich sicherer oder genauer auf deiner Aufnahme.')
+        : initial.full.perfectSafety
+        ? (en ? 'All good — your current settings are already safe and reliable.' : 'Alles passt – deine aktuellen Einstellungen sind bereits sicher und zuverlässig.')
+        : (en ? 'No strictly safer setting verified automatically. Check the hints below (e.g. lower volume or closer mic).' : 'Keine eindeutig sicherere Einstellung automatisch nachgewiesen. Beachte die Hinweise unten (z. B. Lautstärke senken oder Abstand verringern).');
+      diagnosis.unshift(leadStatus);
+
+      const stripNote = (n) => { const { clip, ...rest } = n; return rest; };
+      const cleanAcoustics = {
+        ...acoustics,
+        roomCalibration: { ...acoustics.roomCalibration, room: undefined, filter: undefined },
+        anchorCalibration: { ...acoustics.anchorCalibration, speakerProfile: undefined },
+      };
+
+      return {
+        format: 'intervalltrainer-audiocheck-report',
+        version: 2,
+        generatedAt: new Date().toISOString(),
+        elapsedSec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)),
+        evaluationsTotal: evalCount,
+        timings,
+        canApply,
+        coverage: suite.coverage,
+        current: initial,
+        baseline: { config: baselineEntry.config, full: baselineEntry.full },
+        winner,
+        device: recording.meta,
+        diagnosis,
+        acoustics: cleanAcoustics,
+        segmentation: {
+          legato: { ...legatoSeg, notes: legatoSeg.notes.map(stripNote) },
+          staccato: { ...staccatoSeg, notes: staccatoSeg.notes.map(stripNote) },
+        },
+        topVerified: verified.slice(0, 6),
+      };
+    }
+
     async function runOptimizationPipeline(recording, options = {}, onProgress = null) {
       const startMs = suiteNowMs();
       const lang = options.lang === 'en' ? 'en' : 'de';
@@ -16244,14 +16414,7 @@
       const plan = recording.plan;
       const seq = plan.sequence?.length ? plan.sequence : SUITE_CHECK_SEQ;
       emit('segment', .05, { message: en ? 'Checking recorded notes…' : 'Prüfe die gespielten Töne…' });
-      const ambRmsApprox = Math.max(MIN_SIGNAL / 2, suiteRms(
-        recording.mic,
-        (recording.phase1StartSample || 0) + Math.round(.15 * recording.analysisRate),
-        (recording.phase1StartSample || 0) + Math.round(((plan.silenceEndRel || 1.5) - .08) * recording.analysisRate),
-      ));
-      const noteName = en ? englishNote : germanNote;
-      const legatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.legatoStartSample, recording.legatoEndSample, 'legato', ambRmsApprox, seq, noteName);
-      const staccatoSeg = segmentRecordedScale(recording.mic, recording.analysisRate, recording.staccatoStartSample, recording.staccatoEndSample, 'staccato', ambRmsApprox, [...seq].reverse(), noteName);
+      const { legatoSeg, staccatoSeg, noteName } = segmentRecording(recording, seq, en);
       timed('segment');
 
       emit('acoustics', .14, {
@@ -16264,21 +16427,7 @@
       const suite = buildScenarioSuite(recording, legatoSeg, staccatoSeg, acoustics);
       timed('acoustics');
 
-      const recordedBrowserProc = Boolean(recording.browserProcessing);
-      const current = {
-        ...DEFAULT_PREFERENCES,
-        ...recording.preferences,
-        volume: plan.baseVolume,
-        browserProcessing: recordedBrowserProc,
-        octaveIndependent: false,
-      };
-      const makeConfig = (name, patch) => ({
-        name,
-        prefs: { ...current, ...patch, browserProcessing: recordedBrowserProc, octaveIndependent: false },
-        dsp: { ...DEFAULT_DSP },
-      });
-      const baselineConfig = makeConfig(en ? 'Defaults' : 'Standard', { ...DEFAULT_PREFERENCES, volume: plan.baseVolume });
-      const actual = makeConfig(en ? 'Current' : 'Aktuell', {});
+      const { current, makeConfig, baselineConfig, actual, recordedBrowserProc } = analysisConfigs(recording, en);
       const cache = new Map(), verified = [];
       let evalCount = 0;
 
@@ -16478,52 +16627,14 @@
       timed('robustness');
 
       const browserMatch = !recording.preferences || recording.preferences.browserProcessing === recordedBrowserProc;
-      const canApply = winner !== initial && !recording.meta?.clippingDetected && suite.coverage.complete && browserMatch;
+      const canApply = canApplyWinner(winner, initial, recording, suite.coverage, browserMatch);
       if (!canApply) winner = initial;
       verified.sort((a, b) => b.full.score - a.full.score);
 
-      const diagnosis = generateDiagnosis(acoustics, initial.full, winner, recording.meta, canApply, lang);
-      const leadStatus = recording.meta?.clippingDetected
-        ? (en ? 'Recording is clipping. Play slightly softer and repeat the audio check.' : 'Die Aufnahme übersteuert. Spiele etwas leiser und wiederhole den Audiocheck.')
-        : !suite.coverage.complete
-        ? (en ? 'Some notes were not captured clearly. Please repeat the audio check.' : 'Einige Töne wurden nicht klar erfasst. Bitte den Audiocheck wiederholen.')
-        : !browserMatch
-        ? (en ? 'Browser filter test complete. Enable/disable browser filters manually in Settings if you want to switch.' : 'Test mit geänderten Browser-Filtern abgeschlossen. Schalte die Browser-Filter bei Bedarf manuell in den Einstellungen um.')
-        : canApply
-        ? (en ? 'Verified improvement found — safer or more accurate on your recording.' : 'Geprüfte Verbesserung gefunden – nachweislich sicherer oder genauer auf deiner Aufnahme.')
-        : initial.full.perfectSafety
-        ? (en ? 'All good — your current settings are already safe and reliable.' : 'Alles passt – deine aktuellen Einstellungen sind bereits sicher und zuverlässig.')
-        : (en ? 'No strictly safer setting verified automatically. Check the hints below (e.g. lower volume or closer mic).' : 'Keine eindeutig sicherere Einstellung automatisch nachgewiesen. Beachte die Hinweise unten (z. B. Lautstärke senken oder Abstand verringern).');
-      diagnosis.unshift(leadStatus);
-
-      const stripNote = (n) => { const { clip, ...rest } = n; return rest; };
-      const cleanAcoustics = {
-        ...acoustics,
-        roomCalibration: { ...acoustics.roomCalibration, room: undefined, filter: undefined },
-        anchorCalibration: { ...acoustics.anchorCalibration, speakerProfile: undefined },
-      };
-
-      const report = {
-        format: 'intervalltrainer-audiocheck-report',
-        version: 2,
-        generatedAt: new Date().toISOString(),
-        elapsedSec: Number(((suiteNowMs() - startMs) / 1000).toFixed(1)),
-        evaluationsTotal: evalCount,
-        timings,
-        canApply,
-        coverage: suite.coverage,
-        current: initial,
-        baseline: { config: baselineEntry.config, full: baselineEntry.full },
-        winner,
-        device: recording.meta,
-        diagnosis,
-        acoustics: cleanAcoustics,
-        segmentation: {
-          legato: { ...legatoSeg, notes: legatoSeg.notes.map(stripNote) },
-          staccato: { ...staccatoSeg, notes: staccatoSeg.notes.map(stripNote) },
-        },
-        topVerified: verified.slice(0, 6),
-      };
+      const report = buildAnalysisReport({
+        recording, suite, lang, browserMatch, canApply, acoustics, initial, winner, baselineEntry,
+        legatoSeg, staccatoSeg, verified, startMs, evalCount, timings,
+      });
 
       emit('done', 1, {
         message: en ? 'Audio check finished!' : 'Audiocheck abgeschlossen!',
@@ -16628,6 +16739,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'common.cancel': 'Cancel',
         'progress.label': 'Overall progress',
         'stats.open': 'Open statistics',
+        'stats.focus': '◎ Focus',
+        'stats.clear': 'Clear',
+        'stats.later': 'Later stages',
+        'stats.expand': 'Expand the range for this interval',
+        'stats.preview': 'Later intervals do not affect progress',
         'stats.title': 'Statistics',
         'replay.label': 'Replay target note',
         'slots.label': 'Five notes',
@@ -16876,6 +16992,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'common.cancel': 'Abbrechen',
         'progress.label': 'Gesamtfortschritt',
         'stats.open': 'Statistik öffnen',
+        'stats.focus': '◎ Fokus',
+        'stats.clear': 'Alle aus',
+        'stats.later': 'Spätere Stufen',
+        'stats.expand': 'Tonraum für dieses Intervall erweitern',
+        'stats.preview': 'Spätere Intervalle ohne Stufenwertung',
         'stats.title': 'Statistik',
         'replay.label': 'Zielton wiederholen',
         'slots.label': 'Fünf Töne',
@@ -17293,13 +17414,20 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
+    function writeStoredProfile(storage, current, mode, discardLegacy) {
+      const snapshot = mode === current.mode ? current : { ...current, mode };
+      const text = JSON.stringify(snapshot);
+      storage.setItem(PROFILE_STORAGE, text);
+      if (storage.getItem(PROFILE_STORAGE) !== text) throw Error('Speicherfehler');
+      if (discardLegacy) {
+        for (const key of LEGACY_PROFILE_STORAGES) storage.removeItem(key);
+      }
+    }
+
     function saveProfile({ discardLegacy = false, mode = profile.mode } = {}) {
       try {
-        const text = JSON.stringify(mode === profile.mode ? profile : { ...profile, mode });
-        localStorage.setItem(PROFILE_STORAGE,text);
-        if (localStorage.getItem(PROFILE_STORAGE)!==text) throw Error('Speicherfehler');
-        if (discardLegacy) LEGACY_PROFILE_STORAGES.forEach((key) => localStorage.removeItem(key));
-      } catch (error) {
+        writeStoredProfile(localStorage, profile, mode, discardLegacy);
+      } catch {
         setNotice('notice.saveFailed');
       }
     }
@@ -17312,6 +17440,33 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     }
 
     const modeId = mode => 'mode-' + mode.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+    function progressDisplay(progress) {
+      const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
+      return { fill, percent: Math.floor(fill) };
+    }
+
+    const preferenceSliders = [
+      ['cue-duration', 'cueDurationMs', 'ms'],
+      ['listen-gap', 'listenGapMs', 'ms'],
+      ['cue-release', 'cueReleaseMs', 'ms'],
+      ['next-delay', 'nextDelayMs', 'ms'],
+      ['mic-threshold', 'micThresholdDb', 'dB', syncTrackerSettings],
+      ['stable-correct', 'minStableCorrectMs', 'ms'],
+      ['stable-wrong', 'minStableWrongMs', 'ms'],
+      ['commit-cooldown', 'commitCooldownMs', 'ms', syncTrackerSettings],
+      ['tuning-tolerance', 'tuningToleranceCents', 'cents'],
+    ];
+
+    function renderPreferenceSliders(p) {
+      for (const [id, key, unit] of preferenceSliders) {
+        ui[id].value = p[key];
+        const value = Math.round(p[key]);
+        ui[id + '-value'].textContent = unit === 'cents'
+          ? '±' + value + (isDe() ? ' Cent' : ' cents')
+          : value + ' ' + unit;
+      }
+    }
+
     function renderSettings() {
       const p = profile.preferences;
       for (const mode of TRAINING_MODES) {
@@ -17319,7 +17474,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         ui[modeId(mode)]?.setAttribute('aria-pressed', String(profile.mode === mode));
         const metaEl = ui[modeId(mode) + '-meta'];
         if (metaEl) metaEl.textContent = modeState(profile, mode).completed
-          ? `${fmtPct(100)} ✦` : fmtPct(Math.floor(progress >= 1 ? 100 : Math.min(99, progress * 100)));
+          ? `${fmtPct(100)} ✦` : fmtPct(progressDisplay(progress).percent);
       }
       ui.timbre.value = p.timbre;
       if (ui['pad-timbre']) ui['pad-timbre'].value = p.padTimbre || 'juno';
@@ -17330,27 +17485,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (ui['pad-settings-row']) ui['pad-settings-row'].classList.toggle('is-dimmed', !isHarmonyMode(profile.mode));
       ui.volume.value = p.volume;
       ui['volume-value'].textContent = fmtPct(Math.round(p.volume));
-      ui['cue-duration'].value = p.cueDurationMs;
-      ui['cue-duration-value'].textContent = `${Math.round(p.cueDurationMs)} ms`;
-      ui['listen-gap'].value = p.listenGapMs;
-      ui['listen-gap-value'].textContent = `${Math.round(p.listenGapMs)} ms`;
+      renderPreferenceSliders(p);
       ui['listen-gap-row'].classList.toggle('is-dimmed', !p.strictEcho);
-      ui['cue-release'].value = p.cueReleaseMs;
-      ui['cue-release-value'].textContent = `${Math.round(p.cueReleaseMs)} ms`;
-      ui['next-delay'].value = p.nextDelayMs;
-      ui['next-delay-value'].textContent = `${Math.round(p.nextDelayMs)} ms`;
-      ui['mic-threshold'].value = p.micThresholdDb;
-      ui['mic-threshold-value'].textContent = `${Math.round(p.micThresholdDb)} dB`;
-      ui['stable-correct'].value = p.minStableCorrectMs;
-      ui['stable-correct-value'].textContent = `${Math.round(p.minStableCorrectMs)} ms`;
-      ui['stable-wrong'].value = p.minStableWrongMs;
-      ui['stable-wrong-value'].textContent = `${Math.round(p.minStableWrongMs)} ms`;
-      ui['commit-cooldown'].value = p.commitCooldownMs;
-      ui['commit-cooldown-value'].textContent = `${Math.round(p.commitCooldownMs)} ms`;
-      ui['tuning-tolerance'].value = p.tuningToleranceCents;
-      ui['tuning-tolerance-value'].textContent = isDe()
-        ? `±${Math.round(p.tuningToleranceCents)} Cent`
-        : `±${Math.round(p.tuningToleranceCents)} cents`;
       ui['speaker-guard'].checked = Boolean(p.speakerGuard);
       ui['pilot-signal'].checked = Boolean(p.pilotSignal);
       ui['pilot-signal'].disabled = !p.speakerGuard;
@@ -17492,6 +17628,11 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
+    function sessionLabelKey(phase, active) {
+      if (phase === 'opening') return 'session.cancel';
+      return active ? 'session.pause' : phase === 'paused' ? 'session.resume' : 'session.start';
+    }
+
     function showPhase(value, keyOrText) {
       phase = value;
       ui.card.dataset.phase = value;
@@ -17506,7 +17647,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
       const active = audio !== null;
       ui.session.dataset.running = String(active);
-      ui['session-label'].textContent = value === 'opening' ? t('session.cancel') : active ? t('session.pause') : value === 'paused' ? t('session.resume') : t('session.start');
+      ui['session-label'].textContent = t(sessionLabelKey(value, active));
       ui.replay.disabled = !active || !cue || !['listen', 'cue', 'wrong'].includes(value);
       sphere3d?.setPhase(value, Boolean(ui.card.dataset.calibrating));
       renderStartHint();
@@ -18217,23 +18358,33 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
       // ── WebGL Primary Renderer ──
       let drawWebGL = null;
+      const compile = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const link = (vs, fs) => {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        return p;
+      };
+
+      const uploadMesh = (geo) => {
+        const vb = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+        gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
+        const ib = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.STATIC_DRAW);
+        return { vb, ib, count: geo.idx.length };
+      };
+
       // Runs again after a lost context, which comes back without shaders or buffers.
       const initWebGL = () => {
-        const compile = (type, src) => {
-          const s = gl.createShader(type);
-          gl.shaderSource(s, src); gl.compileShader(s);
-          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-          return s;
-        };
-        const link = (vs, fs) => {
-          const p = gl.createProgram();
-          gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
-          gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
-          gl.linkProgram(p);
-          if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-          return p;
-        };
-
         const mainProg = link(`
           attribute vec3 aPos;
           attribute vec3 aNorm;
@@ -18581,16 +18732,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const sparkVP = gl.getUniformLocation(sparkProg, 'uVP');
         const sparkSize = gl.getUniformLocation(sparkProg, 'uSize');
         const sparkLight = gl.getUniformLocation(sparkProg, 'uLight');
-
-        const uploadMesh = (geo) => {
-          const vb = gl.createBuffer();
-          gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-          gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
-          const ib = gl.createBuffer();
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.STATIC_DRAW);
-          return { vb, ib, count: geo.idx.length };
-        };
 
         const outerProfile = [
           [ 0.056, -0.044, 0.0],
@@ -19104,6 +19245,69 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return angle - turn;
       }
 
+      function advanceModeMorph(m, dtRaw, calm) {
+        if (m.active) {
+          if (!m.started) {
+            m.started = true;
+          } else {
+            m.elapsed += Math.min(dtRaw, 0.08);
+          }
+          const u = clamp(m.elapsed / m.duration, 0, 1);
+          const p = u*u*u*(10 + u*(6*u-15));
+          const breath = Math.sin(Math.PI * u) ** 2;
+          state.facets = lerp(m.startFacets, Number(m.targetChromatic), p);
+          state.fan = lerp(m.startFan, Number(m.targetPaired && !m.targetChromatic), p);
+          state.split = lerp(m.startSplit, Number(m.targetTriple && !m.targetChromatic), p);
+          state.kite = lerp(m.startKite, Number(m.targetChromatic && !m.targetPaired && !m.targetHarmony), p);
+          state.star = lerp(m.startStar, Number(m.targetChromatic && m.targetTriple), p);
+          state.halo = lerp(m.startHalo ?? 0, Number(m.targetHarmony), p);
+          state.morphFlash = (calm ? .025 : .095) * breath;
+          m.scale = calm ? 1 : 1 - .018 * breath;
+          m.spinBoost = calm ? 0 : .23 * breath;
+          m.auraBoost = (calm ? .09 : m.celebration ? .38 : .18) * breath;
+          m.auraScale = 1 + .14 * breath;
+          if (!m.swapped && u >= .5) {
+            m.swapped = true;
+            state.chromatic = m.targetChromatic;
+            state.paired = m.targetPaired;
+            state.triple = m.targetTriple;
+            state.harmony = m.targetHarmony;
+            m.onSwap?.();
+          }
+          if (u >= 1) {
+            m.active = false;
+            const done = m.onDone;
+            m.onSwap = m.onDone = null;
+            done?.();
+          }
+        }
+      }
+
+      function syncAura(m, calm) {
+        if (auraEl) {
+          const hitAo = Math.min(.42, .08*hitEnv + .16*middleLight + .26*ringLight + .14*state.breakthrough);
+          const flowAo = state.active * state.flow * (calm ? .035 : .10);
+          const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
+          const stageAo = 0.58 * stageGlowEnv;
+          const ao = Math.min(0.76, Math.max(hitAo, morphAo, flowAo, stageAo));
+          const aoStr = ao > 0.004 ? ao.toFixed(3) : '0';
+          if (aoStr !== lastAuraOp) {
+            auraEl.style.opacity = aoStr;
+            auraEl.style.visibility = ao > 0.004 ? 'visible' : 'hidden';
+            lastAuraOp = aoStr;
+          }
+          if (ao > 0.004) {
+            const baseScale = (state.dialW * 1.48) / 64;
+            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash, state.breakthrough * .75, state.flow * .28, stageGlowEnv * 1.45) * 0.09 - state.settle * 0.025)) * baseScale;
+            const tf = `scale(${sc.toFixed(3)})`;
+            if (tf !== lastAuraTf) {
+              auraEl.style.transform = tf;
+              lastAuraTf = tf;
+            }
+          }
+        }
+      }
+
       function renderFrame(now) {
         if (!syncSize()) return;
         const dtRaw = state.lastNow ? Math.max(0, (now - state.lastNow) * 0.001) : 0.016;
@@ -19226,41 +19430,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
         // Interpolate shape parameters independently of the lesson swap.
         const m = state.morph;
-        if (m.active) {
-          if (!m.started) {
-            m.started = true;
-          } else {
-            m.elapsed += Math.min(dtRaw, 0.08);
-          }
-          const u = clamp(m.elapsed / m.duration, 0, 1);
-          const p = u*u*u*(10 + u*(6*u-15));
-          const breath = Math.sin(Math.PI * u) ** 2;
-          state.facets = lerp(m.startFacets, Number(m.targetChromatic), p);
-          state.fan = lerp(m.startFan, Number(m.targetPaired && !m.targetChromatic), p);
-          state.split = lerp(m.startSplit, Number(m.targetTriple && !m.targetChromatic), p);
-          state.kite = lerp(m.startKite, Number(m.targetChromatic && !m.targetPaired && !m.targetHarmony), p);
-          state.star = lerp(m.startStar, Number(m.targetChromatic && m.targetTriple), p);
-          state.halo = lerp(m.startHalo ?? 0, Number(m.targetHarmony), p);
-          state.morphFlash = (calm ? .025 : .095) * breath;
-          m.scale = calm ? 1 : 1 - .018 * breath;
-          m.spinBoost = calm ? 0 : .23 * breath;
-          m.auraBoost = (calm ? .09 : m.celebration ? .38 : .18) * breath;
-          m.auraScale = 1 + .14 * breath;
-          if (!m.swapped && u >= .5) {
-            m.swapped = true;
-            state.chromatic = m.targetChromatic;
-            state.paired = m.targetPaired;
-            state.triple = m.targetTriple;
-            state.harmony = m.targetHarmony;
-            m.onSwap?.();
-          }
-          if (u >= 1) {
-            m.active = false;
-            const done = m.onDone;
-            m.onSwap = m.onDone = null;
-            done?.();
-          }
-        }
+        advanceModeMorph(m, dtRaw, calm);
         const palK = state.stageGlow > 0 ? Math.min(1, dt * 16) : k;
         lerp3(state.paper, state.tPaper, palK);
         lerp3(state.accent, state.tAccent, palK);
@@ -19273,28 +19443,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         computeTransforms();
         tracePackets();
         syncReplayOverlay();
-        if (auraEl) {
-          const hitAo = Math.min(.42, .08*hitEnv + .16*middleLight + .26*ringLight + .14*state.breakthrough);
-          const flowAo = state.active * state.flow * (calm ? .035 : .10);
-          const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
-          const stageAo = 0.58 * stageGlowEnv;
-          const ao = Math.min(0.76, Math.max(hitAo, morphAo, flowAo, stageAo));
-          const aoStr = ao > 0.004 ? ao.toFixed(3) : '0';
-          if (aoStr !== lastAuraOp) {
-            auraEl.style.opacity = aoStr;
-            auraEl.style.visibility = ao > 0.004 ? 'visible' : 'hidden';
-            lastAuraOp = aoStr;
-          }
-          if (ao > 0.004) {
-            const baseScale = (state.dialW * 1.48) / 64;
-            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash, state.breakthrough * .75, state.flow * .28, stageGlowEnv * 1.45) * 0.09 - state.settle * 0.025)) * baseScale;
-            const tf = `scale(${sc.toFixed(3)})`;
-            if (tf !== lastAuraTf) {
-              auraEl.style.transform = tf;
-              lastAuraTf = tf;
-            }
-          }
-        }
+        syncAura(m, calm);
         if (drawWebGL) drawWebGL();
         else drawFallback2D();
       }
@@ -19917,9 +20066,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           ui['boost-badge'].title = de ? 'Intervall-Fokus aktiv – klicken zum Anpassen' : 'Interval focus active – click to adjust';
         }
       }
-      const progress = overallProgress(profile);
-      const fill = progress >= 1 ? 100 : Math.min(99, progress * 100);
-      const percent = Math.floor(fill);
+      const { fill, percent } = progressDisplay(overallProgress(profile));
       ui['progress-value'].textContent = percent;
       ui.progress.setAttribute('aria-valuenow', percent);
       applySphereTheme(training.stage.number, isChrom);
@@ -20185,7 +20332,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         // A matching letter sounds in the target octave. Prefer an unlocked key for other letters.
         const {low, high} = training.keyboardRange;
         const center = cue && training.current ? training.current.note.midi : clamp(66, low, high);
-        const nearest = center + mod(midi - center + 6, 12) - 6;
+        const nearest = keyAnswerMidi(center, midi, true);
         const first = low + mod(midi - low, 12);
         const last = high - mod(high - midi, 12);
         midi = first <= last ? clamp(nearest, first, last) : nearest;
@@ -20249,7 +20396,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const target = task.note.midi;
       const answer = training.submitKey(midi, elapsed, pitchClassOnly);
       if (answer) audio.recorder?.answer?.(cue.playbackId, part, now,
-        pitchClassOnly ? target + mod(midi - target + 6, 12) - 6 : midi, answer, pitchClassOnly ? 'letter' : 'key');
+        keyAnswerMidi(target, midi, pitchClassOnly), answer, pitchClassOnly ? 'letter' : 'key');
       if (answer) handleAnswer(answer, now);
     }
 
@@ -20290,10 +20437,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!target || target.disabled || target === hit) return hit;
       const shape = keyShape(target, top);
       const other = hit && keyShape(hit, top);
+      return withinPortraitTolerance(shape, other, x, y) ? target : hit;
+    }
+
+    function withinPortraitTolerance(shape, other, x, y) {
       // Protect the centre of every neighbouring key, even between two accidentals.
       const neighborWidth = !other ? shape.width : y < other.shoulder
         ? other.neckRight - other.neckLeft : other.width;
-      if (neighborWidth <= 0) return hit;
+      if (neighborWidth <= 0) return false;
       const dx = Math.min(7, shape.width / 4, neighborWidth / 4);
       const dy = Math.min(8, shape.width / 3);
       const near = (left, right, gap) => {
@@ -20301,12 +20452,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return (distance / dx) ** 2 + (gap / dy) ** 2 <= 1;
       };
       if (shape.black) {
-        if (other?.black) return hit;
-        return near(shape.left, shape.right, Math.max(0, y - shape.bottom)) ? target : hit;
+        if (other?.black) return false;
+        return near(shape.left, shape.right, Math.max(0, y - shape.bottom));
       }
       const neck = near(shape.neckLeft, shape.neckRight, 0);
       const front = near(shape.left, shape.right, Math.max(0, shape.shoulder - y));
-      return neck || front ? target : hit;
+      return neck || front;
     }
 
     function pressPianoKey(event) {
@@ -20401,15 +20552,21 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       return training.current?.anchor && !training.current.index ? 'status.anchor' : 'status.listen';
     }
 
+    function promptDelayMs(reason, nextDelayMs) {
+      if (reason === 'start') return Math.max(nextDelayMs, FIRST_QUESTION_DELAY_MS);
+      if (reason === 'follow-up' || reason === 'recovery' || reason === 'retry') {
+        return nextDelayMs;
+      }
+      return 0;
+    }
+
     function promptNote(reason = 'follow-up') {
       if (!audio || !training.current) return;
       clearTimeout(listenTimer);
       restartPair();
       const p = profile.preferences;
       const retry = reason === 'retry';
-      const startDelayMs = reason === 'start'
-        ? Math.max(p.nextDelayMs, FIRST_QUESTION_DELAY_MS)
-        : (reason === 'follow-up' || reason === 'recovery' || retry ? p.nextDelayMs : 0);
+      const startDelayMs = promptDelayMs(reason, p.nextDelayMs);
       cue = audio.cue(training.current.note.midi, currentTimbre(), reason, {
         secondMidi: training.current.notes?.[1]?.midi,
         thirdMidi: training.current.notes?.[2]?.midi,
@@ -20582,24 +20739,19 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     }
 
-    function handleFrame(observation, time, trace) {
-      if (trace) {
-        if (issueMark.disabled && audio.recorder instanceof IssueRecorder) issueMark.disabled = false;
-        Object.assign(trace,{taskId:cue?.taskId,playbackId:cue?.playbackId,reason:cue?.reason,
-          stage:training.current?.stage,role:training.current?.role,part:training.current?.index ?? 0,relativeLevel:observation.level/observation.floor,
-          stableFor:observation.stableFor});
-        trace.trainingPhase = phase;
-        trace.target = training.current?.note.midi ?? null;
-        if (training.current?.anchor && !training.current.index) trace.anchor = true;
-        if (audio.recorder instanceof IssueRecorder) trace.networkLive = get('piano-net').hasAttribute('data-live');
-        trace.cueStart = cue?.start ?? null;
-      }
-      if (phase === 'opening' || !cue || cue.taskId!==training.current?.id || time<cue.start || audio?.tracker.prompt!==cue) {
-        if (trace) trace.decision = 'no-cue';
-        updateDiagnostics(observation, time);
-        return;
-      }
-      const task = training.current;
+    function annotateFrameTrace(observation, trace) {
+      if (issueMark.disabled && audio.recorder instanceof IssueRecorder) issueMark.disabled = false;
+      Object.assign(trace,{taskId:cue?.taskId,playbackId:cue?.playbackId,reason:cue?.reason,
+        stage:training.current?.stage,role:training.current?.role,part:training.current?.index ?? 0,relativeLevel:observation.level/observation.floor,
+        stableFor:observation.stableFor});
+      trace.trainingPhase = phase;
+      trace.target = training.current?.note.midi ?? null;
+      if (training.current?.anchor && !training.current.index) trace.anchor = true;
+      if (audio.recorder instanceof IssueRecorder) trace.networkLive = get('piano-net').hasAttribute('data-live');
+      trace.cueStart = cue?.start ?? null;
+    }
+
+    function updateListeningFeedback(task, observation, time) {
       if (time-(cue.lastFrame??cue.start)>.12) task.timeInvalid=true;
       cue.lastFrame=time;
       if (cue.gateOpen && (phase==='cue' || phase==='wrong' && time>=cue.end)) showPhase('listen',listenStatus());
@@ -20619,6 +20771,17 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         updateDiagnostics(observation, time);
         lastMeterTime = time;
       }
+    }
+
+    function handleFrame(observation, time, trace) {
+      if (trace) annotateFrameTrace(observation, trace);
+      if (phase === 'opening' || !cue || cue.taskId!==training.current?.id || time<cue.start || audio?.tracker.prompt!==cue) {
+        if (trace) trace.decision = 'no-cue';
+        updateDiagnostics(observation, time);
+        return;
+      }
+      const task = training.current;
+      updateListeningFeedback(task, observation, time);
       if (!(audio.recorder instanceof FlightRecorder) && (pianoOpen || time < audio.pianoEchoUntil)) {
         if (trace) trace.decision = pianoOpen ? 'piano-open' : 'piano-echo';
         return;
@@ -20719,39 +20882,61 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         sphere3d?.pulseMiss();
         promptNote('retry');
         render();
+        saveProfile();
+        return;
+      }
+      handleCompletedTask();
+    }
+
+    function handleCompletedTask() {
+      const review = training.review;
+      const events = training.takeEvents();
+      const nextMode = events.map(completionTarget).find(Boolean);
+      sphere3d?.pulseHit(Boolean(review));
+      if (nextMode) {
+        render();
+        showTeacherEvents(events);
+        // A reload during the celebration should already open the next lesson.
+        saveProfile({ mode: nextMode });
+        return;
       } else {
-        const review = training.review;
-        const events = training.takeEvents();
-        const nextMode = events.map(completionTarget).find(Boolean);
-        sphere3d?.pulseHit(Boolean(review));
-        if (nextMode) {
-          render();
-          showTeacherEvents(events);
-          // A reload during the celebration should already open the next lesson.
-          saveProfile({ mode: nextMode });
-          return;
-        } else {
-          const completedRound = review ? training.round.map((t) => t.status) : null;
-          if (review) training.nextRound();
-          promptNote();
-          render();
-          if (completedRound) spawnRoundDrop(completedRound);
-          showTeacherEvents(events);
-        }
+        const completedRound = review ? training.round.map((t) => t.status) : null;
+        if (review) training.nextRound();
+        promptNote();
+        render();
+        if (completedRound) spawnRoundDrop(completedRound);
+        showTeacherEvents(events);
       }
       saveProfile();
     }
 
-    function stopSession(value = 'paused', keyOrText = 'status.paused', { fadePad = true } = {}) {
+    function cancelSessionInput() {
       clearTimeout(listenTimer);
       clearInactivityHint();
       restartPair();
       pianoSound.damp();
       heldAccidentals.clear();
       if (training.current?.played) training.current.timeInvalid=true;
+    }
+
+    function closeSessionMedia(value, fadePad) {
       window.pianoAssist?.disconnect();
       audio?.close(fadePad);
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
+    }
+
+    function resetSessionDisplay(value, keyOrText) {
+      lastMeterTime = 0;
+      meter(0);
+      delete ui.card.dataset.calibrating;
+      showPhase(value, keyOrText);
+      syncMicHint();
+      updateDiagnostics(null, 0);
+    }
+
+    function stopSession(value = 'paused', keyOrText = 'status.paused', { fadePad = true } = {}) {
+      cancelSessionInput();
+      closeSessionMedia(value, fadePad);
       issueMark.hidden = issueMark.disabled = true;
       clearTimeout(issueFeedbackTimer);
       issueMark.removeAttribute('data-exported');
@@ -20759,12 +20944,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       releaseScreen();
       welcomeReady = startRequested = false;
       cue = null;
-      lastMeterTime = 0;
-      meter(0);
-      delete ui.card.dataset.calibrating;
-      showPhase(value, keyOrText);
-      syncMicHint();
-      updateDiagnostics(null, 0);
+      resetSessionDisplay(value, keyOrText);
     }
 
     function microphoneErrorKey(error) {
@@ -20779,12 +20959,16 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       return t(microphoneErrorKey(error));
     }
 
-    async function calibrateActiveSession() {
-      const session = audio;
-      if (!session?.tracker || phase === 'opening') return;
-      const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
-      const runRoom = profile.preferences.echoCanceller || isHarmonyMode(profile.mode);
-      if (!runAnchors && !runRoom) return;
+    function createPracticeSession(recorder) {
+      const session = new PracticeAudio((frame, time, trace) => {
+        if (audio === session) handleFrame(frame, time, trace);
+      }, () => {
+        if (audio === session) stopSession('error', 'status.micDisconnected');
+      }, recorder);
+      return session;
+    }
+
+    async function showCalibration(session, runAnchors, runRoom) {
       ui.card.dataset.calibrating = 'true';
       showPhase('opening', 'status.calibrating');
       try {
@@ -20794,8 +20978,17 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           timbre: currentTimbre(),
         });
       } finally {
-        delete ui.card.dataset.calibrating;
+        if (audio === session) delete ui.card.dataset.calibrating;
       }
+    }
+
+    async function calibrateActiveSession() {
+      const session = audio;
+      if (!session?.tracker || phase === 'opening') return;
+      const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
+      const runRoom = profile.preferences.echoCanceller || isHarmonyMode(profile.mode);
+      if (!runAnchors && !runRoom) return;
+      await showCalibration(session, runAnchors, runRoom);
       if (audio !== session) return;
       render();
       promptNote('settings');
@@ -20809,11 +21002,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
       const playbackOnly = pianoOpen && !flight?.active && !calibrate;
       const recorder = flight?.active ? flight : issueEnabled.checked && !playbackOnly ? new IssueRecorder() : null;
-      const session = new PracticeAudio((frame, time, trace) => {
-        if (audio === session) handleFrame(frame, time, trace);
-      }, () => {
-        if (audio === session) stopSession('error', 'status.micDisconnected');
-      }, recorder);
+      const session = createPracticeSession(recorder);
       audio = session;
       showPhase('opening', playbackOnly ? 'status.ready' : 'status.mic');
       try {
@@ -20838,17 +21027,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (!playbackOnly && (runAnchors || runRoom)) {
           await session.waitForMic();
           if (audio !== session) return;
-          ui.card.dataset.calibrating = 'true';
-          showPhase('opening', 'status.calibrating');
-          try {
-            await session.calibrate({
-              anchors: runAnchors,
-              room: runRoom,
-              timbre: currentTimbre(),
-            });
-          } finally {
-            delete ui.card.dataset.calibrating;
-          }
+          await showCalibration(session, runAnchors, runRoom);
           if (audio !== session) return;
         }
         if (welcome.open && !startRequested) {
@@ -21168,6 +21347,48 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     };
 
     const expandedStatsRows = new Set();
+    const statTier = (rate, total) => (!total || rate === null) ? 'idle' : rate >= 85 ? 'good' : rate >= 60 ? 'mid' : 'bad';
+
+    function buildIntervalRows(profile, stage, tMode) {
+      const isChrom = isChromaticMode(profile);
+      const mState = modeState(profile, profile.mode);
+      const posMap = isChrom ? ((stage.paired || stage.harmony) ? chromaticPairPositions : chromaticPositions) : (stage.paired || stage.harmony) ? pairPositions : positions;
+      const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
+      const readDir = (k, edge) => {
+        const results = skillResults(profile, k);
+        const hits = results.filter(v => v === 1).length;
+        const assisted = results.filter(v => v === ASSISTED).length;
+        const rate = results.length ? Math.round((hits / results.length) * 100) : null;
+        const tier = statTier(rate, results.length);
+        const locations = Object.keys(mState.evidence.all || {}).filter(pos => inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
+        const times = validTimes(profile, tMode, k);
+        const paused = Object.keys(mState.pausedTimes).filter(pos => mState.pausedTimes[pos] && inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
+        const inPool = stage.pool.includes(k);
+        return { key: k, edge, results, hits, assisted, total: results.length, rate, tier, locations, times, paused, inPool };
+      };
+
+      // Build ordered interval list (one row per interval quality with both ↑ and ↓)
+      const orderedIvKeys = isChrom
+        ? CHROMATIC_INTERVAL_KEYS
+        : [...INTERVAL_KEYS].sort((a, b) => {
+            const [as, ap] = a.split(':').map(Number);
+            const [bs, bp] = b.split(':').map(Number);
+            return as - bs || ap - bp;
+          });
+      const ivItems = orderedIvKeys.map((ivKey) => {
+        const upKey = `${ivKey}:up`, downKey = `${ivKey}:down`;
+        const upEdge = poolAll.find(iv => iv.keys.directions === upKey);
+        const downEdge = poolAll.find(iv => iv.keys.directions === downKey);
+        const sample = upEdge || downEdge;
+        const up = readDir(upKey, upEdge);
+        const down = readDir(downKey, downEdge);
+        const inPool = up.inPool || down.inPool;
+        const practiced = up.total > 0 || down.total > 0;
+        return { ivKey, sample, up, down, inPool, practiced };
+      });
+      return { ivItems, posMap, poolAll, orderedIvKeys };
+    }
+
     function renderStatisticsContent() {
       const de = isDe();
       const isChrom = isChromaticMode(profile);
@@ -21217,7 +21438,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         val.append(document.createTextNode(String(rate)));
         el(val, 'span', de ? 'stats-cell-pct' : '', '%');
       };
-      const statTier = (rate, total) => (!total || rate === null) ? 'idle' : rate >= 85 ? 'good' : rate >= 60 ? 'mid' : 'bad';
       const onBoostAction = (fn) => {
         const dlg = get('stats');
         const scrollY = dlg.scrollTop;
@@ -21239,46 +21459,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
       const st = stageStatus(profile);
       const stage = st.stage;
-      const pctText = ui['progress-value'].textContent;
-      const pctNum = clamp(Number(pctText) || 0, 0, 100);
+      const { percent: pctNum } = progressDisplay(overallProgress(profile));
       const roundUnit = de ? 'R.' : 'r';
-      const posMap = isChrom ? ((stage.paired || stage.harmony) ? chromaticPairPositions : chromaticPositions) : (stage.paired || stage.harmony) ? pairPositions : positions;
-      const poolAll = isChrom ? ALL_CHROMATIC_INTERVALS : ALL_INTERVALS;
       const tMode = timeMode(profile, training.mode.split('-')[1]);
       const fmtSec = (sec) => fmtDec(sec, 2) + ' s';
 
-      // Build ordered interval list (one row per interval quality with both ↑ and ↓)
-      const orderedIvKeys = isChrom
-        ? CHROMATIC_INTERVAL_KEYS
-        : [...INTERVAL_KEYS].sort((a, b) => {
-            const [as, ap] = a.split(':').map(Number);
-            const [bs, bp] = b.split(':').map(Number);
-            return as - bs || ap - bp;
-          });
-      const ivItems = orderedIvKeys.map((ivKey) => {
-        const upKey = `${ivKey}:up`, downKey = `${ivKey}:down`;
-        const upEdge = poolAll.find(iv => iv.keys.directions === upKey);
-        const downEdge = poolAll.find(iv => iv.keys.directions === downKey);
-        const sample = upEdge || downEdge;
-        const readDir = (k, edge) => {
-          const results = skillResults(profile, k);
-          const hits = results.filter(v => v === 1).length;
-          const assisted = results.filter(v => v === ASSISTED).length;
-          const rate = results.length ? Math.round((hits / results.length) * 100) : null;
-          const tier = statTier(rate, results.length);
-          const locations = Object.keys(mState.evidence.all || {}).filter(pos => inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
-          const times = validTimes(profile, tMode, k);
-          const paused = Object.keys(mState.pausedTimes).filter(pos => mState.pausedTimes[pos] && inRange(profile, pos) && posMap.get(pos)?.keys.directions === k);
-          const inPool = stage.pool.includes(k);
-          return { key: k, edge, results, hits, assisted, total: results.length, rate, tier, locations, times, paused, inPool };
-        };
-        const up = readDir(upKey, upEdge);
-        const down = readDir(downKey, downEdge);
-        const inPool = up.inPool || down.inPool;
-        const practiced = up.total > 0 || down.total > 0;
-        return { ivKey, label: sample ? formatInterval(sample) : ivKey, up, down, inPool, practiced };
-      });
-
+      const { ivItems, posMap, poolAll, orderedIvKeys } = buildIntervalRows(profile, stage, tMode);
+      for (const row of ivItems) row.label = row.sample ? formatInterval(row.sample) : row.ivKey;
       const activeItems = ivItems.filter(it => it.inPool || it.practiced);
       const laterItems = ivItems.filter(it => !it.inPool && !it.practiced);
 
@@ -21289,346 +21476,363 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (it.down.tier !== 'idle') tierCounts[it.down.tier]++;
       }
 
-      // 1. Compact Stage Telemetry Hero
-      const hero = el(root, 'div', 'stats-hero');
-      const heroTop = el(hero, 'div', 'stats-hero-top');
-      el(heroTop, 'span', 'stats-stage-tag', `${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? ' · ✦' : ''));
-      el(heroTop, 'span', 'stats-range-tag', `${formatNote(stage.low)} – ${formatNote(stage.high)}`);
-
-      const heroMetric = el(hero, 'div', 'stats-hero-metric');
-      el(heroMetric, 'span', 'stats-percent', fmtPct(pctText));
-
-      // Compact 2–4 word status pill instead of multi-sentence prose
-      const underSampledKey = stage.final ? stage.pool.find(k => skillResults(profile, k).length < FULL_ATTEMPTS) : null;
-      const lowestFinalKey = stage.final
-        ? stage.pool.slice().sort((a, b) => mean(skillResults(profile, a)) - mean(skillResults(profile, b)))[0]
-        : null;
-      const nextKey = st.challenge ? st.challenge.missing[0] : (st.missingKeys[0] || st.missing[0] || underSampledKey || (stage.final && !mState.completed ? lowestFinalKey : null));
-      const nextEdge = stage.bySkill.get(nextKey)?.[0] ?? stage.edges.find(e => e.keys.directions === nextKey);
       const dirArrow = e => e.direction === 'same' ? '→' : e.direction === 'up' ? '↑' : '↓';
-      let pillText = '', pillTone = 'neutral';
-      if (st.restricted) {
-        pillText = de ? 'Tonraum erweitern' : 'Expand range'; pillTone = 'mid';
-      } else if (mState.completed) {
-        pillText = de ? '✦ Vollendet' : '✦ Mastered'; pillTone = 'good';
-      } else if (st.ready) {
-        pillText = de ? '↑ Aufstieg bereit' : '↑ Ready to advance'; pillTone = 'good';
-      } else if (nextEdge) {
-        const label = nextEdge.silent ? (de ? 'Einstieg' : 'Entry') : (de ? 'Ziel' : 'Next');
-        pillText = `${label}: ${formatInterval(nextEdge)} ${dirArrow(nextEdge)}`;
-        const nr = skillResults(profile, nextKey);
-        const nt = statTier(nr.length ? Math.round((nr.filter(v => v === 1).length / nr.length) * 100) : null, nr.length);
-        pillTone = nt === 'bad' ? 'bad' : nt === 'mid' ? 'mid' : 'neutral';
-      } else if (stage.final && st.missingRegimeSpans?.length) {
-        const spName = (de ? CHROMATIC_INTERVAL_NAMES_DE : CHROMATIC_INTERVAL_NAMES_EN)[Number(st.missingRegimeSpans[0]) - 1];
-        pillText = `${de ? 'Kontext' : 'Context'}: ${spName}`; pillTone = 'mid';
-      } else if (mState.stageNew < stage.minNew) {
-        pillText = `${de ? 'Neu' : 'New'} ${mState.stageNew}/${stage.minNew}`;
-      } else if (mState.stageLog.length < MIN_STAGE_ATTEMPTS) {
-        pillText = `${de ? 'Aufgaben' : 'Tasks'} ${mState.stageLog.length}/${MIN_STAGE_ATTEMPTS}`;
-      } else {
-        const regPct = Math.floor(st.accuracy * 100);
-        pillText = `${de ? 'Stufe' : 'Stage'} ${fmtPct(regPct)} / ${fmtPct(Math.round(ADVANCE_ACCURACY * 100))}`;
-        pillTone = statTier(regPct, mState.stageLog.length);
-      }
-      const statusPill = el(heroMetric, 'span', 'stats-status-pill', pillText);
-      statusPill.dataset.tone = pillTone;
-
-      const gauge = el(hero, 'div', 'stats-gauge');
-      el(gauge, 'div', 'stats-gauge-fill').style.width = `${pctNum}%`;
-
-      if (!mState.completed && !st.restricted) {
-        const localPct = Math.round(stageLocalProgress(profile) * 100);
-        const stageBar = el(hero, 'div', 'stats-stage-bar');
-        const stageMeta = el(stageBar, 'div', 'stats-stage-meta');
-        const fastTag = st.challenge?.turbo
-          ? (de ? ' · Turbo' : ' · Fast-track')
-          : (st.challenge && st.challenge.progress > .05 ? (de ? ' · Tempo' : ' · Pace') : '');
-        el(stageMeta, 'span', '', `${de ? 'Aktuelle Stufe' : 'Current stage'}${fastTag}`);
-        el(stageMeta, 'strong', '', fmtPct(localPct));
-        const sGauge = el(stageBar, 'div', 'stats-stage-gauge');
-        el(sGauge, 'div', 'stats-stage-gauge-fill').style.width = `${localPct}%`;
-      }
-
-      const summaryStrip = el(hero, 'div', 'stats-summary-strip');
-      if (stage.paired) {
-        const n = mState.stageLog.length;
-        const hits = mState.stageLog.filter(v => v === 1).length;
-        const label = stage.triple ? (de ? 'Dreitonfolgen' : 'Three-note phrases') : (de ? 'Tonpaare' : 'Note pairs');
-        el(summaryStrip, 'span', 'stats-dot', label + ' · ' + (n ? hits + '/' + n : '—'));
-      }
-      for (const [tier, rangeTxt] of [['good', '≥85%'], ['mid', '60–84%'], ['bad', '<60%']]) {
-        const dot = el(summaryStrip, 'span', 'stats-dot');
-        dot.dataset.tier = tier;
-        dot.dataset.zero = String(tierCounts[tier] === 0);
-        el(dot, 'i');
-        el(dot, 'strong', '', String(tierCounts[tier]));
-        el(dot, 'span', '', rangeTxt);
-      }
-
-      // Show the evidence behind automatic practice, flow, and recent breakthroughs.
-      const study = mState.studies.find(q => stage.edges.includes(posMap.get(q.pos)));
-      const checked = mState.attempts.findLast(a => (a.study === 'check' || a.study === 'retain') &&
-        stage.edges.includes(posMap.get(a.pos)));
-      const breakthroughs = recentBreakthroughs(profile, profile.mode, 3);
-      const activeFocus = !study ? mState.focus.find(f => f.misses >= 2 && stage.edges.some(e => e.position === f.pos)) : null;
-      const showFlow = training.cleanStreak >= 5;
-      if (study || checked || breakthroughs.length || activeFocus || showFlow) {
-        const info = el(hero, 'div', 'stats-study');
-        const passage = a => {
-          const e = posMap.get(a.pos);
-          const silent = de ? ' (still)' : ' (silent)';
-          const prefix = a.lead == null ? '' : formatNote(a.lead) + ' → ';
-          const entry = stage.paired && !e.silent && a.lead != null && a.part !== 2;
-          return prefix + formatNote(e.from.midi) + (entry ? silent : '') + ' → ' + formatNote(e.to.midi) + (e.silent ? silent : '');
-        };
-        if (showFlow) {
-          el(info, 'strong', '', de
-            ? `Im Fluss · ${training.cleanStreak} Ersttreffer in Folge`
-            : `In flow · ${training.cleanStreak} first-try hits in a row`);
-        }
-        if (breakthroughs.length) {
-          const list = breakthroughs.map(b => `${formatInterval(b.edge)} ${dirArrow(b.edge)}`).join(', ');
-          el(info, 'span', '', `${de ? '✦ Durchbruch' : '✦ Breakthrough'} · ${list}`);
-        }
-        if (study) {
-          const labels = de
-            ? { position: 'Tonpaar', sequence: 'Tonfolge', transition: 'Intervallfolge', direction: 'Intervall und Richtung', register: 'Tonlage' }
-            : { position: 'Note pair', sequence: 'Note sequence', transition: 'Interval sequence', direction: 'Interval and direction', register: 'Register' };
-          el(info, 'strong', '', (de ? 'Gezielt üben' : 'Focused practice') + ' · ' + passage(study));
-          el(info, 'span', '', labels[study.kind] + ' · ' + (de
-            ? `${study.misses} von ${study.total} Erstversuchen verfehlt`
-            : `${study.misses} of ${study.total} first attempts missed`));
-        } else if (activeFocus) {
-          const fe = posMap.get(activeFocus.pos);
-          if (fe) {
-            el(info, 'span', '', de
-              ? `Im Fokus · ${formatInterval(fe)} ${dirArrow(fe)} (wird gezielt gefestigt)`
-              : `In focus · ${formatInterval(fe)} ${dirArrow(fe)} (consolidating)`);
-          }
-        }
-        if (checked) {
-          const result = checked.value === 1 ? (de ? 'auf Anhieb getroffen' : 'correct on the first try')
-            : checked.value ? (de ? 'mit Hilfe getroffen' : 'correct with help') : (de ? 'noch unsicher' : 'needs practice');
-          el(info, 'span', '', (de ? 'Letzte Nachprüfung' : 'Last check') + ' · ' + passage(checked) + ' · ' + result);
-        }
-      }
-
-      // Active interval focus
       const activeBoosts = activeBoostKeys(profile);
-      const formatBoostKey = (bKey) => {
-        const isDir = bKey.endsWith(':up') || bKey.endsWith(':down');
-        const arrow = bKey.endsWith(':up') ? ' ↑' : bKey.endsWith(':down') ? ' ↓' : '';
-        const ivKey = isDir ? bKey.slice(0, bKey.lastIndexOf(':')) : bKey;
-        const sample = poolAll.find(iv => iv.keys.intervals === ivKey);
-        return (sample ? formatInterval(sample) : ivKey) + arrow;
-      };
-      const bar = el(root, 'div', 'stats-boost-bar');
-      bar.dataset.active = String(activeBoosts.length > 0);
-      const previewNote = de ? 'Spätere Intervalle ohne Stufenwertung' : 'Later intervals do not affect progress';
-      const weightNote = de
-        ? 'Ausgewählte Intervalle erscheinen häufiger und zählen leicht gewichtet (kein Stufensprung).'
-        : 'Selected intervals appear more often with light weight (no stage skip).';
-      bar.title = activeBoosts.length ? (training.preview ? previewNote : weightNote) : weightNote;
-      el(bar, 'span', 'stats-boost-label', de ? '◎ Fokus' : '◎ Focus');
-      if (activeBoosts.length) {
-        const chips = el(bar, 'div', 'stats-boost-chips');
-        for (const [bKey, rem] of activeBoosts) {
-          const chip = el(chips, 'button', 'stats-boost-chip');
-          chip.type = 'button';
-          chip.append(document.createTextNode(`${formatBoostKey(bKey)} `));
-          el(chip, 'em', '', `${rem}${roundUnit} ×`);
-          chip.title = de ? 'Fokus entfernen' : 'Remove focus';
-          chip.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, bKey));
-        }
-        const clearBtn = el(bar, 'button', 'stats-boost-clear', de ? 'Alle aus' : 'Clear');
-        clearBtn.type = 'button';
-        clearBtn.onclick = () => onBoostAction(() => clearIntervalBoosts(profile));
-      } else {
-        el(bar, 'span', 'stats-boost-idle', de
-          ? `Unten ◎ wählen (${BOOST_ROUNDS} Runden, leicht gewichtet)`
-          : `Tap ◎ below (${BOOST_ROUNDS} rounds, light weight)`);
-      }
-
-      // Interval matrix
-      const expandRange = de ? 'Tonraum für dieses Intervall erweitern' : 'Expand the range for this interval';
+      const expandRange = t('stats.expand');
       const boosts = Object.fromEntries(activeBoosts);
-      const matrix = el(root, 'div', 'stats-matrix');
-      const mHead = el(matrix, 'div', 'stats-matrix-head');
-      const mHeadMain = el(mHead, 'div', 'stats-matrix-head-main');
-      el(mHeadMain, 'span', '', stage.triple ? (de ? 'In der Dreitonfolge' : 'Within triples')
-        : stage.paired ? (de ? 'Im Tonpaar' : 'Within pairs') : (de ? 'Intervalle' : 'Intervals'));
-      el(mHeadMain, 'span', 'stats-matrix-head-col', '↑');
-      el(mHeadMain, 'span', 'stats-matrix-head-col', '↓');
-      const mHeadBoost = el(mHead, 'span', 'stats-matrix-head-boost', `◎ ${BOOST_ROUNDS}${roundUnit}`);
-      mHeadBoost.title = de
-        ? `Klicke ◎ für ${BOOST_ROUNDS} Runden verstärktes Training (mehrere möglich)`
-        : `Click ◎ for ${BOOST_ROUNDS} rounds of focused practice (multiple allowed)`;
+      const hero = renderStatsHeader();
+      renderPracticeHints();
+      renderFocus();
+      renderIntervalMatrix();
+      renderLaterStages();
 
-      for (const item of activeItems) {
-        const ivRem = boosts[item.ivKey] || 0;
-        const upRem = boosts[item.up.key] || 0;
-        const downRem = boosts[item.down.key] || 0;
-        const anyRem = ivRem || Math.max(upRem, downRem);
-        const upBoosted = ivRem > 0 || upRem > 0;
-        const downBoosted = ivRem > 0 || downRem > 0;
-        const isOpen = expandedStatsRows.has(item.ivKey);
+      function renderStatsHeader() {
+        // 1. Compact Stage Telemetry Hero
+        const hero = el(root, 'div', 'stats-hero');
+        const heroTop = el(hero, 'div', 'stats-hero-top');
+        el(heroTop, 'span', 'stats-stage-tag', `${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? ' · ✦' : ''));
+        el(heroTop, 'span', 'stats-range-tag', `${formatNote(stage.low)} – ${formatNote(stage.high)}`);
 
-        const wrap = el(matrix, 'div', 'stats-iv-item');
-        wrap.dataset.boosted = String(anyRem > 0);
-        wrap.dataset.open = String(isOpen);
+        const heroMetric = el(hero, 'div', 'stats-hero-metric');
+        el(heroMetric, 'span', 'stats-percent', fmtPct(pctNum));
 
-        const row = el(wrap, 'div', 'stats-iv-row');
-        const mainBtn = el(row, 'button', 'stats-iv-main');
-        mainBtn.type = 'button';
-        mainBtn.setAttribute('aria-expanded', String(isOpen));
-
-        const nameEl = el(mainBtn, 'span', 'stats-iv-name');
-        el(nameEl, 'span', 'stats-iv-chev');
-        nameEl.append(document.createTextNode(item.label));
-
-        const renderCell = (dirData, boosted) => {
-          const cell = el(mainBtn, 'span', 'stats-cell');
-          cell.dataset.tier = dirData.tier;
-          cell.dataset.boosted = String(boosted);
-          appendCellValue(cell, dirData.hits, dirData.total, dirData.rate);
-          if (dirData.paused.length) {
-            const p = el(cell, 'span', 'stats-cell-pause');
-            p.append(makePauseIcon());
-            p.title = de ? 'Zeitmessung kurz pausiert' : 'Timing briefly paused';
-            p.setAttribute('aria-label', p.title);
-          }
-          const cBar = el(cell, 'span', 'stats-cell-bar');
-          el(cBar, 'i').style.width = dirData.rate === null ? '0%' : `${dirData.rate}%`;
-        };
-        renderCell(item.up, upBoosted);
-        renderCell(item.down, downBoosted);
-
-        const boostBtn = el(row, 'button', 'stats-boost-btn');
-        boostBtn.type = 'button';
-        boostBtn.dataset.boostKey = item.ivKey;
-        boostBtn.setAttribute('aria-pressed', String(anyRem > 0));
-        if (!item.inPool && !previewStage(profile, item.ivKey)) {
-          boostBtn.disabled = true;
-          boostBtn.textContent = '—';
-          boostBtn.title = expandRange;
-        } else if (anyRem > 0) {
-          const dirMark = ivRem > 0 ? '' : (upRem > 0 && downRem > 0 ? '' : upRem > 0 ? '↑' : '↓');
-          boostBtn.textContent = `${anyRem}${dirMark}`;
-          boostBtn.title = de
-            ? `${item.label}: Fokus beenden (noch ${anyRem} ${anyRem === 1 ? 'Runde' : 'Runden'})`
-            : `${item.label}: stop focus (${anyRem} ${anyRem === 1 ? 'round' : 'rounds'} left)`;
-          boostBtn.setAttribute('aria-label', boostBtn.title);
-          boostBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, item.ivKey));
+        // Compact 2–4 word status pill instead of multi-sentence prose
+        const underSampledKey = stage.final ? stage.pool.find(k => skillResults(profile, k).length < FULL_ATTEMPTS) : null;
+        const lowestFinalKey = stage.final
+          ? stage.pool.slice().sort((a, b) => mean(skillResults(profile, a)) - mean(skillResults(profile, b)))[0]
+          : null;
+        const nextKey = st.challenge ? st.challenge.missing[0] : (st.missingKeys[0] || st.missing[0] || underSampledKey || (stage.final && !mState.completed ? lowestFinalKey : null));
+        const nextEdge = stage.bySkill.get(nextKey)?.[0] ?? stage.edges.find(e => e.keys.directions === nextKey);
+        let pillText = '', pillTone = 'neutral';
+        if (st.restricted) {
+          pillText = de ? 'Tonraum erweitern' : 'Expand range'; pillTone = 'mid';
+        } else if (mState.completed) {
+          pillText = de ? '✦ Vollendet' : '✦ Mastered'; pillTone = 'good';
+        } else if (st.ready) {
+          pillText = de ? '↑ Aufstieg bereit' : '↑ Ready to advance'; pillTone = 'good';
+        } else if (nextEdge) {
+          const label = nextEdge.silent ? (de ? 'Einstieg' : 'Entry') : (de ? 'Ziel' : 'Next');
+          pillText = `${label}: ${formatInterval(nextEdge)} ${dirArrow(nextEdge)}`;
+          const nr = skillResults(profile, nextKey);
+          const nt = statTier(nr.length ? Math.round((nr.filter(v => v === 1).length / nr.length) * 100) : null, nr.length);
+          pillTone = nt === 'bad' ? 'bad' : nt === 'mid' ? 'mid' : 'neutral';
+        } else if (stage.final && st.missingRegimeSpans?.length) {
+          const spName = (de ? CHROMATIC_INTERVAL_NAMES_DE : CHROMATIC_INTERVAL_NAMES_EN)[Number(st.missingRegimeSpans[0]) - 1];
+          pillText = `${de ? 'Kontext' : 'Context'}: ${spName}`; pillTone = 'mid';
+        } else if (mState.stageNew < stage.minNew) {
+          pillText = `${de ? 'Neu' : 'New'} ${mState.stageNew}/${stage.minNew}`;
+        } else if (mState.stageLog.length < MIN_STAGE_ATTEMPTS) {
+          pillText = `${de ? 'Aufgaben' : 'Tasks'} ${mState.stageLog.length}/${MIN_STAGE_ATTEMPTS}`;
         } else {
-          boostBtn.append(makeTargetIcon());
-          boostBtn.title = de
-            ? `${item.label} für ${BOOST_ROUNDS} Runden verstärkt üben`
-            : `Boost ${item.label} for ${BOOST_ROUNDS} rounds`;
-          boostBtn.setAttribute('aria-label', boostBtn.title);
-          boostBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, item.ivKey));
+          const regPct = Math.floor(st.accuracy * 100);
+          pillText = `${de ? 'Stufe' : 'Stage'} ${fmtPct(regPct)} / ${fmtPct(Math.round(ADVANCE_ACCURACY * 100))}`;
+          pillTone = statTier(regPct, mState.stageLog.length);
+        }
+        const statusPill = el(heroMetric, 'span', 'stats-status-pill', pillText);
+        statusPill.dataset.tone = pillTone;
+
+        const gauge = el(hero, 'div', 'stats-gauge');
+        el(gauge, 'div', 'stats-gauge-fill').style.width = `${pctNum}%`;
+
+        if (!mState.completed && !st.restricted) {
+          const localPct = Math.round(stageLocalProgress(profile) * 100);
+          const stageBar = el(hero, 'div', 'stats-stage-bar');
+          const stageMeta = el(stageBar, 'div', 'stats-stage-meta');
+          const fastTag = st.challenge?.turbo
+            ? (de ? ' · Turbo' : ' · Fast-track')
+            : (st.challenge && st.challenge.progress > .05 ? (de ? ' · Tempo' : ' · Pace') : '');
+          el(stageMeta, 'span', '', `${de ? 'Aktuelle Stufe' : 'Current stage'}${fastTag}`);
+          el(stageMeta, 'strong', '', fmtPct(localPct));
+          const sGauge = el(stageBar, 'div', 'stats-stage-gauge');
+          el(sGauge, 'div', 'stats-stage-gauge-fill').style.width = `${localPct}%`;
         }
 
-        // Compact inline detail drawer (2 concise telemetry lines + positions)
-        const detail = el(wrap, 'div', 'stats-iv-detail');
-        detail.hidden = !isOpen;
-        const dirDefs = [
-          { arrow: '↑', data: item.up, rem: ivRem || upRem, boosted: upBoosted },
-          { arrow: '↓', data: item.down, rem: ivRem || downRem, boosted: downBoosted },
-        ];
-        const allLocs = [];
-        for (const dd of dirDefs) {
-          const line = el(detail, 'div', 'stats-dir-line');
-          const info = el(line, 'span', 'stats-dir-info');
-          const badge = el(info, 'span', 'stats-dir-badge', `${dd.arrow} ${dd.data.total ? `${dd.data.hits}/${dd.data.total}` : '—'}`);
-          badge.dataset.tier = dd.data.tier;
-          if (dd.data.assisted) el(info, 'span', '', `${dd.data.assisted}↻`);
-          if (dd.data.times.length >= 8) {
-            const cur = fmtSec(median(dd.data.times.slice(-8)));
-            const prev = dd.data.times.length >= 16 ? ` (${fmtSec(median(dd.data.times.slice(-16, -8)))})` : '';
-            el(info, 'span', '', cur + prev);
-          }
-          if (dd.data.locations.length) {
-            el(info, 'span', '', `${dd.data.locations.length} ${de ? 'L.' : 'pos.'}`);
-            for (const pos of dd.data.locations.slice(-6)) allLocs.push(pos);
-          }
-          if (dd.data.paused.length) {
-            const pTag = el(info, 'span', 'stats-dir-pause');
-            pTag.append(makePauseIcon(), document.createTextNode(String(dd.data.paused.length)));
-            pTag.title = de ? 'Zeitmessung nach Fehlern kurz pausiert' : 'Timing paused after errors';
-          }
-          if (dd.data.inPool) {
-            const dBtn = el(line, 'button', 'stats-dir-boost', dd.boosted ? `◎ ${dd.arrow} ${dd.rem}${roundUnit}` : `◎ ${dd.arrow}`);
-            dBtn.type = 'button';
-            dBtn.dataset.boostKey = dd.data.key;
-            dBtn.setAttribute('aria-pressed', String(dd.boosted));
-            dBtn.title = dd.boosted
-              ? (de ? `${dd.arrow} Fokus beenden` : `Stop ${dd.arrow} focus`)
-              : (de ? `Nur ${dd.arrow} für ${BOOST_ROUNDS} Runden verstärken` : `Boost ${dd.arrow} only for ${BOOST_ROUNDS} rounds`);
-            dBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, dd.data.key));
-          }
+        const summaryStrip = el(hero, 'div', 'stats-summary-strip');
+        if (stage.paired) {
+          const n = mState.stageLog.length;
+          const hits = mState.stageLog.filter(v => v === 1).length;
+          const label = stage.triple ? (de ? 'Dreitonfolgen' : 'Three-note phrases') : (de ? 'Tonpaare' : 'Note pairs');
+          el(summaryStrip, 'span', 'stats-dot', label + ' · ' + (n ? hits + '/' + n : '—'));
         }
-        if (allLocs.length) {
-          const posWrap = el(detail, 'div', 'stats-positions');
-          for (const pos of unique(allLocs).slice(-12)) {
-            const x = posMap.get(pos);
-            if (x) el(posWrap, 'span', 'stats-pos-chip', `${formatNote(x.from.midi)}→${formatNote(x.to.midi)}`);
-          }
+        for (const [tier, rangeTxt] of [['good', '≥85%'], ['mid', '60–84%'], ['bad', '<60%']]) {
+          const dot = el(summaryStrip, 'span', 'stats-dot');
+          dot.dataset.tier = tier;
+          dot.dataset.zero = String(tierCounts[tier] === 0);
+          el(dot, 'i');
+          el(dot, 'strong', '', String(tierCounts[tier]));
+          el(dot, 'span', '', rangeTxt);
         }
+        return hero;
+      }
 
-        mainBtn.onclick = () => {
-          const next = !expandedStatsRows.has(item.ivKey);
-          if (next) expandedStatsRows.add(item.ivKey);
-          else expandedStatsRows.delete(item.ivKey);
-          wrap.dataset.open = String(next);
-          mainBtn.setAttribute('aria-expanded', String(next));
-          detail.hidden = !next;
+      function renderPracticeHints() {
+        // Show the evidence behind automatic practice, flow, and recent breakthroughs.
+        const study = mState.studies.find(q => stage.edges.includes(posMap.get(q.pos)));
+        const checked = mState.attempts.findLast(a => (a.study === 'check' || a.study === 'retain') &&
+          stage.edges.includes(posMap.get(a.pos)));
+        const breakthroughs = recentBreakthroughs(profile, profile.mode, 3);
+        const activeFocus = !study ? mState.focus.find(f => f.misses >= 2 && stage.edges.some(e => e.position === f.pos)) : null;
+        const showFlow = training.cleanStreak >= 5;
+        if (study || checked || breakthroughs.length || activeFocus || showFlow) {
+          const info = el(hero, 'div', 'stats-study');
+          const passage = a => {
+            const e = posMap.get(a.pos);
+            const silent = de ? ' (still)' : ' (silent)';
+            const prefix = a.lead == null ? '' : formatNote(a.lead) + ' → ';
+            const entry = stage.paired && !e.silent && a.lead != null && a.part !== 2;
+            return prefix + formatNote(e.from.midi) + (entry ? silent : '') + ' → ' + formatNote(e.to.midi) + (e.silent ? silent : '');
+          };
+          if (showFlow) {
+            el(info, 'strong', '', de
+              ? `Im Fluss · ${training.cleanStreak} Ersttreffer in Folge`
+              : `In flow · ${training.cleanStreak} first-try hits in a row`);
+          }
+          if (breakthroughs.length) {
+            const list = breakthroughs.map(b => `${formatInterval(b.edge)} ${dirArrow(b.edge)}`).join(', ');
+            el(info, 'span', '', `${de ? '✦ Durchbruch' : '✦ Breakthrough'} · ${list}`);
+          }
+          if (study) {
+            const labels = de
+              ? { position: 'Tonpaar', sequence: 'Tonfolge', transition: 'Intervallfolge', direction: 'Intervall und Richtung', register: 'Tonlage' }
+              : { position: 'Note pair', sequence: 'Note sequence', transition: 'Interval sequence', direction: 'Interval and direction', register: 'Register' };
+            el(info, 'strong', '', (de ? 'Gezielt üben' : 'Focused practice') + ' · ' + passage(study));
+            el(info, 'span', '', labels[study.kind] + ' · ' + (de
+              ? `${study.misses} von ${study.total} Erstversuchen verfehlt`
+              : `${study.misses} of ${study.total} first attempts missed`));
+          } else if (activeFocus) {
+            const fe = posMap.get(activeFocus.pos);
+            if (fe) {
+              el(info, 'span', '', de
+                ? `Im Fokus · ${formatInterval(fe)} ${dirArrow(fe)} (wird gezielt gefestigt)`
+                : `In focus · ${formatInterval(fe)} ${dirArrow(fe)} (consolidating)`);
+            }
+          }
+          if (checked) {
+            const result = checked.value === 1 ? (de ? 'auf Anhieb getroffen' : 'correct on the first try')
+              : checked.value ? (de ? 'mit Hilfe getroffen' : 'correct with help') : (de ? 'noch unsicher' : 'needs practice');
+            el(info, 'span', '', (de ? 'Letzte Nachprüfung' : 'Last check') + ' · ' + passage(checked) + ' · ' + result);
+          }
+        }
+      }
+
+      function renderFocus() {
+        // Active interval focus
+        const formatBoostKey = (bKey) => {
+          const isDir = bKey.endsWith(':up') || bKey.endsWith(':down');
+          const arrow = bKey.endsWith(':up') ? ' ↑' : bKey.endsWith(':down') ? ' ↓' : '';
+          const ivKey = isDir ? bKey.slice(0, bKey.lastIndexOf(':')) : bKey;
+          const sample = poolAll.find(iv => iv.keys.intervals === ivKey);
+          return (sample ? formatInterval(sample) : ivKey) + arrow;
         };
+        const bar = el(root, 'div', 'stats-boost-bar');
+        bar.dataset.active = String(activeBoosts.length > 0);
+        const previewNote = t('stats.preview');
+        const weightNote = de
+          ? 'Ausgewählte Intervalle erscheinen häufiger und zählen leicht gewichtet (kein Stufensprung).'
+          : 'Selected intervals appear more often with light weight (no stage skip).';
+        bar.title = activeBoosts.length ? (training.preview ? previewNote : weightNote) : weightNote;
+        el(bar, 'span', 'stats-boost-label', t('stats.focus'));
+        if (activeBoosts.length) {
+          const chips = el(bar, 'div', 'stats-boost-chips');
+          for (const [bKey, rem] of activeBoosts) {
+            const chip = el(chips, 'button', 'stats-boost-chip');
+            chip.type = 'button';
+            chip.append(document.createTextNode(`${formatBoostKey(bKey)} `));
+            el(chip, 'em', '', `${rem}${roundUnit} ×`);
+            chip.title = de ? 'Fokus entfernen' : 'Remove focus';
+            chip.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, bKey));
+          }
+          const clearBtn = el(bar, 'button', 'stats-boost-clear', t('stats.clear'));
+          clearBtn.type = 'button';
+          clearBtn.onclick = () => onBoostAction(() => clearIntervalBoosts(profile));
+        } else {
+          el(bar, 'span', 'stats-boost-idle', de
+            ? `Unten ◎ wählen (${BOOST_ROUNDS} Runden, leicht gewichtet)`
+            : `Tap ◎ below (${BOOST_ROUNDS} rounds, light weight)`);
+        }
       }
 
-      if (stage.paired) {
-        const links = el(root, 'div', 'stats-matrix stats-links');
-        const head = el(el(links, 'div', 'stats-matrix-head'), 'div', 'stats-matrix-head-main');
-        el(head, 'span', '', de ? 'Stilles Intervall' : 'Silent interval');
-        for (const arrow of ['↑','↓']) el(head, 'span', 'stats-matrix-head-col', arrow);
-        const silentEdges = isChrom ? CHROMATIC_SILENT_EDGES : SILENT_EDGES;
-        for (const key of [isChrom ? '0' : '0:0', ...orderedIvKeys]) {
-          const sample = silentEdges.find(e => e.keys.intervals === 's:' + key);
-          if (!sample || !stage.allowsLink(sample)) continue;
-          const row = el(el(links, 'div', 'stats-iv-row'), 'div', 'stats-iv-main');
-          el(row, 'span', 'stats-iv-name', formatInterval(sample));
-          for (const direction of sample.steps ? ['up','down'] : ['same']) {
-            const results = skillResults(profile, 's:' + key + ':' + direction);
-            const hits = results.filter(v => v === 1).length, total = results.length;
-            const rate = total ? Math.round(100 * hits / total) : null;
-            const cell = el(row, 'span', 'stats-cell');
-            appendCellValue(cell, hits, total, rate);
-            cell.dataset.tier = statTier(rate, total);
-            if (!sample.steps) cell.style.gridColumn = '2 / 4';
+      function renderIntervalMatrix() {
+        // Interval matrix
+        const matrix = el(root, 'div', 'stats-matrix');
+        const mHead = el(matrix, 'div', 'stats-matrix-head');
+        const mHeadMain = el(mHead, 'div', 'stats-matrix-head-main');
+        el(mHeadMain, 'span', '', stage.triple ? (de ? 'In der Dreitonfolge' : 'Within triples')
+          : stage.paired ? (de ? 'Im Tonpaar' : 'Within pairs') : (de ? 'Intervalle' : 'Intervals'));
+        el(mHeadMain, 'span', 'stats-matrix-head-col', '↑');
+        el(mHeadMain, 'span', 'stats-matrix-head-col', '↓');
+        const mHeadBoost = el(mHead, 'span', 'stats-matrix-head-boost', `◎ ${BOOST_ROUNDS}${roundUnit}`);
+        mHeadBoost.title = de
+          ? `Klicke ◎ für ${BOOST_ROUNDS} Runden verstärktes Training (mehrere möglich)`
+          : `Click ◎ for ${BOOST_ROUNDS} rounds of focused practice (multiple allowed)`;
+
+        for (const item of activeItems) {
+          const ivRem = boosts[item.ivKey] || 0;
+          const upRem = boosts[item.up.key] || 0;
+          const downRem = boosts[item.down.key] || 0;
+          const anyRem = ivRem || Math.max(upRem, downRem);
+          const upBoosted = ivRem > 0 || upRem > 0;
+          const downBoosted = ivRem > 0 || downRem > 0;
+          const isOpen = expandedStatsRows.has(item.ivKey);
+
+          const wrap = el(matrix, 'div', 'stats-iv-item');
+          wrap.dataset.boosted = String(anyRem > 0);
+          wrap.dataset.open = String(isOpen);
+
+          const row = el(wrap, 'div', 'stats-iv-row');
+          const mainBtn = el(row, 'button', 'stats-iv-main');
+          mainBtn.type = 'button';
+          mainBtn.setAttribute('aria-expanded', String(isOpen));
+
+          const nameEl = el(mainBtn, 'span', 'stats-iv-name');
+          el(nameEl, 'span', 'stats-iv-chev');
+          nameEl.append(document.createTextNode(item.label));
+
+          const renderCell = (dirData, boosted) => {
+            const cell = el(mainBtn, 'span', 'stats-cell');
+            cell.dataset.tier = dirData.tier;
+            cell.dataset.boosted = String(boosted);
+            appendCellValue(cell, dirData.hits, dirData.total, dirData.rate);
+            if (dirData.paused.length) {
+              const p = el(cell, 'span', 'stats-cell-pause');
+              p.append(makePauseIcon());
+              p.title = de ? 'Zeitmessung kurz pausiert' : 'Timing briefly paused';
+              p.setAttribute('aria-label', p.title);
+            }
+            const cBar = el(cell, 'span', 'stats-cell-bar');
+            el(cBar, 'i').style.width = dirData.rate === null ? '0%' : `${dirData.rate}%`;
+          };
+          renderCell(item.up, upBoosted);
+          renderCell(item.down, downBoosted);
+
+          const boostBtn = el(row, 'button', 'stats-boost-btn');
+          boostBtn.type = 'button';
+          boostBtn.dataset.boostKey = item.ivKey;
+          boostBtn.setAttribute('aria-pressed', String(anyRem > 0));
+          if (!item.inPool && !previewStage(profile, item.ivKey)) {
+            boostBtn.disabled = true;
+            boostBtn.textContent = '—';
+            boostBtn.title = expandRange;
+          } else if (anyRem > 0) {
+            const dirMark = ivRem > 0 ? '' : (upRem > 0 && downRem > 0 ? '' : upRem > 0 ? '↑' : '↓');
+            boostBtn.textContent = `${anyRem}${dirMark}`;
+            boostBtn.title = de
+              ? `${item.label}: Fokus beenden (noch ${anyRem} ${anyRem === 1 ? 'Runde' : 'Runden'})`
+              : `${item.label}: stop focus (${anyRem} ${anyRem === 1 ? 'round' : 'rounds'} left)`;
+            boostBtn.setAttribute('aria-label', boostBtn.title);
+            boostBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, item.ivKey));
+          } else {
+            boostBtn.append(makeTargetIcon());
+            boostBtn.title = de
+              ? `${item.label} für ${BOOST_ROUNDS} Runden verstärkt üben`
+              : `Boost ${item.label} for ${BOOST_ROUNDS} rounds`;
+            boostBtn.setAttribute('aria-label', boostBtn.title);
+            boostBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, item.ivKey));
+          }
+
+          // Compact inline detail drawer (2 concise telemetry lines + positions)
+          const detail = el(wrap, 'div', 'stats-iv-detail');
+          detail.hidden = !isOpen;
+          const dirDefs = [
+            { arrow: '↑', data: item.up, rem: ivRem || upRem, boosted: upBoosted },
+            { arrow: '↓', data: item.down, rem: ivRem || downRem, boosted: downBoosted },
+          ];
+          const allLocs = [];
+          for (const dd of dirDefs) {
+            const line = el(detail, 'div', 'stats-dir-line');
+            const info = el(line, 'span', 'stats-dir-info');
+            const badge = el(info, 'span', 'stats-dir-badge', `${dd.arrow} ${dd.data.total ? `${dd.data.hits}/${dd.data.total}` : '—'}`);
+            badge.dataset.tier = dd.data.tier;
+            if (dd.data.assisted) el(info, 'span', '', `${dd.data.assisted}↻`);
+            if (dd.data.times.length >= 8) {
+              const cur = fmtSec(median(dd.data.times.slice(-8)));
+              const prev = dd.data.times.length >= 16 ? ` (${fmtSec(median(dd.data.times.slice(-16, -8)))})` : '';
+              el(info, 'span', '', cur + prev);
+            }
+            if (dd.data.locations.length) {
+              el(info, 'span', '', `${dd.data.locations.length} ${de ? 'L.' : 'pos.'}`);
+              for (const pos of dd.data.locations.slice(-6)) allLocs.push(pos);
+            }
+            if (dd.data.paused.length) {
+              const pTag = el(info, 'span', 'stats-dir-pause');
+              pTag.append(makePauseIcon(), document.createTextNode(String(dd.data.paused.length)));
+              pTag.title = de ? 'Zeitmessung nach Fehlern kurz pausiert' : 'Timing paused after errors';
+            }
+            if (dd.data.inPool) {
+              const dBtn = el(line, 'button', 'stats-dir-boost', dd.boosted ? `◎ ${dd.arrow} ${dd.rem}${roundUnit}` : `◎ ${dd.arrow}`);
+              dBtn.type = 'button';
+              dBtn.dataset.boostKey = dd.data.key;
+              dBtn.setAttribute('aria-pressed', String(dd.boosted));
+              dBtn.title = dd.boosted
+                ? (de ? `${dd.arrow} Fokus beenden` : `Stop ${dd.arrow} focus`)
+                : (de ? `Nur ${dd.arrow} für ${BOOST_ROUNDS} Runden verstärken` : `Boost ${dd.arrow} only for ${BOOST_ROUNDS} rounds`);
+              dBtn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, dd.data.key));
+            }
+          }
+          if (allLocs.length) {
+            const posWrap = el(detail, 'div', 'stats-positions');
+            for (const pos of unique(allLocs).slice(-12)) {
+              const x = posMap.get(pos);
+              if (x) el(posWrap, 'span', 'stats-pos-chip', `${formatNote(x.from.midi)}→${formatNote(x.to.midi)}`);
+            }
+          }
+
+          mainBtn.onclick = () => {
+            const next = !expandedStatsRows.has(item.ivKey);
+            if (next) expandedStatsRows.add(item.ivKey);
+            else expandedStatsRows.delete(item.ivKey);
+            wrap.dataset.open = String(next);
+            mainBtn.setAttribute('aria-expanded', String(next));
+            detail.hidden = !next;
+          };
+        }
+
+        if (stage.paired) {
+          const links = el(root, 'div', 'stats-matrix stats-links');
+          const head = el(el(links, 'div', 'stats-matrix-head'), 'div', 'stats-matrix-head-main');
+          el(head, 'span', '', de ? 'Stilles Intervall' : 'Silent interval');
+          for (const arrow of ['↑','↓']) el(head, 'span', 'stats-matrix-head-col', arrow);
+          const silentEdges = isChrom ? CHROMATIC_SILENT_EDGES : SILENT_EDGES;
+          for (const key of [isChrom ? '0' : '0:0', ...orderedIvKeys]) {
+            const sample = silentEdges.find(e => e.keys.intervals === 's:' + key);
+            if (!sample || !stage.allowsLink(sample)) continue;
+            const row = el(el(links, 'div', 'stats-iv-row'), 'div', 'stats-iv-main');
+            el(row, 'span', 'stats-iv-name', formatInterval(sample));
+            for (const direction of sample.steps ? ['up','down'] : ['same']) {
+              const results = skillResults(profile, 's:' + key + ':' + direction);
+              const hits = results.filter(v => v === 1).length, total = results.length;
+              const rate = total ? Math.round(100 * hits / total) : null;
+              const cell = el(row, 'span', 'stats-cell');
+              appendCellValue(cell, hits, total, rate);
+              cell.dataset.tier = statTier(rate, total);
+              if (!sample.steps) cell.style.gridColumn = '2 / 4';
+            }
           }
         }
       }
 
-      // Later stages
-      if (laterItems.length) {
-        const laterDet = el(root, 'details', 'stats-later');
-        const lSum = el(laterDet, 'summary');
-        el(lSum, 'span', 'stats-sum-title', de ? 'Spätere Stufen' : 'Later stages');
-        el(lSum, 'span', 'stats-sum-meta', String(laterItems.length));
-        const lBody = el(laterDet, 'div', 'stats-family-body');
-        el(lBody, 'span', 'stats-boost-note', de
-          ? `◎ ${BOOST_ROUNDS} Runden pro Intervall · ohne Stufenwertung`
-          : `◎ ${BOOST_ROUNDS} rounds per interval · no effect on progress`);
-        const list = el(lBody, 'div', 'stats-later-list');
-        for (const it of laterItems) {
-          const remaining = boosts[it.ivKey] || 0;
-          const btn = el(list, 'button', 'stats-later-chip', it.label + (remaining ? ` · ${remaining}${roundUnit}` : ''));
-          btn.type = 'button';
-          btn.dataset.boostKey = it.ivKey;
-          btn.setAttribute('aria-pressed', String(remaining > 0));
-          btn.disabled = !previewStage(profile, it.ivKey);
-          if (btn.disabled) btn.title = expandRange;
-          else btn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, it.ivKey));
+      function renderLaterStages() {
+        // Later stages
+        if (laterItems.length) {
+          const laterDet = el(root, 'details', 'stats-later');
+          const lSum = el(laterDet, 'summary');
+          el(lSum, 'span', 'stats-sum-title', t('stats.later'));
+          el(lSum, 'span', 'stats-sum-meta', String(laterItems.length));
+          const lBody = el(laterDet, 'div', 'stats-family-body');
+          el(lBody, 'span', 'stats-boost-note', de
+            ? `◎ ${BOOST_ROUNDS} Runden pro Intervall · ohne Stufenwertung`
+            : `◎ ${BOOST_ROUNDS} rounds per interval · no effect on progress`);
+          const list = el(lBody, 'div', 'stats-later-list');
+          for (const it of laterItems) {
+            const remaining = boosts[it.ivKey] || 0;
+            const btn = el(list, 'button', 'stats-later-chip', it.label + (remaining ? ` · ${remaining}${roundUnit}` : ''));
+            btn.type = 'button';
+            btn.dataset.boostKey = it.ivKey;
+            btn.setAttribute('aria-pressed', String(remaining > 0));
+            btn.disabled = !previewStage(profile, it.ivKey);
+            if (btn.disabled) btn.title = expandRange;
+            else btn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, it.ivKey));
+          }
         }
       }
     }
@@ -21819,15 +22023,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       });
       input.addEventListener('change', () => saveProfile());
     };
-    bindSlider('cue-duration', 'cueDurationMs');
-    bindSlider('listen-gap', 'listenGapMs');
-    bindSlider('cue-release', 'cueReleaseMs');
-    bindSlider('next-delay', 'nextDelayMs');
-    bindSlider('mic-threshold', 'micThresholdDb', syncTrackerSettings);
-    bindSlider('stable-correct', 'minStableCorrectMs');
-    bindSlider('stable-wrong', 'minStableWrongMs');
-    bindSlider('commit-cooldown', 'commitCooldownMs', syncTrackerSettings);
-    bindSlider('tuning-tolerance', 'tuningToleranceCents');
+    for (const [id, key, , onLive] of preferenceSliders) bindSlider(id, key, onLive);
 
     ui['speaker-guard'].addEventListener('change', () => {
       profile.preferences.speakerGuard = ui['speaker-guard'].checked;
@@ -21930,9 +22126,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         if (file.size > 4_000_000) throw new Error('Datei ist zu groß');
         const content = await file.text();
         if (input.files[0] !== file) return;
-        const imported = parseProfile(content);
+        const data = JSON.parse(content);
+        const imported = profileFromData(data);
         replaceProfile(imported);
-        setNotice(JSON.parse(content).version === 3 ? 'notice.importV3' : 'notice.importOk');
+        setNotice(data.version === 3 ? 'notice.importV3' : 'notice.importOk');
         saveProfile();
       } catch (error) {
         if (input.files[0] === file) setNotice('notice.importFail');
@@ -21941,8 +22138,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       }
     });
 
-    function replaceProfile(replacement) {
-      stopSession('idle', 'status.ready');
+    function clearProfileNotifications() {
       clearTimeout(achievementTimer);
       achievementTimer = null;
       pendingAchievements.length = 0;
@@ -21953,10 +22149,19 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (ui['mode-banner']) ui['mode-banner'].hidden = true;
       ui.bonus.textContent = '';
       ui['profile-file'].value = '';
+    }
+
+    function closeProfileDialogs() {
       if (panel.open) panel.close();
       if (get('stats').open) get('stats').close();
       if (ui['stage-picker']?.open) ui['stage-picker'].close();
       if (!get('suite-modal').hidden) get('suite-close').click();
+    }
+
+    function replaceProfile(replacement) {
+      stopSession('idle', 'status.ready');
+      clearProfileNotifications();
+      closeProfileDialogs();
       previousAudio=null;
       lastReport=null;
       cachedRecording=null;
@@ -21978,7 +22183,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (lastStatusKey) ui.status.textContent = statusText(lastStatusKey);
       if (lastNoticeKey && ui.notice.textContent) ui.notice.textContent = t(lastNoticeKey);
       const active = audio !== null;
-      ui['session-label'].textContent = phase === 'opening' ? t('session.cancel') : active ? t('session.pause') : phase === 'paused' ? t('session.resume') : t('session.start');
+      ui['session-label'].textContent = t(sessionLabelKey(phase, active));
       render();
       if (!panel.hidden) rangeDraft();
       if (get('stats').open) renderStatisticsContent();
@@ -22051,6 +22256,43 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!document.hidden && welcome.open && !audio) toggleSession();
     });
     if (!flight) showWelcome();
+
+    function buildWorkerScript() {
+      return [
+        document.getElementById('training-model').textContent,
+        document.getElementById('pitch-analysis').textContent,
+        document.getElementById('browser-audio').textContent,
+        document.getElementById('testsuite-engine').textContent,
+        `
+        let stopRequested = false;
+        self.onmessage = async (event) => {
+          const msg = event.data;
+          if (msg.type === 'stop') { stopRequested = true; return; }
+          if (msg.type === 'run') {
+            stopRequested = false;
+            try {
+              const report = await runOptimizationPipeline(
+                msg.recording,
+                {
+                  budgetSeconds: msg.budgetSeconds,
+                  lang: msg.lang,
+                  shouldStop: () => stopRequested,
+                  yield: () => new Promise((r) => setTimeout(r, 0)),
+                },
+                (prog) => {
+                  const { report: _omit, ...lite } = prog;
+                  self.postMessage({ type: 'progress', progress: lite });
+                },
+              );
+              self.postMessage({ type: 'done', report });
+            } catch (err) {
+              self.postMessage({ type: 'error', message: err?.message || String(err) });
+            }
+          }
+        };
+        `,
+      ].join('\n;\n');
+    }
 
     // ==================== IN-APP AUDIO CHECK CONTROLLER ====================
     (() => {
@@ -22193,19 +22435,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           this.output.connect(ctx.destination);
 
           const microphone = ctx.createMediaStreamSource(this.stream);
-          const filterCutoff = Math.min(3900, ctx.sampleRate * .19);
-          const makeBandpass = (src) => {
-            const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass'; hp.frequency.value = 36; hp.Q.value = .707;
-            const lp = ctx.createBiquadFilter();
-            lp.type = 'lowpass'; lp.frequency.value = filterCutoff; lp.Q.value = .707;
-            src.connect(hp).connect(lp);
-            return lp;
-          };
-          const lowpass = makeBandpass(microphone);
-          const refLowpass = makeBandpass(this.output);
-
-          this.stride = Math.max(1, Math.round(ctx.sampleRate / 12000));
+          const lowpass = connectCaptureBand(ctx, microphone);
+          const refLowpass = connectCaptureBand(ctx, this.output);
+          this.stride = captureStride(ctx.sampleRate);
           this.analysisRate = ctx.sampleRate / this.stride;
           this.hopSamples = Math.round(this.analysisRate * ANALYSIS_INTERVAL);
           this.refRingSize = Math.max(CAPTURE_SIZE, Math.ceil(REF_RING_SECONDS * this.analysisRate));
@@ -22219,15 +22451,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               const url = URL.createObjectURL(new Blob([workletSource()], { type: 'text/javascript' }));
               try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
               if (this.closed) return;
-              const node = new AudioWorkletNode(ctx, 'interval-capture', {
-                numberOfInputs: 3, numberOfOutputs: 1, outputChannelCount: [1],
-                channelCount: 1, channelCountMode: 'explicit',
-                processorOptions: {
-                  size: CAPTURE_SIZE, refSize: this.refRingSize, interval: ANALYSIS_INTERVAL,
-                  stride: this.stride, diagnostic: true,
-                  pilotFreqs: PILOT_CANDIDATES, pilotGuardOffset: PILOT_GUARD_OFFSET, pilotWindow: PILOT_WINDOW,
-                },
-              });
+              const node = new AudioWorkletNode(ctx, 'interval-capture', captureNodeOptions(this.stride, this.refRingSize, true));
               node.port.onmessage = ({ data }) => this.ingest(data.samples, data.reference, data.time, data.capture, data.pilot || null);
               this.worklet = node;
               const silent = ctx.createGain();
@@ -22245,28 +22469,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           const silent = ctx.createGain();
           silent.gain.value = 0;
           silent.connect(ctx.destination);
-          const makeReader = (node, size) => {
-            const an = ctx.createAnalyser();
-            an.fftSize = 2 ** Math.ceil(Math.log2(size * this.stride));
-            const raw = new Float32Array(an.fftSize);
-            const out = new Float32Array(size);
-            const off = raw.length - size * this.stride;
-            node.connect(an).connect(silent);
-            return {
-              out,
-              read() { an.getFloatTimeDomainData(raw); },
-              down() {
-                for (let i = 0; i < size; i++) {
-                  let s = 0;
-                  for (let j = 0; j < this.stride; j++) s += raw[off + i * this.stride + j];
-                  out[i] = s / this.stride;
-                }
-              },
-              stride: this.stride,
-            };
-          };
-          const micR = makeReader(lowpass, CAPTURE_SIZE);
-          const refR = makeReader(refLowpass, Math.min(this.refRingSize, Math.floor(32768 / this.stride)));
+          const micR = createCaptureReader(ctx, lowpass, CAPTURE_SIZE, this.stride, silent);
+          const refSize = Math.min(this.refRingSize, Math.floor(32768 / this.stride));
+          const refR = createCaptureReader(ctx, refLowpass, refSize, this.stride, silent);
           let rawPilotAn = null, rawPilotBuf = null;
           if (ctx.sampleRate >= PILOT_MIN_SAMPLE_RATE) {
             rawPilotAn = ctx.createAnalyser();
@@ -22280,52 +22485,34 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             micR.read(); refR.read();
             if (rawPilotAn) rawPilotAn.getFloatTimeDomainData(rawPilotBuf);
             if (ctx.currentTime !== t) return;
-            micR.down(); refR.down();
+            micR.downsample(); refR.downsample();
             const pilot = rawPilotBuf ? measurePilotBands(rawPilotBuf.subarray(rawPilotBuf.length - PILOT_WINDOW), ctx.sampleRate) : null;
-            this.ingest(micR.out, refR.out, t, null, pilot);
+            this.ingest(micR.output, refR.output, t, null, pilot);
           }, ANALYSIS_INTERVAL * 1000);
+        }
+
+        appendSamples(samples, reference, delta) {
+          this.micBuf.set(samples.subarray(samples.length - delta), this.writePos);
+          const rLen = Math.min(delta, reference.length);
+          this.refBuf.set(reference.subarray(reference.length - rLen), this.writePos + delta - rLen);
+          this.writePos += delta;
         }
 
         ingest(samples, reference, time, capture, pilot) {
           if (this.closed) return;
-          let delta = 0;
+          const available = Math.min(samples.length, this.micBuf.length - this.writePos);
+          let delta;
           if (capture) {
-            if (this.lastSampleEnd === null) {
-              delta = Math.min(samples.length, this.micBuf.length);
-              this.micBuf.set(samples.subarray(samples.length - delta), 0);
-              const rLen = Math.min(delta, reference.length);
-              this.refBuf.set(reference.subarray(reference.length - rLen), delta - rLen);
-              this.writePos = delta;
-              this.lastSampleEnd = capture.sampleEnd;
-            } else {
-              delta = clamp(capture.sampleEnd - this.lastSampleEnd, 0, Math.min(samples.length, this.micBuf.length - this.writePos));
-              if (delta > 0) {
-                this.micBuf.set(samples.subarray(samples.length - delta), this.writePos);
-                const rLen = Math.min(delta, reference.length);
-                this.refBuf.set(reference.subarray(reference.length - rLen), this.writePos + delta - rLen);
-                this.writePos += delta;
-              }
-              this.lastSampleEnd = capture.sampleEnd;
-            }
+            delta = this.lastSampleEnd === null ? available : clamp(capture.sampleEnd - this.lastSampleEnd, 0, available);
+            this.lastSampleEnd = capture.sampleEnd;
+          } else if (this.firstFrameTime === null) {
+            this.firstFrameTime = time;
+            delta = available;
           } else {
-            if (this.firstFrameTime === null) {
-              this.firstFrameTime = time;
-              delta = Math.min(samples.length, this.micBuf.length);
-              this.micBuf.set(samples.subarray(samples.length - delta), 0);
-              const rLen = Math.min(delta, reference.length);
-              this.refBuf.set(reference.subarray(reference.length - rLen), delta - rLen);
-              this.writePos = delta;
-            } else {
-              const targetPos = Math.round((time - this.firstFrameTime) * this.analysisRate) + CAPTURE_SIZE;
-              delta = clamp(targetPos - this.writePos, 0, Math.min(samples.length, this.micBuf.length - this.writePos));
-              if (delta > 0) {
-                this.micBuf.set(samples.subarray(samples.length - delta), this.writePos);
-                const rLen = Math.min(delta, reference.length);
-                this.refBuf.set(reference.subarray(reference.length - rLen), this.writePos + delta - rLen);
-                this.writePos += delta;
-              }
-            }
+            const targetPos = Math.round((time - this.firstFrameTime) * this.analysisRate) + CAPTURE_SIZE;
+            delta = clamp(targetPos - this.writePos, 0, available);
           }
+          if (delta > 0) this.appendSamples(samples, reference, delta);
           this.lastFrameTime = time;
           if (pilot) {
             const pIdx = Math.round(this.writePos / Math.max(1, this.hopSamples));
@@ -22729,43 +22916,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         }, Math.round((totalP1 + .20) * 1000)));
       }
 
-      function buildWorkerScript() {
-        return [
-          document.getElementById('training-model').textContent,
-          document.getElementById('pitch-analysis').textContent,
-          document.getElementById('browser-audio').textContent,
-          document.getElementById('testsuite-engine').textContent,
-          `
-          let stopRequested = false;
-          self.onmessage = async (event) => {
-            const msg = event.data;
-            if (msg.type === 'stop') { stopRequested = true; return; }
-            if (msg.type === 'run') {
-              stopRequested = false;
-              try {
-                const report = await runOptimizationPipeline(
-                  msg.recording,
-                  {
-                    budgetSeconds: msg.budgetSeconds,
-                    lang: msg.lang,
-                    shouldStop: () => stopRequested,
-                    yield: () => new Promise((r) => setTimeout(r, 0)),
-                  },
-                  (prog) => {
-                    const { report: _omit, ...lite } = prog;
-                    self.postMessage({ type: 'progress', progress: lite });
-                  },
-                );
-                self.postMessage({ type: 'done', report });
-              } catch (err) {
-                self.postMessage({ type: 'error', message: err?.message || String(err) });
-              }
-            }
-          };
-          `,
-        ].join('\n;\n');
-      }
-
       function updateAnalyzeUi(p, budgetSec) {
         const de = isDe();
         if (p.message) sui.anaSub.textContent = p.message;
@@ -22802,8 +22952,40 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         }
       }
 
+      function createAnalysisWorker() {
+        const blob = new Blob([buildWorkerScript()], { type: 'text/javascript' });
+        const url = URL.createObjectURL(blob);
+        try {
+          return new Worker(url);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      function finishAnalysis(report) {
+        releaseWakeLock();
+        lastReport = report;
+        renderResults(report);
+      }
+
+      function showAnalysisError(message) {
+        releaseWakeLock();
+        sui.anaTitle.textContent = isDe() ? 'Analyse fehlgeschlagen' : 'Analysis failed';
+        sui.anaSub.textContent = message;
+        sui.anaRerecordBtn.hidden = false;
+      }
+
+      function handleAnalysisMessage(worker, msg, budgetSec) {
+        if (activeWorker !== worker) return;
+        if (msg.type === 'progress') return updateAnalyzeUi(msg.progress, budgetSec);
+        if (msg.type !== 'done' && msg.type !== 'error') return;
+        activeWorker = null;
+        worker.terminate();
+        if (msg.type === 'done') finishAnalysis(msg.report);
+        else showAnalysisError(msg.message);
+      }
+
       async function launchAnalysis(recording) {
-        const de = isDe();
         stopWorkerOnly();
         acquireWakeLock();
         showStep('analyze');
@@ -22823,31 +23005,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         fallbackStop = false;
 
         try {
-          const blob = new Blob([buildWorkerScript()], { type: 'text/javascript' });
-          const url = URL.createObjectURL(blob);
-          const worker = new Worker(url);
-          URL.revokeObjectURL(url);
+          const worker = createAnalysisWorker();
           activeWorker = worker;
-          worker.onmessage = (event) => {
-            if (activeWorker !== worker) return;
-            const msg = event.data;
-            if (msg.type === 'progress') {
-              updateAnalyzeUi(msg.progress, budgetSec);
-            } else if (msg.type === 'done') {
-              activeWorker = null;
-              worker.terminate();
-              releaseWakeLock();
-              lastReport = msg.report;
-              renderResults(msg.report);
-            } else if (msg.type === 'error') {
-              activeWorker = null;
-              worker.terminate();
-              releaseWakeLock();
-              sui.anaTitle.textContent = isDe() ? 'Analyse fehlgeschlagen' : 'Analysis failed';
-              sui.anaSub.textContent = msg.message;
-              sui.anaRerecordBtn.hidden = false;
-            }
-          };
+          worker.onmessage = ({ data }) => handleAnalysisMessage(worker, data, budgetSec);
           worker.onerror = () => {
             if (activeWorker !== worker) return;
             activeWorker = null;
@@ -22856,6 +23016,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           };
           worker.postMessage({ type: 'run', recording, budgetSeconds: budgetSec, lang });
         } catch (_) {
+          activeWorker?.terminate();
+          activeWorker = null;
           runMainThreadFallback(recording, budgetSec);
         }
       }
@@ -22874,15 +23036,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             (p) => { if (id === analysisId) updateAnalyzeUi(p, budgetSec); },
           );
           if (id !== analysisId) return;
-          releaseWakeLock();
-          lastReport = report;
-          renderResults(report);
+          finishAnalysis(report);
         } catch (err) {
           if (id !== analysisId) return;
-          releaseWakeLock();
-          sui.anaTitle.textContent = isDe() ? 'Analyse fehlgeschlagen' : 'Analysis failed';
-          sui.anaSub.textContent = err?.message || String(err);
-          sui.anaRerecordBtn.hidden = false;
+          showAnalysisError(err?.message || String(err));
         }
       }
 
@@ -23039,28 +23196,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           legatoStartSample: rec.legatoStartSample, legatoEndSample: rec.legatoEndSample,
           staccatoStartSample: rec.staccatoStartSample, staccatoEndSample: rec.staccatoEndSample,
         };
-        const json = new TextEncoder().encode(JSON.stringify(meta));
-        const jsonPad = new Uint8Array(json.length % 2);
-        const header = new DataView(new ArrayBuffer(58));
-        const fourCC = (v, off, s) => { for (let i = 0; i < 4; i++) v.setUint8(off + i, s.charCodeAt(i)); };
-        const chunk = (id, sz) => { const v = new DataView(new ArrayBuffer(8)); fourCC(v, 0, id); v.setUint32(4, sz, true); return v; };
-        fourCC(header, 0, 'RIFF');
-        header.setUint32(4, 50 + audioData.byteLength + 8 + json.length + jsonPad.length, true);
-        fourCC(header, 8, 'WAVE');
-        fourCC(header, 12, 'fmt ');
-        header.setUint32(16, 18, true);
-        header.setUint16(20, 3, true);
-        header.setUint16(22, 2, true);
-        header.setUint32(24, wavRate, true);
-        header.setUint32(28, wavRate * 8, true);
-        header.setUint16(32, 8, true);
-        header.setUint16(34, 32, true);
-        fourCC(header, 38, 'fact');
-        header.setUint32(42, 4, true);
-        header.setUint32(46, len, true);
-        fourCC(header, 50, 'data');
-        header.setUint32(54, audioData.byteLength, true);
-        return new Blob([header, audioData, chunk('JMET', json.length), json, jsonPad], { type: 'audio/wav' });
+        const empty = new Uint8Array(0);
+        return encodeStereoFloatWav(wavRate, len, audioData, meta, empty, empty);
       }
 
       sui.openBtn.addEventListener('click', () => {

@@ -399,11 +399,12 @@ function runTrainingMatrix(trainer) {
       }
 
       exercise('echo without a player', {}, [], 0);
+      // The starting pitch is an ungraded anchor, including any retries.
       exercise('held note across the next prompt', {
         answerCue: (cue, index) => index === 0 && syntheticPlayer(trainer, {
           midi: cue.midi, start: cue.start + .18, hold: 1.65, layout: 'flute',
         }),
-      }, ['correct'], 20, ({ cues, players }) => {
+      }, ['correct'], 0, ({ cues, players }) => {
         assert.notEqual(cues[1].midi, cues[0].midi);
         assert.ok(cues[1].start < players[0].endsAt);
       });
@@ -413,7 +414,7 @@ function runTrainingMatrix(trainer) {
           midi: cue.midi, start: Math.max(cue.start + .24, (players.at(-1)?.endsAt ?? 0) + .20),
           hold: .29,
         }),
-      }, Array(5).fill('correct'), 155, ({ rounds, players, cues }) => {
+      }, Array(5).fill('correct'), 131, ({ rounds, players, cues }) => {
         assert.equal(rounds, 1);
         assert.equal(cues.length, 6);
         for (const [index, player] of players.slice(1).entries()) {
@@ -428,7 +429,7 @@ function runTrainingMatrix(trainer) {
           start: Math.max(cue.start + .25, (players.at(-1)?.endsAt ?? 0) + .35),
           hold: .29, layout: 'flute',
         }),
-      }, ['wrong', 'wrong', 'correct'], 8, ({ players, cues }) => {
+      }, ['repeat', 'repeat', 'correct'], 0, ({ players, cues }) => {
         assert.equal(players[0].midi, players[1].midi);
         assert.ok(players[1].start - players[0].endsAt >= .349, 'The same pitch has a genuine new attack');
         assert.equal(cues[0].midi, cues[1].midi);
@@ -460,7 +461,7 @@ function runEarlyVoiceMatrix(trainer) {
         const label = `early quiet voice ${deviceRate} Hz ${name} MIDI ${midi}, starts ${Math.round(delay * 1000)} ms after prompt`;
         results.run(label, result, () => {
           assertAnswers(result, ['correct'], { maxLatency: .25 });
-          assert.equal(result.points, 20, 'Profile points');
+          assert.equal(result.points, 0, 'No points for the starting pitch');
           assert.equal(result.cues.length, 2, 'The correct answer starts exactly one new prompt');
         });
       }

@@ -43,15 +43,19 @@ function clear() {
   clearTimeout(timer);
   judge.reset();
 }
+function disconnectTap({ source, ownSource, firstFilter, node }) {
+  try {
+    if (ownSource) source?.disconnect();
+    else if (firstFilter) source?.disconnect(firstFilter);
+  } catch {}
+  try { firstFilter?.disconnect(); } catch {}
+  try { node?.disconnect(); } catch {}
+}
+
 function disconnect() {
   loading = null;
   if (tap) {
-    try {
-      if (tap.ownSource) tap.source.disconnect();
-      else if (tap.firstFilter) tap.source.disconnect(tap.firstFilter);
-    } catch {}
-    try { tap.firstFilter?.disconnect(); } catch {}
-    try { tap.node.disconnect(); } catch {}
+    disconnectTap(tap);
     worker?.postMessage({type:'tap',port:null});
   }
   tap = null;
@@ -72,7 +76,7 @@ async function connect(session) {
   if (!ready || !session?.stream || !session.tracker || session.closed || tap || loading) return;
   const context = session.context;
   const token = loading = {};
-  let source, ownSource = false, firstFilter = null;
+  let source, node, ownSource = false, firstFilter = null;
   try {
     if (!modules.has(context)) modules.set(context,context.audioWorklet.addModule(new URL('piano-input.js',import.meta.url)));
     await modules.get(context);
@@ -85,7 +89,7 @@ async function connect(session) {
       source = context.createMediaStreamSource(session.stream);
       ownSource = true;
     }
-    const node = new AudioWorkletNode(context,'piano-tap',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+    node = new AudioWorkletNode(context,'piano-tap',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
     let head = source;
     for (const q of [.5411961,1.306563]) {
       const filter = context.createBiquadFilter();
@@ -104,11 +108,7 @@ async function connect(session) {
     node.onprocessorerror = () => { if (node === tap?.node) off('error'); };
     show('live');
   } catch {
-    try {
-      if (ownSource) source?.disconnect();
-      else if (firstFilter) source?.disconnect(firstFilter);
-      firstFilter?.disconnect();
-    } catch {}
+    disconnectTap({ source, ownSource, firstFilter, node });
     if (loading === token) off('error');
   }
 }
@@ -151,10 +151,13 @@ function enable() {
   } catch { off('error'); }
 }
 
+function hasCurrentCue() {
+  return tap && audio === tap.session && cue && cue === lastCue &&
+    audio.tracker.prompt === cue && training.current?.id === cue.taskId;
+}
 function current() {
-  return tap && audio === tap.session && cue && cue === lastCue && cue.gateOpen &&
-    audio.tracker.prompt === cue && training.current?.id === cue.taskId &&
-    phase !== 'opening' && !pianoOpen && audio.context.currentTime >= audio.pianoEchoUntil;
+  return hasCurrentCue() && cue.gateOpen && phase !== 'opening' &&
+    !pianoOpen && audio.context.currentTime >= audio.pianoEchoUntil;
 }
 function report(kind, p, note) {
   const ms = p ? Math.round(performance.now()-p.at) : 0;

@@ -28,6 +28,7 @@ assert.ok(executable, 'Set CHROME_PATH to a local Chrome, Chromium, or Edge exec
 assert.equal(typeof WebSocket, 'function', 'Use Node.js 22 or later.');
 const args = process.argv.slice(2);
 const fullFlight = args.includes('--flight-full');
+const uiOnly = process.env.TRAINER_UI_ONLY === '1';
 const flightOnly = fullFlight || args.includes('--flight-only');
 const htmlPath = args.find(arg => arg !== '--flight-only' && arg !== '--flight-full') ?? new URL('../index.html', import.meta.url);
 const html = await readFile(htmlPath);
@@ -82,8 +83,8 @@ function connectToPage(socket) {
     }
   }
 
-  async function evaluate(expression) {
-    const { exceptionDetails, result } = await send('Runtime.evaluate', { expression, returnByValue: true });
+  async function evaluate(expression, awaitPromise = false) {
+    const { exceptionDetails, result } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }
@@ -136,7 +137,11 @@ function installMicrophone({
   }
   navigator.mediaDevices.getUserMedia = async ({ audio: constraints } = {}) => {
     if (denyPermission) throw new DOMException('Denied by browser test', 'NotAllowedError');
-    if (pendingPermission) return new Promise(() => {});
+    if (pendingPermission && !state.grantLate) {
+      const delayed = audio.context.createMediaStreamDestination().stream;
+      state.oldTrack = delayed.getAudioTracks()[0];
+      return new Promise(resolve => { state.grantLate = () => resolve(delayed); });
+    }
     if (android && state.tracks.some(t => t.readyState === 'live')) throw new DOMException('Microphone busy', 'NotReadableError');
     state.context = audio.context;
     state.microphone = state.context.createMediaStreamDestination();
@@ -229,7 +234,20 @@ function readPage() {
   };
 }
 
+const assistModules = new Map();
+for (const name of ['assist.mjs', 'judge.mjs']) {
+  assistModules.set('/amt/' + name, await readFile(new URL('../amt/' + name, import.meta.url)));
+}
+let serveAssist = false;
+
 const server = createServer((request, response) => {
+  if (serveAssist) {
+    const module = assistModules.get(request.url.split('?')[0]);
+    if (module) {
+      response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(module);
+      return;
+    }
+  }
   if (!request.url.startsWith('/?case=')) {
     response.writeHead(404).end();
     return;
@@ -245,7 +263,9 @@ try {
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
   browser = spawn(executable, [
-    '--headless=new', '--disable-gpu', '--mute-audio', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', ...(process.env.TRAINER_WEBGL === '1'
+      ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : ['--disable-gpu']), '--mute-audio', '--no-first-run', '--no-default-browser-check',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
@@ -402,6 +422,164 @@ try {
     { cue: 0, midi: firstTarget - 12, offset: .18, duration: .38 },
     { cue: 1, midi: firstTarget, offset: .42, duration: .4 },
   ];
+  if (!flightOnly) {
+    capturePath = 'AudioWorklet';
+    serveAssist = true;
+    const init = await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: "localStorage.setItem('ear.pianoAssist.v1', '0')",
+    });
+    try {
+      await boot({ pendingPermission: true });
+      await eventually(() => page.evaluate('!!smoke.grantLate'), 'First permission was not requested');
+      assert.equal(await page.evaluate(`
+        ['connect', 'disconnect', 'frame', 'committed'].every(
+          name => typeof window.pianoAssist?.[name] === 'function'
+        ) && !get('net-toggle').checked && !get('piano-net').hidden
+      `), true);
+      await page.evaluate('window.firstSession = audio; toggleSession(); void toggleSession(); window.secondSession = audio; void 0');
+      await eventually(() => page.evaluate('smoke.cues.length === 1'), 'Replacement session never started');
+      await page.evaluate('smoke.grantLate()');
+      await eventually(() => page.evaluate('smoke.oldTrack.readyState === "ended"'), 'Old microphone still live');
+      assert.equal(await page.evaluate(`
+        firstSession.closed && audio === secondSession && !audio.closed &&
+        audio.stream.getAudioTracks()[0].readyState === 'live' && smoke.cues.length === 1
+      `), true);
+      await page.evaluate('stopSession(); stopSession()');
+      console.log('PASS | optional module disabled and late permission after restart');
+    } finally {
+      serveAssist = false;
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: init.identifier });
+    }
+
+    assert.equal(await page.evaluate(`(() => {
+      const original = profile;
+      const text = JSON.stringify(original);
+      saveProfile({ mode: 'pairs' });
+      if (profile.mode !== 'diatonic' || JSON.parse(localStorage.getItem(PROFILE_STORAGE)).mode !== 'pairs') return false;
+      const legacy = LEGACY_PROFILE_STORAGES[0];
+      localStorage.setItem(legacy, text);
+      localStorage.setItem(PROFILE_STORAGE, 'broken');
+      readProfile();
+      if (localStorage.getItem(PROFILE_STORAGE + '.unreadable') !== 'broken') return false;
+      dispatchEvent(new StorageEvent('storage', { key: PROFILE_STORAGE, newValue: text }));
+      dispatchEvent(new StorageEvent('storage', { key: LANG_STORAGE }));
+      if (profile !== original) return false;
+      saveProfile({ discardLegacy: true });
+      return localStorage.getItem(legacy) === null && localStorage.getItem(PROFILE_STORAGE) === text;
+    })()`), true);
+    assert.equal(await page.evaluate(`(() => {
+      for (const language of ['de', 'en']) {
+        setLanguage(language, false);
+        for (const mode of TRAINING_MODES) {
+          const p = createProfile();
+          p.mode = mode;
+          p.chromaticUnlocked = true;
+          replaceProfile(p);
+          const before = JSON.stringify(p);
+          renderStatisticsContent();
+          if (JSON.stringify(p) !== before ||
+              document.querySelector('.stats-percent').textContent !== fmtPct(Number(ui['progress-value'].textContent))) return false;
+        }
+      }
+      return true;
+    })()`), true);
+    console.log('PASS | storage decisions and statistics in both languages across all modes');
+    assert.deepEqual(await page.evaluate(`
+      [0, .125, .999, 1].map(n => { const p = progressDisplay(n); return [p.fill, p.percent]; })
+    `), [[0, 0], [12.5, 12], [99, 99], [100, 100]]);
+    assert.equal(await page.evaluate(`(() => {
+      for (const [id, key, unit] of preferenceSliders) {
+        const input = ui[id];
+        input.value = input.min;
+        input.dispatchEvent(new Event('input'));
+        if (profile.preferences[key] !== +input.min) return false;
+        input.dispatchEvent(new Event('change'));
+        if (JSON.parse(localStorage.getItem(PROFILE_STORAGE)).preferences[key] !== +input.min) return false;
+      }
+      setLanguage('de', false);
+      renderSettings();
+      if (!get('tuning-tolerance-value').textContent.endsWith(' Cent')) return false;
+      setLanguage('en', false);
+      renderSettings();
+      return get('tuning-tolerance-value').textContent.endsWith(' cents') && preferenceSliders.length === 9;
+    })()`), true);
+    assert.deepEqual(await page.evaluate(`
+      ['start','follow-up','recovery','retry','repeat','diagnostic-repeat','settings'].map(r => promptDelayMs(r,500))
+    `), [900, 500, 500, 500, 0, 0, 0]);
+    assert.deepEqual(await page.evaluate(`(() => {
+      const removed = [], current = createProfile();
+      for (const faulty of [true,false]) {
+        const storage = {
+          setItem() { if (faulty) throw Error('read only'); },
+          getItem() { return 'wrong'; }, removeItem(key) { removed.push(key); },
+        };
+        try { writeStoredProfile(storage, current, 'pairs', true); return ['unexpected success']; } catch {}
+      }
+      return removed;
+    })()`), []);
+    console.log('PASS | progress, storage errors, slider bindings and cue delays');
+    if (process.env.TRAINER_WEBGL === '1') {
+      await eventually(() => page.evaluate(`(() => {
+        const canvas = get('sphere-canvas');
+        const gl = canvas.getContext('webgl');
+        return !!sphere3d && !!gl && !gl.isContextLost() &&
+          gl.drawingBufferWidth > 2 && gl.drawingBufferHeight > 2;
+      })()`), 'WebGL context or drawing buffer missing');
+      assert.equal(await page.evaluate(
+        "get('sphere-canvas').getContext('webgl').getError()"
+      ), 0);
+      assert.equal(await page.evaluate(`(async () => {
+        const c = get('sphere-canvas'), gl = c.getContext('webgl');
+        const ext = gl.getExtension('WEBGL_lose_context');
+        if (!ext) return true;
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('Context not restored')), 3500);
+          c.addEventListener('webglcontextrestored', () => { clearTimeout(timer); resolve(); }, { once: true });
+          c.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 60), { once: true });
+          ext.loseContext();
+        });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+      })()`, true), true);
+    }
+    for (const kind of ['normal', '2d']) {
+      if (kind === '2d') {
+        const override = await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+          const getOriginalContext = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+            if (this.id === 'sphere-canvas' && type === 'webgl') return null;
+            return getOriginalContext.call(this, type, ...args);
+          };
+        ` });
+        try {
+          await boot({ piano: true });
+          await page.evaluate('stopSession()');
+          assert.equal(await page.evaluate("!!get('sphere-canvas').getContext('2d')"), true);
+        } finally {
+          await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: override.identifier });
+        }
+      }
+      assert.equal(await page.evaluate(`(() => {
+        for (const mode of TRAINING_MODES) {
+          sphere3d.setMode(mode, { instant: true });
+          const m = sphere3d.getModeState();
+          if (m.chromatic !== usesChromaticScale(mode) || m.harmony !== isHarmonyMode(mode) ||
+              m.paired !== isPairMode(mode) || m.triple !== isTripleMode(mode) || m.halo !== +m.harmony) return false;
+        }
+        sphere3d.setMode('diatonic', { instant: true });
+        window.swaps = [];
+        sphere3d.setMode('harmony', {
+          onSwap: () => swaps.push(sphere3d.getModeState().harmony),
+          onDone: () => swaps.push(!sphere3d.getModeState().morphActive),
+        });
+        return sphere3d.getSpinState().speeds.every(Number.isFinite);
+      })()`), true);
+      await eventually(() => page.evaluate('swaps.length === 2'), 'Incomplete morph in ' + kind, 12000);
+      assert.deepEqual(await page.evaluate('swaps'), [true, true]);
+    }
+    console.log('PASS | mode callbacks, spin and forced 2D fallback');
+  }
+
   const cases = [
     ['headphone output, disconnect and system override', async () => {
       await boot({ devices: [
@@ -566,7 +744,7 @@ try {
       assert.deepEqual(await page.evaluate('training.current.notes.map(n => n.midi)'), [61,60,61]);
     }]);
   }
-  for (capturePath of flightOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
+  for (capturePath of flightOnly || uiOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
     for (const [name, run] of cases) {
       try {
         const detail = await run();
@@ -611,7 +789,8 @@ try {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     const { cues: [cue] } = await boot({ piano: true });
     assert.equal(await page.evaluate('!!smoke.microphone'), false);
-    if (html.includes('id="piano-sound"')) {
+    {
+      await eventually(() => page.evaluate('pianoSound.notes.length > 0'), 'Piano samples not decoded');
       const report = await page.evaluate(`(() => {
         const samples = pianoSound.notes.map(note => note.getChannelData(0));
         const onsets = samples.map((s, i) => s.findIndex(v => Math.abs(v) > .04) / pianoSound.notes[i].sampleRate);
@@ -631,7 +810,7 @@ try {
           });
           return start.apply(this, arguments);
         };
-        return { onsets, enabled: get('piano-sound').checked };
+        return { onsets, enabled: profile.preferences.pianoSound };
       })()`);
       assert.equal(report.enabled, true);
       assert.equal(report.onsets.length, 11);
@@ -670,17 +849,24 @@ try {
     assert.equal(retry.slots[0], 'open');
     await untilTime(retry.cues[1].end + .05);
     await tap(60, 1.14); // Just across the seam on D, inside C's portrait tolerance.
-    assert.deepEqual(await page.evaluate('(() => { const s = document.querySelector(".slot"); return [s.dataset.result, s.textContent]; })()'), ['anchor', '✓']);
+    assert.deepEqual(await page.evaluate('(() => { const s = document.querySelector(".slot"); return [s.dataset.result, s.textContent]; })()'), ['anchor', '–']);
     assert.equal((await snapshot()).points, 0);
     assert.equal((await snapshot()).displayedPoints, '0');
     await click('#piano-toggle');
-    await untilTime((await snapshot()).cues[2].start + .05);
+    // Closing a playback-only keyboard starts a fresh microphone clock and replays the task.
+    await eventually(() => page.evaluate('!!audio?.tracker && !!answerableKeyTask()'), 'New microphone cue missing', 9000);
+    assert.equal(await page.evaluate('training.current.note.midi'), 62);
     for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'D', code: 'KeyD' });
-    assert.equal((await snapshot()).points, 20);
-    if (html.includes('id="piano-sound"')) {
+    assert.equal((await snapshot()).points, 0);
+    assert.deepEqual((await snapshot()).slots.slice(0, 2), ['anchor', 'anchor']);
+    {
       assert.deepEqual(await page.evaluate('smoke.played'), [62, 60, 62].map(midi => ({ midi, delay: 0 })));
       assert.deepEqual(await page.evaluate('smoke.durations'), [.6, .6, .6]);
     }
+    await eventually(() => page.evaluate('!!answerableKeyTask()'), 'Graded microphone cue missing');
+    const letter = await page.evaluate('englishNote(training.current.note.midi)[0]');
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: letter, code: 'Key' + letter });
+    assert.equal((await snapshot()).points, 20);
     await page.evaluate('get("session").click(); get("piano-toggle").click(); profile.stage = 2; render()');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
     assert.deepEqual(await keyLayout(), defaultLayout, 'Advancing a stage moved keys');
@@ -916,6 +1102,9 @@ try {
       await eventually(() => page.evaluate(`profile.mode === "pairs" && training.paired && !training.chromatic &&
         !sphere3d.getModeState().morphActive`), 'Diatonic completion did not advance to diatonic pairs', 10000);
       assert.deepEqual(await enabled(), [60,62,64,65,67]);
+      assert.equal(await page.evaluate('milestoneDialog.open'), true);
+      await click('#milestone-continue');
+      assert.equal(await page.evaluate('milestoneDialog.open'), false);
       await page.evaluate('training.events.push({ type:"complete", mode:"pairs" }); handleAnswer("correct", 0)');
       await eventually(() => page.evaluate('sphere3d.getModeState().split > .1 && sphere3d.getModeState().split < .9'),
         'Meridians did not split gradually', 8500);
@@ -925,6 +1114,9 @@ try {
         'Triples did not start',10000);
       assert.equal(await page.evaluate('sphere3d.getModeState().split'),1);
       assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'),'triples');
+      assert.equal(await page.evaluate('milestoneDialog.open'), true);
+      await click('#milestone-continue');
+      assert.equal(await page.evaluate('milestoneDialog.open'), false);
       await click('#session');
       await ready();
       const phrase = await page.evaluate('training.current.notes.map(n => n.midi)');
@@ -1043,7 +1235,7 @@ try {
     console.log('PASS | piano touch, range, stage, retry, octave and localized keyboard shortcuts');
   }
 
-  if (flightOnly || html.includes('id="flight-panel"')) {
+  if (!uiOnly && (flightOnly || html.includes('id="flight-panel"'))) {
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
     async function readDownload(trigger, timeout = 10000, pattern = /^flight-.*\.wav$/) {
       const previous = new Set(await readdir(profile));
