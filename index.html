@@ -5476,23 +5476,34 @@
         return candidates[0].notes;
       }
 
-      // Whether the rest of the current 5-note round should be cushioned with reliable,
-      // level-appropriate intervals so the learner recovers smoothly and stays <= 1 error.
-      // Adaptive Wave Cushion: a single slip during a strong clean run gets 1 relief step
-      // before lifting so the learner can immediately redeem the missed interval in-round.
+      recentMisses(window = 5) {
+        const log = this.state.stageLog;
+        let count = 0;
+        for (let i = Math.max(0, log.length - window); i < log.length; i++) {
+          if (log[i] === 0) count++;
+        }
+        const roundM = this.round.filter(t => t.status === 'miss').length;
+        return Math.max(count, roundM);
+      }
+
+      // Whether the rest of the current 5-note round (or the start of the next round
+      // right after a miss/rough patch) should be cushioned with reliable,
+      // level-appropriate intervals so the learner recovers smoothly.
       shouldCushionRound(roundMisses, justMissed = this.lastTask?.status === 'miss') {
-        if (roundMisses <= 0) return false;
+        const recentM = this.recentMisses(5);
+        const hasMiss = roundMisses > 0 || justMissed || recentM >= 2 || this.struggling();
+        if (!hasMiss) return false;
         const diff = this.difficulty;
         if (diff < 0) return true;
         if (diff === 0) {
-          if (justMissed || roundMisses >= 2 || this.struggling()) return true;
+          if (justMissed || roundMisses >= 2 || recentM >= 2 || this.struggling()) return true;
           const missedTask = this.round.find(t => t.status === 'miss');
           const missedPos = missedTask?.interval?.position ?? missedTask?.intervals?.[missedTask?.index ?? 0]?.position;
           const f = missedPos ? this.state.focus.find(item => item.pos === missedPos) : null;
-          const singleSlip = this.streakBeforeMiss >= 12 && (!f || f.misses <= 1);
+          const singleSlip = this.streakBeforeMiss >= 12 && recentM <= 1 && (!f || f.misses <= 1);
           return !singleSlip;
         }
-        if (diff === 1) return justMissed || roundMisses >= 2 || this.random() < .75;
+        if (diff === 1) return justMissed || roundMisses >= 2 || recentM >= 3 || this.struggling() || this.random() < .75;
         return (roundMisses >= 2 && this.random() < .80) || (justMissed && this.random() < .45);
       }
 
@@ -5575,7 +5586,8 @@
           : (maxOldSize >= 5 ? 3 : maxOldSize >= 3 ? 2 : maxOldSize >= 2 ? 1 : 0);
 
         const diff = this.difficulty;
-        const fragile = misses >= 2 || this.struggling() || diff <= -2;
+        const recentM = this.recentMisses(5);
+        const fragile = misses >= 2 || recentM >= 2 || this.struggling() || diff <= -2;
         let step;
         if (fragile || freshMiss) step = 0;
         else if (hitsSinceMiss <= 1) step = diff < 0 ? .5 : 1;
@@ -6857,14 +6869,144 @@
       harmonyComfortLevel() {
         if (this.preview) return 0;
         const misses = this.round.filter(t => t.status === 'miss').length;
+        const recentM = this.recentMisses(5);
         const justMissed = this.lastTask?.status === 'miss';
         const diff = this.difficulty;
-        if (misses >= 2 || this.struggling() || diff <= -2) return 3;
-        if (justMissed || misses === 1 || diff === -1) return 2;
+        if (misses >= 2 || recentM >= 3 || this.struggling() || diff <= -2) return 3;
+        if (justMissed || misses === 1 || recentM >= 2 || diff === -1) return 2;
         const lastMissIdx = this.round.findLastIndex(t => t.status === 'miss');
         const hitsSinceMiss = lastMissIdx < 0 ? 0 : this.round.slice(lastMissIdx + 1).filter(t => t.status === 'hit').length;
         if (this.sessionWarmup > 0 || (lastMissIdx >= 0 && hitsSinceMiss <= 1)) return 1;
         return 0;
+      }
+
+      // Dedicated easy recovery task for Harmony modes after mistakes/struggle:
+      // restricts intervals to triad thirds (1-3 / 3-5) and melodic seconds with at least
+      // one chord tone, caps silent links, and gently eases 3-note phrases under heavy struggle.
+      pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed) {
+        const allNotes = [...s.moves.keys()];
+        const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
+        const baseScale = this.chromatic ? CHROMATIC_SCALE : SCALE;
+        const windowNotes = baseScale.filter(n => n.midi >= s.low && n.midi <= s.high);
+        const inWin = n => n.midi >= s.low && n.midi <= s.high;
+        const isSecond = e => this.chromatic ? (e.span >= 1 && e.span <= 2) : e.steps === 1;
+        const isThird = e => this.chromatic ? (e.span >= 3 && e.span <= 4) : e.steps === 2;
+        const nativeMovesSet = new Set(s.edges.filter(e => !e.silent).map(e => e.position));
+
+        // Check whether two notes form a triad third (1-3 or 3-5 of the chord) or a
+        // melodic second where at least one of the two notes belongs to the chord.
+        const easyLegKind = (e, validPcs) => {
+          const fromIn = validPcs.includes(mod(e.from.midi, 12));
+          const toIn = validPcs.includes(mod(e.to.midi, 12));
+          if (isThird(e) && fromIn && toIn) return 'third';
+          if (isSecond(e) && (fromIn || toIn)) return 'second';
+          return null;
+        };
+
+        let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: Math.min(0, this.difficulty) });
+        if (!cands.length) cands = engine.candidates(s, { comfortLevel: 2, difficulty: 0 });
+        if (!cands.length) return false;
+
+        // Under severe struggle (comfort === 3) or right after a miss in 3-note stages,
+        // ease 3-note motifs down to a compact 2-note motif so the learner regains footing.
+        const targetLen = s.noteCount === 1 ? 1
+          : (s.noteCount === 3 && (comfort >= 3 || justMissed)) ? 2
+          : s.noteCount;
+
+        const maxLinkSpan = (comfort >= 3 || justMissed) ? 2 : 4;
+        const thirdCombos = [];
+        const secondCombos = [];
+
+        for (const ch of cands) {
+          const validPcs = chordTargetPcs(ch.chord, this.chromatic);
+          if (targetLen === 1) {
+            const outEdges = (allFrom.get(from) || []).filter(e => inWin(e.to) && s.allowed(e));
+            for (const e of outEdges) {
+              const kind = easyLegKind(e, validPcs);
+              if (!kind) continue;
+              const toIn = validPcs.includes(mod(e.to.midi, 12));
+              const isNative = nativeMovesSet.has(e.position) && toIn;
+              const pSuccess = estimateSuccess(this.profile, e, this.trainingMode);
+              const pingPong = e.to === previous ? -.45 : 0;
+              const resolveBonus = toIn ? .55 : -.15;
+              const score = pSuccess * 1.4 + resolveBonus + ch.score * .35 + pingPong + this.random() * .45;
+              const role = (justMissed || !isNative) ? 'relief' : 'review';
+              (kind === 'third' ? thirdCombos : secondCombos).push({ ch, notes: [e.to], edge: e, role, score });
+            }
+          } else {
+            const startPool = windowNotes.filter(n => {
+              const dist = Math.abs(n.midi - from.midi);
+              return dist <= maxLinkSpan && (validPcs.includes(mod(n.midi, 12)) || n === from);
+            });
+            const fallbackStarts = startPool.length ? startPool
+              : allNotes.filter(n => validPcs.includes(mod(n.midi, 12)))
+                  .sort((a, b) => Math.abs(a.midi - from.midi) - Math.abs(b.midi - from.midi)).slice(0, 4);
+
+            for (const n0 of fallbackStarts) {
+              const linkSpan = Math.abs(n0.midi - from.midi);
+              const linkScore = linkSpan === 0 ? 1.1 : linkSpan <= 2 ? .55 : .15;
+              const legs1 = (allFrom.get(n0) || []).filter(e => inWin(e.to) && s.allowed(e));
+              for (const e1 of legs1) {
+                const kind1 = easyLegKind(e1, validPcs);
+                if (!kind1) continue;
+                const to1In = validPcs.includes(mod(e1.to.midi, 12));
+                const n0In = validPcs.includes(mod(n0.midi, 12));
+                const p1 = estimateSuccess(this.profile, e1, this.trainingMode);
+                if (targetLen === 2) {
+                  const notes = [n0, e1.to];
+                  if (this.repeatsPhrase(notes)) continue;
+                  const isNative = nativeMovesSet.has(e1.position) && n0In && to1In;
+                  const role = (justMissed || !isNative) ? 'relief' : 'review';
+                  const resolveBonus = to1In ? .5 : 0;
+                  const score = linkScore + p1 * 1.3 + resolveBonus + ch.score * .35 + this.random() * .45;
+                  (kind1 === 'third' ? thirdCombos : secondCombos).push({ ch, notes, edge: e1, role, score });
+                } else {
+                  const legs2 = (allFrom.get(e1.to) || []).filter(e2 => inWin(e2.to) && s.allowed(e2) && e2.to !== n0);
+                  for (const e2 of legs2) {
+                    const kind2 = easyLegKind(e2, validPcs);
+                    if (!kind2) continue;
+                    const to2In = validPcs.includes(mod(e2.to.midi, 12));
+                    const chordToneCount = (n0In ? 1 : 0) + (to1In ? 1 : 0) + (to2In ? 1 : 0);
+                    if (chordToneCount < 2) continue;
+                    const notes = [n0, e1.to, e2.to];
+                    if (this.repeatsPhrase(notes)) continue;
+                    const spanAll = Math.max(n0.midi, e1.to.midi, e2.to.midi) - Math.min(n0.midi, e1.to.midi, e2.to.midi);
+                    if (spanAll > 7) continue;
+                    const isNative = nativeMovesSet.has(e1.position) && nativeMovesSet.has(e2.position) && chordToneCount === 3;
+                    const role = (justMissed || !isNative) ? 'relief' : 'review';
+                    const p2 = estimateSuccess(this.profile, e2, this.trainingMode);
+                    const score = linkScore + (p1 + p2) * .75 + (to2In ? .45 : 0) + ch.score * .35 + this.random() * .45;
+                    const hasSecond = kind1 === 'second' || kind2 === 'second';
+                    (hasSecond ? secondCombos : thirdCombos).push({ ch, notes, edge: e1, role, score });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (!thirdCombos.length && !secondCombos.length) return false;
+        thirdCombos.sort((a, b) => b.score - a.score);
+        secondCombos.sort((a, b) => b.score - a.score);
+        // Balance melodic seconds (with >= 1 chord tone) and triad thirds (1-3 / 3-5):
+        // right after a miss lean slightly toward seconds, during recovery lean slightly toward
+        // native triad thirds so stageLog receives clean review hits to lift out of struggle.
+        const secondShare = justMissed ? .55 : .40;
+        const bucket = !thirdCombos.length ? secondCombos
+          : !secondCombos.length ? thirdCombos
+          : (this.random() < secondShare ? secondCombos : thirdCombos);
+        const picked = bucket[0];
+        const refined = solveVoicing(engine.prev, picked.ch.chord, picked.ch.inv, picked.notes.map(n => n.midi));
+        const finalChoice = refined ? { ...picked.ch, voices: refined.voices } : picked.ch;
+        const committed = engine.commit(finalChoice, s);
+        if (picked.notes.length === 1) {
+          this.addTask(picked.notes[0], this.buildEdge(from, picked.notes[0], previous), picked.role);
+          this.round.at(-1).chord = committed;
+        } else {
+          this.pushPhrase(picked.notes, from, picked.role);
+          this.round.at(-1).chord = committed;
+        }
+        return true;
       }
 
       addHarmonyTask(startNote = null) {
@@ -6877,7 +7019,13 @@
         const from = this.history.at(-1) ?? startNote ?? s.first;
         const previous = this.history.at(-2) ?? null;
         const roundMisses = this.round.filter(t => t.status === 'miss').length;
+        const justMissed = this.lastTask?.status === 'miss';
         const pTarget = this.waveTargetProb(this.round.length, roundMisses);
+        // Active post-miss/struggle recovery in Harmony mode: use dedicated easy triad-third
+        // and chord-anchored-second picker instead of letting weak-spot weights pick large leaps.
+        if (!this.preview && !startNote && comfort >= 2 && this.shouldCushionRound(roundMisses, justMissed)) {
+          if (this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed)) return;
+        }
         const focus = !this.preview && !startNote
           ? st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos))
           : null;
@@ -6930,7 +7078,7 @@
             const pool2 = m2.length ? m2 : (s.moves.get(e1.to) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
             if (pool2.length) phrase.push(pool2[Math.floor(this.random() * pool2.length)].to);
           }
-          this.pushPhrase(phrase, null, 'start');
+          this.pushPhrase(phrase, null, 'review');
           this.round.at(-1).chord = committed;
           return;
         }
@@ -7427,6 +7575,8 @@
         const st = this.state;
         const accLimit = diff === 1 ? .45 : RETREAT.accuracy;
         const newAccLimit = diff === 1 ? .35 : RETREAT.newAccuracy;
+        const shortWin = st.stageLog.slice(-5);
+        if (shortWin.length >= 4 && mean(shortWin) < (diff === 1 ? .40 : .55)) return true;
         const recent = st.stageLog.slice(-RETREAT.attempts);
         if (recent.length >= RETREAT.attempts && mean(recent) < accLimit) return true;
         const fresh = st.newLog.slice(-RETREAT.newAttempts);

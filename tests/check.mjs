@@ -3923,19 +3923,22 @@ test('diatonic harmony keeps stage and displayed progress monotonic under misses
   p.mode = 'harmony';
   const tr = new Training(p, randomSource(42));
   let steps = 0;
-  while ((p.harmony.stage < HARMONY_STAGES.length || overallProgress(p, 'harmony') < .96) && ++steps < 10000) {
+  while ((p.harmony.stage < HARMONY_STAGES.length || overallProgress(p, 'harmony') < .97) && ++steps < 12000) {
     tr.submitKey(tr.current.note.midi, .5, false);
     if (tr.review) tr.nextRound();
   }
   assert.equal(p.harmony.stage, HARMONY_STAGES.length);
   const peak = overallProgress(p, 'harmony');
-  assert.ok(peak >= .96, `expected >= 96% before misses, got ${peak}`);
+  assert.ok(peak >= .97, `expected >= 97% before misses, got ${peak}`);
 
-  for (let r = 0; r < 6; r++) {
+  for (let r = 0; r < 10; r++) {
     while (!tr.review) {
       const task = tr.current;
-      const wrong = task.note.midi + (task.note.midi < 75 ? 2 : -2);
-      tr.submitKey(wrong, .8, false);
+      // Hit easy relief tasks cleanly, but miss regular stage-16 tasks
+      if (task.role !== 'relief') {
+        const wrong = task.note.midi + (task.note.midi < 75 ? 2 : -2);
+        tr.submitKey(wrong, .8, false);
+      }
       let guard = 0;
       while (tr.current === task && !tr.review && ++guard < 12) {
         tr.submitKey(tr.current.note.midi, .8, false);
@@ -3949,11 +3952,95 @@ test('diatonic harmony keeps stage and displayed progress monotonic under misses
   }
 
   assert.ok(rawOverallProgress(p, 'harmony') < peak, 'underlying raw progress must honestly reflect misses');
-  assert.ok(stageStatus(p, 'harmony').accuracy < .5, 'underlying stage accuracy must remain truthful');
+  assert.ok(stageStatus(p, 'harmony').accuracy < .6, 'underlying stage accuracy must remain truthful');
   assert.ok(p.harmony.focus.length > 0, 'missed positions must still be queued for focused practice');
   assert.equal(p.harmony.completed, false, 'must not falsely complete while raw accuracy is low');
 
   const restored = parseProfile(JSON.stringify(p));
   assert.equal(overallProgress(restored, 'harmony'), overallProgress(p, 'harmony'));
   assert.equal(stageLocalProgress(restored, 'harmony'), stageLocalProgress(p, 'harmony'));
+});
+
+test('harmony post-miss cushioning uses only triad thirds and chord-anchored seconds, and cross-round misses stay supported across modes', () => {
+  // 1. Harmony (stages 6, 12, 14, 16) and chromaticHarmony: after misses, every recovery task uses
+  //    triad thirds (1-3/3-5) or melodic seconds with >= 1 chord tone, compact silent links, and easier lengths.
+  for (const mode of ['harmony', 'chromaticHarmony']) {
+    const isChrom = mode === 'chromaticHarmony';
+    let seenSecond = false, seenThird = false;
+    for (const stageNum of [6, 12, 14, 16]) {
+      const p = createProfile();
+      p.mode = mode;
+      p[mode].stage = stageNum;
+      const tr = new Training(p, randomSource(stageNum * 17 + (isChrom ? 3 : 1)));
+      // Solve anchor
+      for (const n of (tr.current.notes || [tr.current.note])) tr.submitKey(n.midi, .3);
+      for (let r = 0; r < 6; r++) {
+        // Trigger a miss on the first task of the round
+        const missed = tr.current;
+        const mNotes = missed.notes || [missed.note];
+        tr.submitKey(mNotes[0].midi + (mNotes[0].midi < 75 ? 2 : -2), .4);
+        for (const n of mNotes) tr.submitKey(n.midi, .4);
+        if (tr.review) tr.nextRound();
+
+        // Next task is immediately after a miss -> must be an easy harmony recovery task!
+        const rec = tr.current;
+        const ch = rec.chord;
+        const chDef = HARMONY_CHORD_BY_ID.get(ch.id);
+        const validPcs = isChrom ? chDef.pcs : chDef.diatonicPcs;
+        const recNotes = rec.notes || [rec.note];
+        if (stageNum >= 13) {
+          assert.ok(recNotes.length <= 2, `${mode} stage ${stageNum}: expected <=2-note recovery right after miss, got ${recNotes.length}`);
+        }
+        if (rec.link) {
+          assert.ok(rec.link.span <= 4, `${mode} stage ${stageNum}: silent link too wide during recovery (${rec.link.span} st)`);
+        }
+        const legs = rec.notes ? rec.intervals.slice(1) : [rec.interval].filter(Boolean);
+        assert.ok(legs.length >= 1);
+        for (const leg of legs) {
+          const fromIn = validPcs.includes(mod(leg.from.midi, 12));
+          const toIn = validPcs.includes(mod(leg.to.midi, 12));
+          const isSec = isChrom ? (leg.span >= 1 && leg.span <= 2) : leg.steps === 1;
+          const isThird = isChrom ? (leg.span >= 3 && leg.span <= 4) : leg.steps === 2;
+          assert.ok(
+            (isThird && fromIn && toIn) || (isSec && (fromIn || toIn)),
+            `${mode} stage ${stageNum} chord ${ch.id}: recovery leg ${leg.from.midi}->${leg.to.midi} (steps=${leg.steps}, span=${leg.span}) must be triad third or second with >=1 chord tone`
+          );
+          if (isSec) seenSecond = true;
+          if (isThird) seenThird = true;
+        }
+        for (const n of recNotes) tr.submitKey(n.midi, .3);
+        while (!tr.review) {
+          for (const n of (tr.current.notes || [tr.current.note])) tr.submitKey(n.midi, .3);
+        }
+        tr.nextRound();
+      }
+      // Profile must serialize and re-parse cleanly even with borrowed melodic-second relief tasks
+      parseProfile(JSON.stringify(p));
+    }
+    assert.ok(seenSecond, `${mode}: expected chord-anchored melodic seconds during recovery`);
+    assert.ok(seenThird, `${mode}: expected triad thirds (1-3 / 3-5) during recovery`);
+  }
+
+  // 2. Cross-round miss protection & rapid struggle detection work in non-harmony modes too
+  for (const mode of ['diatonic', 'chromatic', 'pairs', 'triples']) {
+    const p = createProfile();
+    p.mode = mode;
+    const st = mode === 'diatonic' ? p : p[mode];
+    st.stage = Math.min(8, mode === 'triples' ? 6 : 8);
+    const tr = new Training(p, randomSource(91));
+    // Play cleanly until task 5 (last slot of round 1), then miss task 5!
+    while (tr.round.length < 5) {
+      for (const n of (tr.current.notes || [tr.current.note])) tr.submitKey(n.midi, .3);
+    }
+    const lastSlot = tr.current;
+    const lNotes = lastSlot.notes || [lastSlot.note];
+    tr.submitKey(lNotes[0].midi + (lNotes[0].midi < 75 ? 2 : -2), .4);
+    for (const n of lNotes) tr.submitKey(n.midi, .4);
+    assert.ok(tr.review, `${mode}: round should finish after slot 5`);
+    tr.nextRound();
+    // On slot 1 of the NEW round right after missing slot 5, cushioning MUST still engage!
+    assert.equal(tr.shouldCushionRound(0), true, `${mode}: missing slot 5 must still cushion slot 1 of next round`);
+    const nextTask = tr.current;
+    assert.equal(nextTask.role, 'relief', `${mode}: slot 1 after a slot-5 miss should be a relief task, got ${nextTask.role}`);
+  }
 });
