@@ -399,6 +399,21 @@ function runTrainingMatrix(trainer) {
       }
 
       exercise('echo without a player', {}, [], 0);
+      if (room === rooms.asymmetric) {
+        // D4 reflections turn in phase near the end of the felt cue. A real
+        // unison there must still score once without shifting the next cue.
+        exercise('D4 release without a player', { initialMidi: 62 }, [], 0);
+        for (const [layout, delay, level, hold] of [
+          ['voice', 1.24, .015, .30], ['voice', 1.29, .063, .30], ['keys', 1.29, .063, .65],
+        ]) {
+          exercise(`D4 release with ${layout} at ${delay}s`, {
+            initialMidi: 62,
+            answerCue: (cue, index) => !index && syntheticPlayer(trainer, {
+              midi: cue.midi, start: cue.start + delay, hold, layout, level,
+            }),
+          }, ['correct'], 0);
+        }
+      }
       // The starting pitch is an ungraded anchor, including any retries.
       exercise('held note across the next prompt', {
         answerCue: (cue, index) => index === 0 && syntheticPlayer(trainer, {

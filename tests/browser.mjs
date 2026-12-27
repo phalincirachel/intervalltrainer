@@ -239,6 +239,7 @@ for (const name of ['assist.mjs', 'judge.mjs']) {
   assistModules.set('/amt/' + name, await readFile(new URL('../amt/' + name, import.meta.url)));
 }
 let serveAssist = false;
+let startupResponse;
 
 const server = createServer((request, response) => {
   if (serveAssist) {
@@ -252,7 +253,13 @@ const server = createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
-  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  if (request.url === '/?case=stream' && !startupResponse) {
+    startupResponse = response;
+    response.write(html.subarray(0, html.indexOf('<script id="training-model">')));
+    return;
+  }
+  response.end(html);
 });
 const tempDirectory = await realpath(tmpdir());
 const profile = await mkdtemp(join(tempDirectory, 'interval-chrome-'));
@@ -423,6 +430,20 @@ try {
     { cue: 1, midi: firstTarget, offset: .42, duration: .4 },
   ];
   if (!flightOnly) {
+    const streamUrl = origin + '/?case=stream';
+    await send('Page.navigate', { url: streamUrl });
+    await eventually(() => page.evaluate(`location.href === "${streamUrl}" &&
+      document.querySelector('#welcome[open] #direct:disabled') !== null &&
+      document.querySelector('#welcome-status').textContent.length > 0`), 'Missing early welcome');
+    assert.equal(await page.evaluate('typeof Training'), 'undefined');
+    startupResponse.end();
+    await eventually(() => page.evaluate('!document.querySelector("#startup-retry").hidden'), 'Missing reload option');
+    await click('#startup-retry');
+    await eventually(() => page.evaluate(`document.querySelector('#welcome[open] #direct:enabled') !== null &&
+      document.querySelector('#startup-retry').hidden && typeof pianoSound !== 'undefined' &&
+      pianoSound.notes.length === 11 && !!window.allowMic`), 'Retry did not finish loading the trainer');
+    console.log('PASS | welcome during download and recovery after an interrupted first load');
+
     capturePath = 'AudioWorklet';
     serveAssist = true;
     const init = await send('Page.addScriptToEvaluateOnNewDocument', {
@@ -484,6 +505,20 @@ try {
       return true;
     })()`), true);
     console.log('PASS | storage decisions and statistics in both languages across all modes');
+    const finishHarmony = 'showTeacherEvents([{type:"complete", mode:"chromaticHarmony"}])';
+    await page.evaluate(finishHarmony + '; replaceProfile(createProfile())');
+    await delay(1350);
+    assert.equal(await page.evaluate('milestoneDialog.open'), false, 'Old profile opened its dialog');
+    await page.evaluate('switchTrainingMode("chromaticHarmony", {instant:true}); ' + finishHarmony +
+      '; switchTrainingMode("diatonic", {instant:true})');
+    await delay(1350);
+    assert.equal(await page.evaluate('milestoneDialog.open'), false, 'Old mode opened its dialog');
+    await page.evaluate('switchTrainingMode("chromaticHarmony", {instant:true}); ' + finishHarmony);
+    await eventually(() => page.evaluate('milestoneDialog.open && activeMilestone.completedMode === "chromaticHarmony"'),
+      'Final milestone did not open');
+    await page.evaluate('replaceProfile(createProfile())');
+    assert.equal(await page.evaluate('milestoneDialog.open'), false);
+    console.log('PASS | final milestone follows the current mode and profile');
     assert.deepEqual(await page.evaluate(`
       [0, .125, .999, 1].map(n => { const p = progressDisplay(n); return [p.fill, p.percent]; })
     `), [[0, 0], [12.5, 12], [99, 99], [100, 100]]);

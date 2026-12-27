@@ -509,7 +509,7 @@ function lessonCases() {
 }
 
 test('refactor round and harmony reproduce task, grading and memory traces', () => {
-  // One fingerprint per ten-task trace from bd6d22f. Keep inputs in lessonCases order.
+  // Traces from bd6d22f, except harmony which now includes diatonic seconds.
   const expected = {
     diatonic: ['4821b162aaced430', '6159f52fbef3efc2', '42cd7b87357affb2', '6159f52fbef3efc2', '2801b2dcc82cebd5', '1127d7889669f574', '812a2aa3c8b4f476', 'b688ca44a1f9330b', '812a2aa3c8b4f476', '700d20202b087bfd', '444df4b095b981d5', '700d20202b087bfd', 'f4f7f261ef664b69'],
     chromatic: ['cb418a888638f2d3', '79cd3ab202e7da57', 'ca92b728a1e428a2', '5f55572cbf06b8a4', 'e138f05d6f96fd8b', '1988c37a79e2aecf', '3e8c9c8e301b3b75', 'f896f7d8df441812', '911e6468db184aee', '2e4685fd4ddc2cb3', '21cb6879814e84ec', '3d8badce63ade6cd'],
@@ -517,7 +517,7 @@ test('refactor round and harmony reproduce task, grading and memory traces', () 
     chromaticPairs: ['b1cb766a0e09a287', '3499f539c07a2458', 'd1f9507a4c2d237e', 'f832fbd5d278663b', 'd4d9dca5f4d5f9ae', '87ba213a117108be', 'd70de1dbabbd7c9a', '050ccaf75a3c18ca', '8728ad5d3c58e169', '016668a97da113a6', 'e5d0937f1c10db60', '9667f318e5835c5c'],
     triples: ['c638c0316111530d', '16da448286fd545d', 'ad95942a82139f2b', 'cbc3d275f3ae2acd', 'd2dd08ec01d92d75', 'd9457ad11b8825b3', 'c77c61ba1ab670dc', '68e97867c344e377', 'a0c833ae40375345', 'ab56fe6be650c65f', 'b08a3ad85fee712c', 'ce7a83fee46ad54c', '6599d1e4e73570c4'],
     chromaticTriples: ['673421314253adb4', 'f74c05188b09ec02', 'af20bc0447713373', 'd921ea984fc783c8', 'ea7ded4679facf5c', 'fdd055455a60986c', '72bfb48d0235974e', '3fe30e207109a87b', 'd9be30a6b4035a77', 'ea3e9a1e1e44683e', '55364efb944dc060', '72da1d7657d11483'],
-    harmony: ['cb3d125a5583d18a', 'd714e3afb093ab29', 'e501678d81ec0e83', '83eced1419371a66', 'b03437b345ba7b46', '043b51a1a12f3e94', '0fd90c399c520254', '29abea636d691d6c', 'd2d949d5375fa472', 'bfdb4274afe80a41'],
+    harmony: ['64b697b90824bc2b', 'e26dd568fa48b2a2', '5ea717a5df8427a4', 'a973362fd8e6b399', 'b7e7aaae75495c8d', '5fdcd0ead191e56c', 'ba443141ab9bde9a', '8a5b9f3374dfb691', '76ade4a8df2e1196', '116bea5a837e9484'],
     chromaticHarmony: ['6f0841caae281da3', 'd86682a28708273b', '152c19c8ad4b5a91', 'a41e4838cc1eaa03', '30109101c1c5e823', '40ee0622bf6a2781', 'b1b54d4ccf2dc52a', 'f8cf13149f1e89e5', 'dc68c8cd1752289e', 'a3b6ae3b24ee1a3d'],
   };
   for (const args of lessonCases()) {
@@ -576,7 +576,7 @@ test('refactor round preserves eight opening sequences and RNG use', () => {
     chromaticPairs: ['60-61 61-63 65-64 64-62 62-60', 155, 195],
     triples: ['60-62-64 64-65-64 64-65-67 67-69-71 71-69-67', 155, 57],
     chromaticTriples: ['60-61-60 60-62-64 64-65-66 66-64-63 63-61-60', 155, 111],
-    harmony: ['60 64 67 72 67', 131, 17],
+    harmony: ['60 64 67 72 71', 131, 29],
     chromaticHarmony: ['60 64 67 72 67', 131, 17],
   };
   for (const [mode, expected] of Object.entries(cases)) {
@@ -4107,6 +4107,23 @@ test('all selectable timbres including piano render cleanly and preserve speaker
   }
 });
 
+test('fourth mode allows seconds with one chord tone in either direction and either leg', () => {
+  const fits = runInContext('harmonyPhraseFits', context);
+  const pcs = [0, 4, 7];
+  const accepts = (a, b, c) => fits(pcs, false, makeInterval(note(a), note(b)),
+    c === undefined ? null : makeInterval(note(b), note(c)));
+  assert.ok(accepts(60, 62) && accepts(62, 60));
+  assert.ok(accepts(64, 65) && accepts(65, 64));
+  assert.ok(accepts(67, 69, 71) && accepts(71, 69, 67));
+  assert.ok(accepts(62, 64, 65));
+  assert.equal(accepts(69, 71), false);
+  assert.equal(accepts(69, 71, 69), false);
+  assert.equal(accepts(60, 65, 69), false);
+  assert.equal(fits(pcs, true, makeInterval(note(60), note(62))), false);
+  assert.ok(HARMONY_STAGES[0].moves.get(note(60)).some(e => e.to === note(62)));
+  assert.ok(HARMONY_STAGES[0].moves.get(note(64)).some(e => e.to === note(65)));
+});
+
 test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice leading and adaptive easing', () => {
   // Legacy v5 profiles without harmony fields migrate cleanly and validate pad preferences.
   const legacy = createProfile();
@@ -4144,6 +4161,7 @@ test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice
     const g = new Training(p, randomSource(mode === 'harmony' ? 11 : 23));
     const seenStages = new Set();
     const seenChords = new Set();
+    const seconds = new Set();
     let prevVoices = null, prevChord = null, prevInv = null, prevOb = null, prevStage = 1;
     let maxNotes = 0, minNotes = 99;
     for (let i = 0; i < 1800 && !g.state.completed; i++) {
@@ -4155,11 +4173,16 @@ test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice
       const notes = task.notes || [task.note];
       minNotes = Math.min(minNotes, notes.length);
       maxNotes = Math.max(maxNotes, notes.length);
-      for (const n of notes) {
-        const pc = mod(n.midi, 12);
-        assert.ok(ch.pcs.includes(pc), `${mode} stage ${task.stage}: queried note ${n.midi} not in chord ${ch.id}`);
-        if (mode === 'harmony') assert.ok(NATURAL_PCS.has(pc), `Diatonic harmony queried black key ${n.midi}`);
+      const chordTone = n => ch.pcs.includes(mod(n.midi, 12));
+      const phrase = !task.notes && task.interval ? [task.interval.from, task.note] : notes;
+      const hasSecond = phrase.some((n, i) => i && Math.abs(phrase[i-1].index - n.index) === 1);
+      if (mode === 'harmony' && hasSecond) {
+        assert.ok(phrase.some(chordTone), 'A second needs at least one chord tone');
+        if (!notes.every(chordTone)) seconds.add(notes.length);
+      } else {
+        assert.ok(notes.every(chordTone), `${mode} stage ${task.stage}: non-chord tone without a second in ${ch.id}`);
       }
+      if (mode === 'harmony') assert.ok(notes.every(n => NATURAL_PCS.has(mod(n.midi, 12))));
       if (prevVoices && prevStage === task.stage && !(prevChord === ch.id && prevInv === ch.inv)) {
         assert.equal(hasVoiceParallels(prevVoices, ch.voices), false,
           `${mode} stage ${task.stage}: parallel 5th/8ve or crossing ${prevChord}[${prevVoices}] -> ${ch.id}[${ch.voices}]`);
@@ -4179,6 +4202,7 @@ test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice
     assert.equal(maxNotes, 3);
     assert.ok(seenChords.has('B7b5'), `${mode} should exercise B7b5`);
     if (mode === 'harmony') {
+      assert.deepEqual([...seconds].sort(), [1, 2, 3]);
       assert.ok(!seenChords.has('Gb') && !seenChords.has('Ebm'));
     } else {
       assert.ok(seenChords.has('Gb') && seenChords.has('Ebm'), 'chromaticHarmony should include Gb and Ebm');
@@ -4259,7 +4283,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     }
     return out;
   };
-  const runPadCase = ({ room, calRoom = true, preset = 'juno', padVoices, cueMidis, playerNotes = [] }) => {
+  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [] }) => {
     const tracker = new PitchTracker(rate);
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: calRoom, speakerGuard: true, pilotSignal: false });
     if (calRoom) {
@@ -4321,7 +4345,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
       start: tCue, end: tCue + cueSamples.length / rate, frequencies: [midiToHz(cueMidis[0])],
       latency: room.latency ?? 0, base: midiToHz(cueMidis[0]),
       reference: cueSamples, referenceRate: rate, referenceGain: 1,
-      strictEcho: false, listenGapMs: 220, echoCanceller: calRoom, pureCue: true,
+      strictEcho: false, listenGapMs: 220, echoCanceller: cancelCue, pureCue: true,
       secondBase: cueMidis[1] ? midiToHz(cueMidis[1]) : null,
       thirdBase: cueMidis[2] ? midiToHz(cueMidis[2]) : null,
     });
@@ -4382,6 +4406,18 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     const triple = runPadCase({ room, calRoom, padVoices: [48, 55, 60, 64], cueMidis: [60, 64, 67],
       playerNotes: [{ midi: 60, start: 6.1, hold: .35 }, { midi: 64, start: 6.6, hold: .35 }, { midi: 67, start: 7.1, hold: .45 }] });
     assert.deepEqual(triple, [{ midi: 60, dec: 'correct' }, { midi: 64, dec: 'correct' }, { midi: 67, dec: 'correct' }], `${rName} 3-note over C: ${JSON.stringify(triple)}`);
+
+    // PracticeAudio disables cue cancellation over a pad even after calibration.
+    const livePad = { room, calRoom, cancelCue: false, padVoices: [48, 55, 60, 64] };
+    if (room.saturation) {
+      assert.deepEqual(runPadCase({ ...livePad, cueMidis: [64] }), [], `${rName}: distorted pad answered itself`);
+      const softE = runPadCase({ ...livePad, cueMidis: [64], playerNotes: [{ midi: 64, start: 5.7, level: .028 }] });
+      assert.deepEqual(softE, [{ midi: 64, dec: 'correct' }], `${rName}: soft E over distorted pad`);
+    }
+    // D and F are outside C major's triad. E is the only chord tone.
+    const steps = runPadCase({ ...livePad, cueMidis: [62, 64, 65],
+      playerNotes: [{ midi: 62, start: 6.1, hold: .35 }, { midi: 64, start: 6.6, hold: .35 }, { midi: 65, start: 7.1, hold: .45 }] });
+    assert.deepEqual(steps, [62, 64, 65].map(midi => ({ midi, dec: 'correct' })), `${rName} seconds over C: ${JSON.stringify(steps)}`);
   }
 });
 
