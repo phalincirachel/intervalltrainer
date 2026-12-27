@@ -601,6 +601,17 @@ try {
           if (m.chromatic !== usesChromaticScale(mode) || m.harmony !== isHarmonyMode(mode) ||
               m.paired !== isPairMode(mode) || m.triple !== isTripleMode(mode) || m.halo !== +m.harmony) return false;
         }
+        // The chord courses show the body of the one-, two- or three-note mode of the same scale.
+        for (const chromatic of [false, true]) {
+          ['diatonic', 'pairs', 'triples'].forEach((plain, i) => {
+            const names = { diatonic: 'chromatic', pairs: 'chromaticPairs', triples: 'chromaticTriples' };
+            sphere3d.setMode(chromatic ? names[plain] : plain, { instant: true });
+            const body = sphere3d.getModeState().body.join();
+            sphere3d.setMode(chromatic ? 'chromaticHarmony' : 'harmony', { notes: i + 1, instant: true });
+            if (sphere3d.getModeState().body.join() !== body || !sphere3d.getModeState().halo) window.wrongBody = plain;
+          });
+        }
+        if (window.wrongBody) return 'wrong body ' + window.wrongBody;
         sphere3d.setMode('diatonic', { instant: true });
         window.swaps = [];
         sphere3d.setMode('harmony', {

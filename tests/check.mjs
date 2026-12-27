@@ -498,7 +498,7 @@ function lessonCases() {
   const cases = [];
   for (const mode of runInContext('TRAINING_MODES', context)) {
     const harmony = mode.toLowerCase().includes('harmony');
-    for (const stage of harmony ? [1, 3, 8, 13, 16] : [1, 4]) {
+    for (const stage of harmony ? mode === 'harmony' ? [1, 3, 8, 11, 13] : [1, 4, 9, 13, 14, 15] : [1, 4]) {
       for (const seed of harmony ? [41] : [1, 41, 71]) {
         for (const fail of [true, false]) cases.push([mode, stage, seed, fail, stage === 1 && fail]);
       }
@@ -509,7 +509,7 @@ function lessonCases() {
 }
 
 test('refactor round and harmony reproduce task, grading and memory traces', () => {
-  // Traces from bd6d22f, except harmony which now includes diatonic seconds.
+  // Traces from bd6d22f, except both chord courses with prepared dissonances and their new plans.
   const expected = {
     diatonic: ['4821b162aaced430', '6159f52fbef3efc2', '42cd7b87357affb2', '6159f52fbef3efc2', '2801b2dcc82cebd5', '1127d7889669f574', '812a2aa3c8b4f476', 'b688ca44a1f9330b', '812a2aa3c8b4f476', '700d20202b087bfd', '444df4b095b981d5', '700d20202b087bfd', 'f4f7f261ef664b69'],
     chromatic: ['cb418a888638f2d3', '79cd3ab202e7da57', 'ca92b728a1e428a2', '5f55572cbf06b8a4', 'e138f05d6f96fd8b', '1988c37a79e2aecf', '3e8c9c8e301b3b75', 'f896f7d8df441812', '911e6468db184aee', '2e4685fd4ddc2cb3', '21cb6879814e84ec', '3d8badce63ade6cd'],
@@ -517,8 +517,8 @@ test('refactor round and harmony reproduce task, grading and memory traces', () 
     chromaticPairs: ['b1cb766a0e09a287', '3499f539c07a2458', 'd1f9507a4c2d237e', 'f832fbd5d278663b', 'd4d9dca5f4d5f9ae', '87ba213a117108be', 'd70de1dbabbd7c9a', '050ccaf75a3c18ca', '8728ad5d3c58e169', '016668a97da113a6', 'e5d0937f1c10db60', '9667f318e5835c5c'],
     triples: ['c638c0316111530d', '16da448286fd545d', 'ad95942a82139f2b', 'cbc3d275f3ae2acd', 'd2dd08ec01d92d75', 'd9457ad11b8825b3', 'c77c61ba1ab670dc', '68e97867c344e377', 'a0c833ae40375345', 'ab56fe6be650c65f', 'b08a3ad85fee712c', 'ce7a83fee46ad54c', '6599d1e4e73570c4'],
     chromaticTriples: ['673421314253adb4', 'f74c05188b09ec02', 'af20bc0447713373', 'd921ea984fc783c8', 'ea7ded4679facf5c', 'fdd055455a60986c', '72bfb48d0235974e', '3fe30e207109a87b', 'd9be30a6b4035a77', 'ea3e9a1e1e44683e', '55364efb944dc060', '72da1d7657d11483'],
-    harmony: ['64b697b90824bc2b', 'e26dd568fa48b2a2', '5ea717a5df8427a4', 'a973362fd8e6b399', 'b7e7aaae75495c8d', '5fdcd0ead191e56c', 'ba443141ab9bde9a', '8a5b9f3374dfb691', '76ade4a8df2e1196', '116bea5a837e9484'],
-    chromaticHarmony: ['6f0841caae281da3', 'd86682a28708273b', '152c19c8ad4b5a91', 'a41e4838cc1eaa03', '30109101c1c5e823', '40ee0622bf6a2781', 'b1b54d4ccf2dc52a', 'f8cf13149f1e89e5', 'dc68c8cd1752289e', 'a3b6ae3b24ee1a3d'],
+    harmony: ['090986a3b8aab9aa', 'e7641d04a86dd3a1', '09d7b2596f21d24a', '2ed42b3610227f67', '3b01bdf4a3c5997e', '595e24c22694ce11', '9b3ac51abccc0b93', '4492d65b39d9a220', '9e993f07c9c7385d', 'ccf83b9fbda14d9e'],
+    chromaticHarmony: ['9e58ac9e6566071a', '9f8a60d2e3197c15', 'c3fb2d33dd2f9fa9', '607a3e58770771b8', '22364dff5d71ef21', '0f297ca9ee0286d0', '836b7821bad8edd4', 'b3f998ec181cd0d8', '9376146f5c7c8cca', 'd134bf5d5690fff0', 'fd9d9f2b84b84296', '1d8a1e9f4954ad96'],
   };
   for (const args of lessonCases()) {
     const trace = lessonTrace(...args);
@@ -576,8 +576,8 @@ test('refactor round preserves eight opening sequences and RNG use', () => {
     chromaticPairs: ['60-61 61-63 65-64 64-62 62-60', 155, 195],
     triples: ['60-62-64 64-65-64 64-65-67 67-69-71 71-69-67', 155, 57],
     chromaticTriples: ['60-61-60 60-62-64 64-65-66 66-64-63 63-61-60', 155, 111],
-    harmony: ['60 64 67 72 71', 131, 29],
-    chromaticHarmony: ['60 64 67 72 67', 131, 17],
+    harmony: ['60 62 60 62 64', 131, 17],
+    chromaticHarmony: ['60 61 63 62 60', 131, 31],
   };
   for (const [mode, expected] of Object.entries(cases)) {
     assert.deepEqual(firstRoundTrace(mode), expected, mode);
@@ -649,7 +649,7 @@ test('refactor round follows the lesson chain independently of display order', (
   const p = createProfile();
   for (const [i, mode] of chain.entries()) {
     assert.equal(modeState(p, mode), i ? p[mode] : p);
-    assert.equal(modeStageCount(mode), [16, 14, 10, 16, 12, 20, 18, 16][i]);
+    assert.equal(modeStageCount(mode), [16, 14, 10, 13, 12, 20, 18, 15][i]);
     assert.equal(completionTarget({ type: 'complete', mode }), chain[i + 1] ?? null);
     assert.equal(completionTarget({ type: 'advance', mode }), null);
   }
@@ -4107,7 +4107,7 @@ test('all selectable timbres including piano render cleanly and preserve speaker
   }
 });
 
-test('fourth mode allows seconds with one chord tone in either direction and either leg', () => {
+test('fourth mode: motifs allow seconds with one chord tone, single notes only on a chord tone', () => {
   const fits = runInContext('harmonyPhraseFits', context);
   const pcs = [0, 4, 7];
   const accepts = (a, b, c) => fits(pcs, false, makeInterval(note(a), note(b)),
@@ -4120,11 +4120,276 @@ test('fourth mode allows seconds with one chord tone in either direction and eit
   assert.equal(accepts(69, 71, 69), false);
   assert.equal(accepts(60, 65, 69), false);
   assert.equal(fits(pcs, true, makeInterval(note(60), note(62))), false);
-  assert.ok(HARMONY_STAGES[0].moves.get(note(60)).some(e => e.to === note(62)));
-  assert.ok(HARMONY_STAGES[0].moves.get(note(64)).some(e => e.to === note(65)));
+  // The C major triad alone would leave only C, E and G, so the first stage allows the whole scale.
+  for (const [stages, count] of [[HARMONY_STAGES, 7], [CHROMATIC_HARMONY_STAGES, 12]]) {
+    assert.deepEqual([...stages[0].chordPool], ['C']);
+    const asked = new Set([...stages[0].moves.values()].flat().map(e => mod(e.to.midi, 12)));
+    assert.equal(asked.size, count);
+    assert.deepEqual([...stages].map(s => Boolean(s.openPcs)), [...stages].map((s, i) => i === 0 || i === 14));
+  }
+  assert.ok(HARMONY_STAGES[1].moves.get(note(60)).some(e => e.to === note(62)));
+  assert.ok(HARMONY_STAGES[7].moves.get(note(64)).some(e => e.to === note(65)));
 });
 
-test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice leading and adaptive easing', () => {
+test('the diatonic chord course follows one, two and three notes through modes, Schubert and early Schoenberg', () => {
+  const plan = HARMONY_STAGES.map(s => s.noteCount);
+  assert.deepEqual([...plan], [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3]);
+  const pool = n => [...HARMONY_STAGES[n - 1].chordPool].sort().join(' ');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(pool), ['C', 'C F G', 'Am Dm Em', 'Am Dm G', 'Dm Em G', 'Dm Em F', 'Em F G']);
+  assert.equal(pool(8), 'Am Bdim C Dm Em F G G7');
+  for (const n of [8, 9, 10]) assert.equal(pool(n), pool(n + 3), 'three-note stages repeat the chord worlds of the pairs');
+  const isSubset = (a, b) => HARMONY_STAGES[a - 1].chordPool.every(id => HARMONY_STAGES[b - 1].chordPool.includes(id));
+  assert.ok(isSubset(8, 9) && isSubset(9, 10));
+  for (const id of ['D', 'E', 'A', 'B', 'Ab', 'Eb', 'Db', 'Ger6', 'Bdim7', 'Caug']) assert.ok(HARMONY_STAGES[8].chordPool.includes(id), id);
+  for (const id of ['G9', 'Trist', 'Quart', 'G7s5', 'Daug']) {
+    assert.ok(HARMONY_STAGES[9].chordPool.includes(id) && !HARMONY_STAGES[8].chordPool.includes(id), id);
+  }
+  // Widest asked interval: octave, ninth, tenth. The reach never shrinks within a note count.
+  const widest = HARMONY_STAGES.map(s => Math.max(...[...s.moves.values()].flat().map(e => e.span)));
+  assert.deepEqual([...widest], [4, 7, 8, 9, 10, 11, 12, 7, 11, 14, 7, 12, 16]);
+  assert.deepEqual([12, 14, 16], [1, 2, 3].map(n => Math.max(...HARMONY_STAGES.filter(s => s.noteCount === n)
+    .flatMap(s => [...s.edges]).map(e => e.span))));
+  assert.ok(HARMONY_STAGES.every((s, i) => s.number === i + 1 && s.final === (i === 12)));
+});
+
+test('harder intervals wait for their share of a chord stage, and every single note fits its chord', () => {
+  const groups = [[[1, 2], [3, 4]], [[5], [7]], [[7], [8]], [[8], [9]], [[9], [10]], [[10], [11]], [[6], [12]],
+    [[1, 2, 3, 4], [5], [7]], [[8, 9], [6], [10, 11]], [[12], [13, 14]],
+    [[1, 2, 3, 4], [5], [7]], [[8, 9], [6, 10, 11], [12]], [[13, 14], [15, 16]]];
+  const p = createProfile();
+  p.mode = 'harmony';
+  const g = new Training(p, randomSource(977));
+  const seen = groups.map(() => new Set());
+  let shares = new Map(), freeC = 0, freeFirst = 0;
+  for (let i = 0; i < 900 && !p.harmony.completed; i++) {
+    const task = g.current, list = groups[task.stage - 1], stage = HARMONY_STAGES[task.stage - 1];
+    const share = shares.get(task.id) ?? 0, notes = task.notes ?? [task.note];
+    const asked = task.notes ? task.intervals.filter(Boolean) : [task.interval].filter(Boolean);
+    for (const e of asked) {
+      assert.ok(e.span <= [12, 14, 16][stage.noteCount - 1], `stage ${task.stage}: ${e.span}`);
+      const part = e.silent ? -1 : list.findIndex(spans => spans.includes(e.span));
+      if (part > 0 && !list[0].includes(e.span)) assert.ok(share >= part / list.length - 1e-9, `stage ${task.stage}: ${e.span} at ${share}`);
+      if (part >= 0) seen[task.stage - 1].add(e.span);
+    }
+    if (!task.notes) {
+      const fits = task.chord.pcs.includes(mod(task.note.midi, 12));
+      // Only C in Mixolydian belongs to none of the three chords. The first stage is open.
+      if (!fits && task.stage === 1) freeFirst++;
+      else if (!fits) { assert.equal(task.stage, 5); assert.equal(mod(task.note.midi, 12), 0); freeC++; }
+    }
+    for (const n of notes) g.submitKey(n.midi, .25);
+    if (g.review) g.nextRound();
+    if (g.current) shares = new Map([[g.current.id, stageLocalProgress(p, 'harmony')]]);
+  }
+  assert.ok(p.harmony.completed);
+  assert.ok(freeC > 0 && freeFirst > 0);
+  seen.forEach((spans, i) => assert.deepEqual([...spans].sort((a, b) => a - b), groups[i].flat().sort((a, b) => a - b), 'stage ' + (i + 1)));
+});
+
+test('strict part writing prepares and resolves every dissonance in both chord courses', () => {
+  const held = (v0, v1, pc) => v1.every((n, i) => mod(n, 12) !== pc || v0[i] === n);
+  const heard = new Set();
+  let sevenths = 0, tasks = 0;
+  for (const [mode, stages] of [['harmony', [8, 9, 10, 12, 13]], ['chromaticHarmony', [8, 9, 10, 13]]]) {
+    for (const stage of stages) for (const seed of [3, 8, 21]) {
+      const p = createProfile();
+      p.mode = mode;
+      p[mode].stage = stage;
+      const g = new Training(p, randomSource(seed * 977));
+      let last = null;
+      for (let i = 0; i < 45 && g.stage.number === stage; i++) {
+        const task = g.current, chord = HARMONY_CHORD_BY_ID.get(task.chord.id), v1 = task.chord.voices;
+        const label = `${mode} ${stage}: ${last?.chord.id}[${last?.v}] -> ${chord.id}[${v1}]`;
+        const flatFive = c => ['dim', 'hdim7', 'dim7'].includes(c.q) ? c.alt5 : null;
+        const dissonant = c => [c.sev, c.nine, flatFive(c)].filter(pc => pc !== null && pc !== undefined);
+        assert.ok(v1.every(n => chord.pcs.includes(mod(n, 12))), label);
+        if (!last) assert.equal(dissonant(chord).length, 0, 'opens on a consonance');
+        else if (last.chord !== chord || last.v.join() !== v1.join()) {
+          assert.equal(hasVoiceParallels(last.v, v1), false, label);
+          for (const pc of dissonant(chord)) assert.ok(held(last.v, v1, pc), 'unprepared ' + label);
+          last.v.forEach((n, voice) => {
+            const pc = mod(n, 12), d = v1[voice] - n;
+            if (dissonant(last.chord).includes(pc)) assert.ok([0, -1, -2].includes(d), 'unresolved ' + label);
+            if (pc === last.chord.up5) assert.ok(d === 0 || d === 1, 'raised fifth ' + label);
+            if (last.chord.q === 'aug6' && pc === last.chord.lt) assert.equal(d, 1, 'augmented sixth ' + label);
+            if (last.chord.q === 'aug6' && pc === last.chord.alt5) assert.equal(d, -1, 'augmented sixth ' + label);
+          });
+        }
+        if (chord.sev !== null) sevenths++;
+        if (mode === 'harmony') heard.add(chord.id);
+        tasks++;
+        last = { chord, v: v1 };
+        for (const n of task.notes ?? [task.note]) g.submitKey(n.midi, .25);
+        if (g.review) g.nextRound();
+      }
+    }
+  }
+  assert.ok(sevenths > tasks * .15, `${sevenths} of ${tasks}`);
+  for (const id of ['Bdim', 'Gsdim7', 'Fr6', 'Caug', 'Ab', 'E', 'G9', 'Trist', 'Quart']) assert.ok(heard.has(id), 'never heard ' + id);
+});
+
+test('the chromatic chord course follows the same path with altered chords and ends in modulation', () => {
+  const chromatic = [...CHROMATIC_HARMONY_STAGES];
+  assert.deepEqual(chromatic.map(s => s.noteCount), [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3]);
+  // One altered chord joins each single-note stage: Fm, E, and the raised or lowered tone of every mode.
+  chromatic.slice(1, 7).forEach((s, i) => {
+    const added = s.chordPool.filter(id => !HARMONY_STAGES[i + 1].chordPool.includes(id));
+    assert.deepEqual([...added], [['Fm'], ['E'], ['A'], ['D'], ['E'], ['Bb']][i]);
+    assert.ok(HARMONY_STAGES[i + 1].chordPool.every(id => s.chordPool.includes(id)));
+  });
+  for (const s of chromatic) {
+    const plain = HARMONY_STAGES[s.number - 1];
+    if (!plain) { assert.ok(s.modulating); continue; }
+    assert.deepEqual([s.modulating, s.low, s.high], [false, plain.low, plain.high]);
+    assert.equal(s.linkReach, plain.linkReach);
+  }
+  const widest = s => Math.max(...[...s.moves.values()].flat().map(e => e.span));
+  assert.deepEqual(chromatic.map(widest), [4, 7, 8, 9, 10, 11, 12, 7, 11, 14, 7, 12, 16, 16, 16]);
+  assert.ok(['Gb', 'Ebm'].every(id => !HARMONY_STAGES[12].chordPool.includes(id) && chromatic[12].chordPool.includes(id)));
+  assert.deepEqual(chromatic.map(s => s.final), chromatic.map((s, i) => i === 14));
+});
+
+test('the modulation stages never settle, use every means and keep the part-writing rules', () => {
+  const dominants = { C: ['G', 'G7', 'G9', 'G7b9', 'G7s5', 'G7b5'], Am: ['E', 'E7', 'E7b9'] };
+  dominants.Cm = dominants.C;
+  const catalogue = [...HARMONY_CHORD_BY_ID.values()];
+  const readings = new Map(catalogue.map(c => [c, catalogue.filter(o =>
+    o.pcs.length === c.pcs.length && o.pcs.every(pc => c.pcs.includes(pc)))]));
+  const flatFive = c => ['dim', 'hdim7', 'dim7'].includes(c.q) ? c.alt5 : null;
+  const dissonant = c => [c.sev, c.nine, flatFive(c)].filter(pc => pc !== null && pc !== undefined);
+  // An enharmonic chord may resolve as any of the chords it can be read as.
+  const resolves = (chord, v0, v1) => readings.get(chord).some(c => v0.every((n, i) => {
+    const pc = mod(n, 12), d = v1[i] - n;
+    return !(dissonant(c).includes(pc) && (d > 0 || d < -2)) && !(c.q === 'aug6' && (pc === c.lt && d !== 1 || pc === c.alt5 && d !== -1));
+  }));
+  for (const stage of [14, 15]) {
+    const means = new Set(), keys = new Set();
+    let free = 0, notes = 0;
+    for (const seed of [5, 19, 33]) {
+      const p = createProfile();
+      p.mode = 'chromaticHarmony';
+      p.chromaticHarmony.stage = stage;
+      const g = new Training(p, randomSource(seed));
+      let last = null, dwell = 0, key = '0';
+      const path = [];
+      for (let i = 0; i < 85; i++) {
+        if (g.stage.number !== stage || g.state.completed) break;
+        const task = g.current, chord = HARMONY_CHORD_BY_ID.get(task.chord.id), v1 = task.chord.voices;
+        const label = `${stage}: ${last?.chord.id}[${last?.v}] -> ${chord.id}[${v1}]`;
+        assert.ok(v1.every(n => chord.pcs.includes(mod(n, 12))), label);
+        if (!last) assert.equal(chord.id, 'C');
+        else if (last.v.join() !== v1.join()) {
+          assert.equal(hasVoiceParallels(last.v, v1), false, label);
+          for (const pc of dissonant(chord)) assert.ok(v1.every((n, k) => mod(n, 12) !== pc || last.v[k] === n), 'unprepared ' + label);
+          assert.ok(resolves(last.chord, last.v, v1), 'unresolved ' + label);
+        }
+        path.push([chord, task.chord.inv]);
+        dwell++;
+        const reached = task.chord.reached;
+        if (reached) {
+          // Every new key rests on its own dominant in root position, and is left again at once.
+          const [before, inv] = path.at(-2);
+          assert.ok(dominants[chord.name].includes(before.name) && before.shift === chord.shift && inv === 0, 'cadence ' + label);
+          assert.deepEqual([mod(v1[0], 12), task.chord.inv], [reached.tonic, 0]);
+          const next = reached.tonic + (reached.minor ? 'm' : '');
+          assert.notEqual(next, key);
+          assert.ok(dwell >= 3 && dwell <= 9, `${dwell} chords for ${next}`);
+          key = next; dwell = 0;
+          keys.add(next); means.add(reached.means);
+        }
+        for (const n of task.notes ?? [task.note]) { notes++; if (!chord.pcs.includes(mod(n.midi, 12))) free++; }
+        last = { chord, v: v1 };
+        for (const n of task.notes ?? [task.note]) g.submitKey(n.midi, .25);
+        if (g.review) g.nextRound();
+      }
+    }
+    assert.deepEqual([...means].sort(), ['altered', 'aug', 'aug6', 'dim7', 'evaded', 'halfDim', 'minorSubdominant', 'neapolitan',
+      'neutral', 'parallel', 'quart', 'secondaryDominant', 'sharedDominant'], 'stage ' + stage);
+    assert.ok(keys.size >= 14, keys.size + ' keys');
+    // Asked notes belong to the chord until the last stage sets them free.
+    if (stage === 14) assert.equal(free, 0);
+    else assert.ok(free > notes * .5 && free < notes * .85, `${free} of ${notes}`);
+  }
+  // Leaving for an earlier stage returns to C major.
+  const p = createProfile();
+  p.mode = 'chromaticHarmony';
+  p.chromaticHarmony.stage = 14;
+  const g = new Training(p, randomSource(4));
+  const answer = () => { for (const n of g.current.notes ?? [g.current.note]) g.submitKey(n.midi, .25); if (g.review) g.nextRound(); };
+  for (let i = 0; i < 12; i++) answer();
+  assert.ok(HARMONY_CHORD_BY_ID.get(g.current.chord.id).shift);
+  jumpToStage(p, 13);
+  for (let i = 0; i < 12; i++) { answer(); assert.equal(HARMONY_CHORD_BY_ID.get(g.current.chord.id).shift, 0); }
+});
+
+test('chord practice leaves its unscored helper tasks after a bad streak', () => {
+  for (const mode of ['harmony', 'chromaticHarmony']) {
+    const p = createProfile();
+    p.mode = mode;
+    p[mode].stage = 11;
+    const g = new Training(p, randomSource(5));
+    const answer = wrong => {
+      const notes = g.current.notes ?? [g.current.note];
+      if (wrong) g.submitKey(notes[0].midi + (notes[0].midi < 75 ? 2 : -2), .3);
+      for (const n of notes) g.submitKey(n.midi, .3);
+      if (g.review) g.nextRound();
+    };
+    answer(false);
+    for (let i = 0; i < 40; i++) answer(true);
+    for (let i = 0; i < 160; i++) answer(false);
+    assert.deepEqual([...p[mode].stageLog.slice(-5)], [1, 1, 1, 1, 1], mode + ' is stuck in relief');
+    assert.ok(g.harmonyComfortLevel() < 3, mode);
+  }
+});
+
+test('saved sixteen-stage chord courses move to the new plans', () => {
+  const moves = [1, 2, 3, 4, 6, 7, 7, 8, 9, 9, 9, 10, 11, 12, 12, 13];
+  const edge = HARMONY_STAGES[1].goals[0];
+  moves.forEach((stage, i) => {
+    const old = createProfile();
+    delete old.harmony.plan;
+    Object.assign(old.harmony, {
+      stage: i + 1, stageNew: 5, stageLog: [1, 1, 0], newLog: [1], peakProgress: .9, stagePeak: .4, rounds: 7,
+      evidence: { all: { [edge.position]: [60] }, [i + 1]: { [edge.position]: [60] } },
+      stageBackups: { 1: { stageNew: 2, stageLog: [1], newLog: [1] } },
+      attempts: [{ pos: edge.position, lead: null, role: 'review', value: 1, stage: i + 1, help: false }],
+    });
+    old.harmony.skills[edge.keys.directions] = [1, 1];
+    delete old.chromaticHarmony.plan;
+    Object.assign(old.chromaticHarmony, { stage: i + 1, stageLog: [1], peakProgress: .9, regimeEvidence: { 3: ['anchored'] } });
+    const p = parseProfile(JSON.stringify(old));
+    assert.equal(p.harmony.stage, stage, 'old stage ' + (i + 1));
+    assert.deepEqual([p.harmony.stageNew, p.harmony.stageLog.length, p.harmony.rounds, p.harmony.attempts[0].stage], [0, 0, 7, stage]);
+    assert.deepEqual([...p.harmony.skills[edge.keys.directions]], [1, 1]);
+    assert.deepEqual(Object.keys(p.harmony.evidence), ['all']);
+    assert.equal(p.harmony.peakProgress, undefined);
+    assert.deepEqual([p.chromaticHarmony.stage, p.chromaticHarmony.stageLog.length, p.chromaticHarmony.peakProgress], [stage, 0, undefined]);
+    assert.deepEqual([...p.chromaticHarmony.regimeEvidence[3]], ['anchored']);
+    // A second reload leaves the moved course alone.
+    p.harmony.stageLog = [1];
+    const again = parseProfile(JSON.stringify(p));
+    assert.deepEqual([again.harmony.stage, again.harmony.stageLog.length], [stage, 1]);
+  });
+  const jumped = createProfile();
+  delete jumped.harmony.plan;
+  Object.assign(jumped.harmony, { stage: 12, masteredStages: [1, 2, 4, 9, 10, 11] });
+  assert.deepEqual([...parseProfile(JSON.stringify(jumped)).harmony.masteredStages], [1, 2, 4, 5, 9]);
+  const done = createProfile();
+  delete done.harmony.plan;
+  Object.assign(done.harmony, { stage: 16, completed: true });
+  assert.equal(overallProgress(parseProfile(JSON.stringify(done)), 'harmony'), 1);
+  // A finished chromatic course continues with the added modulation stages.
+  delete done.chromaticHarmony.plan;
+  Object.assign(done.chromaticHarmony, { stage: 16, completed: true });
+  const reopened = parseProfile(JSON.stringify(done)).chromaticHarmony;
+  assert.deepEqual([reopened.stage, reopened.completed, reopened.masteredStages.length], [14, false, 13]);
+  const broken = createProfile();
+  delete broken.harmony.plan;
+  broken.harmony.stage = 17;
+  assert.throws(() => parseProfile(JSON.stringify(broken)));
+});
+
+test('harmony and chromaticHarmony graduate all stages under Schönberg voice leading and adaptive easing', () => {
   // Legacy v5 profiles without harmony fields migrate cleanly and validate pad preferences.
   const legacy = createProfile();
   delete legacy.harmony;
@@ -4140,20 +4405,6 @@ test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice
     assert.equal(rt.preferences.padTimbre, pt);
     assert.equal(rt.preferences.padLevel, 80);
   }
-
-  // Stage progression invariants: C -> C/F/G -> Am/Dm/Em -> modes -> all diatonic -> G7 -> 2-note -> Romantic -> secDom -> all triads -> 3-note
-  assert.deepEqual([...HARMONY_STAGES[0].chordPool], ['C']);
-  assert.equal(HARMONY_STAGES[0].noteCount, 1);
-  assert.deepEqual([...HARMONY_STAGES[1].chordPool], ['C', 'F', 'G']);
-  assert.deepEqual([...HARMONY_STAGES[2].chordPool], ['Am', 'Dm', 'Em']);
-  assert.ok(!HARMONY_STAGES[2].chordPool.includes('Cm'), 'Stage 3 must move to A minor, not C minor');
-  assert.ok(HARMONY_STAGES[5].chordPool.includes('Bdim'));
-  assert.ok(HARMONY_STAGES[6].chordPool.includes('G7'));
-  assert.equal(HARMONY_STAGES[7].noteCount, 2);
-  assert.ok(HARMONY_STAGES[10].chordPool.includes('B7b5'));
-  assert.ok(!HARMONY_STAGES[15].chordPool.includes('Gb') && !HARMONY_STAGES[15].chordPool.includes('Ebm'));
-  assert.ok(CHROMATIC_HARMONY_STAGES[15].chordPool.includes('Gb') && CHROMATIC_HARMONY_STAGES[15].chordPool.includes('Ebm'));
-  assert.equal(HARMONY_STAGES[12].noteCount, 3);
 
   for (const mode of ['harmony', 'chromaticHarmony']) {
     const p = createProfile();
@@ -4175,8 +4426,12 @@ test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice
       maxNotes = Math.max(maxNotes, notes.length);
       const chordTone = n => ch.pcs.includes(mod(n.midi, 12));
       const phrase = !task.notes && task.interval ? [task.interval.from, task.note] : notes;
-      const hasSecond = phrase.some((n, i) => i && Math.abs(phrase[i-1].index - n.index) === 1);
-      if (mode === 'harmony' && hasSecond) {
+      const hasSecond = task.notes && phrase.some((n, i) => i && Math.abs(phrase[i-1].index - n.index) === 1);
+      if (task.stage === 1 || task.stage === 15) {
+        // The first and the last stage ask for any note of the scale.
+      } else if (task.stage === 5 && mod(notes[0].midi, 12) === 0 && notes.length === 1) {
+        assert.equal(notes.length, 1, 'C in Mixolydian may lie over any chord');
+      } else if (mode === 'harmony' && hasSecond) {
         assert.ok(phrase.some(chordTone), 'A second needs at least one chord tone');
         if (!notes.every(chordTone)) seconds.add(notes.length);
       } else {
@@ -4197,15 +4452,14 @@ test('harmony and chromaticHarmony graduate all 16 stages under Schönberg voice
       if (g.review) g.nextRound();
     }
     assert.ok(g.state.completed, `${mode} did not complete (stuck at stage ${g.stage.number})`);
-    assert.equal(seenStages.size, 16);
+    assert.equal(seenStages.size, mode === 'harmony' ? 13 : 15);
     assert.equal(minNotes, 1);
     assert.equal(maxNotes, 3);
-    assert.ok(seenChords.has('B7b5'), `${mode} should exercise B7b5`);
     if (mode === 'harmony') {
-      assert.deepEqual([...seconds].sort(), [1, 2, 3]);
+      assert.deepEqual([...seconds].sort(), [2, 3]);
       assert.ok(!seenChords.has('Gb') && !seenChords.has('Ebm'));
     } else {
-      assert.ok(seenChords.has('Gb') && seenChords.has('Ebm'), 'chromaticHarmony should include Gb and Ebm');
+      assert.ok([...seenChords].some(id => id.includes('@')), 'chromaticHarmony should leave C major');
     }
     assert.equal(completionTarget(g.takeEvents().find(e => e.type === 'complete')), mode === 'harmony' ? 'chromatic' : null);
     assert.equal(overallProgress(parseProfile(JSON.stringify(p)), mode), 1);
@@ -4708,7 +4962,7 @@ test('diatonic harmony keeps stage and displayed progress monotonic under misses
   for (let r = 0; r < 10; r++) {
     while (!tr.review) {
       const task = tr.current;
-      // Hit easy relief tasks cleanly, but miss regular stage-16 tasks
+      // Hit easy relief tasks cleanly, but miss regular last-stage tasks
       if (task.role !== 'relief') {
         const wrong = task.note.midi + (task.note.midi < 75 ? 2 : -2);
         tr.submitKey(wrong, .8, false);
@@ -4720,7 +4974,7 @@ test('diatonic harmony keeps stage and displayed progress monotonic under misses
     }
     const events = tr.takeEvents();
     assert.equal(events.some(e => e.type === 'retreat'), false, 'must never emit retreat');
-    assert.equal(p.harmony.stage, HARMONY_STAGES.length, 'must stay on stage 16');
+    assert.equal(p.harmony.stage, HARMONY_STAGES.length, 'must stay on the last stage');
     assert.ok(overallProgress(p, 'harmony') >= peak - 1e-12, 'visible progress must never drop from 96%');
     tr.nextRound();
   }
@@ -4736,12 +4990,12 @@ test('diatonic harmony keeps stage and displayed progress monotonic under misses
 });
 
 test('harmony post-miss cushioning uses only triad thirds and chord-anchored seconds, and cross-round misses stay supported across modes', () => {
-  // 1. Harmony (stages 6, 12, 14, 16) and chromaticHarmony: after misses, every recovery task uses
+  // 1. Harmony (stages 6, 9, 11, 13) and chromaticHarmony (6, 9, 12, 14): after misses, every recovery task uses
   //    triad thirds (1-3/3-5) or melodic seconds with >= 1 chord tone, compact silent links, and easier lengths.
   for (const mode of ['harmony', 'chromaticHarmony']) {
     const isChrom = mode === 'chromaticHarmony';
     let seenSecond = false, seenThird = false;
-    for (const stageNum of [6, 12, 14, 16]) {
+    for (const stageNum of isChrom ? [6, 9, 12, 14] : [6, 9, 11, 13]) {
       const p = createProfile();
       p.mode = mode;
       p[mode].stage = stageNum;
@@ -4762,7 +5016,7 @@ test('harmony post-miss cushioning uses only triad thirds and chord-anchored sec
         const chDef = HARMONY_CHORD_BY_ID.get(ch.id);
         const validPcs = isChrom ? chDef.pcs : chDef.diatonicPcs;
         const recNotes = rec.notes || [rec.note];
-        if (stageNum >= 13) {
+        if (stageNum >= 11) {
           assert.ok(recNotes.length <= 2, `${mode} stage ${stageNum}: expected <=2-note recovery right after miss, got ${recNotes.length}`);
         }
         if (rec.link) {
@@ -4776,7 +5030,7 @@ test('harmony post-miss cushioning uses only triad thirds and chord-anchored sec
           const isSec = isChrom ? (leg.span >= 1 && leg.span <= 2) : leg.steps === 1;
           const isThird = isChrom ? (leg.span >= 3 && leg.span <= 4) : leg.steps === 2;
           assert.ok(
-            (isThird && fromIn && toIn) || (isSec && (fromIn || toIn)),
+            (isThird && fromIn && toIn) || (isSec && (toIn || rec.notes && fromIn)),
             `${mode} stage ${stageNum} chord ${ch.id}: recovery leg ${leg.from.midi}->${leg.to.midi} (steps=${leg.steps}, span=${leg.span}) must be triad third or second with >=1 chord tone`
           );
           if (isSec) seenSecond = true;

@@ -3021,32 +3021,32 @@
     const PAD_TIMBRES = ['juno', 'velvet', 'glass'];
     const HARMONY_CHORDS = [
       // Tier 0–2: Diatonic triads & primary dominant seventh (C major / A minor / church modes)
-      { id: 'C',      root: 0,  pcs: [0, 4, 7],     q: 'maj',    tier: 0, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['F', 'G', 'Am', 'Dm', 'Em', 'G7', 'Dm7', 'Fmaj7', 'C7', 'A7', 'D7', 'E7', 'Fm', 'Ab', 'Eb', 'Bb', 'Cm'] },
-      { id: 'F',      root: 5,  pcs: [5, 9, 0],     q: 'maj',    tier: 1, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['C', 'G', 'Dm', 'G7', 'Bdim', 'Dm7', 'Fm', 'D7', 'Bdim7', 'Ger6', 'Fr6', 'Bb', 'Db'] },
-      { id: 'G',      root: 7,  pcs: [7, 11, 2],    q: 'maj',    tier: 1, lt: 11,   sev: null, alt5: null, invs: [0, 1, 2], next: ['C', 'Am', 'Em', 'F', 'Dm', 'G7', 'Cmaj7', 'Am7', 'E7', 'C7'] },
-      { id: 'Am',     root: 9,  pcs: [9, 0, 4],     q: 'min',    tier: 2, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['Dm', 'Em', 'F', 'G', 'C', 'E', 'E7', 'Dm7', 'D7', 'Fmaj7', 'G7', 'Bdim', 'Fm'] },
-      { id: 'Dm',     root: 2,  pcs: [2, 5, 9],     q: 'min',    tier: 2, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['G', 'G7', 'Am', 'Em', 'C', 'F', 'Bdim', 'Dm7', 'E7', 'A7', 'Fm', 'Db', 'Ger6'] },
-      { id: 'Em',     root: 4,  pcs: [4, 7, 11],    q: 'min',    tier: 2, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Am', 'F', 'C', 'Dm', 'G', 'A7', 'Am7', 'C7', 'G7', 'B7b5'] },
-      { id: 'Bdim',   root: 11, pcs: [11, 2, 5],    q: 'dim',    tier: 2, lt: 11,   sev: null, alt5: 5,    invs: [1, 0],    next: ['C', 'Am', 'Cmaj7', 'Em', 'G7'] },
-      { id: 'G7',     root: 7,  pcs: [7, 11, 2, 5], q: 'dom7',   tier: 2, lt: 11,   sev: 5,    alt5: null, invs: [0, 1, 2, 3], next: ['C', 'Am', 'Cmaj7', 'Am7', 'Cm', 'Ab'] },
+      { id: 'C',      root: 0,  pcs: [0, 4, 7],     q: 'maj',    tier: 0, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['F', 'G', 'Am', 'Dm', 'Em', 'G7', 'Dm7', 'Fmaj7', 'C7', 'A7', 'D7', 'E7', 'Fm', 'Ab', 'Eb', 'Bb', 'Cm', 'Caug', 'Gaug', 'It6', 'B7', 'E', 'A', 'D9', 'Csm', 'Gm', 'Db'] },
+      { id: 'F',      root: 5,  pcs: [5, 9, 0],     q: 'maj',    tier: 1, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['C', 'G', 'Dm', 'G7', 'Bdim', 'Dm7', 'Fm', 'D7', 'Bdim7', 'Ger6', 'Fr6', 'Bb', 'Db', 'Faug', 'G9', 'Quart', 'It6', 'G7s5', 'A', 'Bbmaj7', 'Db7', 'Trist', 'B7b5', 'E'] },
+      { id: 'G',      root: 7,  pcs: [7, 11, 2],    q: 'maj',    tier: 1, lt: 11,   sev: null, alt5: null, invs: [0, 1, 2], next: ['C', 'Am', 'Em', 'F', 'Dm', 'G7', 'Cmaj7', 'Am7', 'E7', 'C7', 'Gaug', 'D', 'D7', 'B7', 'G7s5', 'B', 'Eb', 'Bm', 'Daug', 'Em7', 'Quart2', 'Cm'] },
+      { id: 'Am',     root: 9,  pcs: [9, 0, 4],     q: 'min',    tier: 2, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['Dm', 'Em', 'F', 'G', 'C', 'E', 'E7', 'Dm7', 'D7', 'Fmaj7', 'G7', 'Bdim', 'Fm', 'Caug', 'D9', 'Fr6', 'It6', 'B7', 'Fsm', 'A', 'Trist', 'B7b5'] },
+      { id: 'Dm',     root: 2,  pcs: [2, 5, 9],     q: 'min',    tier: 2, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['G', 'G7', 'Am', 'Em', 'C', 'F', 'Bdim', 'Dm7', 'E7', 'A7', 'Fm', 'Db', 'Ger6', 'G9', 'Quart', 'E7b9', 'Faug', 'Gsdim7', 'G7s5', 'Bbmaj7', 'Bbm', 'Trist', 'B7b5', 'A', 'E'] },
+      { id: 'Em',     root: 4,  pcs: [4, 7, 11],    q: 'min',    tier: 2, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Am', 'F', 'C', 'Dm', 'G', 'A7', 'Am7', 'C7', 'G7', 'B7b5', 'B7', 'Gaug', 'D7', 'B', 'Gsm', 'Trist', 'D', 'E'] },
+      { id: 'Bdim',   root: 11, pcs: [11, 2, 5],    q: 'dim',    tier: 2, lt: 11,   sev: null, alt5: 5,    invs: [1, 0],    next: ['C', 'Am', 'Cmaj7', 'Em', 'G7', 'E7b9', 'Gsdim7', 'Em7', 'Dm'] },
+      { id: 'G7',     root: 7,  pcs: [7, 11, 2, 5], q: 'dom7',   tier: 2, lt: 11,   sev: 5,    alt5: null, invs: [0, 1, 2, 3], next: ['C', 'Am', 'Cmaj7', 'Am7', 'Cm', 'Ab', 'Quart2'] },
       // Tier 3: Diatonic sevenths & Beethoven / early-Romantic mixture
       { id: 'Cmaj7',  root: 0,  pcs: [0, 4, 7, 11], q: 'maj7',   tier: 3, lt: null, sev: 11,   alt5: null, invs: [0, 1, 2], next: ['F', 'Fmaj7', 'Dm7', 'Am7', 'G7', 'C7', 'A7', 'D7', 'Fm'] },
-      { id: 'Dm7',    root: 2,  pcs: [2, 5, 9, 0],  q: 'min7',   tier: 3, lt: null, sev: 0,    alt5: null, invs: [0, 1, 2, 3], next: ['G7', 'G', 'C', 'Bdim', 'Bhdim7', 'Dm7b5', 'Db', 'Ger6'] },
-      { id: 'Em7',    root: 4,  pcs: [4, 7, 11, 2], q: 'min7',   tier: 3, lt: null, sev: 2,    alt5: null, invs: [0, 1],    next: ['Am', 'Am7', 'F', 'Fmaj7', 'A7', 'Dm7', 'C'] },
-      { id: 'Fmaj7',  root: 5,  pcs: [5, 9, 0, 4],  q: 'maj7',   tier: 3, lt: null, sev: 4,    alt5: null, invs: [0, 1],    next: ['Dm7', 'G7', 'G', 'C', 'Bhdim7', 'Fm', 'D7', 'C'] },
-      { id: 'Am7',    root: 9,  pcs: [9, 0, 4, 7],  q: 'min7',   tier: 3, lt: null, sev: 7,    alt5: null, invs: [0, 1, 2], next: ['Dm', 'Dm7', 'F', 'Fmaj7', 'D7', 'G7', 'E7'] },
+      { id: 'Dm7',    root: 2,  pcs: [2, 5, 9, 0],  q: 'min7',   tier: 3, lt: null, sev: 0,    alt5: null, invs: [0, 1, 2, 3], next: ['G7', 'G', 'C', 'Bdim', 'Bhdim7', 'Dm7b5', 'Db', 'Ger6', 'G9', 'Quart', 'G7s5', 'E7', 'E7b9'] },
+      { id: 'Em7',    root: 4,  pcs: [4, 7, 11, 2], q: 'min7',   tier: 3, lt: null, sev: 2,    alt5: null, invs: [0, 1],    next: ['Am', 'Am7', 'F', 'Fmaj7', 'A7', 'Dm7', 'C', 'Quart2'] },
+      { id: 'Fmaj7',  root: 5,  pcs: [5, 9, 0, 4],  q: 'maj7',   tier: 3, lt: null, sev: 4,    alt5: null, invs: [0, 1],    next: ['Dm7', 'G7', 'G', 'C', 'Bhdim7', 'Fm', 'D7', 'C', 'G9', 'D9', 'Quart', 'Trist', 'B7b5'] },
+      { id: 'Am7',    root: 9,  pcs: [9, 0, 4, 7],  q: 'min7',   tier: 3, lt: null, sev: 7,    alt5: null, invs: [0, 1, 2], next: ['Dm', 'Dm7', 'F', 'Fmaj7', 'D7', 'G7', 'E7', 'D9'] },
       { id: 'Bhdim7', root: 11, pcs: [11, 2, 5, 9], q: 'hdim7',  tier: 3, lt: 11,   sev: 9,    alt5: 5,    invs: [0, 1, 2], next: ['C', 'Cmaj7', 'E7', 'G7', 'Am'] },
-      { id: 'Fm',     root: 5,  pcs: [5, 8, 0],     q: 'min',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['C', 'G7', 'G', 'Db', 'Ab', 'Bdim7', 'Dm7b5', 'Cm'] },
-      { id: 'Cm',     root: 0,  pcs: [0, 3, 7],     q: 'min',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Fm', 'Ab', 'G7', 'G', 'Eb', 'Bb', 'C', 'Dm7b5'] },
-      { id: 'Bb',     root: 10, pcs: [10, 2, 5],    q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['F', 'C', 'G7', 'Dm', 'Gm', 'Eb', 'Am'] },
-      { id: 'Gm',     root: 7,  pcs: [7, 10, 2],    q: 'min',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['C7', 'F', 'Dm', 'Bb', 'A7', 'C', 'G7'] },
-      { id: 'Ab',     root: 8,  pcs: [8, 0, 3],     q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Fm', 'G7', 'C', 'Db', 'Eb', 'Ger6', 'Ebm'] },
-      { id: 'Eb',     root: 3,  pcs: [3, 7, 10],    q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Ab', 'Cm', 'Fm', 'Bb', 'G7', 'C'] },
-      { id: 'Db',     root: 1,  pcs: [1, 5, 8],     q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [1, 0],    next: ['C', 'G7', 'Fm', 'Bdim7', 'Ab', 'Gb'] },
+      { id: 'Fm',     root: 5,  pcs: [5, 8, 0],     q: 'min',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1, 2], next: ['C', 'G7', 'G', 'Db', 'Ab', 'Bdim7', 'Dm7b5', 'Cm', 'G7b9', 'It6', 'Fr6', 'Bbm', 'Fm7', 'Ger6', 'Db7', 'Quart'] },
+      { id: 'Cm',     root: 0,  pcs: [0, 3, 7],     q: 'min',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Fm', 'Ab', 'G7', 'G', 'Eb', 'Bb', 'C', 'Dm7b5', 'Ger6', 'Fsdim7', 'Fr6', 'It6', 'Gm', 'Cm7', 'Abmaj7', 'Ebmaj7', 'F7'] },
+      { id: 'Bb',     root: 10, pcs: [10, 2, 5],    q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['F', 'C', 'G7', 'Dm', 'Gm', 'Eb', 'Am', 'E7b9', 'Gsdim7', 'Ebmaj7', 'Bbmaj7', 'C7', 'E7'] },
+      { id: 'Gm',     root: 7,  pcs: [7, 10, 2],    q: 'min',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['C7', 'F', 'Dm', 'Bb', 'A7', 'C', 'G7', 'A7b9', 'Csdim7', 'D7', 'Cm7', 'Eb', 'Quart2'] },
+      { id: 'Ab',     root: 8,  pcs: [8, 0, 3],     q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Fm', 'G7', 'C', 'Db', 'Eb', 'Ger6', 'Ebm', 'It6', 'Fr6', 'G7b9', 'Fm7', 'Abmaj7', 'Fsdim7', 'E', 'F7'] },
+      { id: 'Eb',     root: 3,  pcs: [3, 7, 10],    q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [0, 1],    next: ['Ab', 'Cm', 'Fm', 'Bb', 'G7', 'C', 'A7b9', 'Fsdim7', 'Gm', 'Cm7', 'Ebmaj7', 'Abmaj7', 'C7', 'Csdim7'] },
+      { id: 'Db',     root: 1,  pcs: [1, 5, 8],     q: 'maj',    tier: 3, lt: null, sev: null, alt5: null, invs: [1, 0],    next: ['C', 'G7', 'Fm', 'Bdim7', 'Ab', 'Gb', 'G7b5', 'G7b9', 'Db7', 'Bbm'] },
       { id: 'Bdim7',  root: 11, pcs: [11, 2, 5, 8], q: 'dim7',   tier: 3, lt: 11,   sev: 8,    alt5: 5,    invs: [0, 1, 2, 3], next: ['C', 'Cm', 'Cmaj7', 'Am', 'G7'] },
       // Tier 4: High-Romantic sevenths, dim7, augmented sixths & secondary dominants on all degrees
-      { id: 'Dm7b5',  root: 2,  pcs: [2, 5, 8, 0],  q: 'hdim7',  tier: 4, lt: null, sev: 0,    alt5: 8,    invs: [0, 1, 2], next: ['G7', 'C', 'G', 'Bdim7'] },
-      { id: 'Fm7',    root: 5,  pcs: [5, 8, 0, 3],  q: 'min7',   tier: 4, lt: null, sev: 3,    alt5: null, invs: [0, 1],    next: ['G7', 'C', 'Bb', 'Db', 'Abmaj7'] },
+      { id: 'Dm7b5',  root: 2,  pcs: [2, 5, 8, 0],  q: 'hdim7',  tier: 4, lt: null, sev: 0,    alt5: 8,    invs: [0, 1, 2], next: ['G7', 'C', 'G', 'Bdim7', 'G7b9'] },
+      { id: 'Fm7',    root: 5,  pcs: [5, 8, 0, 3],  q: 'min7',   tier: 4, lt: null, sev: 3,    alt5: null, invs: [0, 1],    next: ['G7', 'C', 'Bb', 'Db', 'Abmaj7', 'Quart'] },
       { id: 'Cm7',    root: 0,  pcs: [0, 3, 7, 10], q: 'min7',   tier: 4, lt: null, sev: 10,   alt5: null, invs: [0, 1],    next: ['F7', 'Fm7', 'Abmaj7', 'G7', 'C'] },
       { id: 'Abmaj7', root: 8,  pcs: [8, 0, 3, 7],  q: 'maj7',   tier: 4, lt: null, sev: 7,    alt5: null, invs: [0, 1],    next: ['G7', 'Fm7', 'Dm7b5', 'C', 'Db'] },
       { id: 'Ebmaj7', root: 3,  pcs: [3, 7, 10, 2], q: 'maj7',   tier: 4, lt: null, sev: 2,    alt5: null, invs: [0, 1],    next: ['Abmaj7', 'Cm7', 'Dm7', 'G7', 'C'] },
@@ -3054,90 +3054,166 @@
       { id: 'Fsdim7', root: 6,  pcs: [6, 9, 0, 3],  q: 'dim7',   tier: 4, lt: 6,    sev: 3,    alt5: 0,    invs: [0, 1, 2], next: ['C', 'G', 'G7'] },
       { id: 'Csdim7', root: 1,  pcs: [1, 4, 7, 10], q: 'dim7',   tier: 4, lt: 1,    sev: 10,   alt5: 7,    invs: [0, 1, 2], next: ['Dm', 'Dm7', 'F'] },
       { id: 'Gsdim7', root: 8,  pcs: [8, 11, 2, 5], q: 'dim7',   tier: 4, lt: 8,    sev: 5,    alt5: 2,    invs: [0, 1, 2], next: ['Am', 'Am7', 'C'] },
-      { id: 'Ger6',   root: 8,  pcs: [8, 0, 3, 6],  q: 'aug6',   tier: 4, lt: 6,    sev: null, alt5: 8,    invs: [0],       next: ['C'] },
-      { id: 'Fr6',    root: 8,  pcs: [8, 0, 2, 6],  q: 'aug6',   tier: 4, lt: 6,    sev: null, alt5: 8,    invs: [0],       next: ['C', 'G', 'G7'] },
+      { id: 'Ger6',   root: 8,  pcs: [8, 0, 3, 6],  q: 'aug6',   tier: 4, lt: 6,    sev: null, alt5: 8,    invs: [0], held: 0, letters: 'ACEF', next: ['C', 'Cm', 'G', 'G7'] },
+      { id: 'Fr6',    root: 8,  pcs: [8, 0, 2, 6],  q: 'aug6',   tier: 4, lt: 6,    sev: null, alt5: 8,    invs: [0], held: 0, letters: 'ACDF', next: ['C', 'G', 'G7'] },
+      { id: 'It6',    root: 8,  pcs: [8, 0, 6],     q: 'aug6',   tier: 4, lt: 6,    sev: null, alt5: 8,    invs: [0], letters: 'ACF', next: ['C', 'G', 'G7'] },
       { id: 'C7',     root: 0,  pcs: [0, 4, 7, 10], q: 'dom7',   tier: 4, lt: 4,    sev: 10,   alt5: null, invs: [0, 1, 2, 3], next: ['F', 'Fmaj7', 'Fm', 'Dm', 'Dm7'] },
       { id: 'D7',     root: 2,  pcs: [2, 6, 9, 0],  q: 'dom7',   tier: 4, lt: 6,    sev: 0,    alt5: null, invs: [0, 1, 2, 3], next: ['G', 'G7', 'C'] },
       { id: 'E7',     root: 4,  pcs: [4, 8, 11, 2], q: 'dom7',   tier: 4, lt: 8,    sev: 2,    alt5: null, invs: [0, 1, 2, 3], next: ['Am', 'Am7', 'F', 'Fmaj7', 'C'] },
       { id: 'F7',     root: 5,  pcs: [5, 9, 0, 3],  q: 'dom7',   tier: 4, lt: 9,    sev: 3,    alt5: null, invs: [0, 1, 2], next: ['Bb', 'Bbmaj7', 'C', 'G7', 'Dm'] },
       { id: 'A7',     root: 9,  pcs: [9, 1, 4, 7],  q: 'dom7',   tier: 4, lt: 1,    sev: 7,    alt5: null, invs: [0, 1, 2, 3], next: ['Dm', 'Dm7', 'F', 'G7'] },
       { id: 'B7b5',   root: 11, pcs: [11, 3, 5, 9], q: 'dom7b5', tier: 4, lt: 3,    sev: 9,    alt5: 5,    invs: [0, 1, 2, 3], next: ['Em', 'Em7', 'C'] },
-      { id: 'B7',     root: 11, pcs: [11, 3, 6, 9], q: 'dom7',   tier: 4, lt: 3,    sev: 9,    alt5: null, invs: [0, 1, 2, 3], chromaticOnly: true, next: ['Em', 'Em7', 'E', 'C'] },
-      { id: 'Db7',    root: 1,  pcs: [1, 5, 8, 11], q: 'dom7',   tier: 4, lt: 5,    sev: 11,   alt5: null, invs: [0, 1],       chromaticOnly: true, next: ['C', 'Cmaj7', 'Gb'] },
+      { id: 'B7',     root: 11, pcs: [11, 3, 6, 9], q: 'dom7',   tier: 4, lt: 3,    sev: 9,    alt5: null, invs: [0, 1, 2, 3], next: ['Em', 'Em7', 'E', 'C'] },
+      // Heard as an augmented sixth on Db: B rises to C while Db falls.
+      { id: 'Db7',    root: 1,  pcs: [1, 5, 8, 11], q: 'aug6',   tier: 4, lt: 11,   sev: null, alt5: 1,    invs: [0, 1], letters: 'DFAB', next: ['C', 'Cm'] },
       // Tier 5: Remaining triads (all 22 white-key triads in Diatonic; + Gb & Ebm = all 24 in Chromatic)
-      { id: 'D',      root: 2,  pcs: [2, 6, 9],     q: 'maj',    tier: 5, lt: 6,    sev: null, alt5: null, invs: [0, 1], next: ['G', 'G7', 'Em', 'Bm', 'C'] },
-      { id: 'A',      root: 9,  pcs: [9, 1, 4],     q: 'maj',    tier: 5, lt: 1,    sev: null, alt5: null, invs: [0, 1], next: ['Dm', 'Dm7', 'F', 'D', 'Fsm', 'C'] },
-      { id: 'E',      root: 4,  pcs: [4, 8, 11],    q: 'maj',    tier: 5, lt: 8,    sev: null, alt5: null, invs: [0, 1], next: ['Am', 'Am7', 'F', 'C', 'Csm'] },
-      { id: 'B',      root: 11, pcs: [11, 3, 6],    q: 'maj',    tier: 5, lt: 3,    sev: null, alt5: null, invs: [0, 1], next: ['Em', 'E', 'Gsm', 'C', 'G'] },
-      { id: 'Bm',     root: 11, pcs: [11, 2, 6],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['Em', 'G', 'D', 'Am', 'C'] },
-      { id: 'Fsm',    root: 6,  pcs: [6, 9, 1],     q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['D', 'D7', 'A', 'E', 'Bm', 'G'] },
-      { id: 'Csm',    root: 1,  pcs: [1, 4, 8],     q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['A', 'A7', 'E', 'Am', 'C'] },
-      { id: 'Gsm',    root: 8,  pcs: [8, 11, 3],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['E', 'E7', 'B', 'Em', 'C'] },
-      { id: 'Bbm',    root: 10, pcs: [10, 1, 5],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['F', 'Fm', 'Db', 'C', 'G7'] },
-      { id: 'Gb',     root: 6,  pcs: [6, 10, 1],    q: 'maj',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], chromaticOnly: true, next: ['Db', 'Fm', 'F', 'Ebm', 'C'] },
-      { id: 'Ebm',    root: 3,  pcs: [3, 6, 10],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], chromaticOnly: true, next: ['Ab', 'Bb', 'Gb', 'Cm', 'G7'] },
-    ].map(c => ({ ...c, diatonicPcs: c.pcs.filter(pc => NATURAL_PCS.has(pc)) }));
+      { id: 'D',      root: 2,  pcs: [2, 6, 9],     q: 'maj',    tier: 5, lt: 6,    sev: null, alt5: null, invs: [0, 1], next: ['G', 'G7', 'Em', 'Bm', 'C', 'Daug', 'D7', 'Fsm', 'A'] },
+      { id: 'A',      root: 9,  pcs: [9, 1, 4],     q: 'maj',    tier: 5, lt: 1,    sev: null, alt5: null, invs: [0, 1], next: ['Dm', 'Dm7', 'F', 'D', 'Fsm', 'C', 'A7', 'E7'] },
+      { id: 'E',      root: 4,  pcs: [4, 8, 11],    q: 'maj',    tier: 5, lt: 8,    sev: null, alt5: null, invs: [0, 1], next: ['Am', 'Am7', 'F', 'C', 'Csm', 'E7', 'A', 'B', 'Gsm', 'Ab'] },
+      { id: 'B',      root: 11, pcs: [11, 3, 6],    q: 'maj',    tier: 5, lt: 3,    sev: null, alt5: null, invs: [0, 1], next: ['Em', 'E', 'Gsm', 'C', 'G', 'Trist', 'B7'] },
+      { id: 'Bm',     root: 11, pcs: [11, 2, 6],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['Em', 'G', 'D', 'Am', 'C', 'B7b5', 'Fsm'] },
+      { id: 'Fsm',    root: 6,  pcs: [6, 9, 1],     q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['D', 'D7', 'A', 'E', 'Bm', 'G', 'Csm'] },
+      { id: 'Csm',    root: 1,  pcs: [1, 4, 8],     q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['A', 'A7', 'E', 'Am', 'C', 'Gsm', 'Fsm'] },
+      { id: 'Gsm',    root: 8,  pcs: [8, 11, 3],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['E', 'E7', 'B', 'Em', 'C', 'Trist'] },
+      { id: 'Bbm',    root: 10, pcs: [10, 1, 5],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['F', 'Fm', 'Db', 'C', 'G7', 'G7b5', 'Gb', 'A7b9'] },
+      { id: 'Gb',     root: 6,  pcs: [6, 10, 1],    q: 'maj',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['Db', 'Fm', 'F', 'Ebm', 'C'] },
+      { id: 'Ebm',    root: 3,  pcs: [3, 6, 10],    q: 'min',    tier: 5, lt: null, sev: null, alt5: null, invs: [0, 1], next: ['Ab', 'Bb', 'Gb', 'Cm', 'G7'] },
+      // Augmented triads: up5 is the raised fifth.
+      { id: 'Caug',   root: 0,  pcs: [0, 4, 8],     q: 'aug',    tier: 4, lt: null, sev: null, alt5: null, up5: 8,  invs: [0, 1], next: ['F', 'Am', 'Fmaj7', 'Am7'] },
+      { id: 'Gaug',   root: 7,  pcs: [7, 11, 3],    q: 'aug',    tier: 4, lt: 11,   sev: null, alt5: null, up5: 3,  invs: [0, 1], next: ['C', 'Cmaj7', 'Em'] },
+      { id: 'Faug',   root: 5,  pcs: [5, 9, 1],     q: 'aug',    tier: 4, lt: null, sev: null, alt5: null, up5: 1,  invs: [0, 1], next: ['Bb', 'Dm', 'Dm7'] },
+      { id: 'Daug',   root: 2,  pcs: [2, 6, 10],    q: 'aug',    tier: 4, lt: 6,    sev: null, alt5: null, up5: 10, invs: [0, 1], next: ['G', 'Em', 'G7'] },
+      // Ninth chords omit the fifth in four voices.
+      { id: 'G9',     root: 7,  pcs: [7, 11, 5, 9], q: 'dom9',   tier: 4, lt: 11,   sev: 5,    alt5: null, nine: 9,  invs: [0], letters: 'GBFA', next: ['C', 'Am', 'Cmaj7'] },
+      { id: 'G7b9',   root: 7,  pcs: [7, 11, 5, 8], q: 'dom9',   tier: 4, lt: 11,   sev: 5,    alt5: null, nine: 8,  invs: [0], letters: 'GBFA', next: ['C', 'Cm'] },
+      { id: 'D9',     root: 2,  pcs: [2, 6, 0, 4],  q: 'dom9',   tier: 4, lt: 6,    sev: 0,    alt5: null, nine: 4,  invs: [0], letters: 'DFCE', next: ['G', 'G7'] },
+      { id: 'E7b9',   root: 4,  pcs: [4, 8, 2, 5],  q: 'dom9',   tier: 4, lt: 8,    sev: 2,    alt5: null, nine: 5,  invs: [0], letters: 'EGDF', next: ['Am', 'Am7', 'A'] },
+      { id: 'A7b9',   root: 9,  pcs: [9, 1, 7, 10], q: 'dom9',   tier: 4, lt: 1,    sev: 7,    alt5: null, nine: 10, invs: [0], letters: 'ACGB', next: ['Dm', 'D', 'Dm7'] },
+      // Altered dominants, the Tristan chord and stacks of fourths.
+      { id: 'G7s5',   root: 7,  pcs: [7, 11, 3, 5], q: 'dom7s5', tier: 4, lt: 11,   sev: 5,    alt5: null, up5: 3,  invs: [0], next: ['C', 'Cmaj7'] },
+      { id: 'G7b5',   root: 7,  pcs: [7, 11, 1, 5], q: 'dom7b5', tier: 4, lt: 11,   sev: 5,    alt5: 1,    invs: [0, 2], next: ['C', 'Cmaj7', 'Cm'] },
+      { id: 'Trist',  root: 5,  pcs: [5, 8, 11, 3], q: 'aug6',   tier: 4, lt: 3,    sev: null, alt5: 5,    invs: [0], letters: 'FGBD', next: ['E'] },
+      { id: 'Quart',  root: 2,  pcs: [2, 7, 0, 5],  q: 'quart',  tier: 4, lt: null, sev: 5,    alt5: null, nine: 0,  invs: [0], letters: 'DGCF', stack: 5, next: ['G7', 'G', 'C'] },
+      { id: 'Quart2', root: 4,  pcs: [4, 9, 2, 7],  q: 'quart',  tier: 4, lt: null, sev: 7,    alt5: null, nine: 2,  invs: [0], letters: 'EADG', stack: 5, next: ['A7', 'Am', 'Am7'] },
+    ].map(c => {
+      const dim = ['dim', 'hdim7', 'dim7'].includes(c.q);
+      const own = pc => pc !== null && pc !== undefined;
+      const degree = 'CDEFGAB'.indexOf(c.id[0]);
+      return {
+        ...c, name: c.id, shift: 0,
+        diatonicPcs: c.pcs.filter(pc => NATURAL_PCS.has(pc)),
+        // Note letters tell the chromatic step F–F# apart from the diatonic step E–F.
+        letters: c.letters ? [...c.letters].map(l => 'CDEFGAB'.indexOf(l)) : c.pcs.map((_, i) => (degree + 2 * i) % 7),
+        // Sevenths, ninths and diminished fifths sound in the same voice beforehand, then fall by step or stay.
+        prepared: [c.sev, c.nine, c.held, dim ? c.alt5 : null].filter(own),
+        falling: [c.sev, c.nine, dim ? c.alt5 : null].filter(own),
+        // Altered fifths and the augmented sixth enter by step and continue in the direction of the alteration.
+        stepwise: [c.up5, dim ? null : c.alt5, c.q === 'aug6' ? c.lt : null].filter(own),
+        strictLead: own(c.lt) && c.q !== 'aug6' && (c.pcs.length === 4 || dim || !NATURAL_PCS.has(c.lt)),
+      };
+    });
+    for (const c of HARMONY_CHORDS) {
+      c.unstable = c.prepared.length + c.stepwise.length > 0;
+      c.plain = c.diatonicPcs.length === c.pcs.length && c.q !== 'dom9' && c.q !== 'quart';
+    }
     const HARMONY_CHORD_BY_ID = new Map(HARMONY_CHORDS.map(c => [c.id, c]));
+    // The same chords in the other eleven keys, such as G7@2 for the dominant seventh of D.
+    const chordId = (name, shift) => shift ? name + '@' + shift : name;
+    for (let shift = 1; shift < 12; shift++) for (const c of HARMONY_CHORDS) {
+      const move = pc => pc === null || pc === undefined ? pc : mod(pc + shift, 12);
+      const id = chordId(c.name, shift);
+      HARMONY_CHORD_BY_ID.set(id, {
+        ...c, id, shift, root: move(c.root), pcs: c.pcs.map(move),
+        lt: move(c.lt), sev: move(c.sev), alt5: move(c.alt5), up5: move(c.up5), nine: move(c.nine),
+        prepared: c.prepared.map(move), falling: c.falling.map(move), stepwise: c.stepwise.map(move),
+        diatonicPcs: c.pcs.map(move).filter(pc => NATURAL_PCS.has(pc)),
+        next: c.next.map(name => chordId(name, shift)),
+      });
+    }
 
     const HARMONY_POOLS = {
       cOnly: ['C'],
       majPrimary: ['C', 'F', 'G'],
       minPrimaryDia: ['Am', 'Dm', 'Em'],
+      majPrimaryChr: ['C', 'F', 'G', 'Fm'],
       minPrimaryChr: ['Am', 'Dm', 'Em', 'E'],
-      dorian: ['Dm', 'G', 'C', 'Am', 'F'],
-      mixolydian: ['G', 'F', 'C', 'Dm', 'Am'],
-      phrygian: ['Em', 'F', 'Dm', 'Am', 'G'],
-      lydian: ['F', 'G', 'C', 'Em', 'Am'],
       diatonic: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim'],
       dom7Dia: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7'],
-      dom7Chr: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'E7'],
-      diatonic7: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7'],
-      earlyRom: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7', 'Fm', 'Cm', 'Ab', 'Eb', 'Bb', 'Gm', 'Db', 'Bdim7'],
-      highRom: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7', 'Fm', 'Cm', 'Ab', 'Eb', 'Bb', 'Gm', 'Db', 'Bdim7',
-        'Dm7b5', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Ger6', 'Fr6'],
-      secDomDia: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7', 'Fm', 'Cm', 'Ab', 'Eb', 'Bb', 'Gm', 'Db', 'Bdim7',
-        'Dm7b5', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Ger6', 'Fr6',
-        'C7', 'D7', 'E7', 'F7', 'A7', 'B7b5'],
-      secDomChr: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7', 'Fm', 'Cm', 'Ab', 'Eb', 'Bb', 'Gm', 'Db', 'Bdim7',
-        'Dm7b5', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Ger6', 'Fr6',
-        'C7', 'D7', 'E7', 'F7', 'A7', 'B7b5', 'B7', 'Db7'],
-      allDia: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7', 'Fm', 'Cm', 'Ab', 'Eb', 'Bb', 'Gm', 'Db', 'Bdim7',
-        'Dm7b5', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Ger6', 'Fr6',
-        'C7', 'D7', 'E7', 'F7', 'A7', 'B7b5',
-        'D', 'A', 'E', 'B', 'Bm', 'Fsm', 'Csm', 'Gsm', 'Bbm'],
-      allChr: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7', 'Fm', 'Cm', 'Ab', 'Eb', 'Bb', 'Gm', 'Db', 'Bdim7',
-        'Dm7b5', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Ger6', 'Fr6',
-        'C7', 'D7', 'E7', 'F7', 'A7', 'B7b5', 'B7', 'Db7',
-        'D', 'A', 'E', 'B', 'Bm', 'Fsm', 'Csm', 'Gsm', 'Bbm', 'Gb', 'Ebm'],
+      // Everything the chromatic single-note stages have introduced.
+      dom7Chr: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'E7', 'Fm', 'E', 'A', 'D', 'Bb'],
+      // Schubert: mixture, secondary dominants, diminished sevenths, augmented sixths, mediants and augmented triads.
+      schubert: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7',
+        'Fm', 'Cm', 'Gm', 'Ab', 'Eb', 'Bb', 'Db', 'D', 'E', 'A', 'B', 'C7', 'D7', 'E7', 'F7', 'A7', 'B7',
+        'Bdim7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Dm7b5', 'It6', 'Fr6', 'Ger6', 'Caug', 'Gaug'],
+      // Early Schoenberg adds ninths, altered dominants, all augmented triads, the Tristan chord and fourths.
+      schoenberg: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7',
+        'Fm', 'Cm', 'Gm', 'Ab', 'Eb', 'Bb', 'Db', 'D', 'E', 'A', 'B', 'C7', 'D7', 'E7', 'F7', 'A7', 'B7',
+        'Bdim7', 'Fsdim7', 'Csdim7', 'Gsdim7', 'Dm7b5', 'It6', 'Fr6', 'Ger6', 'Caug', 'Gaug',
+        'Bm', 'Fsm', 'Csm', 'Gsm', 'Bbm', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7', 'B7b5', 'Db7', 'Faug', 'Daug',
+        'G9', 'G7b9', 'D9', 'E7b9', 'A7b9', 'G7s5', 'G7b5', 'Trist', 'Quart', 'Quart2'],
     };
+    // All 24 major and minor triads belong to the chromatic course.
+    HARMONY_POOLS.schoenbergChr = [...HARMONY_POOLS.schoenberg, 'Gb', 'Ebm'];
 
-    // Modal sub-round profiles so Dorian, Mixolydian, Phrygian & Lydian each establish clear color.
+    // Each mode gets its own stage, so a new tonal centre can settle.
     const HARMONY_MODES = {
-      dorian:     { tonic: 'Dm', pool: HARMONY_POOLS.dorian,     featured: ['Dm', 'G', 'C'] },
-      mixolydian: { tonic: 'G',  pool: HARMONY_POOLS.mixolydian, featured: ['G', 'F', 'C'] },
-      phrygian:   { tonic: 'Em', pool: HARMONY_POOLS.phrygian,   featured: ['Em', 'F', 'Dm'] },
-      lydian:     { tonic: 'F',  pool: HARMONY_POOLS.lydian,     featured: ['F', 'G', 'Em'] },
+      dorian:     { tonic: 'Dm', pool: ['Dm', 'G', 'Am'] },
+      mixolydian: { tonic: 'G',  pool: ['G', 'Dm', 'Em'] },
+      phrygian:   { tonic: 'Em', pool: ['Em', 'F', 'Dm'] },
+      lydian:     { tonic: 'F',  pool: ['F', 'G', 'Em'] },
+    };
+    // The chromatic course adds the altered tone that belongs to each old mode:
+    // C sharp in Dorian, F sharp in Mixolydian, G sharp for the Phrygian close and B flat in Lydian.
+    const CHROMATIC_HARMONY_MODES = {
+      dorian:     { tonic: 'Dm', pool: ['Dm', 'G', 'Am', 'A'] },
+      mixolydian: { tonic: 'G',  pool: ['G', 'Dm', 'Em', 'D'] },
+      phrygian:   { tonic: 'Em', pool: ['Em', 'F', 'Dm', 'E'] },
+      lydian:     { tonic: 'F',  pool: ['F', 'G', 'Em', 'Bb'] },
     };
 
-    // Parallel 16-stage progression: intervals, note count (1 -> 2 -> 3), chords, and inversions rise together.
+    // Diatonic course: seven single-note stages, then the same three chord worlds with two and three notes.
+    // steps lists the asked intervals in semitones. Each group joins after its share of the stage.
+    // Single notes stop at the octave, pairs at the ninth and three-note motifs at the tenth.
+    // open: every scale tone may sound over the chord. Otherwise asked notes are chord tones.
+    // Rarer colours of each style get a small head start.
+    const SCHUBERT = { Db: 3, Ger6: 3, It6: 3, Dm7b5: 3, Eb: 2, Ab: 2, E: 2, A: 2, D: 1, B: 1, Csdim7: 2, Fsdim7: 2 };
+    const EARLY_SCHOENBERG = { G9: 1.5, G7b9: 2, D9: 2, E7b9: 2, A7b9: 2, G7s5: 2, G7b5: 1, Trist: 3, Quart: 4, Quart2: 4, Db7: 3, Ger6: 3, Csm: 1, Gsm: 1, Fsm: 1, Eb: 2, Ebmaj7: 2, Cm7: 2, Csdim7: 2, Caug: 1.5, Gaug: 1.5, Faug: 1.5, Daug: 2 };
     const HARMONY_STAGE_SPECS = [
-      // [titleDe, titleEn, poolDia, poolChr, noteCount, maxSteps, maxSpan, invLevel, winLow, winHigh, minNew, modalPair]
-      ['C-Dur-Dreiklang',              'C major triad',                 'cOnly',        'cOnly',        1, 3, 5,  0, 60, 72, 12, null],
-      ['Hauptdreiklänge in Dur',       'Major primary triads',          'majPrimary',   'majPrimary',   1, 3, 5,  0, 55, 72, 14, null],
-      ['Hauptdreiklänge in Moll',      'Minor primary triads',          'minPrimaryDia','minPrimaryChr',1, 4, 7,  0, 57, 76, 14, null],
-      ['Dorisch & Mixolydisch',        'Dorian & Mixolydian',           'dorian',       'dorian',       1, 4, 7,  1, 55, 76, 14, ['dorian', 'mixolydian']],
-      ['Phrygisch & Lydisch',          'Phrygian & Lydian',             'phrygian',     'phrygian',     1, 5, 9,  1, 53, 77, 14, ['phrygian', 'lydian']],
-      ['Alle diatonischen Dreiklänge', 'All diatonic triads',           'diatonic',     'diatonic',     1, 5, 9,  2, 53, 79, 14, null],
-      ['Der Dominantseptakkord',       'The dominant seventh',          'dom7Dia',      'dom7Chr',      1, 6, 11, 2, 53, 81, 14, null],
-      ['Zweitonfolgen in Dur & Moll',  'Two-note motifs in major/minor','dom7Dia',      'dom7Chr',      2, 4, 7,  2, 55, 79, 16, null],
-      ['Klassik & frühe Romantik',     'Classical & early Romantic',    'earlyRom',     'earlyRom',     2, 6, 11, 3, 53, 81, 16, null],
-      ['Romantische Vierklänge',       'Romantic seventh chords',       'highRom',      'highRom',      2, 7, 12, 3, 53, 84, 16, null],
-      ['Zwischendominanten',           'Secondary dominants',           'secDomDia',    'secDomChr',    2, 8, 14, 3, 53, 84, 16, null],
-      ['Chromatik & Medianten',        'Chromatic mediants & triads',   'allDia',       'allChr',       2, 8, 14, 3, 53, 84, 16, null],
-      ['Dreitonfolgen im Klangraum',   'Three-note motifs in harmony',  'diatonic7',    'diatonic7',    3, 5, 9,  2, 53, 81, 18, null],
-      ['Dreitonfolgen der Romantik',   'Romantic three-note motifs',    'highRom',      'highRom',      3, 7, 12, 3, 53, 84, 18, null],
-      ['Dreitonfolgen & Dominanten',   'Three-note motifs & dominants', 'secDomDia',    'secDomChr',    3, 9, 16, 3, 53, 84, 18, null],
-      ['Vollkommene Harmonie',         'Full harmonic mastery',         'allDia',       'allChr',       3, 9, 16, 3, 53, 84, 24, null],
+      // [titleDe, titleEn, pool, noteCount, steps, invLevel, winLow, winHigh, minNew, options]
+      ['C-Dur-Dreiklang',                  'C major triad',                     'cOnly',         1, [[1, 2], [3, 4]],          0, 60, 72, 12, { open: true }],
+      ['Hauptdreiklänge in Dur',           'Major primary triads',              'majPrimary',    1, [[5], [7]],                0, 55, 72, 14],
+      ['Hauptdreiklänge in Moll',          'Minor primary triads',              'minPrimaryDia', 1, [[7], [8]],                0, 57, 76, 14, { home: 'Am' }],
+      ['Dorisch',                          'Dorian',                            null,            1, [[8], [9]],                1, 57, 77, 14, { mode: 'dorian' }],
+      ['Mixolydisch',                      'Mixolydian',                        null,            1, [[9], [10]],               1, 55, 79, 14, { mode: 'mixolydian' }],
+      ['Phrygisch',                        'Phrygian',                          null,            1, [[10], [11]],              1, 55, 77, 14, { mode: 'phrygian' }],
+      ['Lydisch',                          'Lydian',                            null,            1, [[6], [12]],               1, 53, 77, 14, { mode: 'lydian' }],
+      ['Zweitonfolgen · Diatonisch',       'Two-note motifs · diatonic',        'dom7Dia',       2, [[1, 2, 3, 4], [5], [7]],  2, 55, 79, 16, { accent: { G7: 1.8, Bdim: 1.3 } }],
+      ['Zweitonfolgen · Schubert',         'Two-note motifs · Schubert',        'schubert',      2, [[8, 9], [6], [10, 11]],   3, 53, 81, 16, { accent: SCHUBERT }],
+      ['Zweitonfolgen · Früher Schönberg', 'Two-note motifs · early Schönberg', 'schoenberg',    2, [[12], [13, 14]],          3, 53, 84, 16, { accent: EARLY_SCHOENBERG }],
+      ['Dreitonfolgen · Diatonisch',       'Three-note motifs · diatonic',      'dom7Dia',       3, [[1, 2, 3, 4], [5], [7]],  2, 53, 81, 18, { accent: { G7: 1.8, Bdim: 1.3 } }],
+      ['Dreitonfolgen · Schubert',         'Three-note motifs · Schubert',      'schubert',      3, [[8, 9], [6, 10, 11], [12]], 3, 53, 84, 18, { accent: SCHUBERT }],
+      ['Dreitonfolgen · Früher Schönberg', 'Three-note motifs · early Schönberg', 'schoenberg',  3, [[13, 14], [15, 16]],      3, 53, 84, 24, { accent: EARLY_SCHOENBERG }],
+    ];
+
+    // Chromatic course: the same path with altered chords, then constant modulation
+    // and finally modulation with asked notes that are free of the chord.
+    // Semitones within one chord first appear with Schubert's major sevenths.
+    const CHROMATIC_HARMONY_STAGE_SPECS = [
+      ['C-Dur-Dreiklang',                  'C major triad',                     'cOnly',         1, [[1, 2], [3, 4]],          0, 60, 72, 12, { open: true }],
+      ['Hauptdreiklänge in Dur',           'Major primary triads',              'majPrimaryChr', 1, [[5], [7]],                0, 55, 72, 14],
+      ['Hauptdreiklänge in Moll',          'Minor primary triads',              'minPrimaryChr', 1, [[7], [8]],                0, 57, 76, 14, { home: 'Am' }],
+      ['Dorisch',                          'Dorian',                            null,            1, [[8], [9]],                1, 57, 77, 14, { mode: 'dorian' }],
+      ['Mixolydisch',                      'Mixolydian',                        null,            1, [[9], [10]],               1, 55, 79, 14, { mode: 'mixolydian' }],
+      ['Phrygisch',                        'Phrygian',                          null,            1, [[10], [11]],              1, 55, 77, 14, { mode: 'phrygian' }],
+      ['Lydisch',                          'Lydian',                            null,            1, [[6], [12]],               1, 53, 77, 14, { mode: 'lydian' }],
+      ['Zweitonfolgen · Dur, Moll, Modi',  'Two-note motifs · major, minor, modes', 'dom7Chr',   2, [[2, 3, 4], [5], [7]],     2, 55, 79, 16, { accent: { G7: 1.8, E7: 1.5, Bdim: 1.3 } }],
+      ['Zweitonfolgen · Schubert',         'Two-note motifs · Schubert',        'schubert',      2, [[1, 8, 9], [6], [10, 11]], 3, 53, 81, 16, { accent: SCHUBERT }],
+      ['Zweitonfolgen · Früher Schönberg', 'Two-note motifs · early Schönberg', 'schoenbergChr', 2, [[12], [13, 14]],          3, 53, 84, 16, { accent: EARLY_SCHOENBERG }],
+      ['Dreitonfolgen · Dur, Moll, Modi',  'Three-note motifs · major, minor, modes', 'dom7Chr', 3, [[2, 3, 4], [5], [7]],     2, 53, 81, 18, { accent: { G7: 1.8, E7: 1.5, Bdim: 1.3 } }],
+      ['Dreitonfolgen · Schubert',         'Three-note motifs · Schubert',      'schubert',      3, [[1, 8, 9], [6, 10, 11], [12]], 3, 53, 84, 18, { accent: SCHUBERT }],
+      ['Dreitonfolgen · Früher Schönberg', 'Three-note motifs · early Schönberg', 'schoenbergChr', 3, [[13, 14], [15, 16]],    3, 53, 84, 24, { accent: EARLY_SCHOENBERG }],
+      ['Dreitonfolgen · Modulation',       'Three-note motifs · modulation',    'schoenbergChr', 3, [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14, 15, 16]], 3, 53, 84, 60, { modulating: true }],
+      ['Dreitonfolgen · Freie Töne',       'Three-note motifs · free notes',    'schoenbergChr', 3, [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14, 15, 16]], 3, 53, 84, 60, { modulating: true, open: true }],
     ];
 
     function hasVoiceParallels(v0, v1) {
@@ -3184,6 +3260,7 @@
               if (!pcs.includes(sPc)) continue;
               const used = [bassPc, tPc, aPc, sPc];
               if (!required.every(p => used.includes(p))) continue;
+              if (chord.stack && (t - b !== chord.stack || a - t !== chord.stack || s - a !== chord.stack)) continue;
               // Schönberg doubling rules:
               let badDouble = false;
               let doublePen = 0;
@@ -3194,6 +3271,7 @@
                 if (doubled !== undefined) {
                   if (doubled === chord.lt) badDouble = true;
                   if (chord.alt5 !== null && doubled === chord.alt5 && chord.q !== 'dim') badDouble = true;
+                  if (doubled === chord.up5) badDouble = true;
                   if (inv === 2 && doubled !== bassPc) badDouble = true; // 6/4 chord MUST double the bass (5th)!
                   if (inv === 1 && chord.q === 'maj' && doubled === bassPc) {
                     if (!relaxed) badDouble = true; else doublePen += 18;
@@ -3226,13 +3304,55 @@
         }
       }
       out.sort((a, b) => a.baseCost - b.baseCost);
-      if (out.length > 48) out.length = 48;
+      if (out.length > 96) out.length = 96;
+      if (VOICING_CACHE.size > 800) VOICING_CACHE.clear();
       VOICING_CACHE.set(key, out);
       return out;
     }
 
+    // Chromatic pairs such as F–F# between two chords. One voice has to make that step itself.
+    const CROSS_RELATIONS = new Map();
+    function crossRelations(a, b) {
+      const key = a.id + '>' + b.id;
+      let pairs = CROSS_RELATIONS.get(key);
+      if (!pairs) {
+        pairs = [];
+        a.pcs.forEach((pc0, i) => b.pcs.forEach((pc1, j) => {
+          if (a.letters[i] === b.letters[j] && pc0 !== pc1) pairs.push([pc0, mod(pc1 - pc0 + 6, 12) - 6]);
+        }));
+        CROSS_RELATIONS.set(key, pairs);
+      }
+      return pairs;
+    }
+
+    // Binding rules of strict four-part writing: prepare dissonances, resolve them
+    // in the same voice and avoid cross relations.
+    function followsRules(prevState, chord, v1) {
+      if (!prevState) return !chord.unstable;
+      const v0 = prevState.voices, from = prevState.chord;
+      for (let i = 0; i < 4; i++) {
+        const d = v1[i] - v0[i], pc0 = mod(v0[i], 12), pc1 = mod(v1[i], 12);
+        if (chord.prepared.includes(pc1) && d !== 0) return false;
+        if (chord.stepwise.includes(pc1) && Math.abs(d) > 2) return false;
+        if (from.falling.includes(pc0) && (d > 0 || d < -2)) return false;
+        if (from.q === 'aug6') {
+          if (pc0 === from.lt && d !== 1 || pc0 === from.alt5 && d !== -1) return false;
+        } else {
+          if (pc0 === from.up5 && d !== 1 && d !== 0) return false;
+          if (pc0 === from.alt5 && from.stepwise.includes(pc0) && d !== -1 && d !== 0) return false;
+          if (from.strictLead && pc0 === from.lt && (d > 1 || d < -1) &&
+              !((i === 1 || i === 2) && (d === -3 || d === -4))) return false;
+        }
+      }
+      for (const [pc, step] of crossRelations(from, chord)) {
+        if (!v0.some((n, i) => mod(n, 12) === pc && v1[i] - n === step)) return false;
+      }
+      return true;
+    }
+
     function scoreVoiceLeading(prevState, chord, inv, cand, targetMidis = null) {
       const v1 = cand.voices;
+      if (!followsRules(prevState, chord, v1)) return Infinity;
       let cost = cand.baseCost;
       if (targetMidis?.length) {
         // Slightly prefer voicings whose soprano sits near or cleanly below high targets
@@ -3271,43 +3391,20 @@
           if (ad === 6) cost += 28; // melodic tritone in upper voice
           // Augmented 2nd penalty (e.g., Ab <-> B or F <-> G# or Eb <-> F#)
           if (ad === 3) {
-            const lo = mod(Math.min(v0[i], v1[i]), 12), hi = mod(Math.max(v0[i], v1[i]), 12);
+            const lo = mod(Math.min(v0[i], v1[i]) - chord.shift, 12), hi = mod(Math.max(v0[i], v1[i]) - chord.shift, 12);
             if ((lo === 8 && hi === 11) || (lo === 5 && hi === 8) || (lo === 3 && hi === 6) || (lo === 10 && hi === 1)) cost += 24;
           }
         }
         // Tendency tone resolutions from previous chord
         const pc0 = mod(v0[i], 12);
-        if (prevChord.sev !== null && pc0 === prevChord.sev) {
-          if (d === -1 || d === -2) cost -= 9;
-          else if (d === 0) cost -= 3;
-          else cost += 48;
-        }
+        if (prevChord.falling.includes(pc0)) cost -= d ? 9 : 3;
         if (prevChord.lt !== null && pc0 === prevChord.lt && prevChord.id !== chord.id) {
           if (d === 1) cost -= 8;
           else if (d === 0 || d === -1) cost -= 2;
           else if ((i === 1 || i === 2) && (d === -3 || d === -4)) cost += 2; // Schönberg inner-voice frustrated LT
           else cost += (i === 0 || i === 3) ? 44 : 20;
         }
-        if (prevChord.alt5 !== null && pc0 === prevChord.alt5 && prevChord.id !== chord.id) {
-          if (prevChord.q === 'aug6') {
-            if (d === -1) cost -= 10; else cost += 45;
-          } else {
-            if (d === -1 || d === 0) cost -= 7; else cost += 34;
-          }
-        }
-      }
-
-      // Cross-relation (Querstand) guard: chromatic alteration should stay in the same voice
-      for (let i = 0; i < 4; i++) {
-        const pc0 = mod(v0[i], 12);
-        for (let j = 0; j < 4; j++) {
-          if (i === j) continue;
-          const pc1 = mod(v1[j], 12);
-          const diffPc = mod(pc1 - pc0, 12);
-          if ((diffPc === 1 || diffPc === 11) && mod(v1[i], 12) !== pc1 && !prevChord.pcs.includes(pc1)) {
-            cost += 14;
-          }
-        }
+        if (pc0 === prevChord.up5 && d === 1) cost -= 8;
       }
       return cost;
     }
@@ -3329,6 +3426,100 @@
       return null;
     }
 
+    // ── Modulation after Schönberg's Harmonielehre ──
+    // Leave the old key, read one chord anew in the next key, confirm that key by a cadence, move on.
+    // Minor keys are read either from their relative major (Am) or from their parallel major (Cm).
+    const MODULATION_HOMES = {
+      C:  { tonic: 0, minor: false, evaded: ['Am', 'Ab'], dominants: ['G', 'G7', 'G9', 'G7b9', 'G7s5', 'G7b5'], keeps: ['Bdim', 'Bhdim7', 'Bdim7'],
+        before: ['F', 'Dm', 'Dm7', 'Fmaj7', 'Fm', 'Fm7', 'Dm7b5', 'Db', 'Ger6', 'Fr6', 'It6', 'D', 'D7', 'D9', 'Fsdim7', 'Quart'] },
+      Cm: { tonic: 0, minor: true, evaded: ['Ab'], dominants: ['G', 'G7', 'G7b9', 'G7b5'], keeps: ['Bdim7'],
+        before: ['Fm', 'Fm7', 'Dm7b5', 'Db', 'Ab', 'Ger6', 'Fr6', 'It6', 'D7', 'Fsdim7'] },
+      Am: { tonic: 9, minor: true, evaded: ['F'], dominants: ['E', 'E7', 'E7b9'], keeps: ['Gsdim7'],
+        before: ['Dm', 'Dm7', 'F', 'Fmaj7', 'Bdim', 'Bhdim7', 'Bb', 'B7b5', 'B7'] },
+    };
+    const SECONDARY_DOMINANTS = new Set(['D', 'E', 'A', 'B', 'C7', 'D7', 'E7', 'F7', 'A7', 'B7', 'D9', 'E7b9', 'A7b9']);
+    const MINOR_SUBDOMINANTS = new Set(['Fm', 'Cm', 'Gm', 'Ab', 'Eb', 'Bb', 'Fm7', 'Cm7', 'Abmaj7', 'Ebmaj7', 'Bbmaj7']);
+    // Too remote to be heard as part of the new key when a chord is read anew.
+    const REMOTE_READINGS = new Set(['B', 'Bm', 'Fsm', 'Csm', 'Gsm', 'Bbm', 'Gb', 'Ebm']);
+    const pcMask = pcs => pcs.reduce((mask, pc) => mask | 1 << pc, 0);
+    const chordReadings = new Map();
+    for (const c of HARMONY_CHORD_BY_ID.values()) {
+      if (REMOTE_READINGS.has(c.name)) continue;
+      const mask = pcMask(c.pcs);
+      if (!chordReadings.has(mask)) chordReadings.set(mask, []);
+      chordReadings.get(mask).push(c);
+    }
+    // Continuations whose dissonances are already sounding.
+    const CHORD_LINKS = new Map(HARMONY_CHORDS.map(c => [c.name,
+      c.next.filter(name => HARMONY_CHORD_BY_ID.get(name).prepared.every(pc => c.pcs.includes(pc)))]));
+
+    // 0: the key is still open, 1: a chord before the dominant has sounded, 2: the dominant itself.
+    function cadencePhase(home, name, inv, phase) {
+      const h = MODULATION_HOMES[home];
+      if (h.before.includes(name)) return 1;
+      if (h.dominants.includes(name)) return phase ? inv === 0 ? 2 : phase : 0;
+      if (h.keeps.includes(name) || name === home && inv === 2) return phase;
+      return 0;
+    }
+
+    // Fewest chords from a chord and phase to the goal of a cadence.
+    const CADENCE_STEPS = new Map();
+    function cadenceSteps(home, goal = home) {
+      const key = home + '>' + goal;
+      let steps = CADENCE_STEPS.get(key);
+      if (steps) return steps;
+      steps = new Map();
+      const at = (name, phase) => steps.get(name + ':' + phase) ?? Infinity;
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const c of HARMONY_CHORDS) for (let phase = 0; phase < 3; phase++) {
+          let best = Infinity;
+          for (const name of CHORD_LINKS.get(c.name)) {
+            const rest = phase === 2 && name === goal ? 0 : Math.min(at(name, cadencePhase(home, name, 0, phase)),
+              name === home && phase === 1 ? at(name, 1) : Infinity);
+            best = Math.min(best, 1 + rest);
+          }
+          if (best < at(c.name, phase)) { steps.set(c.name + ':' + phase, best); changed = true; }
+        }
+      }
+      CADENCE_STEPS.set(key, steps);
+      return steps;
+    }
+
+    const PIVOT_STEPS = new Map();
+    function pivotSteps(goal) {
+      let steps = PIVOT_STEPS.get(goal);
+      if (steps) return steps;
+      steps = new Map([[goal, 0]]);
+      for (let depth = 1; depth <= 3; depth++) for (const c of HARMONY_CHORDS) {
+        if (!steps.has(c.name) && CHORD_LINKS.get(c.name).some(name => steps.get(name) === depth - 1)) steps.set(c.name, depth);
+      }
+      PIVOT_STEPS.set(goal, steps);
+      return steps;
+    }
+
+    // Distance on the circle of fifths. Relative major and minor share a place.
+    function circleSteps(a, b) {
+      const major = key => key.minor ? key.tonic + 3 : key.tonic;
+      const fifths = mod((major(b) - major(a)) * 7, 12);
+      return Math.min(fifths, 12 - fifths);
+    }
+
+    // The means Schönberg describes, named after the chord that turns.
+    function modulationMeans(chord, read, home, from, to) {
+      const is = names => names.includes(chord.name) || names.includes(read.name);
+      if (from.tonic === to.tonic) return 'parallel';
+      if (['dim7', 'aug', 'quart'].includes(chord.q)) return chord.q;
+      if (chord.q === 'hdim7' || is(['Trist'])) return 'halfDim';
+      if (is(['Fr6', 'G7b5', 'B7b5', 'G7s5'])) return 'altered';
+      if (is(['Ger6', 'Db7'])) return 'aug6';
+      if (is(['Db'])) return 'neapolitan';
+      if (MODULATION_HOMES[home].dominants.includes(read.name) && [3, 4].includes(circleSteps(from, to))) return 'sharedDominant';
+      if (SECONDARY_DOMINANTS.has(chord.name) || SECONDARY_DOMINANTS.has(read.name)) return 'secondaryDominant';
+      if (MINOR_SUBDOMINANTS.has(chord.name) || MINOR_SUBDOMINANTS.has(read.name)) return 'minorSubdominant';
+      return 'neutral';
+    }
+
     class HarmonyEngine {
       constructor({ chromatic = false, random = Math.random } = {}) {
         this.chromatic = chromatic;
@@ -3337,60 +3528,57 @@
         this.obligation = null;
         this.awaySteps = 0;
         this.sinceTonic = 0;
-        this.modalIdx = 0;
-        this.modalRoundCount = 0;
         this.recentChords = [];
+        this.plainRun = 0;
+        this.heard = new Map();
+        this.means = new Map();
+        this.circles = new Map();
+        this.reset();
       }
 
       reset() {
         this.prev = null;
+        this.key = null;
+        this.route = null;
+        this.keys = [];
         this.obligation = null;
         this.awaySteps = 0;
         this.sinceTonic = 0;
         this.recentChords = [];
       }
 
-      advanceRound(stage) {
-        if (stage.modalPair?.length) {
-          this.modalRoundCount++;
-          this.modalIdx = this.modalRoundCount % stage.modalPair.length;
-        }
-      }
-
-      activeModal(stage) {
-        if (!stage.modalPair?.length) return null;
-        return HARMONY_MODES[stage.modalPair[this.modalIdx % stage.modalPair.length]];
-      }
-
       allowedChordIds(stage, comfortLevel = 0) {
         const full = stage.chordPool;
-        const modal = this.activeModal(stage);
+        const { modal } = stage;
         if (comfortLevel >= 3) {
           // Severe struggle: return directly to C major (or Am in minor primary stage / modal tonic)
-          if (full.includes('C') && stage.number !== 3) return ['C'];
+          if (full.includes('C') && stage.home !== 'Am') return ['C'];
           if (modal) return [modal.tonic];
           return [full[0]];
         }
         if (comfortLevel === 2) {
-          // Moderate help: primary triads (C, F, G — or Am, Dm, Em in stage 3)
-          if (stage.number === 3) return full.filter(id => ['Am', 'Dm', 'Em'].includes(id));
-          if (modal) return modal.featured.filter(id => full.includes(id));
+          // Moderate help: primary triads (C, F, G — or Am, Dm, Em in minor)
+          if (stage.home === 'Am') return full.filter(id => ['Am', 'Dm', 'Em'].includes(id));
+          if (modal) return full;
           const prim = full.filter(id => ['C', 'F', 'G'].includes(id));
           return prim.length ? prim : full;
         }
-        if (comfortLevel === 1 && stage.number >= 6) {
+        if (comfortLevel === 1 && stage.mixed) {
           // Light help: familiar diatonic triads (once diatonic triads are learned)
           const dia = full.filter(id => HARMONY_POOLS.diatonic.includes(id));
           if (dia.length) return dia;
         }
-        return modal ? modal.pool.filter(id => full.includes(id)) : full;
+        return full;
       }
 
       // Check whether (chord, inv) is legally enterable under Schönberg's non-rhythmic obligation rules.
-      allowedInversions(chord, stage, comfortLevel = 0) {
-        const invLevel = comfortLevel >= 2 ? 0 : comfortLevel === 1 ? Math.min(1, stage.invLevel) : stage.invLevel;
+      allowedInversions(chord, stage, comfortLevel = 0, prev = this.prev) {
+        const { modal } = stage;
+        // The modal tonic keeps its root in the bass.
+        const invLevel = comfortLevel >= 2 || modal?.tonic === chord.id ? 0
+          : comfortLevel === 1 ? Math.min(1, stage.invLevel) : stage.invLevel;
         if (invLevel <= 0) return chord.id === 'Bdim' ? [1] : [0];
-        const prev = this.prev;
+        const id = chord.name, before = prev?.chord.name;
         const prevBassPc = prev ? mod(prev.voices[0], 12) : null;
         const out = [];
         for (const inv of chord.invs) {
@@ -3404,10 +3592,10 @@
             // Triad 6/4 chord: ONLY via Schönberg's Cadential, Passing, or Pedal entry!
             if (invLevel < 3 || !prev) continue;
             const bassPc = chord.pcs[2];
-            const isCadentialC = chord.id === 'C' && ['F', 'Dm', 'Dm7', 'Fm', 'Fm7', 'Dm7b5', 'Db', 'Ger6', 'Fr6', 'D7', 'Fsdim7', 'F7', 'Ab'].includes(prev.chord.id);
-            const isCadentialAm = chord.id === 'Am' && ['Dm', 'Dm7', 'F', 'Bm', 'Bdim'].includes(prev.chord.id) && stage.chordPool.some(id => id === 'E' || id === 'E7');
-            const isPassingG = chord.id === 'G' && prev.chord.id === 'C' && (prev.inv === 0 || prev.inv === 1);
-            const isPedalF = (chord.id === 'F' || chord.id === 'Fm') && prevBassPc === 0 && ['C', 'Cmaj7', 'Cm'].includes(prev.chord.id);
+            const isCadentialC = id === 'C' && ['F', 'Dm', 'Dm7', 'Fm', 'Fm7', 'Dm7b5', 'Db', 'Ger6', 'Fr6', 'It6', 'D7', 'Fsdim7', 'F7', 'Ab'].includes(before);
+            const isCadentialAm = id === 'Am' && ['Dm', 'Dm7', 'F', 'Bm', 'Bdim'].includes(before) && stage.chordPool.some(name => name === 'E' || name === 'E7');
+            const isPassingG = id === 'G' && before === 'C' && (prev.inv === 0 || prev.inv === 1);
+            const isPedalF = (id === 'F' || id === 'Fm') && prevBassPc === chord.pcs[2] && ['C', 'Cmaj7', 'Cm'].includes(before);
             if (isCadentialC || isCadentialAm || isPassingG || isPedalF) out.push(2);
           }
           if (inv === 3 && invLevel >= 2 && prev) {
@@ -3421,36 +3609,35 @@
       }
 
       // Compute the mandatory next-chord obligation induced by playing (chord, inv).
-      nextObligation(chord, inv, stage) {
-        const prev = this.prev;
-        const pool = stage.chordPool;
-        const has = ids => ids.filter(id => pool.includes(id));
-        if (chord.id === 'Ger6') {
+      nextObligation(chord, inv, stage, prev = this.prev) {
+        const pool = stage.chordPool, id = chord.name;
+        const has = names => names.filter(name => pool.includes(name)).map(name => chordId(name, chord.shift));
+        if (id === 'Ger6') {
           const targets = has(['C']);
           if (targets.length && stage.invLevel >= 3) return { type: 'aug6', allowedChords: targets, targetInvs: [2] };
           const doms = has(['G7', 'G']);
           if (doms.length) return { type: 'aug6', allowedChords: doms, targetInvs: [0] };
         }
-        if (chord.id === 'Fr6') {
+        if (id === 'Fr6' || id === 'It6') {
           const targets = has(['G7', 'G', 'C']);
           if (targets.length) return { type: 'aug6', allowedChords: targets, targetInvs: [0, 2] };
         }
         if (chord.pcs.length === 3 && inv === 2) {
-          if (chord.id === 'C') {
+          if (id === 'C') {
             const doms = has(['G7', 'G']);
             if (doms.length) return { type: 'cadential64', allowedChords: doms, targetInvs: [0] };
           }
-          if (chord.id === 'Am') {
+          if (id === 'Am') {
             const doms = has(['E7', 'E']);
             if (doms.length) return { type: 'cadential64', allowedChords: doms, targetInvs: [0] };
           }
-          if (chord.id === 'G' && prev?.chord.id === 'C') {
+          if (id === 'G' && prev?.chord.name === 'C') {
             // Passing V6/4 continues stepwise in the same bass direction!
             const nextInv = prev.inv === 0 ? 1 : 0;
             const targets = has(['C', 'Cmaj7']);
             if (targets.length) return { type: 'passing64', allowedChords: targets, targetInvs: [nextInv] };
           }
-          if (chord.id === 'F' || chord.id === 'Fm') {
+          if (id === 'F' || id === 'Fm') {
             const targets = has(['C', 'Cmaj7']);
             if (targets.length) return { type: 'pedal64', allowedChords: targets, targetInvs: [0] };
           }
@@ -3462,16 +3649,37 @@
             A7: ['Dm', 'Dm7'], Dm7: ['G7', 'G'], B7b5: ['Em', 'Em7'], B7: ['Em', 'Em7'],
             Bdim7: ['C', 'Cm'],
           };
-          const targets = has(map[chord.id] || ['C']);
+          const targets = has(map[id] || ['C']);
           if (targets.length) return { type: 'resolve42', allowedChords: targets, targetInvs: [1] };
         }
         return null;
       }
 
+      // 1 for a chord not heard yet in this session, falling with every use.
+      novelty(chord) {
+        return 1 / (1 + (this.heard.get(chord.name) ?? 0));
+      }
+
+      // Can one of these chords follow without breaking a rule?
+      canReach(state, ids, invs = null) {
+        for (const id of ids) {
+          const chord = HARMONY_CHORD_BY_ID.get(id);
+          if (!chord || !chord.prepared.every(pc => state.chord.pcs.includes(pc))) continue;
+          for (const inv of chord.invs) {
+            if (invs ? !invs.includes(inv) : inv === 3 || inv === 2 && chord.pcs.length === 3) continue;
+            if (solveVoicing(state, chord, inv)) return true;
+          }
+        }
+        return false;
+      }
+
       // Enumerate legal next (chord, inv, voicing, harmonyScore) options from current state.
-      candidates(stage, { comfortLevel = 0, difficulty = 0, targetMidis = null, forceRoot = false, preferredPairs = null } = {}) {
+      candidates(stage, { comfortLevel = 0, difficulty = 0, targetMidis = null, forceRoot = false, preferredPairs = null, wanted = null } = {}) {
+        if (stage.modulating) return this.modulatingCandidates(stage, targetMidis);
+        // Back from a modulating stage, the course starts again in C.
+        if (this.prev?.chord.shift || this.route) this.reset();
         const poolSet = new Set(stage.chordPool);
-        const modal = this.activeModal(stage);
+        const { modal } = stage;
         let entries = [];
         if (this.obligation && comfortLevel < 3) {
           for (const id of this.obligation.allowedChords) {
@@ -3499,19 +3707,29 @@
           : stage.invLevel === 2 ? .36
           : clamp(.44 + difficulty * .07, .24, .62);
 
+        // A dissonance continues to a chord of its own function whenever the pool offers one.
+        const bound = prev?.chord.unstable && entries.some(e => prev.chord.next.includes(e.chord.id));
         const scoredEntries = [];
         for (const { chord, inv, obligated } of entries) {
+          if (bound && !prev.chord.next.includes(chord.id)) continue;
+          // Sevenths, ninths and diminished fifths must already have sounded.
+          if (!chord.prepared.every(pc => prev?.chord.pcs.includes(pc))) continue;
           // Guard against wandering too far from C major
           if (!obligated && comfortLevel === 0 && this.awaySteps >= 2 && chord.tier >= 4 && stage.chordPool.some(id => HARMONY_CHORD_BY_ID.get(id).tier <= 2)) {
             continue;
           }
-          // Skip exact same chord back-to-back unless pool has only 1 chord or obligated
-          if (!obligated && lastId === chord.id && entries.length > 2 && comfortLevel < 3) continue;
+          // Skip exact same chord back-to-back unless pool has only 1 chord, obligated or a wanted leap lies inside it
+          const wants = wanted?.some(pc => stageTargetPcs(stage, chord).includes(pc));
+          if (!obligated && lastId === chord.id && entries.length > 2 && comfortLevel < 3 &&
+              !wanted?.some(pc => entries.every(e => (e.chord === chord) === stageTargetPcs(stage, e.chord).includes(pc)))) continue;
           let pre = 0;
           if (obligated) pre += 10;
           if (prev?.chord.next?.includes(chord.id)) pre += 3.4;
-          if (preferredPairs?.length) {
-            const tPcs = chordTargetPcs(chord, this.chromatic);
+          // Prepared dissonances are rarer guests, so take them when they fit.
+          if (chord.prepared.length && comfortLevel === 0) pre += 1.4;
+          if (wanted?.length) pre += wants ? 5.5 : 0;
+          else if (preferredPairs?.length) {
+            const tPcs = stageTargetPcs(stage, chord);
             let pairMatch = false, singleMatch = false;
             for (const [pa, pb, second] of preferredPairs) {
               const hasA = tPcs.includes(pa), hasB = tPcs.includes(pb);
@@ -3522,22 +3740,19 @@
             else if (singleMatch && stage.noteCount === 1) pre += 2.6;
           }
           if (modal) {
-            if (modal.featured.includes(chord.id)) pre += 1.6;
-            if (this.sinceTonic >= 3 && chord.id === modal.tonic) pre += 2.6;
+            if (this.sinceTonic >= 2 && chord.id === modal.tonic) pre += 2.6;
           } else {
-            const homeId = stage.number === 3 ? 'Am' : 'C';
+            const homeId = stage.home;
             if (this.sinceTonic >= 4 && chord.id === homeId) pre += 3.0;
             else if (this.sinceTonic >= 3 && (chord.id === 'G7' || chord.id === 'G') && homeId === 'C') pre += 1.6;
             if (this.awaySteps >= 1 && chord.tier <= 2) pre += 2.2;
           }
-          if (comfortLevel === 0 && !modal && stage.number >= 6) {
+          if (comfortLevel === 0 && stage.mixed) {
             const recentCount = this.recentChords.slice(-5).filter(id => id === chord.id).length;
             pre -= recentCount * 1.4;
-            if (stage.number === 7 && chord.id === 'G7') pre += 1.8;
-            if (stage.number === 6 && chord.id === 'Bdim') pre += 1.3;
-            if (stage.number === 11 && ['C7', 'D7', 'E7', 'F7', 'A7', 'B7b5', 'B7', 'Db7'].includes(chord.id)) pre += 2.0;
-            if (stage.number === 12 && chord.tier >= 5) pre += 1.5;
-            if (this.chromatic && stage.number >= 12 && (chord.id === 'Gb' || chord.id === 'Ebm')) pre += 2.2;
+            pre += stage.accent[chord.id] ?? 0;
+            pre += (prev?.chord.next.includes(chord.id) ? 0 : -3) + 5 * this.random() * this.novelty(chord);
+            if (stage.style && !chord.plain && this.plainRun) pre += 3;
             if (difficulty > 0 && chord.tier >= 3) pre += difficulty * .45;
           }
           if (chord.id === 'Bdim') pre += inv === 1 ? 1.8 : -.8;
@@ -3553,21 +3768,11 @@
         for (const { chord, inv, obligated, pre } of shortlisted) {
           const solved = solveVoicing(prev, chord, inv, targetMidis);
           if (!solved) continue;
-          // 1-step Schönberg lookahead: never enter a 6/4, 4/2, or aug6 unless its mandatory resolution can voice cleanly
+          // 1-step Schönberg lookahead: enter a dissonance, 6/4 or 4/2 only if its resolution can voice cleanly
           const ob = this.nextObligation(chord, inv, stage);
-          if (ob) {
-            const probeState = { chord, inv, voices: solved.voices };
-            let canResolve = false;
-            for (const tid of ob.allowedChords) {
-              const tc = HARMONY_CHORD_BY_ID.get(tid);
-              if (!tc) continue;
-              for (const tinv of ob.targetInvs) {
-                if (tc.invs.includes(tinv) && solveVoicing(probeState, tc, tinv)) { canResolve = true; break; }
-              }
-              if (canResolve) break;
-            }
-            if (!canResolve) continue;
-          }
+          const probe = { chord, inv, voices: solved.voices };
+          if (ob ? !this.canReach(probe, ob.allowedChords, ob.targetInvs)
+            : chord.unstable && !this.canReach(probe, chord.next.filter(id => poolSet.has(id)))) continue;
           let score = pre - solved.cost * .14;
           // Slight preference for smooth bass motion when using inversions
           if (prev && inv > 0) {
@@ -3578,16 +3783,18 @@
           results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score, obligated });
         }
         if (!results.length) {
-          // Safe fallback: scan full stage pool for any parallel-free voicing (including stationary prev chord)
-          for (const id of stage.chordPool) {
+          // Nothing suitable in the reduced choice: any chord of the stage that keeps the rules.
+          const last = prev?.chord.next ?? [];
+          const pool = [...stage.chordPool].sort((a, b) => last.includes(b) - last.includes(a));
+          for (const id of pool) {
             const chord = HARMONY_CHORD_BY_ID.get(id);
-            if (!chord) continue;
-            for (const inv of chord.invs) {
+            if (!chord || !chord.prepared.every(pc => prev?.chord.pcs.includes(pc))) continue;
+            for (const inv of this.allowedInversions(chord, stage)) {
               const solved = solveVoicing(prev, chord, inv, targetMidis);
-              if (solved) {
-                results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score: -solved.cost * .14, obligated: false });
-                if (results.length >= 6) break;
-              }
+              if (!solved) continue;
+              const probe = { chord, inv, voices: solved.voices };
+              if (chord.unstable && !this.canReach(probe, chord.next.filter(next => poolSet.has(next)))) continue;
+              results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score: -solved.cost * .14, obligated: false });
             }
             if (results.length >= 6) break;
           }
@@ -3600,13 +3807,178 @@
         return results;
       }
 
+      // Where a modulation stands after one more chord, or null if that chord leads away from its goal.
+      advance(route, chord, inv) {
+        const left = route.left - 1, name = chord.name;
+        if (route.turned) {
+          if (route.phase === 2 && name === route.home && inv === 0) return { ...route, arrived: true };
+          const phase = cadencePhase(route.home, name, inv, route.phase);
+          return (cadenceSteps(route.home).get(name + ':' + phase) ?? Infinity) <= left ? { ...route, phase, left } : null;
+        }
+        const leaving = route.evading;
+        if (name === route.pivot.name && (!leaving || route.phase === 2)) return this.turn(route);
+        const phase = leaving ? cadencePhase(leaving, name, inv, route.phase) : 0;
+        const rest = leaving ? cadenceSteps(leaving, route.pivot.name).get(name + ':' + phase) : pivotSteps(route.pivot.name).get(name);
+        return (rest ?? Infinity) <= left ? { ...route, phase, left } : null;
+      }
+
+      // The pivot now belongs to the new key. After a remote turn the cadence takes more time.
+      turn(route) {
+        return { ...route, turned: true, phase: route.opening, left: route.rest + route.extra };
+      }
+
+      stateAfter(route, chord, inv, voices, before) {
+        if (!route?.turned || before?.turned) return { chord, inv, voices };
+        return { chord: route.read, inv: route.read.pcs.indexOf(mod(voices[0], 12)), voices };
+      }
+
+      // Chords that carry the modulation on from this state, not voiced yet.
+      routeSteps(route, state, stage, before = null) {
+        const obligation = this.nextObligation(state.chord, state.inv, stage, before);
+        const out = [];
+        for (const id of state.chord.next) {
+          const chord = HARMONY_CHORD_BY_ID.get(id);
+          if (!chord.prepared.every(pc => state.chord.pcs.includes(pc))) continue;
+          if (obligation && !obligation.allowedChords.includes(id)) continue;
+          for (const inv of this.allowedInversions(chord, stage, 0, state)) {
+            if (obligation && !obligation.targetInvs.includes(inv)) continue;
+            const next = this.advance(route, chord, inv);
+            if (next) out.push({ chord, inv, route: next });
+          }
+        }
+        return out;
+      }
+
+      // Can the modulation be carried through to its last chord without breaking a rule?
+      canArrive(route, state, stage, before, budget = { left: 40 }) {
+        for (const step of this.routeSteps(route, state, stage, before)) {
+          if (budget.left-- <= 0) return false;
+          const solved = solveVoicing(state, step.chord, step.inv);
+          if (!solved) continue;
+          if (step.route.arrived) return true;
+          const next = this.stateAfter(step.route, step.chord, step.inv, solved.voices, route);
+          if (this.canArrive(step.route, next, stage, state, budget)) return true;
+        }
+        return false;
+      }
+
+      routeCandidates(route, stage, targetMidis) {
+        const prev = this.prev, results = [];
+        for (const { chord, inv, route: next } of this.routeSteps(route, prev, stage, this.before)) {
+          const solved = solveVoicing(prev, chord, inv, targetMidis);
+          if (!solved) continue;
+          if (!next.arrived && !this.canArrive(next, this.stateAfter(next, chord, inv, solved.voices, route), stage, prev)) continue;
+          let score = this.random() * 1.6 + 1.5 * this.novelty(chord) + (inv === 0 ? .7 : inv === 1 ? .8 : .5) - solved.cost * .14;
+          if (chord.prepared.length) score += 1.4;
+          results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score, obligated: false });
+        }
+        return results.sort((a, b) => b.score - a.score).slice(0, 8);
+      }
+
+      // Every way out of the present key: which chord turns, how it is read and which key it opens.
+      modulations() {
+        const { chord } = this.prev, options = [];
+        const add = (start, name, away, evading) => {
+          const pivot = HARMONY_CHORD_BY_ID.get(chordId(name, start.shift));
+          for (const read of chordReadings.get(pcMask(pivot.pcs)) ?? []) for (const home of Object.keys(MODULATION_HOMES)) {
+            const { tonic, minor } = MODULATION_HOMES[home];
+            const target = { tonic: mod(tonic + read.shift, 12), minor };
+            if (target.tonic === this.key.tonic && target.minor === this.key.minor) continue;
+            // An old tonic that turns by itself still needs a chord before the new dominant.
+            const opening = away ? cadencePhase(home, read.name, 0, 0) : 0;
+            const rest = cadenceSteps(home).get(read.name + ':' + opening) ?? Infinity;
+            if (rest > 4) continue;
+            const means = evading ? 'evaded' : modulationMeans(pivot, read, home, this.key, target);
+            options.push({ start, pivot, read, home, target, away, evading, opening, rest, means });
+          }
+        };
+        // A minor tonic can be left through the chords of its relative or its parallel major.
+        const starts = [chord];
+        if (chord.name === 'Am') starts.push(HARMONY_CHORD_BY_ID.get(chordId('Cm', mod(chord.shift + 9, 12))));
+        if (chord.name === 'Cm') starts.push(HARMONY_CHORD_BY_ID.get(chordId('Am', mod(chord.shift + 3, 12))));
+        for (const start of starts) {
+          for (const { name } of HARMONY_CHORDS) {
+            const away = pivotSteps(name).get(start.name);
+            if (away !== undefined) add(start, name, away, null);
+          }
+          for (const goal of MODULATION_HOMES[start.name]?.evaded ?? []) {
+            const away = cadenceSteps(start.name, goal).get(start.name + ':0');
+            if (away <= 4) add(start, goal, away, start.name);
+          }
+        }
+        return options;
+      }
+
+      // Take the least used means first, then a fresh key on a rarely used place of the circle.
+      planModulation(stage, targetMidis) {
+        const groups = new Map();
+        for (const o of this.modulations()) {
+          const circle = circleSteps(this.key, o.target);
+          const recent = this.keys.slice(-6).filter(k => k.tonic === o.target.tonic && k.minor === o.target.minor).length;
+          o.cost = .8 * (o.away + o.rest) + 2 * recent + .5 * (this.circles.get(circle) ?? 0) + 2.5 * this.random();
+          o.extra = circle > 1 && this.random() < .6 ? 1 : 0;
+          if (!groups.has(o.means)) groups.set(o.means, []);
+          groups.get(o.means).push(o);
+        }
+        const order = [...groups].map(([means, list]) => ({ list, use: (this.means.get(means) ?? 0) + this.random() * .9 }))
+          .sort((a, b) => a.use - b.use);
+        const prev = this.prev;
+        for (const { list } of order) for (const o of list.sort((a, b) => a.cost - b.cost).slice(0, 5)) {
+          let route = { ...o, phase: 0, left: o.away, turned: false };
+          this.prev = { ...prev, chord: o.start };
+          if (!o.away) {
+            route = this.turn(route);
+            this.prev = this.stateAfter(route, o.start, prev.inv, prev.voices);
+          }
+          const results = this.routeCandidates(route, stage, targetMidis);
+          if (results.length) { this.route = route; return results; }
+        }
+        this.prev = prev;
+        return [];
+      }
+
+      modulatingCandidates(stage, targetMidis) {
+        this.key ??= { tonic: 0, minor: false };
+        if (this.prev) {
+          const results = this.route ? this.routeCandidates(this.route, stage, targetMidis) : [];
+          if (results.length) return results;
+          const planned = this.planModulation(stage, targetMidis);
+          if (planned.length) return planned;
+        }
+        const home = HARMONY_CHORD_BY_ID.get(chordId(this.key.minor ? 'Cm' : 'C', this.key.tonic));
+        const solved = solveVoicing(null, home, 0, targetMidis);
+        return [{ chord: home, inv: 0, voices: solved.voices, cost: 0, score: 0, obligated: false }];
+      }
+
+      commitModulation(choice) {
+        const { chord, inv } = choice, voices = choice.voices.slice();
+        const route = this.route && this.advance(this.route, chord, inv);
+        this.before = this.prev;
+        this.prev = this.stateAfter(route, chord, inv, voices, this.route);
+        this.route = route?.arrived ? null : route;
+        if (route?.arrived) {
+          const circle = circleSteps(this.key, route.target);
+          this.circles.set(circle, (this.circles.get(circle) ?? 0) + 1);
+          this.means.set(route.means, (this.means.get(route.means) ?? 0) + 1);
+          this.key = route.target;
+          this.keys.push(route.target);
+          if (this.keys.length > 12) this.keys.shift();
+        }
+        return route?.arrived ? { ...route.target, means: route.means } : null;
+      }
+
       commit(choice, stage) {
-        const modal = this.activeModal(stage);
-        const homeId = modal ? modal.tonic : (stage.number === 3 ? 'Am' : 'C');
-        this.obligation = this.nextObligation(choice.chord, choice.inv, stage);
-        this.prev = { chord: choice.chord, inv: choice.inv, voices: choice.voices.slice() };
+        const reached = stage.modulating ? this.commitModulation(choice) : null;
+        const { modal } = stage;
+        const homeId = modal ? modal.tonic : stage.home;
+        if (!stage.modulating) {
+          this.obligation = this.nextObligation(choice.chord, choice.inv, stage);
+          this.prev = { chord: choice.chord, inv: choice.inv, voices: choice.voices.slice() };
+        }
         this.awaySteps = choice.chord.tier <= 2 ? 0 : this.awaySteps + 1;
         this.sinceTonic = choice.chord.id === homeId ? 0 : this.sinceTonic + 1;
+        this.plainRun = choice.chord.plain ? this.plainRun + 1 : 0;
+        this.heard.set(choice.chord.name, (this.heard.get(choice.chord.name) ?? 0) + 1);
         this.recentChords.push(choice.chord.id);
         if (this.recentChords.length > 16) this.recentChords.shift();
         return {
@@ -3616,6 +3988,7 @@
           pcs: choice.chord.pcs.slice(),
           tier: choice.chord.tier,
           obligation: this.obligation?.type ?? null,
+          ...(reached ? { reached } : {}),
         };
       }
     }
@@ -3624,8 +3997,14 @@
       return chromatic ? chord.pcs : chord.diatonicPcs;
     }
 
-    // In the fourth mode a second may lean on any chord tone in the motif.
-    // For a single new note the preceding pitch is the other end of the interval.
+    // Scale tones without a chord of their own, such as C in Mixolydian, may sound over any chord.
+    // Open stages allow the whole scale.
+    function stageTargetPcs(stage, chord) {
+      return stage.openPcs ?? stage.targetPcs?.get(chord.id) ?? chordTargetPcs(chord, stage.chromatic);
+    }
+
+    // In the fourth mode a second within a motif may lean on any chord tone.
+    // A single asked note is a chord tone itself, except in an open stage.
     function harmonyPhraseFits(pcs, chromatic, first, next = null) {
       const a = pcs.includes(mod(first.from.midi, 12));
       const b = pcs.includes(mod(first.to.midi, 12));
@@ -3646,27 +4025,38 @@
         const best = choices.sort((a, b) => b.length - a.length)[0];
         return best?.length >= 2 ? best : notes;
       };
-      return HARMONY_STAGE_SPECS.map((spec, i) => {
-        const [title, titleEn, poolDia, poolChr, noteCount, maxSteps, maxSpan, invLevel, winLow, winHigh, minNew, modalPair] = spec;
-        let chordPool = HARMONY_POOLS[chromatic ? poolChr : poolDia];
-        if (modalPair) chordPool = unique(modalPair.flatMap(m => HARMONY_MODES[m].pool));
+      const specs = chromatic ? CHROMATIC_HARMONY_STAGE_SPECS : HARMONY_STAGE_SPECS;
+      return specs.map((spec, i) => {
+        const [title, titleEn, poolName, noteCount, steps, invLevel, winLow, winHigh, minNew, options = {}] = spec;
+        const known = new Set([1, 2, 3, 4, ...specs.slice(0, i + 1)
+          .filter(other => other[3] === noteCount).flatMap(other => other[4].flat())]);
+        const maxSpan = Math.max(...known);
+        const modal = options.mode ? (chromatic ? CHROMATIC_HARMONY_MODES : HARMONY_MODES)[options.mode] : null;
+        const chordPool = modal?.pool ?? HARMONY_POOLS[poolName];
         const chords = chordPool.map(id => HARMONY_CHORD_BY_ID.get(id));
-        const stagePcs = new Set(chords.flatMap(c => chordTargetPcs(c, chromatic)));
+        const openPcs = options.open ? unique(baseScale.map(n => mod(n.midi, 12))) : null;
+        const stagePcs = new Set(options.modulating ? unique(baseScale.map(n => mod(n.midi, 12)))
+          : openPcs ?? chords.flatMap(c => chordTargetPcs(c, chromatic)));
+        const free = options.mode ? [...NATURAL_PCS].filter(pc => !stagePcs.has(pc)) : [];
+        const targetPcs = free.length ? new Map(chords.map(c => [c.id, [...chordTargetPcs(c, chromatic), ...free]])) : null;
+        for (const pc of free) stagePcs.add(pc);
+        const targets = c => targetPcs?.get(c.id) ?? chordTargetPcs(c, chromatic);
         const subsetAll = win(winLow, winHigh);
-        const reachable = n => stagePcs.has(mod(n.midi, 12)) || !chromatic &&
+        const neighbours = !chromatic && noteCount > 1;
+        const reachable = n => stagePcs.has(mod(n.midi, 12)) || neighbours &&
           (allFrom.get(n) || []).some(e => e.steps === 1 && e.to.midi >= range.low &&
             e.to.midi <= range.high && stagePcs.has(mod(e.to.midi, 12)));
         const reachableSubset = subsetAll.filter(reachable);
         const subset = reachableSubset.length >= 2 ? reachableSubset : notes.filter(reachable);
         const activeNotes = subset.length >= 2 ? subset : subsetAll;
         const contains = n => activeNotes.includes(n);
-        const allowed = e => chromatic ? e.span <= maxSpan : e.steps <= maxSteps && e.span <= maxSpan;
+        const allowed = e => known.has(e.span);
         const coOccurs = e => {
           const a = mod(e.from.midi, 12), b = mod(e.to.midi, 12);
-          if (!chromatic && e.steps === 1) return stagePcs.has(a) || stagePcs.has(b);
-          if (noteCount === 1) return stagePcs.has(a) && stagePcs.has(b);
+          if (neighbours && e.steps === 1) return stagePcs.has(a) || stagePcs.has(b);
+          if (noteCount === 1 || options.modulating) return stagePcs.has(a) && stagePcs.has(b);
           return chords.some(c => {
-            const pcs = chordTargetPcs(c, chromatic);
+            const pcs = targets(c);
             return pcs.includes(a) && pcs.includes(b);
           });
         };
@@ -3675,43 +4065,56 @@
           (allFrom.get(n) || []).filter(e => contains(e.to) && allowed(e) && coOccurs(e)),
         ]));
         const audibleEdges = [...moves.values()].flat();
-        const maxLink = chromatic ? Math.min(12, maxSpan) : Math.min(7, maxSteps);
-        const allowsLink = e => (chromatic ? e.span : e.steps) <= maxLink;
+        const linkReach = maxSpan;
+        const maxLink = chromatic ? Math.min(12, maxSpan) : maxSpan;
+        const allowsLink = e => e.span <= maxLink;
         const links = noteCount >= 2
           ? silentEdgesAll.filter(e => allowsLink(e) && contains(e.from) && contains(e.to))
           : [];
         const entries = linksByStart(activeNotes, links);
         const edges = noteCount >= 2 ? [...audibleEdges, ...links] : audibleEdges;
-        const final = i === HARMONY_STAGE_SPECS.length - 1;
-        // Focus goals on newly expanded intervals or full stage audible vocabulary
-        const prevMax = i > 0 ? (chromatic ? HARMONY_STAGE_SPECS[i - 1][6] : HARMONY_STAGE_SPECS[i - 1][5]) : 0;
-        const prevCount = i > 0 ? HARMONY_STAGE_SPECS[i - 1][4] : 1;
-        const expanded = noteCount === prevCount && (chromatic ? maxSpan > prevMax : maxSteps > prevMax);
-        const expandedGoals = expanded
-          ? audibleEdges.filter(e => (chromatic ? e.span > prevMax : e.steps > prevMax))
-          : [];
-        const goals = final || !expandedGoals.length ? audibleEdges : expandedGoals;
+        const final = i === specs.length - 1;
+        // Focus goals on the stage's own intervals or, where nothing is new, on its full vocabulary
+        const own = new Set(steps.flat());
+        const newGoals = audibleEdges.filter(e => own.has(e.span));
+        const goals = final || !newGoals.length ? audibleEdges : newGoals;
         const goalPositions = new Set(goals.map(e => e.position));
         const keys = list => unique(list.map(e => e.keys.directions));
         const bySkill = goalsBySkill(goals);
         const skills = [...bySkill.keys()];
-        const tonicPc = i === 2 ? 9 : modalPair?.[0] === 'dorian' ? 2 : modalPair?.[0] === 'phrygian' ? 4 : 0;
+        const home = options.home ?? modal?.tonic ?? 'C';
+        const tonicPc = HARMONY_CHORD_BY_ID.get(home).root;
         const first = activeNotes.filter(n => mod(n.midi, 12) === tonicPc).sort((a, b) => Math.abs(a.midi - 60) - Math.abs(b.midi - 60))[0]
           ?? activeNotes.sort((a, b) => Math.abs(a.midi - 60) - Math.abs(b.midi - 60))[0]
           ?? activeNotes[0];
         const low = subsetAll[0]?.midi ?? range.low;
         const high = subsetAll.at(-1)?.midi ?? range.high;
-        return {
+        const stage = {
           harmony: true, chromatic, paired: noteCount >= 2, triple: noteCount === 3,
-          noteCount, chordPool, invLevel, modalPair,
+          noteCount, chordPool, invLevel, modal, home, targetPcs, openPcs, linkReach,
+          modulating: Boolean(options.modulating),
+          mixed: !modal && i >= 5, accent: options.accent ?? {},
+          style: Object.keys(options.accent ?? {}).length > 3,
           title, titleEn, number: i + 1, minNew,
-          contextPref: chromatic ? (i >= 9 ? 'modulating' : 'gentle') : undefined,
+          contextPref: chromatic ? (i >= 8 ? 'modulating' : 'gentle') : undefined,
           first, low, high, range: [low, high], contains, allowed, allowsLink,
           isNew: e => goalPositions.has(e.position), final,
           moves, entries, edges, goals, skills, goalPositions, bySkill,
           pool: keys(audibleEdges),
           pairs: unique(goals.map(e => e.pair)),
         };
+        // Within a stage the harder intervals wait for their share of the progress.
+        stage.parts = steps.slice(1).map((_, k) => {
+          const waiting = new Set(steps.slice(k + 1).flat());
+          const open = e => !waiting.has(e.span);
+          return {
+            ...stage, allowed: e => allowed(e) && open(e),
+            linkReach: Math.max(5, ...[...known].filter(span => !waiting.has(span))),
+            moves: new Map([...moves].map(([n, list]) => [n, list.filter(open)])),
+            edges: edges.filter(e => e.silent || open(e)),
+          };
+        });
+        return stage;
       });
     }
 
@@ -3859,6 +4262,34 @@
       };
     }
 
+    // Both chord courses had sixteen stages before they were split by mode and style.
+    const HARMONY_PLAN = 2;
+    const HARMONY_STAGE_MOVES = [1, 2, 3, 4, 6, 7, 7, 8, 9, 9, 9, 10, 11, 12, 12, 13];
+    function migrateHarmony(d, stageCount) {
+      if (!d || typeof d !== 'object' || d.plan === HARMONY_PLAN) return d;
+      const moved = n => HARMONY_STAGE_MOVES[n - 1] ?? n;
+      const { stagePeak, peakProgress, stageBackups, masteredStages, ...kept } = d;
+      const next = {
+        ...kept, plan: HARMONY_PLAN, stage: moved(d.stage), stageNew: 0, stageLog: [], newLog: [],
+        evidence: d.evidence?.all ? { all: d.evidence.all } : {},
+      };
+      const last = HARMONY_STAGE_MOVES.at(-1);
+      if (d.completed === true && stageCount === last) next.peakProgress = 1;
+      if (Array.isArray(d.attempts)) next.attempts = d.attempts.map(a => ({ ...a, stage: moved(a?.stage) }));
+      if (Array.isArray(masteredStages)) {
+        const open = new Set(HARMONY_STAGE_MOVES.filter((_, i) => !masteredStages.includes(i + 1)));
+        if (open.has(4)) open.add(5);
+        next.masteredStages = unique([...HARMONY_STAGE_MOVES, 5]).filter(n => !open.has(n));
+      }
+      // The chromatic course goes on: whoever had finished it continues with the first added stage.
+      if (d.completed === true && stageCount > last) {
+        next.masteredStages ??= Array.from({ length: last }, (_, i) => i + 1);
+        next.completed = false;
+        next.stage = last + 1;
+      }
+      return next;
+    }
+
     function createProfile() {
       return {
         format: 'intervalltrainer', version: 5,
@@ -3870,8 +4301,8 @@
         chromaticPairs: createChromaticState(),
         triples: createDiatonicState(),
         chromaticTriples: createChromaticState(),
-        harmony: createDiatonicState(),
-        chromaticHarmony: createChromaticState(),
+        harmony: { ...createDiatonicState(), plan: HARMONY_PLAN },
+        chromaticHarmony: { ...createChromaticState(), plan: HARMONY_PLAN },
       };
     }
 
@@ -3909,7 +4340,11 @@
       }
     }
 
-    function readVersion5Modes(data, profile) {
+    function readVersion5Modes(source, profile) {
+      const data = {
+        ...source, harmony: migrateHarmony(source.harmony, HARMONY_STAGES.length),
+        chromaticHarmony: migrateHarmony(source.chromaticHarmony, CHROMATIC_HARMONY_STAGES.length),
+      };
       if (!TRAINING_MODES.includes(data.mode)) throw new Error('Ungültiger Modus');
       if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
       profile.mode = data.mode;
@@ -5347,6 +5782,18 @@
       get stage() { return activeStage(this.profile, this.trainingMode); }
 
       get playableStage() { return this.preview?.stage ?? this.stage; }
+
+      // The harder intervals of a chord stage join once their share of the stage is reached.
+      get openStage() {
+        const s = this.playableStage;
+        if (!s.parts || this.preview) return s;
+        const share = stageLocalProgress(this.profile, this.trainingMode);
+        const part = s.parts[Math.floor(share * (s.parts.length + 1) + 1e-9)];
+        if (!part) return s;
+        const waiting = activeBoostKeys(this.profile, this.trainingMode)
+          .some(([key]) => !part.edges.some(e => e.keys.intervals === key || e.keys.directions === key));
+        return waiting ? s : part;
+      }
 
       get difficulty() { return Math.round(clamp(this.profile.preferences.difficulty ?? 0, -2, 2)); }
 
@@ -7091,7 +7538,7 @@
 
       // Dedicated easy recovery task for Harmony modes after mistakes/struggle:
       // restricts intervals to triad thirds (1-3 / 3-5) and melodic seconds with at least
-      // one chord tone, caps silent links, and gently eases 3-note phrases under heavy struggle.
+      // one chord tone (a single asked note is one itself), caps silent links, and gently eases 3-note phrases under heavy struggle.
       pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed) {
         const allNotes = [...s.moves.keys()];
         const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
@@ -7111,7 +7558,7 @@
           const fromIn = validPcs.includes(mod(e.from.midi, 12));
           const toIn = validPcs.includes(mod(e.to.midi, 12));
           if (isThird(e) && fromIn && toIn) return 'third';
-          if (isSecond(e) && (fromIn || toIn || !this.chromatic && targetLen === 3)) return 'second';
+          if (isSecond(e) && (toIn || targetLen > 1 && fromIn || !this.chromatic && targetLen === 3)) return 'second';
           return null;
         };
 
@@ -7124,7 +7571,7 @@
         const secondCombos = [];
 
         for (const ch of cands) {
-          const validPcs = chordTargetPcs(ch.chord, this.chromatic);
+          const validPcs = stageTargetPcs(s, ch.chord);
           if (targetLen === 1) {
             const outEdges = (allFrom.get(from) || []).filter(e => inWin(e.to) && s.allowed(e));
             for (const e of outEdges) {
@@ -7207,7 +7654,7 @@
       }
 
       harmonyPhraseLength(stage, allNotes, chord) {
-        const pcs = chordTargetPcs(chord, this.chromatic);
+        const pcs = stageTargetPcs(stage, chord);
         if (stage.noteCount === 1) return 1;
         const count = this.chromatic ? allNotes.filter(n => pcs.includes(mod(n.midi, 12))).length : allNotes.length;
         if (count < 2) return 1;
@@ -7218,14 +7665,14 @@
 
       addHarmonyAnchor(startNote, s, engine, allNotes) {
         const openingCandidates = engine.candidates(s, { comfortLevel: 0, difficulty: this.difficulty, forceRoot: true })
-          .filter(c => chordTargetPcs(c.chord, this.chromatic).includes(mod(startNote.midi, 12)));
+          .filter(c => stageTargetPcs(s, c.chord).includes(mod(startNote.midi, 12)));
         const fallback = openingCandidates.length ? openingCandidates
           : engine.candidates(s, { comfortLevel: 0, difficulty: 0, forceRoot: true });
-        const homeId = engine.activeModal(s)?.tonic ?? (s.number === 3 ? 'Am' : 'C');
+        const homeId = s.modal?.tonic ?? s.home;
         const choice = fallback.find(c => c.chord.id === homeId && c.inv === 0)
           ?? fallback.sort((a, b) => b.score - a.score)[0];
         const committed = engine.commit(choice, s);
-        const validPcs = chordTargetPcs(choice.chord, this.chromatic);
+        const validPcs = stageTargetPcs(s, choice.chord);
         const len = this.harmonyPhraseLength(s, allNotes, choice.chord);
         if (len === 1) {
           this.addTask(startNote, null, 'start');
@@ -7264,7 +7711,7 @@
       }
 
       addHarmonyTask(startNote = null) {
-        const s = this.playableStage, st = this.state, p = this.profile, mode = this.trainingMode;
+        const s = this.openStage, st = this.state, p = this.profile, mode = this.trainingMode;
         const engine = this.harmonyEngine;
         const status = this.preview ? null : stageStatus(p, mode);
         const comfort = startNote ? 0 : this.harmonyComfortLevel();
@@ -7277,7 +7724,8 @@
         const pTarget = this.waveTargetProb(this.round.length, roundMisses);
         // Active post-miss/struggle recovery in Harmony mode: use dedicated easy triad-third
         // and chord-anchored-second picker instead of letting weak-spot weights pick large leaps.
-        if (!this.preview && !startNote && comfort >= 2 && this.shouldCushionRound(roundMisses, justMissed)) {
+        const helpers = st.attempts.length - 1 - st.attempts.findLastIndex(a => !practiceRole(a.role) && !a.repeat);
+        if (!this.preview && !startNote && comfort >= 2 && (justMissed || helpers < 4 * s.noteCount) && this.shouldCushionRound(roundMisses, justMissed)) {
           if (this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed)) return;
         }
         const focus = !this.preview && !startNote
@@ -7310,16 +7758,16 @@
         if (status?.missingPositions?.size) {
           for (const pos of status.missingPositions) {
             const me = edgeByPosition(pos, mode);
-            if (me) missingStarts.add(me.from);
+            if (me && s.allowed(me)) missingStarts.add(me.from);
           }
         }
         if (missingSkillSet.size) {
           for (const k of missingSkillSet) {
-            for (const me of s.bySkill.get(k) || []) missingStarts.add(me.from);
+            for (const me of s.bySkill.get(k) || []) if (s.allowed(me)) missingStarts.add(me.from);
           }
         }
 
-        const edgeScores = !this.chromatic && s.noteCount > 1 ? new Map() : null;
+        const edgeScores = s.noteCount > 1 ? new Map() : null;
         const scoreEdge = (e, inComfort) => {
           if (edgeScores?.has(e)) return edgeScores.get(e) + this.random() * .55;
           const dirKey = e.keys.directions;
@@ -7356,7 +7804,7 @@
           const seenKeys = new Set();
           for (const pos of status.missingPositions) {
             const me = edgeByPosition(pos, mode);
-            if (!me) continue;
+            if (!me || !s.allowed(me)) continue;
             const dk = me.keys.directions;
             if (seenKeys.has(dk)) continue;
             seenKeys.add(dk);
@@ -7366,30 +7814,30 @@
         }
         if (status?.missing?.length && preferredPairs.length < 12) {
           for (const dk of status.missing) {
-            const me = s.bySkill.get(dk)?.[0];
+            const me = s.bySkill.get(dk)?.find(e => s.allowed(e));
             if (me) prefer(me);
             if (preferredPairs.length >= 12) break;
           }
         }
 
-        let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: this.difficulty, preferredPairs });
+        // Open leaps from the current note decide which chord comes next.
+        const wanted = s.noteCount === 1 ? unique((s.moves.get(from) || [])
+          .filter(e => status?.missingPositions?.has(e.position) || missingSkillSet.has(e.keys.directions))
+          .map(e => mod(e.to.midi, 12))) : null;
+        let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: this.difficulty, preferredPairs, wanted });
         if (!cands.length) cands = engine.candidates(s, { comfortLevel: 0, difficulty: 0, preferredPairs });
+        // Free notes leave the choice of chord to the harmony alone.
+        if (s.openPcs) cands = cands.sort((a, b) => b.score - a.score).slice(0, 1);
         const bestCombos = [];
+        // After a plain chord the style stages continue with one of their own colours.
+        const colourTurn = s.style && comfort === 0 && engine.plainRun > 0;
 
         for (const ch of cands) {
-          const validPcs = chordTargetPcs(ch.chord, this.chromatic);
+          const validPcs = stageTargetPcs(s, ch.chord);
           const len = this.harmonyPhraseLength(s, allNotes, ch.chord);
           if (len === 1) {
-            const directMoves = (s.moves.get(from) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)) ||
-              !this.chromatic && e.steps === 1 && validPcs.includes(mod(from.midi, 12)));
-            let edgesToTry = directMoves;
-            if (!edgesToTry.length) {
-              // Step back inside range toward a chord tone of ch
-              const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
-              edgesToTry = (allFrom.get(from) || []).filter(e => s.contains(e.to) && validPcs.includes(mod(e.to.midi, 12)))
-                .sort((a, b) => a.span - b.span).slice(0, 6);
-            }
-            for (const e of edgesToTry) {
+            const directMoves = (s.moves.get(from) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
+            for (const e of directMoves) {
               const eScore = scoreEdge(e, comfort);
               const independent = this.repeatStatus(e) === 'independent';
               const total = eScore + ch.score * .55 + this.random() * .35;
@@ -7402,12 +7850,10 @@
           } else {
             // A diatonic neighbour can start a motif. Keep the silent entry within reach.
             const chordNotesAll = this.chromatic ? allNotes.filter(n => validPcs.includes(mod(n.midi, 12))) : allNotes;
-            const linkable = chordNotesAll.filter(n => {
-              const span = Math.abs(n.midi - from.midi);
-              const stp = Math.abs(n.index - from.index);
-              return span <= 16 && (this.chromatic || stp <= 9);
-            });
-            const entryPool = linkable.length ? linkable : chordNotesAll;
+            const linkable = chordNotesAll.filter(n => Math.abs(n.midi - from.midi) <= s.linkReach);
+            let entryPool = linkable.length ? linkable : chordNotesAll;
+            // Without a chord to narrow them down, a dozen starting notes are choice enough.
+            if (s.openPcs) entryPool = entryPool.map(n => [n, this.random() - missingStarts.has(n)]).sort((a, b) => a[1] - b[1]).slice(0, 12).map(x => x[0]);
             const audible = entryPool.flatMap(n => (s.moves.get(n) || []).filter(e =>
               harmonyPhraseFits(validPcs, this.chromatic, e) || !this.chromatic && len === 3 &&
               s.moves.get(e.to).some(next => harmonyPhraseFits(validPcs, false, e, next))));
@@ -7416,8 +7862,7 @@
             const ranked = audible.map(e => ({ e, s: scoreEdge(e, comfort) })).sort((a, b) => b.s - a.s).slice(0, 4);
             for (const { e: e1, s: s1 } of ranked) {
               const linkSpan = Math.abs(e1.from.midi - from.midi);
-              const linkValid = linkSpan <= 16 && (this.chromatic || Math.abs(e1.from.index - from.index) <= 9);
-              if (!linkValid) continue;
+              if (linkSpan > s.linkReach) continue;
               const linkBonus = linkSpan <= 5 ? .6 : linkSpan <= 9 ? .15 : -.35;
               const ind1 = this.repeatStatus(e1) === 'independent';
               if (len === 2) {
@@ -7452,17 +7897,22 @@
         }
 
         if (!bestCombos.length) {
-          // Safe fallback: pick best chord and any reachable chord tone
+          // Safe fallback: pick best chord and its nearest chord tone
           const ch = cands.sort((a, b) => b.score - a.score)[0];
-          const validPcs = chordTargetPcs(ch.chord, this.chromatic);
-          const to = allNotes.find(n => validPcs.includes(mod(n.midi, 12)) && n !== from)
-            ?? allNotes.find(n => validPcs.includes(mod(n.midi, 12))) ?? s.first;
+          const validPcs = stageTargetPcs(s, ch.chord);
+          const near = allNotes.filter(n => validPcs.includes(mod(n.midi, 12)))
+            .sort((a, b) => Math.abs(a.midi - from.midi) - Math.abs(b.midi - from.midi));
+          const to = near.find(n => n !== from) ?? near[0] ?? s.first;
           const committed = engine.commit(ch, s);
           this.addTask(to, to !== from ? this.buildEdge(from, to, previous) : null, 'review');
           this.round.at(-1).chord = committed;
           return;
         }
 
+        if (s.mixed && comfort === 0) for (const c of bestCombos) {
+          if (!engine.prev?.chord.next.includes(c.ch.chord.id)) c.total -= 3;
+          else c.total += 4 * engine.novelty(c.ch.chord) + (colourTurn && !c.ch.chord.plain ? 4 : 0);
+        }
         const freshCombos = bestCombos.filter(c => c.independent || c.role === 'correction' || c.role === 'control' || c.role === 'boost');
         const poolCombos = freshCombos.length ? freshCombos : bestCombos;
         poolCombos.sort((a, b) => b.total - a.total);
@@ -7848,7 +8298,6 @@
         if (!this.preview) {
           const status = stageStatus(this.profile, mode);
           if (status.ready) this.changeStage(st.stage + 1, 'advance');
-          if (this.harmonyEngine) this.harmonyEngine.advanceRound(this.stage);
         }
         if (st.boosts) {
           for (const [k, rem] of Object.entries(st.boosts)) {
@@ -18497,7 +18946,12 @@
       { paper: '#f0f2dc', accent: '#4d611d', glow: '#9ab564', metalA: '#b4b89f', metalB: '#bca25e', motto: 'Chromatische Dezimen' },
       { paper: '#e5f2ee', accent: '#186258', glow: '#64bbad', metalA: '#a6b8b5', metalB: '#b8a576', motto: 'Schwebende Tonalität' },
       { paper: '#f7f1e0', accent: '#634818', glow: '#c8a266', metalA: '#ccc09d', metalB: '#dab052', motto: 'Vollkommene Chromatik' },
+      // Only the longer chord course reaches these three.
+      { paper: '#ebf3ea', accent: '#336031', glow: '#81ba7d', metalA: '#aab6a8', metalB: '#b9a26a', motto: 'Früher Schönberg' },
+      { paper: '#e8f2f9', accent: '#1a5779', glow: '#6bb2df', metalA: '#a5b5c0', metalB: '#b09d76', motto: 'Wandernde Tonart' },
+      { paper: '#f9ecee', accent: '#883549', glow: '#e58a9b', metalA: '#c1acaf', metalB: '#c49673', motto: 'Freie Töne' },
     ];
+    const CHROMATIC_COURSE_COLOURS = 12;
 
     function hexRgb(hex) {
       const n = parseInt(hex.slice(1), 16);
@@ -21037,10 +21491,10 @@
           const p = u*u*u*(10 + u*(6*u-15));
           const breath = Math.sin(Math.PI * u) ** 2;
           state.facets = lerp(m.startFacets, Number(m.targetChromatic), p);
-          state.fan = lerp(m.startFan, Number((m.targetPaired || m.targetHarmony) && !m.targetChromatic), p);
-          state.split = lerp(m.startSplit, Number((m.targetTriple || m.targetHarmony) && !m.targetChromatic), p);
-          state.kite = lerp(m.startKite, Number(m.targetChromatic && !m.targetPaired && !m.targetHarmony), p);
-          state.cubo = lerp(m.startCubo, Number(m.targetChromatic && m.targetPaired && !m.targetTriple && !m.targetHarmony), p);
+          state.fan = lerp(m.startFan, Number(m.targetPaired && !m.targetChromatic), p);
+          state.split = lerp(m.startSplit, Number(m.targetTriple && !m.targetChromatic), p);
+          state.kite = lerp(m.startKite, Number(m.targetChromatic && !m.targetPaired), p);
+          state.cubo = lerp(m.startCubo, Number(m.targetChromatic && m.targetPaired && !m.targetTriple), p);
           state.halo = lerp(m.startHalo ?? 0, Number(m.targetHarmony), p);
           state.morphFlash = (calm ? .025 : .095) * breath;
           m.scale = calm ? 1 : 1 - .018 * breath;
@@ -21459,9 +21913,10 @@
           state.stageIdx = clamp(idx, 0, pal.length - 1);
           syncPalette();
         },
-        setMode(mode, { instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
-          const next = usesChromaticScale(mode), paired = isPairMode(mode);
-          const triple = isTripleMode(mode), harmony = isHarmonyMode(mode);
+        // notes: how many notes the current chord stage asks for
+        setMode(mode, { notes = 1, instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
+          const next = usesChromaticScale(mode), harmony = isHarmonyMode(mode);
+          const paired = harmony ? notes > 1 : isPairMode(mode), triple = harmony ? notes > 2 : isTripleMode(mode);
           if (instant) {
             state.morph.active = false;
             state.morph.scale = 1;
@@ -21472,10 +21927,10 @@
             state.triple = triple;
             state.harmony = harmony;
             state.facets = Number(next);
-            state.fan = Number((paired || harmony) && !next);
-            state.split = Number((triple || harmony) && !next);
-            state.kite = Number(next && !paired && !harmony);
-            state.cubo = Number(next && paired && !triple && !harmony);
+            state.fan = Number(paired && !next);
+            state.split = Number(triple && !next);
+            state.kite = Number(next && !paired);
+            state.cubo = Number(next && paired && !triple);
             state.halo = Number(harmony);
             onSwap?.();
             syncPalette();
@@ -21516,6 +21971,13 @@
             state.hitIntensity = 1.12;
           }
           kick();
+        },
+        // A chord stage with more or fewer asked notes changes the bodies, not the mode.
+        setNotes(mode, notes) {
+          const m = state.morph, now = m.active ? m.targetTriple ? 3 : m.targetPaired ? 2 : 1
+            : state.triple ? 3 : state.paired ? 2 : 1;
+          if (now === notes || !(m.active ? m.targetHarmony : state.harmony)) return;
+          this.setMode(mode, { notes, onSwap: m.active && !m.swapped ? m.onSwap : null, onDone: m.active ? m.onDone : null });
         },
         setTonalClarity(c) {
           state.targetTonalClarity = clamp(Number(c) || 0, 0, 1);
@@ -21621,6 +22083,7 @@
             triple: state.triple,
             harmony: state.harmony,
             split: state.split,
+            body: [state.facets, state.fan, state.split, state.kite, state.cubo],
             halo: state.halo,
             morphActive: state.morph.active,
             morphScale: state.morph.scale,
@@ -21652,8 +22115,9 @@
     function applySphereTheme(stageNumber, chromatic = isChromaticMode(profile)) {
       try {
         const pal = chromatic ? SPHERES_CHROMATIC : SPHERES;
-        const normalized = (training.paired || training.harmony) ? (stageNumber - 1) * (pal.length - 1) / (course(profile).stages.length - 1) : stageNumber - 1;
-        const idx = clamp(Math.round(normalized), 0, pal.length - 1);
+        const colours = chromatic && !training.harmony ? CHROMATIC_COURSE_COLOURS : pal.length;
+        const normalized = (training.paired || training.harmony) ? (stageNumber - 1) * (colours - 1) / (course(profile).stages.length - 1) : stageNumber - 1;
+        const idx = clamp(Math.round(normalized), 0, colours - 1);
         const key = `${chromatic ? 'c' : 'd'}:${idx}`;
         if (key === renderedStageKey) return;
         renderedStageKey = key;
@@ -21711,7 +22175,7 @@
           target === 'chromatic' ? 'mode.bannerChromaticTitle' : 'mode.bannerDiatonicTitle'));
       };
       if (sphere3d) {
-        sphere3d.setMode(target, { instant, celebration, onSwap: applySwap, onDone: flushSave });
+        sphere3d.setMode(target, { notes: activeStage(profile, target).noteCount, instant, celebration, onSwap: applySwap, onDone: flushSave });
       } else {
         applySwap();
         onDone?.();
@@ -21860,6 +22324,7 @@
       ui['progress-value'].textContent = percent;
       ui.progress.setAttribute('aria-valuenow', percent);
       applySphereTheme(training.stage.number, isChrom);
+      if (training.harmony) sphere3d?.setNotes(profile.mode, training.playableStage.noteCount);
       sphere3d?.setProgress(fill / 100);
       sphere3d?.setTonalClarity(isChrom ? training.tonalState.clarity : 0.72);
       sphere3d?.setFlow(training.flowLevel);
@@ -23968,7 +24433,7 @@
       profile = replacement;
       training = new Training(profile);
       renderedStageKey = '';
-      sphere3d?.setMode(profile.mode, { instant: true });
+      sphere3d?.setMode(profile.mode, { notes: activeStage(profile).noteCount, instant: true });
       render();
     }
 
@@ -24023,7 +24488,7 @@
         stopSession('paused', 'status.routeChanged');
       }
     });
-    sphere3d?.setMode(profile.mode, { instant: true });
+    sphere3d?.setMode(profile.mode, { notes: activeStage(profile).noteCount, instant: true });
     setLanguage(lang, false);
 
     function showWelcome() {
