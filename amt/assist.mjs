@@ -22,7 +22,7 @@ const status = {
 function display() {
   const de = isDe();
   const live = state === 'live';
-  get('piano-budget').hidden = !controls[1].checked;
+  get('piano-budget').classList.toggle('is-dimmed', !controls[1].checked);
   get('piano-net').toggleAttribute('data-live',live);
   let title = state === 'ready' && count ? (de ? 'Aktiv beim Üben' : 'On during practice') : status[state][de ? 0 : 1];
   if (state === 'load') title += ' · ' + percent + ' %';

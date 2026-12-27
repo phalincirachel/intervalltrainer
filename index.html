@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
-  <script type="module" src="amt/assist.mjs?v=5"></script>
+  <script type="module" src="amt/assist.mjs?v=6"></script>
   <style>
     :root {
       color-scheme: light;
@@ -625,7 +625,6 @@
     }
     .piano-start-arrow.outer {
       --a-min: .42; --a-max: .82;
-      animation-delay: -.24s;
     }
     @keyframes start-arrow-float {
       0%, 100% { transform: translate3d(0, 0, 0); opacity: var(--a-min); }
@@ -834,7 +833,7 @@
       gap: 10px 14px; flex-wrap: wrap; margin: 14px 0;
     }
     .settings-header h2 { margin: 0; font-size: .92rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-    .settings-summary { margin: 3px 0 0; font-size: .8rem; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; }
+    .settings-summary { margin: 3px 0 0; min-height: 2.8em; font-size: .8rem; color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.4; }
     .settings-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .settings-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: start; }
@@ -845,10 +844,8 @@
     .settings-audio-output { display: grid; gap: 6px; }
     .settings-divider { height: 1px; background: var(--line); margin: 2px 0; }
     .settings-subcheck { padding-top: 10px; border-top: 1px solid var(--line); }
-    .settings-route-note { margin: 0; font-size: .74rem; line-height: 1.4; color: var(--muted); font-weight: 400; }
-    .settings-route-note:empty { display: none; }
-    .settings-range-note { margin: 0; font-size: .78rem; color: var(--muted); line-height: 1.4; }
-    .settings-range-note:empty { display: none; }
+    .settings-route-note { margin: 0; min-height: 1.4em; font-size: .74rem; line-height: 1.4; color: var(--muted); font-weight: 400; }
+    .settings-range-note { margin: 0; min-height: 2.9em; font-size: .78rem; color: var(--muted); line-height: 1.4; }
     .settings-range-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .settings-util-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 12px; }
     .settings-group {
@@ -975,6 +972,14 @@
     .stage-pick-item[data-state="mastered"] .stage-pick-state { color: var(--stat-good); }
     .stage-pick-item[data-state="progress"] .stage-pick-state { color: var(--accent); }
     .setting-slider small, .setting-check small { display: block; font-size: .73rem; color: var(--muted); line-height: 1.35; }
+    .setting-check small.is-dimmed, .setting-inline-actions.is-dimmed { opacity: .52; }
+    #difficulty-desc { min-height: 2.8em; }
+    #piano-state { min-height: 1.35em; }
+    #piano-stats:empty { display: none; }
+    @media (max-width: 540px) {
+      #difficulty-desc { min-height: 4.1em; }
+      .settings-range-note { min-height: 4.3em; }
+    }
     .setting-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; }
     .setting-check input { accent-color: var(--accent); margin-top: 3px; width: 16px; height: 16px; cursor: pointer; }
     .setting-check strong { display: block; font-size: .82rem; font-weight: 600; }
@@ -1221,40 +1226,54 @@
     .stats-dot[data-tier="mid"]  strong { color: var(--stat-mid); }
     .stats-dot[data-tier="bad"]  strong { color: var(--stat-bad); }
 
-    /* Active Focus-Boost Strip */
+    /* Active Focus-Boost Strip (fixed single-row height to prevent layout shifts) */
     .stats-boost-bar {
-      padding: 10px 12px;
-      border: 1px solid color-mix(in srgb, var(--stat-focus) 38%, var(--line));
-      border-left: 2px solid var(--stat-focus); border-radius: 2px;
-      background: var(--stat-focus-bg);
-      display: grid; gap: 7px;
+      height: 36px; min-height: 36px; padding: 0 10px;
+      border: 1px solid var(--line); border-left: 2px solid var(--line-strong);
+      border-radius: 2px; background: var(--surface-sub);
+      display: flex; align-items: center; gap: 8px;
+      overflow: hidden;
+      transition: border-color .16s ease, background-color .16s ease;
     }
-    .stats-boost-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    .stats-boost-bar[data-active="true"] {
+      border-color: color-mix(in srgb, var(--stat-focus) 38%, var(--line));
+      border-left-color: var(--stat-focus);
+      background: var(--stat-focus-bg);
     }
     .stats-boost-label {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-family: var(--font-display); font-size: .68rem; font-weight: 600;
-      letter-spacing: .14em; text-transform: uppercase; color: var(--stat-focus);
+      display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+      font-family: var(--font-display); font-size: .66rem; font-weight: 600;
+      letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    }
+    .stats-boost-bar[data-active="true"] .stats-boost-label { color: var(--stat-focus); }
+    .stats-boost-idle {
+      flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: .71rem; color: var(--muted);
     }
     .stats-boost-note {
       font-size: .69rem; color: color-mix(in srgb, var(--stat-focus) 74%, var(--muted));
     }
     .stats-boost-clear {
-      padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--stat-focus) 45%, var(--line));
+      flex-shrink: 0; padding: 2px 8px;
+      border: 1px solid color-mix(in srgb, var(--stat-focus) 45%, var(--line));
       border-radius: 2px; background: var(--surface); color: var(--stat-focus);
-      font-family: var(--font-mono); font-size: .69rem; font-weight: 600;
+      font-family: var(--font-mono); font-size: .68rem; font-weight: 600; white-space: nowrap;
     }
     .stats-boost-clear:hover { background: var(--stat-focus); color: #fff; border-color: var(--stat-focus); }
-    .stats-boost-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .stats-boost-chips {
+      flex: 1; min-width: 0;
+      display: flex; flex-wrap: nowrap; align-items: center; gap: 5px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    .stats-boost-chips::-webkit-scrollbar { display: none; }
     .stats-boost-chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--stat-focus) 42%, transparent);
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--stat-focus) 42%, transparent);
       border-radius: 2px; background: var(--surface); color: var(--stat-focus);
-      font-family: var(--font-mono); font-size: .72rem; font-weight: 500;
+      font-family: var(--font-mono); font-size: .7rem; font-weight: 500; white-space: nowrap;
     }
     .stats-boost-chip:hover { border-color: var(--stat-focus); background: color-mix(in srgb, var(--stat-focus) 10%, var(--surface)); }
-    .stats-boost-chip em { font-style: normal; opacity: .72; font-size: .68rem; }
+    .stats-boost-chip em { font-style: normal; opacity: .72; font-size: .66rem; }
 
     /* Compact Color-Coded Interval Matrix */
     .stats-matrix {
@@ -1443,12 +1462,14 @@
     }
     dialog .profile { margin: 0; }
     dialog .profile-menu {
-      position: static; box-shadow: none; width: auto; border: 0;
-      display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; background: transparent;
+      position: absolute; right: 0; top: calc(100% + 6px); z-index: 8;
+      display: grid; width: 172px; padding: 4px;
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: 2px;
+      box-shadow: 0 14px 30px color-mix(in srgb, var(--ink) 16%, transparent);
     }
     dialog .profile-menu button {
-      border: 1px solid var(--line); background: var(--surface); border-radius: 2px;
-      padding: 6px 11px; font-size: .8rem;
+      border: 0; background: transparent; border-radius: 1px;
+      padding: 8px 10px; font-size: .82rem; text-align: left;
     }
     .actions select { max-width: 160px; }
 
@@ -1876,7 +1897,7 @@
                     <input type="checkbox" id="net-toggle" checked>
                     <span><strong data-i18n="net.name">Enhanced piano detection</strong>
                       <small id="piano-state" role="status"></small>
-                      <small id="piano-budget" data-i18n="net.budget" hidden>Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
+                      <small id="piano-budget" data-i18n="net.budget">Clear hits are immediate. Disputed errors get up to 64 ms for a second check.</small>
                       <small id="piano-stats"></small>
                     </span>
                   </label>
@@ -16542,7 +16563,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'settings.outputSystem': 'System default',
       'settings.outputMic': 'with headset mic',
       'settings.outputAndroid': 'Android controls playback. Check Media audio in the Bluetooth settings for your headphones.',
-      'settings.outputHint': 'Automatic prefers a single recognized pair of headphones. More devices may appear after microphone access.',
+      'settings.outputHint': '',
         'settings.calibration': 'Audio check',
         'settings.language': 'Language',
         'settings.langSwitchAria': 'Switch language to German',
@@ -16790,7 +16811,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       'settings.outputSystem': 'Systemstandard',
       'settings.outputMic': 'mit Headset-Mikrofon',
       'settings.outputAndroid': 'Android steuert die Ausgabe. Prüfe „Medien-Audio“ in den Bluetooth-Einstellungen des Kopfhörers.',
-      'settings.outputHint': 'Die Automatik bevorzugt einen eindeutig erkannten Kopfhörer. Nach der Mikrofonfreigabe können weitere Geräte erscheinen.',
+      'settings.outputHint': '',
         'settings.calibration': 'Audiocheck',
         'settings.language': 'Sprache',
         'settings.langSwitchAria': 'Sprache auf Englisch umstellen',
@@ -17197,7 +17218,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         ui['difficulty-value'].textContent = diffLabel;
         ui['difficulty-desc'].textContent = t(`settings.difficultyDesc${diffVal}`);
       }
-      ui['recalibrate-row'].hidden = !p.speakerGuard && !p.echoCanceller && !isHarmonyMode(profile.mode);
+      const noCal = !p.speakerGuard && !p.echoCanceller && !isHarmonyMode(profile.mode);
+      ui['recalibrate-row'].classList.toggle('is-dimmed', noCal);
+      get('recalibrate').disabled = noCal;
       const totalMs = Math.round(p.cueDurationMs + p.listenGapMs);
       const timbreName = t('timbre.' + currentTimbre());
       const guardLabel = isDe()
@@ -20956,7 +20979,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (!same) select.replaceChildren(...entries.map(([text, val]) => new Option(text, val)));
       if (select.value !== audioRouting.choice) select.value = audioRouting.choice;
       get('audio-route').textContent = audioRouting.manual && !device ? t('err.route') :
-        device ? label(device) : /Android/i.test(navigator.userAgent) ? t('settings.outputAndroid') : t('settings.outputHint');
+        device ? label(device) : /Android/i.test(navigator.userAgent) ? t('settings.outputAndroid') : '';
     }
     langListeners.push(renderAudioRoutes);
     function closePreview() {
@@ -21250,18 +21273,15 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const sample = poolAll.find(iv => iv.keys.intervals === ivKey);
         return (sample ? formatInterval(sample) : ivKey) + arrow;
       };
+      const bar = el(root, 'div', 'stats-boost-bar');
+      bar.dataset.active = String(activeBoosts.length > 0);
+      const previewNote = de ? 'Spätere Intervalle ohne Stufenwertung' : 'Later intervals do not affect progress';
+      const weightNote = de
+        ? 'Ausgewählte Intervalle erscheinen häufiger und zählen leicht gewichtet (kein Stufensprung).'
+        : 'Selected intervals appear more often with light weight (no stage skip).';
+      bar.title = activeBoosts.length ? (training.preview ? previewNote : weightNote) : weightNote;
+      el(bar, 'span', 'stats-boost-label', de ? '◎ Fokus' : '◎ Focus');
       if (activeBoosts.length) {
-        const bar = el(root, 'div', 'stats-boost-bar');
-        const top = el(bar, 'div', 'stats-boost-top');
-        const lbl = el(top, 'span', 'stats-boost-label', de ? '◎ Fokus aktiv' : '◎ Focus active');
-        const previewNote = de ? 'Spätere Intervalle ohne Stufenwertung' : 'Later intervals do not affect progress';
-        lbl.title = training.preview ? previewNote : (de
-          ? 'Ausgewählte Intervalle erscheinen häufiger und zählen weniger für den Lernfortschritt.'
-          : 'Selected intervals appear more often and carry less weight.');
-        const clearBtn = el(top, 'button', 'stats-boost-clear', de ? 'Alle aus' : 'Clear');
-        clearBtn.type = 'button';
-        clearBtn.onclick = () => onBoostAction(() => clearIntervalBoosts(profile));
-
         const chips = el(bar, 'div', 'stats-boost-chips');
         for (const [bKey, rem] of activeBoosts) {
           const chip = el(chips, 'button', 'stats-boost-chip');
@@ -21271,8 +21291,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           chip.title = de ? 'Fokus entfernen' : 'Remove focus';
           chip.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, bKey));
         }
-        el(bar, 'span', 'stats-boost-note', training.preview ? previewNote :
-          (de ? 'Leicht gewichtet · kein Stufensprung' : 'Light weight · no stage skip'));
+        const clearBtn = el(bar, 'button', 'stats-boost-clear', de ? 'Alle aus' : 'Clear');
+        clearBtn.type = 'button';
+        clearBtn.onclick = () => onBoostAction(() => clearIntervalBoosts(profile));
+      } else {
+        el(bar, 'span', 'stats-boost-idle', de
+          ? `Unten ◎ wählen (${BOOST_ROUNDS} Runden, leicht gewichtet)`
+          : `Tap ◎ below (${BOOST_ROUNDS} rounds, light weight)`);
       }
 
       // Interval matrix
@@ -21385,6 +21410,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           if (dd.data.inPool) {
             const dBtn = el(line, 'button', 'stats-dir-boost', dd.boosted ? `◎ ${dd.arrow} ${dd.rem}${roundUnit}` : `◎ ${dd.arrow}`);
             dBtn.type = 'button';
+            dBtn.dataset.boostKey = dd.data.key;
             dBtn.setAttribute('aria-pressed', String(dd.boosted));
             dBtn.title = dd.boosted
               ? (de ? `${dd.arrow} Fokus beenden` : `Stop ${dd.arrow} focus`)
