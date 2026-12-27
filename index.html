@@ -17712,7 +17712,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         px: 0, py: 0, tpx: 0, tpy: 0,
         calibrating: false,
         chromatic: false, paired: false, triple: false, harmony: false,
-        fan: 0, split: 0, facets: 0, kite: 0, star: 0, halo: 0,
+        fan: 0, split: 0, facets: 0, kite: 0, cubo: 0, halo: 0,
         tonalClarity: 0.72, targetTonalClarity: 0.72,
         morphFlash: 0,
         stageGlow: 0,
@@ -17850,6 +17850,50 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         out[12] = 0;            out[13] = 0;            out[14] = 0;             out[15] = 1;
         return out;
       }
+      function matToQuat(out, m, invScale) {
+        const m00 = m[0]*invScale, m10 = m[1]*invScale, m20 = m[2]*invScale;
+        const m01 = m[4]*invScale, m11 = m[5]*invScale, m21 = m[6]*invScale;
+        const m02 = m[8]*invScale, m12 = m[9]*invScale, m22 = m[10]*invScale;
+        const tr = m00 + m11 + m22;
+        if (tr > 0) {
+          const s = Math.sqrt(tr + 1) * 2;
+          out[3] = .25 * s; out[0] = (m21 - m12) / s; out[1] = (m02 - m20) / s; out[2] = (m10 - m01) / s;
+        } else if (m00 > m11 && m00 > m22) {
+          const s = Math.sqrt(Math.max(1e-8, 1 + m00 - m11 - m22)) * 2;
+          out[3] = (m21 - m12) / s; out[0] = .25 * s; out[1] = (m01 + m10) / s; out[2] = (m02 + m20) / s;
+        } else if (m11 > m22) {
+          const s = Math.sqrt(Math.max(1e-8, 1 + m11 - m00 - m22)) * 2;
+          out[3] = (m02 - m20) / s; out[0] = (m01 + m10) / s; out[1] = .25 * s; out[2] = (m12 + m21) / s;
+        } else {
+          const s = Math.sqrt(Math.max(1e-8, 1 + m22 - m00 - m11)) * 2;
+          out[3] = (m10 - m01) / s; out[0] = (m02 + m20) / s; out[1] = (m12 + m21) / s; out[2] = .25 * s;
+        }
+        return qNormalize(out);
+      }
+      function qSlerpToward(dst, tgt, alpha) {
+        let tx = tgt[0], ty = tgt[1], tz = tgt[2], tw = tgt[3];
+        let d = dst[0]*tx + dst[1]*ty + dst[2]*tz + dst[3]*tw;
+        if (d < 0) { d = -d; tx = -tx; ty = -ty; tz = -tz; tw = -tw; }
+        if (d > .9995) {
+          dst[0] += (tx - dst[0]) * alpha; dst[1] += (ty - dst[1]) * alpha;
+          dst[2] += (tz - dst[2]) * alpha; dst[3] += (tw - dst[3]) * alpha;
+          return qNormalize(dst);
+        }
+        const theta = Math.acos(clamp(d, -1, 1)), sinT = Math.sin(theta);
+        const s0 = Math.sin((1 - alpha) * theta) / sinT, s1 = Math.sin(alpha * theta) / sinT;
+        dst[0] = dst[0]*s0 + tx*s1; dst[1] = dst[1]*s0 + ty*s1;
+        dst[2] = dst[2]*s0 + tz*s1; dst[3] = dst[3]*s0 + tw*s1;
+        return qNormalize(dst);
+      }
+
+      // Lagging outer harmony sphere & underdamped sloshing liquid progress axis.
+      const fluid = {
+        q: Q(), qTarget: Q(),
+        up: new Float32Array([0, 1, 0]),
+        targetUp: new Float32Array([0, 1, 0]),
+        vel: new Float32Array(3),
+        slosh: 0, hitWaveAge: 99, ready: false,
+      };
 
       // Interactive 3D rotational physics: v = ω·R gives natural differential angular velocity
       // across the bezel, the common polar axis and the core.
@@ -18025,54 +18069,101 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
       }
 
-      // Poles 0/1 and two staggered pentagons 2..11 keep their identities.
-      // The D10 retains the ten spokes and ten zigzag edges. For the great
-      // dodecahedron, the 30 true edges coincide with the icosahedron's.
-      // A separate set of fine lines traces the intersecting pentagon planes.
+      // Twelve-vertex chromatic progression: D10 (20 edges) -> Cuboctahedron (24 edges) -> Icosahedron (30 edges).
+      // Poles 0/1 stay at (0, ±R, 0); the 10 belt vertices pair 1-to-1 for silky Jitterbug morphs.
+      const cuboUnit = (() => {
+        const raw = [
+          [0, 1, 0], [0, -1, 0],
+          [.5, .5, Math.SQRT1_2], [1, 0, 0], [.5, -.5, Math.SQRT1_2],
+          [-.5, .5, Math.SQRT1_2], [-.5, -.5, Math.SQRT1_2], [-1, 0, 0],
+          [-.5, .5, -Math.SQRT1_2], [-.5, -.5, -Math.SQRT1_2],
+          [.5, .5, -Math.SQRT1_2], [.5, -.5, -Math.SQRT1_2],
+        ];
+        const c2 = Math.cos(.22), s2 = Math.sin(.22);
+        const belt = raw.slice(2).map(([x, y, z]) => [x*c2 + z*s2, y, -x*s2 + z*c2]);
+        const icoH = 1 / Math.sqrt(5), icoR = 2 / Math.sqrt(5);
+        const used = new Set(), out = [raw[0], raw[1]];
+        for (let i = 0; i < 10; i++) {
+          const a = (i + .5) * Math.PI / 5;
+          const ix = icoR * Math.cos(a), iy = i % 2 ? -icoH : icoH, iz = icoR * Math.sin(a);
+          let best = -1, bestD = -Infinity;
+          for (let j = 0; j < 10; j++) {
+            if (used.has(j)) continue;
+            const d = ix*belt[j][0] + iy*belt[j][1] + iz*belt[j][2];
+            if (d > bestD) { bestD = d; best = j; }
+          }
+          used.add(best);
+          out.push(belt[best]);
+        }
+        return out;
+      })();
       const cage = {
-        points: Array.from({ length: 32 }, () => new Float32Array(3)),
-        edges: [], folds: [], widths: new Float32Array(90),
-        facets: -1, kite: -1, star: -1, dirty: true,
+        points: Array.from({ length: 12 }, () => new Float32Array(3)),
+        edges: [], inD10: [], inCubo: [], inIco: [],
+        widths: null, facets: -1, kite: -1, cubo: -1, dirty: true,
       };
-      for (let i = 0; i < 10; i++) {
-        const a = i + 2, b = 2 + (i + 1) % 10, c = 2 + (i + 2) % 10;
-        cage.edges.push([i % 2, a], [a, b]);
-        cage.folds.push([i % 2, a, c], [a, b, c]);
-      }
-      for (let i = 0; i < 10; i++) cage.edges.push([i+2, 2+(i+2)%10]);
-      for (let i = 0; i < 20; i++) {
-        for (const v of cage.folds[i]) cage.edges.push([v, 12+i]);
+      {
+        const edgeMap = new Map();
+        const addEdge = (a, b, flags) => {
+          const u = Math.min(a, b), v = Math.max(a, b), k = u + ':' + v;
+          let idx = edgeMap.get(k);
+          if (idx === undefined) {
+            idx = cage.edges.length;
+            edgeMap.set(k, idx);
+            cage.edges.push([u, v]);
+            cage.inD10.push(0); cage.inCubo.push(0); cage.inIco.push(0);
+          }
+          if (flags & 1) cage.inD10[idx] = 1;
+          if (flags & 2) cage.inCubo[idx] = 1;
+          if (flags & 4) cage.inIco[idx] = 1;
+        };
+        for (let i = 0; i < 10; i++) {
+          const a = i + 2, b = 2 + (i + 1) % 10;
+          addEdge(i % 2, a, 1 | 4);
+          addEdge(a, b, 1 | 4);
+          addEdge(a, 2 + (i + 2) % 10, 4);
+        }
+        for (let i = 0; i < 12; i++) {
+          for (let j = i + 1; j < 12; j++) {
+            const d = cuboUnit[i][0]*cuboUnit[j][0] + cuboUnit[i][1]*cuboUnit[j][1] + cuboUnit[i][2]*cuboUnit[j][2];
+            if (d > .45 && d < .55) addEdge(i, j, 2);
+          }
+        }
+        cage.widths = new Float32Array(cage.edges.length);
       }
       const smooth = t => t*t*(3-2*t);
       function shapeCage() {
-        const { facets, kite, star } = state;
-        if (facets === cage.facets && kite === cage.kite && star === cage.star) return;
-        cage.facets = facets; cage.kite = kite; cage.star = star;
+        const { facets, kite, cubo } = state;
+        if (facets === cage.facets && kite === cage.kite && cubo === cage.cubo) return;
+        cage.facets = facets; cage.kite = kite; cage.cubo = cubo;
         cage.dirty = true;
         const p = cage.points;
         const radius = .755 + .039 * facets;
-        p[0][1] = radius; p[1][1] = -radius;
-        // h/H = tan²(18°) makes all four corners of each kite coplanar.
-        const h = radius * lerp(1 / Math.sqrt(5), Math.tan(Math.PI/10)**2, kite);
-        const r = lerp(radius * 2 / Math.sqrt(5), .626, kite);
+        p[0][0] = 0; p[0][1] = radius; p[0][2] = 0;
+        p[1][0] = 0; p[1][1] = -radius; p[1][2] = 0;
+        // Blend D10 <-> Icosahedron <-> Cuboctahedron smoothly across the exact 12 vertices.
+        const hIco = radius / Math.sqrt(5), rIco = radius * 2 / Math.sqrt(5);
+        const hD10 = radius * Math.tan(Math.PI/10)**2, rD10 = .626;
+        const wD10 = smooth(kite), wCubo = smooth(cubo);
+        const wIco = Math.max(0, 1 - wD10 - wCubo);
+        const wSum = wD10 + wCubo + wIco || 1;
+        const fD = wD10 / wSum, fC = wCubo / wSum, fI = wIco / wSum;
         for (let i = 0; i < 10; i++) {
-          const v = p[2+i], a = (i+.5) * Math.PI / 5;
-          v[0] = r * Math.cos(a); v[2] = r * Math.sin(a);
-          v[1] = i % 2 ? -h : h;
+          const v = p[2+i], a = (i+.5) * Math.PI / 5, ca = Math.cos(a), sa = Math.sin(a);
+          const sgn = i % 2 ? -1 : 1;
+          const bx = (fI*rIco + fD*rD10)*ca + fC*cuboUnit[2+i][0]*radius;
+          const by = (fI*hIco + fD*hD10)*sgn + fC*cuboUnit[2+i][1]*radius;
+          const bz = (fI*rIco + fD*rD10)*sa + fC*cuboUnit[2+i][2]*radius;
+          // Keep Ico<->Cubo Jitterbug arc cleanly on circumsphere R when D10 weight is low.
+          const targetR = lerp(radius, Math.hypot(bx, by, bz) || radius, fD);
+          const len = Math.hypot(bx, by, bz) || 1;
+          v[0] = bx / len * targetR; v[1] = by / len * targetR; v[2] = bz / len * targetR;
         }
-        // Three pentagon planes meet on each triangular face normal at
-        // R / (sqrt(5) * cos(face-normal,vertex)), leaving the core clear.
-        const depth = 1 / Math.sqrt(1 + 2/Math.sqrt(5)) * Math.sqrt(3/5);
-        for (let i = 0; i < 20; i++) {
-          const f = cage.folds[i], v = p[12+i];
-          for (let k = 0; k < 3; k++) v[k] = (p[f[0]][k]+p[f[1]][k]+p[f[2]][k])/3;
-          const s = lerp(1, radius * depth / Math.hypot(v[0],v[1],v[2]), star);
-          for (let k = 0; k < 3; k++) v[k] *= s;
+        const wire = facets * (.015 + .002*fD + .0022*fC);
+        for (let i = 0; i < cage.edges.length; i++) {
+          const presence = fD*cage.inD10[i] + fC*cage.inCubo[i] + fI*cage.inIco[i];
+          cage.widths[i] = wire * presence;
         }
-        const wire = facets * (.015 + .002*kite - .005*star);
-        cage.widths.fill(wire, 0, 20);
-        cage.widths.fill(wire * (1-smooth(kite)), 20, 30);
-        cage.widths.fill(.0046 * facets * smooth(star), 30);
       }
 
       // One reusable buffer for the entire cage. Only update during a morph.
@@ -18111,7 +18202,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
               wireVerts[n++] = p[0]+nx*r; wireVerts[n++] = p[1]+ny*r; wireVerts[n++] = p[2]+nz*r;
               wireVerts[n++] = nx; wireVerts[n++] = ny; wireVerts[n++] = nz;
               wireVerts[n++] = end + i*.317;
-              wireVerts[n++] = i < 30 ? 0 : 3;
+              wireVerts[n++] = 0;
             }
           }
         }
@@ -18128,7 +18219,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       const view = matTranslateZ(M(), -CAM_Z);
       const vp = matMul(M(), proj, view);
       const mOuter = M(), mMid = M(), mSphere = M(), mReplay = M(), mNorth = M();
-      const mTwinMid = M(), mThirdMid = M(), mHalo = M(), mHub = M();
+      const mTwinMid = M(), mThirdMid = M(), mField = M(), mAura = M(), mHub = M();
       const meridians = [mMid, mTwinMid, mThirdMid];
       function mount(out, mat, x, y, z) {
         out.set(mat);
@@ -18175,7 +18266,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       function findContact(p) {
         p.score = Infinity;
         const poly = state.facets > .5;
-        const end = poly ? 33 : state.split ? 3 : state.fan ? 2 : 1;
+        const end = poly ? 3 + cage.edges.length : state.split ? 3 : state.fan ? 2 : 1;
         const samples = poly ? 8 : 80;
         for (let i = poly ? 3 : 0; i < end; i++) {
           if (poly && !cage.widths[i-3]) continue;
@@ -18194,6 +18285,18 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         let strongest = 0;
         const a = 2*Math.PI*state.progress;
         world(tip, mOuter, .99*Math.sin(a), .99*Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
+        if (state.halo > .01) {
+          // Aim hit sparks smoothly toward the rising aura horizon crest on the outer sphere.
+          const yLvl = lerp(-.88, .88, state.progress);
+          const rHor = Math.sqrt(Math.max(.04, .97 - yLvl*yLvl));
+          const ux = fluid.up[0], uy = fluid.up[1], uz = fluid.up[2];
+          let sx = uy, sy = -ux, sz = 0;
+          const sl = Math.hypot(sx, sy, sz) || 1;
+          sx /= sl; sy /= sl; sz /= sl;
+          const hx = ux*yLvl + sx*rHor, hy = uy*yLvl + sy*rHor, hz = uz*yLvl + sz*rHor;
+          const hb = smooth(state.halo);
+          tip[0] = lerp(tip[0], hx, hb); tip[1] = lerp(tip[1], hy, hb); tip[2] = lerp(tip[2], hz, hb);
+        }
         for (let i = 0; i < packets.length; i++) {
           const p = packets[i];
           if (p.age < 0 || p.age > 1.6) continue;
@@ -18225,7 +18328,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       let missContract = 0;
       let orbScreenX = 0.5, orbScreenY = 0.818, orbScreenScale = 1.0, orbScreenVis = 1.0;
 
-      function computeTransforms() {
+      function computeTransforms(dt = 0.016) {
         const t = state.t;
         const calm = reducedMotion();
 
@@ -18270,18 +18373,68 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         shapeCage();
         const prec = state.midSpin - .43;
         matRotZ(mTmp, prec);
-        const yaw = .30 + .31*state.fan - .61*state.split + .25*state.star - .14*state.kite;
+        const yaw = .30 + .31*state.fan - .61*state.split + .18*state.cubo - .14*state.kite;
         matEuler(mTmp2, -.43 + .085*Math.sin(t*.21), yaw + .09*Math.sin(.28*t) + mSpinBoost, 0);
         matMul(mTmp3, mTmp, mTmp2);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[1].q));
         matMul(mMid, mBaseSpin, mTmp3);
-        scaleMat3(mMid, (1 + .012 * middleLight - .092 * missContract) * mScale);
+        const haloSmooth = smooth(state.halo);
+        const midScale = (1 + .012 * middleLight - .092 * missContract) * mScale * (1 - .088 * haloSmooth);
+        scaleMat3(mMid, midScale);
         const spread = state.split * Math.PI / 6;
         const axis = state.fan * Math.PI / 2;
         matMul(mTwinMid, mMid, matEuler(mTmp, 0, axis-spread, 0));
         matMul(mThirdMid, mMid, matEuler(mTmp, 0, axis+spread, 0));
-        matMul(mHalo, mMid, matEuler(mTmp, Math.PI * .5 + .14 * Math.sin(t * .24), .24, .18 * Math.cos(t * .19)));
-        if (state.halo > 0 && state.halo < 1) scaleMat3(mHalo, .84 + .16 * state.halo);
+
+        // Couple the outer optical sphere & rising progress liquid to the body's rotation,
+        // with gentle trailing inertia + lightly wobbly underdamped liquid slosh!
+        const invMidS = 1 / (Math.hypot(mMid[0], mMid[1], mMid[2]) || 1);
+        matToQuat(fluid.qTarget, mMid, invMidS);
+        fluid.targetUp[0] = mMid[4] * invMidS;
+        fluid.targetUp[1] = mMid[5] * invMidS;
+        fluid.targetUp[2] = mMid[6] * invMidS;
+        if (!fluid.ready || dt <= 0) {
+          fluid.q.set(fluid.qTarget);
+          fluid.up.set(fluid.targetUp);
+          fluid.vel[0] = fluid.vel[1] = fluid.vel[2] = 0;
+          fluid.slosh = 0;
+          fluid.ready = true;
+        } else {
+          // Outer sphere turns smoothly with the body, trailing slightly behind on quick drags.
+          qSlerpToward(fluid.q, fluid.qTarget, 1 - Math.exp(-dt * (calm ? 8.5 : 3.6)));
+          // Underdamped spring-damper for the rising liquid axis (natural soft wobble & catch-up).
+          const kSpr = calm ? 24.0 : 12.5;
+          const cDmp = calm ? 9.0  : 2.6;
+          const subDt = dt * .5;
+          for (let step = 0; step < 2; step++) {
+            const ex = fluid.targetUp[0] - fluid.up[0];
+            const ey = fluid.targetUp[1] - fluid.up[1];
+            const ez = fluid.targetUp[2] - fluid.up[2];
+            fluid.vel[0] += (ex * kSpr - fluid.vel[0] * cDmp) * subDt;
+            fluid.vel[1] += (ey * kSpr - fluid.vel[1] * cDmp) * subDt;
+            fluid.vel[2] += (ez * kSpr - fluid.vel[2] * cDmp) * subDt;
+            let ux = fluid.up[0] + fluid.vel[0] * subDt;
+            let uy = fluid.up[1] + fluid.vel[1] * subDt;
+            let uz = fluid.up[2] + fluid.vel[2] * subDt;
+            const ul = Math.hypot(ux, uy, uz) || 1;
+            ux /= ul; uy /= ul; uz /= ul;
+            fluid.up[0] = ux; fluid.up[1] = uy; fluid.up[2] = uz;
+            const vn = fluid.vel[0]*ux + fluid.vel[1]*uy + fluid.vel[2]*uz;
+            fluid.vel[0] -= ux*vn; fluid.vel[1] -= uy*vn; fluid.vel[2] -= uz*vn;
+          }
+          const lag = Math.hypot(fluid.targetUp[0]-fluid.up[0], fluid.targetUp[1]-fluid.up[1], fluid.targetUp[2]-fluid.up[2]);
+          const vMag = Math.hypot(fluid.vel[0], fluid.vel[1], fluid.vel[2]);
+          const tgtSlosh = calm ? 0 : clamp(lag * 2.5 + vMag * .36, 0, 1.45);
+          fluid.slosh = lerp(fluid.slosh, tgtSlosh, Math.min(1, dt * 8));
+        }
+        qToMat4(mField, fluid.q);
+        mField[12] = vibX; mField[13] = vibY;
+        const fieldScale = (1 + .012 * ringLight - .072 * missContract) * mScale * lerp(.90, 1.0, haloSmooth);
+        scaleMat3(mField, fieldScale);
+        mAura.fill(0); mAura[0] = mAura[5] = mAura[10] = mAura[15] = 1;
+        mAura[12] = vibX; mAura[13] = vibY;
+        scaleMat3(mAura, (1 + .016 * ringLight - .065 * missContract) * mScale * lerp(.90, 1.0, haloSmooth));
+
         const orbDist = cage.points[0][1];
         mount(mNorth, mMid, 0, orbDist, 0);
         mount(mReplay, mMid, 0, -orbDist, 0);
@@ -18293,7 +18446,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const ndcY = (vp[5] * owy) / cw;
         orbScreenX = 0.5 + 0.64 * ndcX;
         orbScreenY = 0.5 - 0.64 * ndcY;
-        orbScreenScale = clamp((CAM_Z / cw) * (1 + .012 * middleLight - .092 * missContract) * mScale, .50, 1.22);
+        orbScreenScale = clamp((CAM_Z / cw) * midScale, .50, 1.22);
         const orbCenterDist = Math.hypot(orbScreenX - 0.5, orbScreenY - 0.5);
         orbScreenVis = (owz < -0.05 && orbCenterDist < 0.235)
           ? clamp((orbCenterDist - 0.165) / 0.07, 0, 1)
@@ -18301,7 +18454,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
         matMul(mSphere, mBaseSpin, matEuler(mTmp, .32 + .11*Math.sin(t*.12), .57 + state.coreSpin + mSpinBoost*.5, .15));
-        scaleMat3(mSphere, (1 + .017 * hitEnv - .088 * missContract) * mScale);
+        scaleMat3(mSphere, (1 + .017 * hitEnv - .088 * missContract) * mScale * (1 - .05 * haloSmooth));
       }
 
       let sizeDirty = true;
@@ -18452,6 +18605,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           uniform float uTonalClarity;
           uniform float uMorphFlash;
           uniform float uStageGlow;
+          uniform float uAlpha;
 
           // Kubrick 2001 architectural studio environment reflection
           vec3 sampleStudioEnv(vec3 R) {
@@ -18615,7 +18769,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
             // Filmic soft shoulder tone mapping
             col = (col * (2.35 * col + 0.04)) / (col * (2.15 * col + 0.52) + 0.12);
-            gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+            gl_FragColor = vec4(clamp(col, 0.0, 1.0) * uAlpha, uAlpha);
           }
         `);
 
@@ -18733,6 +18887,282 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const sparkSize = gl.getUniformLocation(sparkProg, 'uSize');
         const sparkLight = gl.getUniformLocation(sparkProg, 'uLight');
 
+        // Harmony VFX outer sphere shader: Raumzeit-Linse (diatonic) & raymarched Äther-Atmosphäre (chromatic).
+        const vfxProg = link(`
+          attribute vec3 aPos;
+          attribute vec3 aNorm;
+          uniform mat4 uMVP;
+          uniform mat4 uModel;
+          varying vec3 vWorldPos;
+          varying vec3 vLocalPos;
+          varying vec3 vNorm;
+          void main() {
+            vec4 wp = uModel * vec4(aPos, 1.0);
+            vWorldPos = wp.xyz;
+            vLocalPos = aPos;
+            vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+            gl_Position = uMVP * vec4(aPos, 1.0);
+          }
+        `, `
+          #ifdef GL_FRAGMENT_PRECISION_HIGH
+          precision highp float;
+          #else
+          precision mediump float;
+          #endif
+          varying vec3 vWorldPos;
+          varying vec3 vLocalPos;
+          varying vec3 vNorm;
+          uniform vec3 uCamPos;
+          uniform vec3 uAccent;
+          uniform vec3 uGlow;
+          uniform vec3 uMetalB;
+          uniform float uTime;
+          uniform float uFront;
+          uniform float uChrom;
+          uniform float uHalo;
+          uniform float uHit;
+          uniform float uHitAge;
+          uniform float uSlosh;
+          uniform float uWrong;
+          uniform float uStageGlow;
+
+          float hash31(vec3 p) {
+            p = fract(p * 0.1031);
+            p += dot(p, p.yzx + 33.33);
+            return fract((p.x + p.y) * p.z);
+          }
+          vec3 hash33(vec3 p3) {
+            p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+            p3 += dot(p3, p3.yxz + 33.33);
+            return fract((p3.xxy + p3.yxx) * p3.zyx);
+          }
+          float noise3(vec3 x) {
+            vec3 i = floor(x), f = fract(x);
+            f = f * f * (3.0 - 2.0 * f);
+            float n000 = hash31(i), n100 = hash31(i + vec3(1.,0.,0.));
+            float n010 = hash31(i + vec3(0.,1.,0.)), n110 = hash31(i + vec3(1.,1.,0.));
+            float n001 = hash31(i + vec3(0.,0.,1.)), n101 = hash31(i + vec3(1.,0.,1.));
+            float n011 = hash31(i + vec3(0.,1.,1.)), n111 = hash31(i + vec3(1.,1.,1.));
+            return mix(mix(mix(n000,n100,f.x), mix(n010,n110,f.x), f.y),
+                       mix(mix(n001,n101,f.x), mix(n011,n111,f.x), f.y), f.z);
+          }
+          float fbm3(vec3 p) {
+            float v = 0.0, a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * noise3(p);
+              p = p * 2.03 + vec3(17.1, 31.7, 11.3);
+              a *= 0.5;
+            }
+            return v;
+          }
+          vec3 voronoi3(vec3 x) {
+            vec3 n = floor(x), f = fract(x);
+            float md = 8.0, md2 = 8.0, id = 0.0;
+            for (int k = -1; k <= 1; k++) {
+              for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                  vec3 g = vec3(float(i), float(j), float(k));
+                  vec3 o = hash33(n + g);
+                  vec3 r = g + o - f;
+                  float d = dot(r, r);
+                  if (d < md) { md2 = md; md = d; id = o.x; }
+                  else if (d < md2) { md2 = d; }
+                }
+              }
+            }
+            return vec3(sqrt(md), sqrt(md2) - sqrt(md), id);
+          }
+
+          void main() {
+            vec3 N = normalize(vNorm);
+            if (!gl_FrontFacing) N = -N;
+            vec3 V = normalize(uCamPos - vWorldPos);
+            float NdotV = clamp(dot(N, V), 0.001, 1.0);
+            vec3 pU = normalize(vLocalPos);
+            vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
+            vec3 L2 = normalize(vec3(0.72, -0.32, 0.52));
+            vec3 H1 = normalize(L1 + V);
+            vec3 H2 = normalize(L2 + V);
+            float spec1 = pow(max(dot(N, H1), 0.0), 170.0);
+            float specSoft = pow(max(dot(N, H1), 0.0), 26.0);
+            float spec2 = pow(max(dot(N, H2), 0.0), 38.0);
+            float fresnel = pow(1.0 - NdotV, 2.75);
+            float meniscus = smoothstep(0.32, 0.03, NdotV);
+
+            float pRipple = 0.0;
+            if (uHitAge < 2.2) {
+              float dR = abs(pU.y - (-1.0 + uHitAge * 1.65));
+              pRipple = exp(-dR * dR * 26.0) * exp(-uHitAge * 1.45) * smoothstep(0.0, 0.08, uHitAge);
+            }
+
+            // 1. Diatonic Raumzeit-Linse (gravitational Einstein photon-ring + curved optical caustics)
+            vec3 cLens = vec3(0.0);
+            float aLens = 0.0;
+            if (uChrom < 0.995) {
+              vec3 cP = pU * 3.8;
+              float nW = fbm3(cP * 0.85 + vec3(uTime * 0.15, -uTime * 0.12, uTime * 0.10));
+              float wA = sin(cP.x * 2.6 + cP.y * 2.1 + uTime * 0.48 + 3.2 * nW);
+              float wB = sin(cP.z * 2.8 - cP.y * 2.3 - uTime * 0.40 + 3.2 * nW);
+              float caustic = clamp(pow(1.0 - min(abs(wA), abs(wB)), 6.5) * 0.85 + pow(max(0.0, 1.0 - abs(wA + wB) * 0.55), 5.0) * 0.55, 0.0, 1.0);
+              float outerShadow = smoothstep(0.23, 0.025, NdotV);
+              float photonRing = exp(-pow((NdotV - 0.17) / 0.055, 2.0));
+              float innerLens = exp(-pow((NdotV - 0.34) / 0.11, 2.0));
+              float doppler = 0.48 + 0.52 * cos(atan(N.y, N.x) - uTime * 0.34);
+              float causticMask = smoothstep(0.84, 0.20, NdotV) * smoothstep(0.03, 0.18, NdotV);
+              if (uFront < 0.5) {
+                cLens = mix(uAccent * 0.30, uGlow * 0.88, 0.42 + 0.55 * caustic) + vec3(1.0, 0.97, 0.88) * caustic * 0.42;
+                aLens = 0.015 + 0.14 * fresnel + 0.22 * caustic * causticMask;
+              } else {
+                vec3 shadowTint = mix(vec3(0.03, 0.045, 0.05), uAccent * 0.32, 0.60);
+                vec3 photonCol = mix(uGlow, vec3(1.0, 0.94, 0.74), 0.65) * (0.75 + 0.85 * doppler);
+                vec3 causticCol = mix(uAccent * 0.52, vec3(1.0, 0.98, 0.92), 0.55 + 0.45 * caustic);
+                cLens = shadowTint * outerShadow * 1.35
+                      + photonCol * photonRing * (1.05 + 0.55 * uHit + 0.75 * uStageGlow)
+                      + mix(uAccent * 0.42, uGlow * 0.95, doppler) * innerLens * 0.38
+                      + causticCol * caustic * causticMask * (0.88 + 0.45 * pRipple)
+                      + vec3(1.0, 0.995, 0.97) * (spec1 * 1.40 + specSoft * 0.16)
+                      + uGlow * (pRipple * 0.95 + uStageGlow * 0.55);
+                aLens = 0.015 + 0.44 * outerShadow + 0.48 * photonRing * (0.62 + 0.38 * doppler)
+                      + 0.14 * innerLens + 0.34 * caustic * causticMask + 0.28 * spec1 + 0.28 * pRipple;
+              }
+            }
+
+            // 2. Chromatic Holtzman-Schleier (Latent Micro-Prismatic Crystal Shield)
+            vec3 cHoltz = vec3(0.0);
+            float aHoltz = 0.0;
+            if (uChrom > 0.005) {
+              vec3 vor = voronoi3(pU * 6.8);
+              float cellEdge = 1.0 - smoothstep(0.018, 0.095, vor.y);
+              float cellId   = vor.z;
+              float sweepPos = sin(uTime * 0.44) * 0.92;
+              float dSweep = abs(dot(pU, normalize(vec3(0.45, 0.85, 0.26))) - sweepPos);
+              float sweepMask = exp(-dSweep * dSweep * 11.5);
+              float reveal = clamp(fresnel * 1.15 + sweepMask * 1.05 + pRipple * 1.45 + uHit * 0.72 + uSlosh * 0.48 + uStageGlow * 0.75, 0.0, 1.0);
+              float facetGlint = pow(0.5 + 0.5 * sin(cellId * 31.4 + uTime * 2.2 + dot(N, H1) * 4.0), 6.0) * reveal;
+
+              if (uFront < 0.5) {
+                cHoltz = mix(uAccent * 0.34, uGlow * 0.75, 0.42 + 0.48 * cellEdge);
+                aHoltz = 0.012 + 0.13 * fresnel + 0.14 * cellEdge * reveal;
+              } else {
+                vec3 glassDark = mix(uAccent * 0.24, uAccent * 0.48, 0.48);
+                vec3 edgeInk   = mix(uAccent * 0.35, mix(uGlow, vec3(1.0, 0.96, 0.82), 0.68), 0.52 + 0.48 * sweepMask);
+                vec3 goldSpark = mix(uMetalB * 1.15, vec3(1.0, 0.96, 0.82), 0.62);
+                cHoltz = mix(glassDark, edgeInk, 0.32 + 0.55 * reveal) * (0.56 + 0.44 * fresnel)
+                       + edgeInk * cellEdge * reveal * (0.95 + 0.65 * sweepMask + 0.85 * pRipple + 0.55 * uStageGlow)
+                       + goldSpark * facetGlint * (0.55 + 0.65 * sweepMask + 0.75 * pRipple)
+                       + vec3(1.0, 0.995, 0.97) * (spec1 * 1.40 + spec2 * 0.22);
+                aHoltz = 0.015 + 0.28 * fresnel + 0.26 * meniscus
+                       + 0.44 * cellEdge * reveal * (0.42 + 0.58 * fresnel + 0.65 * sweepMask)
+                       + 0.22 * facetGlint * (0.35 + 0.65 * sweepMask)
+                       + 0.28 * spec1 + 0.32 * pRipple;
+              }
+            }
+
+            float wC = smoothstep(0.0, 1.0, uChrom);
+            float a = mix(aLens, aHoltz, wC);
+            vec3 col = mix(cLens * aLens, cHoltz * aHoltz, wC) / max(a, 0.0005);
+            // Subtle crimson meniscus dissonance on miss
+            col += vec3(0.92, 0.28, 0.22) * fresnel * uWrong * 0.85;
+            a = clamp((a + fresnel * uWrong * 0.22) * uHalo, 0.0, 0.82);
+            if (a < 0.002) discard;
+            col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
+            gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
+          }
+        `);
+
+        // Concentric transparent rising Progress Aura layer coupled to the sloshing liquid axis!
+        const auraProg = link(`
+          attribute vec3 aPos;
+          attribute vec3 aNorm;
+          uniform mat4 uMVP;
+          uniform mat4 uModel;
+          varying vec3 vWorldPos;
+          varying vec3 vNorm;
+          void main() {
+            vec4 wp = uModel * vec4(aPos, 1.0);
+            vWorldPos = wp.xyz;
+            vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+            gl_Position = uMVP * vec4(aPos, 1.0);
+          }
+        `, `
+          #ifdef GL_FRAGMENT_PRECISION_HIGH
+          precision highp float;
+          #else
+          precision mediump float;
+          #endif
+          varying vec3 vWorldPos;
+          varying vec3 vNorm;
+          uniform vec3 uCamPos;
+          uniform vec3 uAccent;
+          uniform vec3 uGlow;
+          uniform vec3 uLiquidUp;
+          uniform vec3 uLiquidVel;
+          uniform float uSlosh;
+          uniform float uProgress;
+          uniform float uSweep;
+          uniform float uHalo;
+          uniform float uHit;
+          uniform float uStatsHover;
+          uniform float uMorphFlash;
+          uniform float uStageGlow;
+          uniform float uWrong;
+          uniform float uTime;
+
+          void main() {
+            vec3 N = normalize(vNorm);
+            vec3 V = normalize(uCamPos - vWorldPos);
+            float NdotV = clamp(dot(N, V), 0.0, 1.0);
+
+            float sR = sqrt(max(0.0, 1.0 - NdotV * NdotV));
+            float outerFade = smoothstep(0.992, 0.900, sR);
+            outerFade = outerFade * outerFade;
+            float innerFade = smoothstep(0.68, 0.912, sR);
+            float haloRing  = outerFade * innerFade * innerFade * 1.65;
+            float edgeCore  = exp(-pow((sR - 0.910) / 0.036, 2.0)) * smoothstep(0.992, 0.928, sR);
+
+            // Project position onto the coupled, sloshing liquid "up" axis (South Replay -> North Pole!)
+            vec3 dir = normalize(vWorldPos);
+            vec3 up = normalize(uLiquidUp);
+            vec3 refV = abs(up.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+            vec3 sideA = normalize(cross(up, refV));
+            vec3 sideB = cross(up, sideA);
+            float pA = dot(dir, sideA), pB = dot(dir, sideB);
+            float calmWave = 0.022 * sin(pA * 4.8 + uTime * 1.15) * cos(pB * 4.2 - uTime * 0.85);
+            float tiltSlosh = dot(dir, uLiquidVel) * 0.095;
+            float rippleSlosh = uSlosh * 0.068 * sin(pA * 6.0 - uTime * 6.4) * cos(pB * 5.0 + uTime * 5.2);
+            float yNorm = clamp(dot(dir, up) * 0.5 + 0.5 + calmWave + tiltSlosh + rippleSlosh, 0.0, 1.0);
+
+            float mask = 0.0;
+            float crest = 0.0;
+            if (uProgress >= 0.998) {
+              mask = 1.0;
+            } else if (uProgress > 0.002) {
+              mask = 1.0 - smoothstep(uProgress - 0.075, uProgress + 0.045, yNorm);
+              float dy = yNorm - uProgress;
+              crest = exp(-dy * dy * 165.0) * smoothstep(0.0, 0.05, uProgress);
+            }
+            float swpWave = 0.0;
+            if (uSweep > 0.002) {
+              float ds = yNorm - uSweep;
+              swpWave = exp(-ds * ds * 55.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159);
+            }
+
+            float ambientPulse = 0.24 * uHit + 0.14 * uStatsHover + 0.45 * uMorphFlash + 0.95 * uStageGlow;
+            float breath = 0.92 + 0.08 * sin(uTime * 1.4) + 0.32 * uHit;
+            float energy = ((haloRing * 0.65 + edgeCore * 0.72) * mask * breath
+                         + (edgeCore * 0.95 + haloRing * 0.45) * (crest * 1.15 + swpWave * 0.95)
+                         + (haloRing * 0.45 + edgeCore * 0.55) * ambientPulse) * uHalo * (1.0 - 0.25 * uWrong);
+            if (energy < 0.004) discard;
+
+            vec3 outerGlow = mix(uAccent, uGlow, 0.58);
+            vec3 hotRim    = mix(uGlow, vec3(1.0, 0.91, 0.64), 0.58);
+            vec3 col = mix(outerGlow, hotRim, clamp(edgeCore * 0.72 + crest * 0.85 + swpWave * 0.7, 0.0, 1.0));
+            col = mix(col, vec3(0.95, 0.34, 0.26), uWrong * 0.45);
+            float a = clamp(1.0 - exp(-energy * 0.78), 0.0, 0.68);
+            gl_FragColor = vec4(col * a, a);
+          }
+        `);
+
         const outerProfile = [
           [ 0.056, -0.044, 0.0],
           [ 0.056,  0.044, 0.0],
@@ -18766,6 +19196,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const meshCore = uploadMesh(buildCore(10));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
         const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.135, 0.0646, 0.004, 6));
+        const meshVfxSphere = uploadMesh(buildSphereGeometry(0.975, 44, 60, 0));
+        const meshAuraSphere = uploadMesh(buildSphereGeometry(1.072, 44, 60, 0));
 
         const shapeLoc = gl.getUniformLocation(mainProg, 'uShape');
         const loc = {
@@ -18798,6 +19230,47 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           clarity: gl.getUniformLocation(mainProg, 'uTonalClarity'),
           mflash: gl.getUniformLocation(mainProg, 'uMorphFlash'),
           sglow: gl.getUniformLocation(mainProg, 'uStageGlow'),
+          alpha: gl.getUniformLocation(mainProg, 'uAlpha'),
+        };
+        const vloc = {
+          pos: gl.getAttribLocation(vfxProg, 'aPos'),
+          norm: gl.getAttribLocation(vfxProg, 'aNorm'),
+          mvp: gl.getUniformLocation(vfxProg, 'uMVP'),
+          model: gl.getUniformLocation(vfxProg, 'uModel'),
+          cam: gl.getUniformLocation(vfxProg, 'uCamPos'),
+          accent: gl.getUniformLocation(vfxProg, 'uAccent'),
+          glow: gl.getUniformLocation(vfxProg, 'uGlow'),
+          metalB: gl.getUniformLocation(vfxProg, 'uMetalB'),
+          time: gl.getUniformLocation(vfxProg, 'uTime'),
+          front: gl.getUniformLocation(vfxProg, 'uFront'),
+          chrom: gl.getUniformLocation(vfxProg, 'uChrom'),
+          halo: gl.getUniformLocation(vfxProg, 'uHalo'),
+          hit: gl.getUniformLocation(vfxProg, 'uHit'),
+          hitAge: gl.getUniformLocation(vfxProg, 'uHitAge'),
+          slosh: gl.getUniformLocation(vfxProg, 'uSlosh'),
+          wrg: gl.getUniformLocation(vfxProg, 'uWrong'),
+          sglow: gl.getUniformLocation(vfxProg, 'uStageGlow'),
+        };
+        const aloc = {
+          pos: gl.getAttribLocation(auraProg, 'aPos'),
+          norm: gl.getAttribLocation(auraProg, 'aNorm'),
+          mvp: gl.getUniformLocation(auraProg, 'uMVP'),
+          model: gl.getUniformLocation(auraProg, 'uModel'),
+          cam: gl.getUniformLocation(auraProg, 'uCamPos'),
+          accent: gl.getUniformLocation(auraProg, 'uAccent'),
+          glow: gl.getUniformLocation(auraProg, 'uGlow'),
+          up: gl.getUniformLocation(auraProg, 'uLiquidUp'),
+          vel: gl.getUniformLocation(auraProg, 'uLiquidVel'),
+          slosh: gl.getUniformLocation(auraProg, 'uSlosh'),
+          prog: gl.getUniformLocation(auraProg, 'uProgress'),
+          swp: gl.getUniformLocation(auraProg, 'uSweep'),
+          halo: gl.getUniformLocation(auraProg, 'uHalo'),
+          hit: gl.getUniformLocation(auraProg, 'uHit'),
+          shov: gl.getUniformLocation(auraProg, 'uStatsHover'),
+          mflash: gl.getUniformLocation(auraProg, 'uMorphFlash'),
+          sglow: gl.getUniformLocation(auraProg, 'uStageGlow'),
+          wrg: gl.getUniformLocation(auraProg, 'uWrong'),
+          time: gl.getUniformLocation(auraProg, 'uTime'),
         };
         const gloc = {
           pos: gl.getAttribLocation(glowProg, 'aPos'),
@@ -18851,6 +19324,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform1f(loc.chrom, 1.0);
           gl.uniform1f(loc.clarity, 0.5);
           gl.uniform1f(loc.mflash, 0.5);
+          gl.uniform1f(loc.alpha, 1.0);
           mTmp.fill(0); mTmp[0] = mTmp[5] = mTmp[10] = mTmp[15] = 1;
           drawSolid(meshCore, mTmp, state.metalA);
           drawSolid(meshOuter, mTmp, state.metalA);
@@ -18858,6 +19332,39 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.disableVertexAttribArray(loc.norm);
           gl.disableVertexAttribArray(loc.ang);
           gl.disableVertexAttribArray(loc.tag);
+
+          // Warm up Harmony VFX & Progress Aura shaders as well.
+          gl.useProgram(vfxProg);
+          gl.uniformMatrix4fv(vloc.mvp, false, vp);
+          gl.uniformMatrix4fv(vloc.model, false, mTmp);
+          gl.uniform3f(vloc.cam, 0, 0, CAM_Z);
+          gl.uniform3f(vloc.accent, state.accent[0], state.accent[1], state.accent[2]);
+          gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
+          gl.uniform1f(vloc.front, 1.0); gl.uniform1f(vloc.chrom, 1.0); gl.uniform1f(vloc.halo, 1.0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshVfxSphere.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshVfxSphere.ib);
+          gl.enableVertexAttribArray(vloc.pos); gl.enableVertexAttribArray(vloc.norm);
+          gl.vertexAttribPointer(vloc.pos, 3, gl.FLOAT, false, 32, 0);
+          gl.vertexAttribPointer(vloc.norm, 3, gl.FLOAT, false, 32, 12);
+          gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(vloc.pos); gl.disableVertexAttribArray(vloc.norm);
+
+          gl.useProgram(auraProg);
+          gl.uniformMatrix4fv(aloc.mvp, false, vp);
+          gl.uniformMatrix4fv(aloc.model, false, mTmp);
+          gl.uniform3f(aloc.cam, 0, 0, CAM_Z);
+          gl.uniform3f(aloc.accent, state.accent[0], state.accent[1], state.accent[2]);
+          gl.uniform3f(aloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.uniform3f(aloc.up, 0, 1, 0); gl.uniform3f(aloc.vel, 0, 0, 0);
+          gl.uniform1f(aloc.prog, 0.5); gl.uniform1f(aloc.halo, 1.0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshAuraSphere.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshAuraSphere.ib);
+          gl.enableVertexAttribArray(aloc.pos); gl.enableVertexAttribArray(aloc.norm);
+          gl.vertexAttribPointer(aloc.pos, 3, gl.FLOAT, false, 32, 0);
+          gl.vertexAttribPointer(aloc.norm, 3, gl.FLOAT, false, 32, 12);
+          gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(aloc.pos); gl.disableVertexAttribArray(aloc.norm);
 
           gl.useProgram(glowProg);
           gl.uniformMatrix4fv(gloc.mvp, false, vp);
@@ -18885,9 +19392,48 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         })();
 
+        const drawVfxSphere = (front, haloVis) => {
+          gl.useProgram(vfxProg);
+          matMul(mvp, vp, mField);
+          gl.uniformMatrix4fv(vloc.mvp, false, mvp);
+          gl.uniformMatrix4fv(vloc.model, false, mField);
+          gl.uniform3f(vloc.cam, 0, 0, CAM_Z);
+          gl.uniform3f(vloc.accent, state.accent[0], state.accent[1], state.accent[2]);
+          gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
+          gl.uniform1f(vloc.time, state.t);
+          gl.uniform1f(vloc.front, front ? 1.0 : 0.0);
+          gl.uniform1f(vloc.chrom, state.facets);
+          gl.uniform1f(vloc.halo, haloVis);
+          gl.uniform1f(vloc.hit, Math.max(hitEnv, ringLight));
+          gl.uniform1f(vloc.hitAge, fluid.hitWaveAge);
+          gl.uniform1f(vloc.slosh, fluid.slosh);
+          gl.uniform1f(vloc.wrg, state.wrongFlash);
+          gl.uniform1f(vloc.sglow, stageGlowEnv);
+          gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.enable(gl.CULL_FACE); gl.cullFace(front ? gl.BACK : gl.FRONT);
+          gl.bindBuffer(gl.ARRAY_BUFFER, meshVfxSphere.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshVfxSphere.ib);
+          gl.enableVertexAttribArray(vloc.pos); gl.enableVertexAttribArray(vloc.norm);
+          gl.vertexAttribPointer(vloc.pos, 3, gl.FLOAT, false, 32, 0);
+          gl.vertexAttribPointer(vloc.norm, 3, gl.FLOAT, false, 32, 12);
+          gl.drawElements(gl.TRIANGLES, meshVfxSphere.count, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(vloc.pos); gl.disableVertexAttribArray(vloc.norm);
+          gl.cullFace(gl.BACK); gl.depthMask(true); gl.disable(gl.BLEND);
+        };
+
         drawWebGL = () => {
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+          const haloVis = smooth(state.halo);
+          const bezelVis = 1 - haloVis;
+
+          // Back hemisphere of Harmony optical sphere (drawn behind inner solid bodies!)
+          if (haloVis > .005) {
+            drawVfxSphere(false, haloVis);
+          }
 
           const midA = Math.min(state.progress, 1) * Math.PI;
           const lx = Math.sin(midA), ly = Math.cos(midA);
@@ -18900,6 +19446,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.enable(gl.DEPTH_TEST);
           gl.depthMask(true);
           gl.enable(gl.CULL_FACE);
+          gl.cullFace(gl.BACK);
           gl.disable(gl.BLEND);
 
           gl.useProgram(mainProg);
@@ -18931,6 +19478,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.uniform1f(loc.clarity, state.tonalClarity);
           gl.uniform1f(loc.mflash, state.morphFlash);
           gl.uniform1f(loc.sglow, stageGlowEnv);
+          gl.uniform1f(loc.alpha, 1.0);
 
           drawSolid(meshCore, mSphere, state.metalA);
           gl.uniform1f(loc.hit, middleLight);
@@ -18939,7 +19487,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             if (state.fan > 0) drawSolid(meshMeridian, mTwinMid, state.metalB);
             if (state.split > 0) drawSolid(meshMeridian, mThirdMid, state.metalB);
           }
-          if (state.halo > .02) drawSolid(meshMeridian, mHalo, state.metalB);
           if (state.facets > 0) {
             if (cage.dirty) {
               meshCage.count = writeWires();
@@ -18951,25 +19498,38 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             for (let i = 2; i < 12; i++) {
               const v = cage.points[i];
               mount(mHub, mMid, v[0], v[1], v[2]);
-              scaleMat3(mHub, state.facets * (1-.26*state.star));
+              scaleMat3(mHub, state.facets * (1 + .12 * state.cubo));
               drawSolid(meshHub, mHub, state.metalB);
             }
           }
           scaleMat3(mNorth, 1-.58*state.facets);
           drawSolid(meshPole, mNorth, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
-          gl.uniform3fv(loc.contact, tip);
-          gl.uniform1f(loc.hit, ringLight);
-          gl.uniform3fv(loc.glow, state.arcColor);
-          drawSolid(meshOuter, mOuter, state.metalA);
+          if (bezelVis > .005) {
+            gl.uniform3fv(loc.contact, tip);
+            gl.uniform1f(loc.hit, ringLight);
+            gl.uniform3fv(loc.glow, state.arcColor);
+            if (bezelVis < .995) {
+              gl.enable(gl.BLEND);
+              gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+              gl.depthMask(false);
+              gl.uniform1f(loc.alpha, bezelVis);
+            }
+            drawSolid(meshOuter, mOuter, state.metalA);
+            if (bezelVis < .995) {
+              gl.uniform1f(loc.alpha, 1.0);
+              gl.depthMask(true);
+              gl.disable(gl.BLEND);
+            }
+          }
 
           gl.disableVertexAttribArray(loc.pos);
           gl.disableVertexAttribArray(loc.norm);
           gl.disableVertexAttribArray(loc.ang);
           gl.disableVertexAttribArray(loc.tag);
 
-          // Progress always travels on the same circular channel.
-          if (state.progress > .001 || state.sweep > .001 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008 || stageGlowEnv > .005) {
+          // Outer bezel progress corona (modes 1-3; fades out cleanly when entering Harmony sphere).
+          if (bezelVis > .01 && (state.progress > .001 || state.sweep > .001 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008 || stageGlowEnv > .005)) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
@@ -18986,13 +19546,13 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl.uniformMatrix4fv(gloc.mvp, false, mvp);
             gl.uniform3fv(gloc.localCam, localCam);
             gl.uniform3fv(gloc.glow, state.arcColor);
-            gl.uniform1f(gloc.prog, state.progress);
+            gl.uniform1f(gloc.prog, state.progress * bezelVis);
             gl.uniform1f(gloc.swp, state.sweep);
             gl.uniform1f(gloc.act, state.active);
-            gl.uniform1f(gloc.hit, ringLight);
-            gl.uniform1f(gloc.shov, state.statsHover);
-            gl.uniform1f(gloc.mflash, state.morphFlash);
-            gl.uniform1f(gloc.sglow, stageGlowEnv);
+            gl.uniform1f(gloc.hit, ringLight * bezelVis);
+            gl.uniform1f(gloc.shov, state.statsHover * bezelVis);
+            gl.uniform1f(gloc.mflash, state.morphFlash * bezelVis);
+            gl.uniform1f(gloc.sglow, stageGlowEnv * bezelVis);
 
             const coronaMesh = meshCoronaCircle;
             gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
@@ -19011,6 +19571,45 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl.disableVertexAttribArray(gloc.ang);
             gl.disableVertexAttribArray(gloc.cross);
             gl.depthMask(true);
+            gl.disable(gl.BLEND);
+          }
+
+          // Front hemisphere of Harmony optical sphere (Raumzeit-Linse / Holtzman-Schleier) + Rising Progress Aura!
+          if (haloVis > .005) {
+            drawVfxSphere(true, haloVis);
+
+            if (state.progress > .002 || state.sweep > .002 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008 || stageGlowEnv > .005) {
+              gl.useProgram(auraProg);
+              matMul(mvp, vp, mAura);
+              gl.uniformMatrix4fv(aloc.mvp, false, mvp);
+              gl.uniformMatrix4fv(aloc.model, false, mAura);
+              gl.uniform3f(aloc.cam, 0, 0, CAM_Z);
+              gl.uniform3f(aloc.accent, state.accent[0], state.accent[1], state.accent[2]);
+              gl.uniform3f(aloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+              gl.uniform3fv(aloc.up, fluid.up);
+              gl.uniform3fv(aloc.vel, fluid.vel);
+              gl.uniform1f(aloc.slosh, fluid.slosh);
+              gl.uniform1f(aloc.prog, state.progress);
+              gl.uniform1f(aloc.swp, state.sweep);
+              gl.uniform1f(aloc.halo, haloVis);
+              gl.uniform1f(aloc.hit, Math.max(ringLight, hitEnv * .7));
+              gl.uniform1f(aloc.shov, state.statsHover);
+              gl.uniform1f(aloc.mflash, state.morphFlash);
+              gl.uniform1f(aloc.sglow, stageGlowEnv);
+              gl.uniform1f(aloc.wrg, state.wrongFlash);
+              gl.uniform1f(aloc.time, state.t);
+              gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
+              gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+              gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+              gl.bindBuffer(gl.ARRAY_BUFFER, meshAuraSphere.vb);
+              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshAuraSphere.ib);
+              gl.enableVertexAttribArray(aloc.pos); gl.enableVertexAttribArray(aloc.norm);
+              gl.vertexAttribPointer(aloc.pos, 3, gl.FLOAT, false, 32, 0);
+              gl.vertexAttribPointer(aloc.norm, 3, gl.FLOAT, false, 32, 12);
+              gl.drawElements(gl.TRIANGLES, meshAuraSphere.count, gl.UNSIGNED_SHORT, 0);
+              gl.disableVertexAttribArray(aloc.pos); gl.disableVertexAttribArray(aloc.norm);
+              gl.depthMask(true); gl.disable(gl.BLEND);
+            }
           }
           if (pointCount) {
             gl.disable(gl.DEPTH_TEST);
@@ -19097,7 +19696,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             });
           }
         };
-        pushRing(.99, mOuter, 17, state.metalA, true);
+        if (state.halo < .95) pushRing(.99, mOuter, 17 * (1 - state.halo), state.metalA, true);
         if (state.facets > 0) pushPoly(cage, mMid, state.metalB);
         if (state.facets < 1) {
           const width = 11 * (1-state.facets);
@@ -19105,7 +19704,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           if (state.fan) pushRing(.755, mTwinMid, width, state.metalB, false);
           if (state.split) pushRing(.755, mThirdMid, width, state.metalB, false);
         }
-        if (state.halo > .05) pushRing(.755, mHalo, 10 * state.halo, state.metalB, false);
         segs.push({ z: mSphere[14], kind: 'sphere' });
         segs.push({ z: mReplay[14] + 0.06, kind: 'replay' });
         segs.sort((a, b) => a.z - b.z);
@@ -19172,6 +19770,32 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           g.addColorStop(1, toCss(state.glow,0));
           ctx2d.fillStyle = g;
           ctx2d.fillRect(x-r,y-r,2*r,2*r);
+        }
+        if (state.halo > .02) {
+          // Soft translucent optical sphere & rising aura along fluid.up in 2D fallback
+          const rOrb = .975 * scale, hA = smooth(state.halo);
+          const upAng = Math.atan2(fluid.up[0], fluid.up[1]);
+          ctx2d.save();
+          ctx2d.translate(cx, cy);
+          ctx2d.rotate(upAng);
+          const gSphere = ctx2d.createRadialGradient(-rOrb*.24, -rOrb*.26, rOrb*.62, 0, 0, rOrb*1.03);
+          gSphere.addColorStop(0, toCss(state.glow, 0));
+          gSphere.addColorStop(.78, toCss(state.glow, .08 * hA));
+          gSphere.addColorStop(.94, toCss(state.accent, .26 * hA));
+          gSphere.addColorStop(1, toCss(state.glow, 0));
+          ctx2d.fillStyle = gSphere;
+          ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb*1.03, 0, Math.PI*2); ctx2d.fill();
+          if (state.progress > .005) {
+            ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb*1.09, 0, Math.PI*2); ctx2d.clip();
+            const yCut = rOrb * lerp(1.03, -1.03, state.progress);
+            const gAura = ctx2d.createRadialGradient(0, 0, rOrb*.72, 0, 0, rOrb*1.09);
+            gAura.addColorStop(0, toCss(state.glow, 0));
+            gAura.addColorStop(.72, toCss(state.glow, .36 * hA));
+            gAura.addColorStop(1, toCss(state.glow, 0));
+            ctx2d.fillStyle = gAura;
+            ctx2d.fillRect(-rOrb*1.2, yCut, rOrb*2.4, rOrb*2.4);
+          }
+          ctx2d.restore();
         }
       }
 
@@ -19256,10 +19880,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           const p = u*u*u*(10 + u*(6*u-15));
           const breath = Math.sin(Math.PI * u) ** 2;
           state.facets = lerp(m.startFacets, Number(m.targetChromatic), p);
-          state.fan = lerp(m.startFan, Number(m.targetPaired && !m.targetChromatic), p);
-          state.split = lerp(m.startSplit, Number(m.targetTriple && !m.targetChromatic), p);
+          state.fan = lerp(m.startFan, Number((m.targetPaired || m.targetHarmony) && !m.targetChromatic), p);
+          state.split = lerp(m.startSplit, Number((m.targetTriple || m.targetHarmony) && !m.targetChromatic), p);
           state.kite = lerp(m.startKite, Number(m.targetChromatic && !m.targetPaired && !m.targetHarmony), p);
-          state.star = lerp(m.startStar, Number(m.targetChromatic && m.targetTriple), p);
+          state.cubo = lerp(m.startCubo, Number(m.targetChromatic && m.targetPaired && !m.targetTriple && !m.targetHarmony), p);
           state.halo = lerp(m.startHalo ?? 0, Number(m.targetHarmony), p);
           state.morphFlash = (calm ? .025 : .095) * breath;
           m.scale = calm ? 1 : 1 - .018 * breath;
@@ -19440,7 +20064,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         // Use the inner sphere or dodecahedron's pigment and rim light, even mid-transition.
         for (let i = 0; i < 3; i++) state.arcColor[i] = lerp(state.accent[i], state.glow[i], .48);
 
-        computeTransforms();
+        if (fluid.hitWaveAge < 4.0) fluid.hitWaveAge += dt;
+        computeTransforms(dt);
         tracePackets();
         syncReplayOverlay();
         syncAura(m, calm);
@@ -19675,10 +20300,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             state.triple = triple;
             state.harmony = harmony;
             state.facets = Number(next);
-            state.fan = Number(paired && !next);
-            state.split = Number(triple && !next);
+            state.fan = Number((paired || harmony) && !next);
+            state.split = Number((triple || harmony) && !next);
             state.kite = Number(next && !paired && !harmony);
-            state.star = Number(next && triple);
+            state.cubo = Number(next && paired && !triple && !harmony);
             state.halo = Number(harmony);
             onSwap?.();
             syncPalette();
@@ -19698,7 +20323,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.morph.startFan = state.fan;
           state.morph.startSplit = state.split;
           state.morph.startKite = state.kite;
-          state.morph.startStar = state.star;
+          state.morph.startCubo = state.cubo;
           state.morph.startHalo = state.halo;
           state.morph.duration = reducedMotion() ? (celebration ? 1.8 : 1.1) : celebration ? 5.16 : 2.0;
           state.morph.celebration = Boolean(celebration);
@@ -19753,6 +20378,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           p.contact = -1;
           p.power = (isRoundEnd ? 1.2 : 1) * flowScale;
           state.hit = .001;
+          fluid.hitWaveAge = 0;
           state.hitIntensity = (isRoundEnd ? 1.32 : 1.0) * flowScale;
           state.impulse = Math.max(state.impulse, (isRoundEnd ? 0.21 : 0.09) * flowScale);
           kick();
@@ -19768,6 +20394,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           }
           state.breakthrough = 1;
           state.hit = .001;
+          fluid.hitWaveAge = 0;
           state.hitIntensity = Math.max(state.hitIntensity, 1.46);
           state.impulse = Math.max(state.impulse, 0.42);
           if (state.sweep === 0) state.sweep = 0.01;
@@ -19802,6 +20429,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.sweep = 0.01;
           state.impulse = 1;
           state.hit = 0.001;
+          fluid.hitWaveAge = 0;
           state.hitIntensity = 1.45;
           for (let i = 0; i < 2; i++) {
             const p = packets[packetIndex];
@@ -19825,6 +20453,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           state.glow = [...state.tGlow];
           state.metalA = [...state.tMetalA];
           state.metalB = [...state.tMetalB];
+          fluid.ready = false;
           renderFrame(performance.now());
         },
         getModeState() {

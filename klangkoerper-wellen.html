@@ -1,0 +1,2572 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klangkugel-Studie · Atem-Wellen &amp; Polyeder-Hüllen</title>
+<style>
+  :root {
+    --paper: #f3f2ea;
+    --paper-edge: color-mix(in srgb, var(--paper) 86%, var(--accent) 14%);
+    --surface: #fffdf7;
+    --ink: #1c3028;
+    --muted: #526457;
+    --accent: #245c47;
+    --glow: #73ba9d;
+    --line: color-mix(in srgb, var(--paper) 68%, var(--accent) 32%);
+    --line-strong: color-mix(in srgb, var(--paper) 46%, var(--accent) 54%);
+    --brass: #96743b;
+    --serif: Georgia, 'Times New Roman', serif;
+    --display: 'Futura', 'Century Gothic', 'Avenir Next', 'Bahnschrift', 'Segoe UI', sans-serif;
+    --sans: 'Avenir Next', 'Bahnschrift', 'Segoe UI', system-ui, sans-serif;
+    --mono: 'Consolas', 'SF Mono', 'Cascadia Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 78% 54% at 50% 18%, color-mix(in srgb, #ffffff 64%, var(--paper) 36%), transparent 74%),
+      radial-gradient(ellipse 120% 80% at 50% 100%, var(--paper-edge), transparent 76%),
+      var(--paper);
+    font: 15px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .45s ease, color .35s ease;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  svg.ico {
+    width: 15px; height: 15px; fill: none; stroke: currentColor;
+    stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; flex: none;
+  }
+
+  .shell {
+    width: min(1240px, 94vw);
+    margin: 0 auto;
+    padding: clamp(18px, 3vh, 34px) 0 56px;
+  }
+
+  /* Header */
+  header.hero {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    padding-bottom: 18px; border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand-mark { width: 52px; height: 52px; flex: none; color: var(--accent); }
+  .kicker {
+    font: 600 11px/1.3 var(--display); letter-spacing: .2em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    margin: 3px 0 0;
+    font: normal clamp(26px, 3vw, 38px)/1.08 var(--serif); letter-spacing: -.025em;
+  }
+  .subtitle { margin: 6px 0 0; max-width: 72ch; color: var(--muted); font-size: 14.5px; }
+  .hero-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* Tabs */
+  nav.tabs {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-bottom: 1px solid var(--line);
+    margin-top: 20px;
+  }
+  nav.tabs button {
+    position: relative; padding: 13px 12px 15px; text-align: center; color: var(--muted);
+    transition: color .2s ease, background-color .2s ease;
+  }
+  nav.tabs button:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); color: var(--ink); }
+  nav.tabs button[aria-pressed="true"] { color: var(--accent); }
+  nav.tabs button[aria-pressed="true"]::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; background: var(--accent);
+  }
+  .tab-num {
+    display: inline-block; margin-right: 8px;
+    font: 600 11px/1 var(--mono); letter-spacing: .12em; color: var(--brass); vertical-align: 1px;
+  }
+  .tab-title { font: normal clamp(16px, 1.5vw, 20px)/1.25 var(--serif); letter-spacing: -.01em; }
+  .tab-sub {
+    display: block; margin-top: 3px;
+    font: 500 11px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); opacity: .88;
+  }
+
+  /* Sticky Control Bar */
+  .toolbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+    padding: 11px 0;
+    background: color-mix(in srgb, var(--paper) 91%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .tool-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tool-label {
+    font: 600 10px/1 var(--display); letter-spacing: .16em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .seg {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+    border: 1px solid var(--line-strong); border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 74%, transparent);
+  }
+  .seg button {
+    padding: 4px 11px; border-radius: 999px; font-size: 12.8px; font-weight: 500;
+    color: var(--muted); transition: background-color .18s ease, color .18s ease; white-space: nowrap;
+  }
+  .seg button:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fffdf7; }
+
+  .pill-btn, .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 34px; padding: 5px 13px; border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: color-mix(in srgb, var(--surface) 76%, transparent);
+    font-size: 12.8px; font-weight: 500;
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+  }
+  .icon-btn { width: 34px; padding: 0; }
+  .pill-btn:hover, .icon-btn:hover { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border-color: var(--accent); }
+  .pill-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .pill-btn.pulse-btn { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
+  .pill-btn.pulse-btn:hover { background: var(--accent); color: #fffdf7; }
+
+  .swatches { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch {
+    width: 21px; height: 21px; border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+
+  /* Chapter intro */
+  .chapter-head { margin: 24px 0 18px; }
+  .chapter-head h2 {
+    margin: 3px 0 0;
+    font: normal clamp(22px, 2.2vw, 30px)/1.18 var(--serif); letter-spacing: -.02em;
+  }
+  .chapter-intro { margin: 8px 0 0; max-width: 82ch; color: var(--muted); font-size: 14.5px; }
+
+  /* Reference progression band */
+  .ref-band {
+    margin: 12px 0 24px; padding: 15px 18px 16px;
+    background: color-mix(in srgb, var(--surface) 60%, var(--paper) 40%);
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  .ref-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .ref-head .kicker { color: var(--muted); }
+  .ref-note { font-size: 12.8px; color: var(--muted); }
+  .ref-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ref-card {
+    display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px;
+    padding: 8px 12px 8px 8px; border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    background: color-mix(in srgb, var(--paper) 55%, var(--surface) 45%);
+    cursor: pointer; text-align: left;
+    transition: border-color .2s ease, background-color .2s ease;
+  }
+  .ref-card:hover { border-color: var(--accent); background: var(--surface); }
+  .ref-card.highlight {
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+    background: color-mix(in srgb, var(--surface) 84%, var(--paper) 16%);
+  }
+  .ref-card .stage-box { width: 110px; aspect-ratio: 1; }
+  .ref-meta h4 { margin: 3px 0 3px; font: normal 16px/1.2 var(--serif); }
+  .ref-meta p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .ref-badge {
+    display: inline-block; font: 600 9.5px/1 var(--display); letter-spacing: .14em; text-transform: uppercase;
+    padding: 3px 6px; border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+  }
+
+  /* Cards Grid */
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .card {
+    display: flex; flex-direction: column;
+    background: color-mix(in srgb, var(--surface) 78%, var(--paper) 22%);
+    border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+    transition: border-color .22s ease, box-shadow .22s ease;
+  }
+  .card:hover {
+    border-color: var(--line-strong);
+    box-shadow: 0 14px 36px color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .card.featured {
+    border-color: color-mix(in srgb, var(--accent) 56%, var(--line));
+    background: color-mix(in srgb, var(--surface) 89%, var(--paper) 11%);
+  }
+  .card-stage {
+    position: relative; padding: 18px 16px 8px;
+    display: grid; place-items: center;
+    cursor: grab; touch-action: none; user-select: none; isolation: isolate;
+  }
+  .card-stage:active { cursor: grabbing; }
+  .card-stage::before {
+    content: ""; position: absolute; inset: 10% 14%; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--glow) 25%, transparent), transparent 76%);
+  }
+  .card-stage::after {
+    content: ""; position: absolute; bottom: 8px; width: 46%; height: 14px; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--ink) 15%, transparent), transparent 74%);
+  }
+  .stage-box { width: min(100%, 304px); aspect-ratio: 1; position: relative; }
+  .stage-box canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+
+  .card-top-tags {
+    position: absolute; top: 12px; left: 14px; right: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none;
+  }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 2px;
+    font: 600 10px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--paper) 84%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    color: var(--muted); backdrop-filter: blur(4px);
+  }
+  .tag.accent {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+    color: var(--accent);
+  }
+  .zoom-btn {
+    pointer-events: auto; width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    border: 1px solid var(--line); color: var(--muted);
+    transition: color .18s ease, border-color .18s ease, background-color .18s ease;
+  }
+  .zoom-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--surface); }
+
+  .card-body {
+    padding: 10px 20px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1;
+  }
+  .card-body h3 { margin: 0; font: normal 21px/1.2 var(--serif); letter-spacing: -.015em; }
+  .specs {
+    display: flex; flex-wrap: wrap; gap: 5px 12px;
+    font: 500 11.5px/1.3 var(--mono); color: var(--brass);
+  }
+  .card-body p { margin: 2px 0 0; font-size: 13.8px; color: var(--muted); line-height: 1.54; }
+  .card-foot {
+    margin-top: auto; padding-top: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  .mini-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 500; color: var(--accent);
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    transition: background-color .18s ease, color .18s ease;
+  }
+  .mini-btn:hover { background: var(--accent); color: #fffdf7; }
+
+  .note-box {
+    margin-top: 24px; padding: 15px 20px;
+    border-left: 2.5px solid var(--brass);
+    background: color-mix(in srgb, var(--surface) 64%, transparent);
+    color: var(--muted); font-size: 14px; max-width: 960px;
+  }
+  .note-box strong { color: var(--ink); font-weight: 600; }
+  .section-divider { margin-top: 38px; padding-top: 26px; border-top: 1px solid var(--line-strong); }
+
+  /* Detail Dialog */
+  dialog {
+    width: min(94vw, 860px); max-height: 94dvh; padding: 0;
+    border: 1px solid var(--line-strong); border-radius: 10px;
+    background: var(--paper); color: var(--ink);
+    box-shadow: 0 28px 80px rgba(10, 24, 19, .34); overflow: hidden;
+  }
+  dialog::backdrop { background: rgba(11, 27, 22, .72); backdrop-filter: blur(5px); }
+  body:has(dialog[open]) { overflow: hidden; }
+  .dlg-wrap {
+    display: flex; flex-direction: column; max-height: 94dvh; overflow-y: auto;
+    padding: 18px clamp(16px, 3vw, 28px) 22px;
+  }
+  .dlg-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  }
+  .dlg-head h2 { margin: 2px 0 0; font: normal clamp(22px, 2.5vw, 30px)/1.16 var(--serif); }
+  .dlg-stage {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    margin: 8px 0 10px;
+  }
+  .dlg-canvas-wrap {
+    position: relative; display: grid; place-items: center;
+    cursor: grab; touch-action: none; user-select: none; isolation: isolate;
+  }
+  .dlg-canvas-wrap:active { cursor: grabbing; }
+  .dlg-canvas-wrap::before {
+    content: ""; position: absolute; width: min(92%, 450px); aspect-ratio: 1; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--glow) 30%, transparent), transparent 76%);
+  }
+  .dlg-canvas-wrap canvas {
+    width: min(100%, 460px, 50vh); aspect-ratio: 1; display: block; pointer-events: none;
+  }
+  .dlg-desc { margin: 0 auto; max-width: 66ch; text-align: center; color: var(--muted); font-size: 14.5px; }
+  .dlg-specs {
+    margin: 8px auto 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 16px;
+    font: 500 12px/1.3 var(--mono); color: var(--brass);
+  }
+  .dlg-controls {
+    margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; gap: 10px 16px; flex-wrap: wrap;
+  }
+  .slider-wrap { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+  .slider-wrap input[type="range"] { width: 100px; accent-color: var(--accent); }
+
+  #error {
+    margin: 32px auto; padding: 16px 20px; max-width: 560px; text-align: center;
+    border: 1px solid #b43c32; background: #fae4e0; color: #7a231c; border-radius: 6px;
+  }
+
+  @media (max-width: 1040px) {
+    .cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .ref-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    nav.tabs { grid-template-columns: 1fr; }
+    nav.tabs button { text-align: left; padding: 10px 12px; }
+    .cards { grid-template-columns: 1fr; }
+    .dlg-stage { grid-template-columns: 1fr; }
+    .dlg-stage > .icon-btn { display: none; }
+  }
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.4"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/></symbol>
+  <symbol id="i-morph" viewBox="0 0 24 24"><path d="M4 12h16m-5-5 5 5-5 5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<main class="shell">
+  <header class="hero">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+        <ellipse cx="30" cy="30" rx="24" ry="8.5" stroke-opacity=".8"/>
+        <ellipse cx="30" cy="19" rx="19.5" ry="6.2" stroke-opacity=".5"/>
+        <ellipse cx="30" cy="41" rx="19.5" ry="6.2" stroke-opacity=".5"/>
+        <ellipse cx="30" cy="11.5" rx="10.5" ry="3.2" stroke-opacity=".3"/>
+        <ellipse cx="30" cy="48.5" rx="10.5" ry="3.2" stroke-opacity=".3"/>
+        <circle cx="30" cy="30" r="4.8" fill="currentColor"/>
+      </svg>
+      <div>
+        <div class="kicker">The Ear · Studie II · Klangkugeln &amp; neue chromatische Reihe</div>
+        <h1>Atem-Wellen &amp; Polyeder-Sphären</h1>
+        <p class="subtitle">Neue 12-Ecken-Reihe (D10 → Kuboktaeder → Ikosaeder) sowie je drei sanfte, schwebende Klanghüllen für die Akkord-Modi — mit der echten Trackball-Trägheitsphysik aus dem Programm.</p>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button class="pill-btn pulse-btn" id="btn-pulse" title="Sanften Treffer-Impuls durch alle Körper senden">
+        <svg class="ico"><use href="#i-pulse"/></svg><span>Klang-Impuls</span>
+      </button>
+      <button class="pill-btn" id="btn-all" aria-pressed="false">
+        <svg class="ico"><use href="#i-grid"/></svg><span>Alle 6 vergleichen</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Kapitel">
+    <button data-tab="dia4" aria-pressed="true">
+      <span class="tab-num">01</span><span class="tab-title">Diatonisch · Klangkugel</span>
+      <span class="tab-sub">3 sanfte Mittelwege</span>
+    </button>
+    <button data-tab="chr4" aria-pressed="false">
+      <span class="tab-num">02</span><span class="tab-title">Chromatisch · Kantengeglättet</span>
+      <span class="tab-sub">Dodekaeder · Ikosaeder · Kuboktaeder</span>
+    </button>
+    <button data-tab="chrSeq" aria-pressed="false">
+      <span class="tab-num">03</span><span class="tab-title">Neue chromatische Reihe</span>
+      <span class="tab-sub">D10 → Kuboktaeder → Ikosaeder</span>
+    </button>
+  </nav>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tool-group">
+      <span class="tool-label">Ansicht</span>
+      <div class="seg" role="group" aria-label="Instrument-Kontext" id="seg-context">
+        <button data-ctx="full" aria-pressed="true">Mit Instrument</button>
+        <button data-ctx="shell" aria-pressed="false">Nur Hülle</button>
+      </div>
+    </div>
+
+    <div class="tool-group" id="prog-mode-group">
+      <span class="tool-label">Außen-Fortschritt</span>
+      <div class="seg" role="group" aria-label="Fortschrittsspur" id="seg-prog">
+        <button data-prog="clean" aria-pressed="true">Rein (nur Umriss)</button>
+        <button data-prog="arc" aria-pressed="false">Leuchtspur</button>
+      </div>
+    </div>
+
+    <div class="tool-group" id="rings-group">
+      <span class="tool-label">Wellen-Dichte</span>
+      <div class="seg" role="group" aria-label="Anzahl Wellenringe" id="seg-rings">
+        <button data-rings="6" aria-pressed="false">6</button>
+        <button data-rings="8" aria-pressed="true">8</button>
+        <button data-rings="11" aria-pressed="false">11</button>
+      </div>
+    </div>
+
+    <div class="tool-group" id="smooth-group" hidden>
+      <span class="tool-label">Kantenglättung</span>
+      <div class="seg" role="group" aria-label="Kantenglättung" id="seg-smooth">
+        <button data-smooth="crisp" aria-pressed="false">Leicht</button>
+        <button data-smooth="medium" aria-pressed="true">Mittel</button>
+        <button data-smooth="soft" aria-pressed="false">Weich</button>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <span class="tool-label">Farbkapitel</span>
+      <div class="swatches" id="swatches" role="group" aria-label="Farbpalette"></div>
+    </div>
+
+    <div class="tool-group">
+      <button class="pill-btn" id="btn-play" aria-pressed="true">
+        <svg class="ico"><use href="#i-pause"/></svg><span>Fließt</span>
+      </button>
+      <button class="icon-btn" id="btn-reset" title="Ansicht &amp; Drehung zurücksetzen" aria-label="Zurücksetzen">
+        <svg class="ico"><use href="#i-reset"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <p id="error" hidden>WebGL konnte nicht gestartet werden.</p>
+  <div id="content"></div>
+</main>
+
+<dialog id="detail-dlg" aria-labelledby="dlg-title">
+  <div class="dlg-wrap">
+    <div class="dlg-head">
+      <div>
+        <div class="kicker" id="dlg-kicker"></div>
+        <h2 id="dlg-title"></h2>
+      </div>
+      <button class="icon-btn" id="dlg-close" aria-label="Schließen">
+        <svg class="ico"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="dlg-stage">
+      <button class="icon-btn" id="dlg-prev" aria-label="Vorheriger Entwurf">
+        <svg class="ico"><use href="#i-prev"/></svg>
+      </button>
+      <div class="dlg-canvas-wrap" id="dlg-drag">
+        <canvas id="dlg-canvas"></canvas>
+      </div>
+      <button class="icon-btn" id="dlg-next" aria-label="Nächster Entwurf">
+        <svg class="ico"><use href="#i-next"/></svg>
+      </button>
+    </div>
+    <p class="dlg-desc" id="dlg-desc"></p>
+    <div class="dlg-specs" id="dlg-specs"></div>
+    <div class="dlg-controls">
+      <button class="pill-btn pulse-btn" id="dlg-pulse">
+        <svg class="ico"><use href="#i-pulse"/></svg><span>Klang-Impuls</span>
+      </button>
+      <button class="pill-btn" id="dlg-morph" hidden>
+        <svg class="ico"><use href="#i-morph"/></svg><span id="dlg-morph-label">Übergang zeigen</span>
+      </button>
+      <div class="seg" role="group" aria-label="Ansicht im Detail">
+        <button data-ctx="full" aria-pressed="true">Mit Instrument</button>
+        <button data-ctx="shell" aria-pressed="false">Nur Hülle</button>
+      </div>
+      <div class="seg" role="group" aria-label="Fortschrittsspur im Detail" id="dlg-prog-seg">
+        <button data-prog="clean" aria-pressed="true">Rein</button>
+        <button data-prog="arc" aria-pressed="false">Leuchtspur</button>
+      </div>
+      <div class="seg" role="group" aria-label="Kantenglättung im Detail" id="dlg-smooth-seg" hidden>
+        <button data-smooth="crisp" aria-pressed="false">Leicht</button>
+        <button data-smooth="medium" aria-pressed="true">Mittel</button>
+        <button data-smooth="soft" aria-pressed="false">Weich</button>
+      </div>
+      <label class="slider-wrap" id="dlg-speed-wrap">
+        <span>Wellen-Tempo</span>
+        <input type="range" id="dlg-speed" min="30" max="180" value="100">
+        <output id="dlg-speed-out">1.0×</output>
+      </label>
+    </div>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+
+// ============================================================================
+// 1. PALETTES & MATH UTILITIES (exact match to index.html)
+// ============================================================================
+const PALETTES = [
+  { id: 'emerald',  name: 'Smaragd',   paper: '#f3f2ea', accent: '#245c47', glow: '#73ba9d', metalA: '#adb5ac', metalB: '#b59d6e' },
+  { id: 'sapphire', name: 'Saphir',    paper: '#e9eff8', accent: '#2c4f86', glow: '#7eaaef', metalA: '#a6b1c4', metalB: '#ad9c7b' },
+  { id: 'amethyst', name: 'Amethyst',  paper: '#eeecfa', accent: '#4d418c', glow: '#a59eec', metalA: '#aeaec7', metalB: '#b49e7c' },
+  { id: 'amber',    name: 'Bernstein', paper: '#f8eedd', accent: '#805024', glow: '#da9961', metalA: '#bfb3a0', metalB: '#c6985a' },
+  { id: 'gold',     name: 'Gold',      paper: '#f7f1e0', accent: '#634818', glow: '#c8a266', metalA: '#ccc09d', metalB: '#dab052' },
+];
+
+const hexRgb = hex => {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
+const fract = x => x - Math.floor(x);
+
+const PAL_DATA = PALETTES.map(p => {
+  const accentRgb = hexRgb(p.accent), glowRgb = hexRgb(p.glow);
+  return {
+    ...p,
+    paperRgb: hexRgb(p.paper),
+    accentRgb,
+    glowRgb,
+    arcRgb: accentRgb.map((c, i) => lerp(c, glowRgb[i], 0.48)),
+    metalA: hexRgb(p.metalA),
+    metalB: hexRgb(p.metalB),
+  };
+});
+
+// Column-major 4x4 matrices & Quaternions (exact index.html trackball inertia physics!)
+const M4 = () => new Float32Array(16);
+const Q4 = () => new Float32Array([0, 0, 0, 1]);
+const V3 = () => new Float32Array(3);
+
+function matIdentity(out) { out.fill(0); out[0] = out[5] = out[10] = out[15] = 1; return out; }
+function matTranslateZ(out, z) { matIdentity(out); out[14] = z; return out; }
+function matPerspective(out, fovRad, aspect, near, far) {
+  const f = 1 / Math.tan(fovRad * 0.5), nf = 1 / (near - far);
+  out.fill(0);
+  out[0] = f / aspect; out[5] = f;
+  out[10] = (far + near) * nf; out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+function matEuler(out, rx, ry, rz) {
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+  out[0] = cy * cz + sy * sx * sz; out[1] = cx * sz; out[2] = -sy * cz + cy * sx * sz; out[3] = 0;
+  out[4] = -cy * sz + sy * sx * cz; out[5] = cx * cz; out[6] = sy * sz + cy * sx * cz; out[7] = 0;
+  out[8] = sy * cx; out[9] = -sx; out[10] = cy * cx; out[11] = 0;
+  out[12] = 0; out[13] = 0; out[14] = 0; out[15] = 1;
+  return out;
+}
+function matMul(out, a, b) {
+  for (let c = 0; c < 4; c++) {
+    const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+    out[c * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+    out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+    out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+  }
+  return out;
+}
+function scaleMat3(m, s) { for (let i = 0; i < 11; i++) if (i !== 3 && i !== 7) m[i] *= s; return m; }
+function mount(out, mat, x, y, z) {
+  out.set(mat);
+  for (let k = 0; k < 3; k++) out[12 + k] += mat[k] * x + mat[k + 4] * y + mat[k + 8] * z;
+  return out;
+}
+
+const qTmp = Q4(), qTmp2 = Q4();
+function qNormalize(q) {
+  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l; return q;
+}
+function qMul(out, a, b) {
+  const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+  const bx = b[0], by = b[1], bz = b[2], bw = b[3];
+  out[0] = aw * bx + ax * bw + ay * bz - az * by;
+  out[1] = aw * by - ax * bz + ay * bw + az * bx;
+  out[2] = aw * bz + ax * by - ay * bx + az * bw;
+  out[3] = aw * bw - ax * bx - ay * by - az * bz;
+  return out;
+}
+function qRotateWorld(q, rx, ry, rz) {
+  const ang = Math.hypot(rx, ry, rz);
+  if (ang < 1e-6) return;
+  const s = Math.sin(ang * 0.5) / ang;
+  qTmp[0] = rx * s; qTmp[1] = ry * s; qTmp[2] = rz * s; qTmp[3] = Math.cos(ang * 0.5);
+  qMul(qTmp2, qTmp, q);
+  q[0] = qTmp2[0]; q[1] = qTmp2[1]; q[2] = qTmp2[2]; q[3] = qTmp2[3];
+  qNormalize(q);
+}
+function qToMat4(out, q) {
+  const x = q[0], y = q[1], z = q[2], w = q[3];
+  const x2 = x + x, y2 = y + y, z2 = z + z;
+  const xx = x * x2, xy = x * y2, xz = x * z2;
+  const yy = y * y2, yz = y * z2, zz = z * z2;
+  const wx = w * x2, wy = w * y2, wz = w * z2;
+  out[0] = 1 - (yy + zz); out[1] = xy + wz; out[2] = xz - wy; out[3] = 0;
+  out[4] = xy - wz; out[5] = 1 - (xx + zz); out[6] = yz + wx; out[7] = 0;
+  out[8] = xz + wy; out[9] = yz - wx; out[10] = 1 - (xx + yy); out[11] = 0;
+  out[12] = 0; out[13] = 0; out[14] = 0; out[15] = 1;
+  return out;
+}
+
+// 3D vector helpers
+const vAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vScale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const vCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vLen = a => Math.hypot(a[0], a[1], a[2]);
+const vUnit = a => { const l = vLen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const vLerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const vRotY = (v, a) => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+
+// ============================================================================
+// 2. INDEX.HTML DIFFERENTIAL INERTIA PHYSICS ENGINE
+// ============================================================================
+const DRAG_GAIN = 0.80;
+const MAX_SPIN_OMEGA = 7.2;
+const physics = {
+  // Exact 3-layer inertia ratios from index.html: Outer 1.0x, Middle 1.3x, Core 0.42x!
+  bodies: [
+    { q: Q4(), w: V3(), spinRatio: 1.00, coupling: 7.5, viscous: 0.56, dry: 0.032 }, // Outer wave-envelope / bezel
+    { q: Q4(), w: V3(), spinRatio: 1.30, coupling: 9.0, viscous: 0.48, dry: 0.028 }, // Middle meridians / polyhedron
+    { q: Q4(), w: V3(), spinRatio: 0.42, coupling: 6.0, viscous: 0.80, dry: 0.040 }, // Inner mineral core
+  ],
+  driftBlend: 1,
+  t: 0.0,
+  midSpin: 0.0,
+  coreSpin: 0.0,
+  wavePhase: 0.14,
+  hitPulse: 0.0,
+};
+
+const drag = {
+  down: false, dragging: false, pointerId: -1, host: null,
+  startX: 0, startY: 0, lastMoveMs: 0, lastStepMs: 0,
+  prevP: V3(), currP: V3(), samples: [],
+};
+
+function projectTrackball(out, clientX, clientY, rect) {
+  const r = Math.max(rect.width, rect.height) * 0.5 || 150;
+  const x = (clientX - (rect.left + rect.width * 0.5)) / r;
+  const y = -((clientY - (rect.top + rect.height * 0.5)) / r);
+  const rb = 0.85, d2 = x * x + y * y, thresh = rb * rb * 0.5;
+  const z = d2 <= thresh ? Math.sqrt(rb * rb - d2) : thresh / Math.sqrt(d2);
+  const inv = 1 / (Math.hypot(x, y, z) || 1);
+  out[0] = x * inv; out[1] = y * inv; out[2] = z * inv;
+  return out;
+}
+function trackballDelta(p1, p2) {
+  const cx = p1[1] * p2[2] - p1[2] * p2[1];
+  const cy = p1[2] * p2[0] - p1[0] * p2[2];
+  const cz = p1[0] * p2[1] - p1[1] * p2[0];
+  const sinA = Math.hypot(cx, cy, cz);
+  if (sinA < 1e-6) return null;
+  const dot = clamp(p1[0] * p2[0] + p1[1] * p2[1] + p1[2] * p2[2], -1, 1);
+  const sc = (Math.atan2(sinA, dot) * DRAG_GAIN) / sinA;
+  return [cx * sc, cy * sc, cz * sc];
+}
+
+function stepDragCoupling(dt, now) {
+  const idleMs = now - drag.lastMoveMs;
+  const fade = idleMs <= 28 ? 1 : clamp(1 - (idleMs - 28) / 40, 0, 1);
+  let dx = 0, dy = 0, dz = 0;
+  if (fade > 0 && drag.samples.length) {
+    let sx = 0, sy = 0, sz = 0, firstT0 = Infinity, lastT1 = -Infinity, count = 0;
+    for (const s of drag.samples) {
+      if (now - s.t1 <= 80) {
+        sx += s.rx; sy += s.ry; sz += s.rz; count++;
+        if (s.t0 < firstT0) firstT0 = s.t0;
+        if (s.t1 > lastT1) lastT1 = s.t1;
+      }
+    }
+    if (count > 0) {
+      const spanSec = Math.max(0.022, (lastT1 - firstT0) * 0.001);
+      const wx = sx / spanSec, wy = sy / spanSec, wz = sz / spanSec;
+      const rawSp = Math.hypot(wx, wy, wz);
+      if (rawSp > 1e-4) {
+        const effSp = MAX_SPIN_OMEGA * Math.tanh(rawSp / MAX_SPIN_OMEGA);
+        const sc = (effSp / rawSp) * fade;
+        dx = wx * sc; dy = wy * sc; dz = wz * sc;
+      }
+    }
+  }
+  const braking = fade < 0.35;
+  let maxSp = 0;
+  for (const b of physics.bodies) {
+    const tx = dx * b.spinRatio, ty = dy * b.spinRatio, tz = dz * b.spinRatio;
+    const reversing = tx * b.w[0] + ty * b.w[1] + tz * b.w[2] < 0;
+    const rate = braking ? 28 : b.coupling + (reversing ? 24 : 0);
+    const alpha = 1 - Math.exp(-dt * rate);
+    b.w[0] += (tx - b.w[0]) * alpha;
+    b.w[1] += (ty - b.w[1]) * alpha;
+    b.w[2] += (tz - b.w[2]) * alpha;
+    const sp = Math.hypot(b.w[0], b.w[1], b.w[2]);
+    if (sp < 0.015 && braking) { b.w[0] = b.w[1] = b.w[2] = 0; }
+    else if (sp > 1e-4) {
+      qRotateWorld(b.q, b.w[0] * dt, b.w[1] * dt, b.w[2] * dt);
+      if (sp > maxSp) maxSp = sp;
+    }
+  }
+  drag.lastStepMs = now;
+  return maxSp;
+}
+
+function stepPhysics(dt, now, playing, waveSpeed) {
+  let maxSp = 0;
+  if (drag.down && drag.dragging) {
+    maxSp = stepDragCoupling(dt, now);
+  } else if (drag.down && !drag.dragging) {
+    const brake = Math.exp(-dt * 24);
+    for (const b of physics.bodies) {
+      b.w[0] *= brake; b.w[1] *= brake; b.w[2] *= brake;
+      const sp = Math.hypot(b.w[0], b.w[1], b.w[2]);
+      if (sp < 0.02) { b.w[0] = b.w[1] = b.w[2] = 0; }
+      else { qRotateWorld(b.q, b.w[0] * dt, b.w[1] * dt, b.w[2] * dt); if (sp > maxSp) maxSp = sp; }
+    }
+  } else {
+    for (const b of physics.bodies) {
+      const sp0 = Math.hypot(b.w[0], b.w[1], b.w[2]);
+      if (sp0 > 1e-4) {
+        const sp1 = Math.max(0, sp0 * Math.exp(-b.viscous * dt) - b.dry * dt);
+        const spMid = 0.5 * (sp0 + sp1), inv0 = 1 / sp0;
+        qRotateWorld(b.q, b.w[0] * inv0 * spMid * dt, b.w[1] * inv0 * spMid * dt, b.w[2] * inv0 * spMid * dt);
+        const sc = sp1 * inv0;
+        b.w[0] *= sc; b.w[1] *= sc; b.w[2] *= sc;
+        if (sp1 > maxSp) maxSp = sp1;
+      } else { b.w[0] = b.w[1] = b.w[2] = 0; }
+    }
+  }
+  const targetDrift = (!playing || drag.down || maxSp > 0.35) ? 0 : 1;
+  physics.driftBlend = lerp(physics.driftBlend, targetDrift, Math.min(1, dt * (targetDrift === 0 ? 10 : 2.2)));
+  const dDt = dt * physics.driftBlend;
+  physics.t += dDt * 0.52;
+  physics.midSpin += dDt * 0.072;
+  physics.coreSpin += dDt * 0.16;
+  // Waves glide calmly at half speed — softly breathing even during coast, accelerating slightly with spin energy!
+  if (playing) {
+    const spinBoost = 1 + 0.18 * Math.min(2.5, maxSp) + 0.25 * physics.hitPulse;
+    physics.wavePhase = fract(physics.wavePhase + dt * 0.0375 * waveSpeed * spinBoost);
+  }
+  if (physics.hitPulse > 0.001) {
+    physics.hitPulse *= Math.exp(-dt * 2.2);
+    if (physics.hitPulse < 0.001) physics.hitPulse = 0;
+  }
+}
+
+// ============================================================================
+// 3. SOLID MESH BUILDERS (Outer Bezel, Meridians, D10, Kuboktaeder, Ikosaeder, Core)
+// ============================================================================
+function createMeshBuilder() {
+  const verts = [], idx = [];
+  function pushVert(p, n, ang, tag) {
+    const id = verts.length / 8;
+    verts.push(p[0], p[1], p[2], n[0], n[1], n[2], ang, tag);
+    return id;
+  }
+  function addRod(a, b, r, sides = 10, tag = 0.0, angBase = 0.0) {
+    const d = vSub(b, a), len = vLen(d);
+    if (len < 1e-5 || r < 1e-5) return;
+    const axis = vScale(d, 1 / len);
+    const ref = Math.abs(axis[1]) < 0.92 ? [0, 1, 0] : [1, 0, 0];
+    const U = vUnit(vCross(axis, ref)), V = vCross(axis, U);
+    const base = verts.length / 8;
+    for (let j = 0; j < sides; j++) {
+      const th = (j / sides) * Math.PI * 2;
+      const n = [U[0] * Math.cos(th) + V[0] * Math.sin(th), U[1] * Math.cos(th) + V[1] * Math.sin(th), U[2] * Math.cos(th) + V[2] * Math.sin(th)];
+      pushVert([a[0] + n[0] * r, a[1] + n[1] * r, a[2] + n[2] * r], n, angBase, tag);
+      pushVert([b[0] + n[0] * r, b[1] + n[1] * r, b[2] + n[2] * r], n, angBase + 1.0, tag);
+    }
+    for (let j = 0; j < sides; j++) {
+      const a0 = base + j * 2, b0 = a0 + 1;
+      const a1 = base + ((j + 1) % sides) * 2, b1 = a1 + 1;
+      idx.push(a0, a1, b0, a1, b1, b0);
+    }
+  }
+  function addSphere(c, R, latSegs = 12, lonSegs = 16, tag = 0.0) {
+    const base = verts.length / 8;
+    for (let i = 0; i <= latSegs; i++) {
+      const phi = (i / latSegs) * Math.PI, sp = Math.sin(phi), cp = Math.cos(phi);
+      for (let j = 0; j <= lonSegs; j++) {
+        const lam = (j / lonSegs) * Math.PI * 2;
+        const n = [sp * Math.cos(lam), cp, sp * Math.sin(lam)];
+        pushVert([c[0] + n[0] * R, c[1] + n[1] * R, c[2] + n[2] * R], n, j / lonSegs, tag);
+      }
+    }
+    const stride = lonSegs + 1;
+    for (let i = 0; i < latSegs; i++) {
+      for (let j = 0; j < lonSegs; j++) {
+        const a = base + i * stride + j, b = a + stride, d = a + 1, e = b + 1;
+        idx.push(a, d, b, b, d, e);
+      }
+    }
+  }
+  return { pushVert, addRod, addSphere, build: () => ({ verts: new Float32Array(verts), idx: new Uint16Array(idx) }) };
+}
+
+function buildRingGeometry(R, profile, segs = 112) {
+  const verts = [], idx = [];
+  const pCount = profile.length;
+  for (let p = 0; p < pCount; p++) {
+    const [r0, z0, tag] = profile[p], [r1, z1] = profile[(p + 1) % pCount];
+    const dr = r1 - r0, dz = z1 - z0, len = Math.hypot(dr, dz) || 1;
+    const nr = dz / len, nz = -dr / len;
+    const base = verts.length / 8;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs, th = u * Math.PI * 2, st = Math.sin(th), ct = Math.cos(th);
+      const R0 = R + r0, R1 = R + r1;
+      verts.push(R0 * st, R0 * ct, z0, nr * st, nr * ct, nz, u, tag);
+      verts.push(R1 * st, R1 * ct, z1, nr * st, nr * ct, nz, u, tag);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a0 = base + i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+  }
+  return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+}
+
+function buildChannelGlowCircle(R, segs, W, zBase, H, crossSegs = 6) {
+  const verts = [], idx = [];
+  const stride = crossSegs + 1;
+  for (let face = 0; face < 2; face++) {
+    const zSign = face === 0 ? 1 : -1;
+    const base = verts.length / 8;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs, th = u * Math.PI * 2, st = Math.sin(th), ct = Math.cos(th);
+      for (let k = 0; k <= crossSegs; k++) {
+        const t = -1 + 2 * (k / crossSegs), r = W * t, z = zSign * (zBase + H * (1 - t * t));
+        const nrRaw = 2 * H * t, nzRaw = zSign * W, nl = Math.hypot(nrRaw, nzRaw) || 1;
+        const rad = R + r;
+        verts.push(rad * st, rad * ct, z, (nrRaw / nl) * st, (nrRaw / nl) * ct, nzRaw / nl, u, t);
+      }
+    }
+    for (let i = 0; i < segs; i++) {
+      for (let k = 0; k < crossSegs; k++) {
+        const a = base + i * stride + k, b = a + stride, c = a + 1, d = b + 1;
+        if (face === 0) idx.push(a, b, c, b, d, c);
+        else idx.push(a, c, b, b, c, d);
+      }
+    }
+  }
+  return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+}
+
+// ============================================================================
+// 4. EXACT CONVEX POLYHEDRA FOR BOTH INNER MELODY & OUTER WAVE-ENVELOPES!
+// ============================================================================
+function makeIcosahedronData(R = 0.794) {
+  const pts = [[0, R, 0], [0, -R, 0]];
+  const h = R / Math.sqrt(5), r = R * 2 / Math.sqrt(5);
+  for (let i = 0; i < 10; i++) {
+    const a = (i + 0.5) * Math.PI / 5;
+    pts.push([r * Math.cos(a), i % 2 ? -h : h, r * Math.sin(a)]);
+  }
+  const edges = [], tris = [];
+  for (let i = 0; i < 10; i++) {
+    const a = i + 2, b = 2 + (i + 1) % 10, c = 2 + (i + 2) % 10;
+    edges.push([i % 2, a], [a, b]);
+    tris.push([i % 2, a, c], [a, b, c]);
+  }
+  for (let i = 0; i < 10; i++) edges.push([i + 2, 2 + (i + 2) % 10]);
+
+  const dodeUnit = tris.map(t => vUnit(vAdd(vAdd(pts[t[0]], pts[t[1]]), pts[t[2]])));
+  const dodeFaces = [];
+  for (let i = 0; i < 12; i++) {
+    const n = vUnit(pts[i]), fIdx = [];
+    for (let j = 0; j < 20; j++) if (tris[j].includes(i)) fIdx.push(j);
+    const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const U = vUnit(vCross(n, ref)), V = vCross(n, U);
+    fIdx.sort((a, b) => Math.atan2(vDot(dodeUnit[a], V), vDot(dodeUnit[a], U)) - Math.atan2(vDot(dodeUnit[b], V), vDot(dodeUnit[b], U)));
+    dodeFaces.push({ normal: n, verts: fIdx });
+  }
+  const dodeEdges = [];
+  for (let i = 0; i < 20; i++) {
+    for (let j = i + 1; j < 20; j++) {
+      if (vDot(dodeUnit[i], dodeUnit[j]) > 0.70) dodeEdges.push([i, j]);
+    }
+  }
+  return { pts, edges, tris, dodeUnit, dodeFaces, dodeEdges };
+}
+const ICO = makeIcosahedronData(0.794);
+
+// --- Exact Analytic C-infinity Edge-Smoothed Polyhedra (Log-Sum-Exp Soft Half-Space Intersection!) ---
+// For any convex polyhedron defined by face unit normals n_i and face inradii d_i:
+//   G(x) = (1/beta) * ln( sum_i exp( beta * (n_i · x / d_i - 1) ) ) = 0
+// Every edge, vertex, and polar cap is isotropically rounded in 3D with zero harsh corners!
+
+function makeSmoothPolyEnvelope(faces, baseBeta, targetRadius = 1.035) {
+  const F = faces.length;
+  const nx = new Float32Array(F), ny = new Float32Array(F), nz = new Float32Array(F), invD = new Float32Array(F);
+  for (let i = 0; i < F; i++) {
+    nx[i] = faces[i].n[0]; ny[i] = faces[i].n[1]; nz[i] = faces[i].n[2];
+    invD[i] = 1 / faces[i].d;
+  }
+  function evalG(x, y, z, beta) {
+    let m = -Infinity;
+    for (let i = 0; i < F; i++) {
+      const s = (nx[i] * x + ny[i] * y + nz[i] * z) * invD[i];
+      if (s > m) m = s;
+    }
+    let sum = 0;
+    for (let i = 0; i < F; i++) {
+      const s = (nx[i] * x + ny[i] * y + nz[i] * z) * invD[i];
+      sum += Math.exp(beta * (s - m));
+    }
+    return (m - 1) + Math.log(sum) / beta;
+  }
+  function evalGAndDeriv(x, y, z, dx, dy, dz, beta) {
+    let m = -Infinity;
+    for (let i = 0; i < F; i++) {
+      const s = (nx[i] * x + ny[i] * y + nz[i] * z) * invD[i];
+      if (s > m) m = s;
+    }
+    let sum = 0, dSum = 0;
+    for (let i = 0; i < F; i++) {
+      const s = (nx[i] * x + ny[i] * y + nz[i] * z) * invD[i];
+      const w = Math.exp(beta * (s - m));
+      sum += w;
+      dSum += w * (nx[i] * dx + ny[i] * dy + nz[i] * dz) * invD[i];
+    }
+    return { g: (m - 1) + Math.log(sum) / beta, dg: dSum / sum };
+  }
+  // Solve ray r > 0 along unit direction (dx, dy, dz) from origin where G(r * dir) = 0
+  function solveRay(dx, dy, dz, beta) {
+    let r = 1.0;
+    for (let it = 0; it < 12; it++) {
+      const { g, dg } = evalGAndDeriv(dx * r, dy * r, dz * r, dx, dy, dz, beta);
+      if (Math.abs(g) < 1e-6) break;
+      r = Math.max(0.05, r - g / Math.max(1e-4, dg));
+    }
+    return r;
+  }
+  // Cache calibrated scale & exact polar extent per smoothness preset
+  const presets = {};
+  for (const [key, mult] of [['crisp', 1.45], ['medium', 1.0], ['soft', 0.66]]) {
+    const beta = baseBeta * mult;
+    // Measure average equatorial + polar radius so all presets keep identical visual scale ~targetRadius
+    let maxR = 0;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      maxR = Math.max(maxR, solveRay(Math.sin(a), 0, Math.cos(a), beta));
+    }
+    const yPoleRaw = solveRay(0, 1, 0, beta);
+    maxR = Math.max(maxR, yPoleRaw);
+    const scale = targetRadius / maxR;
+    presets[key] = { beta, scale, yPole: yPoleRaw * scale };
+  }
+
+  function sliceAtPhase(u, presetKey = 'medium', segs = 72) {
+    const { beta, scale, yPole } = presets[presetKey] || presets.medium;
+    // Smooth cosine glide from South Pole (-yPole) to North Pole (+yPole)
+    const theta = Math.PI * (1 - u);
+    const yWorld = yPole * Math.cos(theta);
+    const yLocal = yWorld / scale;
+    // Check if center (0, yLocal, 0) is strictly inside G < 0
+    if (evalG(0, yLocal, 0, beta) >= -1e-4) return [];
+
+    const pts = [];
+    let rEst = Math.max(0.05, Math.sin(theta) * (targetRadius / scale));
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const sa = Math.sin(a), ca = Math.cos(a);
+      let r = rEst;
+      for (let it = 0; it < 7; it++) {
+        const { g, dg } = evalGAndDeriv(sa * r, yLocal, ca * r, sa, 0, ca, beta);
+        if (Math.abs(g) < 2e-5) break;
+        const step = g / Math.max(1e-4, dg);
+        r = clamp(r - step, 0.002, 2.2);
+      }
+      rEst = r; // warm-start next angle!
+      pts.push([sa * r * scale, yWorld, ca * r * scale]);
+    }
+    return pts;
+  }
+
+  return { sliceAtPhase, presets };
+}
+
+// 1. Kantengeglättetes Dodekaeder (12 pentagon faces — dual of Ikosaeder & echo of core!)
+const ENV_SMOOTH_DODECA = makeSmoothPolyEnvelope(
+  ICO.pts.map(p => ({ n: vUnit(p), d: 1.0 })),
+  12.5,
+  1.045
+);
+
+// 2. Kantengeglättetes Ikosaeder (20 triangle faces — rounded envelope of Stufe 3!)
+const ENV_SMOOTH_ICO = makeSmoothPolyEnvelope(
+  ICO.dodeUnit.map(u => ({ n: u, d: 1.0 })),
+  16.0,
+  1.045
+);
+
+// 3. Kantengeglättetes Kuboktaeder (14 faces: 6 squares + 8 triangles — rounded envelope of Stufe 2!)
+const ENV_SMOOTH_CUBO = (() => {
+  const faces = [];
+  const dSq = Math.SQRT1_2; // 1 / sqrt(2)
+  const dTri = Math.sqrt(2 / 3);
+  for (const s of [-1, 1]) {
+    faces.push({ n: [s, 0, 0], d: dSq });
+    faces.push({ n: [0, s, 0], d: dSq });
+    faces.push({ n: [0, 0, s], d: dSq });
+  }
+  const inv3 = 1 / Math.sqrt(3);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    faces.push({ n: [sx * inv3, sy * inv3, sz * inv3], d: dTri });
+  }
+  return makeSmoothPolyEnvelope(faces, 13.0, 1.045);
+})();
+
+// ============================================================================
+// 5. INNER MELODY BODIES (Updated Series: D10 -> Kuboktaeder -> Ikosaeder!)
+// ============================================================================
+function getCuboctahedronPoints(R = 0.794) {
+  const raw = [
+    [0, 1, 0], [0, -1, 0],
+    [0.5, 0.5, Math.SQRT1_2], [1, 0, 0], [0.5, -0.5, Math.SQRT1_2],
+    [-0.5, 0.5, Math.SQRT1_2], [-0.5, -0.5, Math.SQRT1_2], [-1, 0, 0],
+    [-0.5, 0.5, -Math.SQRT1_2], [-0.5, -0.5, -Math.SQRT1_2],
+    [0.5, 0.5, -Math.SQRT1_2], [0.5, -0.5, -Math.SQRT1_2],
+  ];
+  const belt = raw.slice(2).map(p => vRotY(p, 0.22));
+  const used = new Set(), matched = [vScale(raw[0], R), vScale(raw[1], R)];
+  for (let i = 0; i < 10; i++) {
+    let best = -1, bestD = -Infinity;
+    const uI = vUnit(ICO.pts[i + 2]);
+    for (let j = 0; j < 10; j++) {
+      if (used.has(j)) continue;
+      const sc = vDot(uI, belt[j]);
+      if (sc > bestD) { bestD = sc; best = j; }
+    }
+    used.add(best);
+    matched.push(vScale(belt[best], R));
+  }
+  const edges = [];
+  for (let i = 0; i < 12; i++) {
+    for (let j = i + 1; j < 12; j++) {
+      const d = vDot(vUnit(matched[i]), vUnit(matched[j]));
+      if (d > 0.45 && d < 0.55) edges.push([i, j]);
+    }
+  }
+  return { pts: matched, edges };
+}
+const CUBO = getCuboctahedronPoints(0.794);
+
+function getD10Points(R = 0.794) {
+  const h = R * Math.tan(Math.PI / 10) ** 2, r = 0.626;
+  const pts = [[0, R, 0], [0, -R, 0]];
+  for (let i = 0; i < 10; i++) {
+    const a = (i + 0.5) * Math.PI / 5;
+    pts.push([r * Math.cos(a), i % 2 ? -h : h, r * Math.sin(a)]);
+  }
+  const edges = [];
+  for (let i = 0; i < 10; i++) edges.push([i % 2, i + 2], [i + 2, 2 + (i + 1) % 10]);
+  return { pts, edges };
+}
+const D10 = getD10Points(0.794);
+
+// Smooth morph along new chromatic sequence: 0 = D10, 1 = Kuboktaeder, 2 = Ikosaeder!
+function buildChromaticStepMesh(stageVal, Rscale = 1.0) {
+  const b = createMeshBuilder();
+  if (stageVal <= 1.0) {
+    const t = smoothstep(stageVal);
+    const pts = D10.pts.map((p, i) => vScale(vLerp(p, CUBO.pts[i], t), Rscale));
+    const cuboSet = new Set(CUBO.edges.map(([x, y]) => Math.min(x, y) + ':' + Math.max(x, y)));
+    for (let i = 0; i < CUBO.edges.length; i++) {
+      const [ia, ib] = CUBO.edges[i];
+      const inD10 = D10.edges.some(([x, y]) => (x === ia && y === ib) || (x === ib && y === ia));
+      const r = (inD10 ? lerp(0.017, 0.0175, t) : 0.0175 * t) * Rscale;
+      const crossN = vUnit(vCross(pts[ia], pts[ib]));
+      const tag = t > 0.35 && Math.abs(crossN[1]) > 0.5 ? 0.5 : 0.0;
+      if (r > 0.0009) b.addRod(pts[ia], pts[ib], r, 10, tag, i * 0.29);
+    }
+    if (t < 0.995) {
+      for (let i = 0; i < D10.edges.length; i++) {
+        const [ia, ib] = D10.edges[i];
+        if (!cuboSet.has(Math.min(ia, ib) + ':' + Math.max(ia, ib))) {
+          const r = 0.017 * (1 - t) * Rscale;
+          if (r > 0.0008) b.addRod(pts[ia], pts[ib], r, 8, 0.0, i * 0.31);
+        }
+      }
+    }
+    for (let i = 2; i < 12; i++) b.addSphere(pts[i], 0.025 * Rscale, 10, 12, 0.0);
+  } else {
+    const t = smoothstep(stageVal - 1.0);
+    const pts = CUBO.pts.map((p, i) => vScale(vUnit(vLerp(p, ICO.pts[i], t)), 0.794 * Rscale));
+    const icoSet = new Set(ICO.edges.map(([x, y]) => Math.min(x, y) + ':' + Math.max(x, y)));
+    for (let i = 0; i < ICO.edges.length; i++) {
+      const [ia, ib] = ICO.edges[i];
+      const inCubo = CUBO.edges.some(([x, y]) => (x === ia && y === ib) || (x === ib && y === ia));
+      const r = (inCubo ? lerp(0.0175, 0.015, t) : 0.015 * t) * Rscale;
+      if (r > 0.0009) b.addRod(pts[ia], pts[ib], r, 10, 0.0, i * 0.317);
+    }
+    if (t < 0.995) {
+      for (let i = 0; i < CUBO.edges.length; i++) {
+        const [ia, ib] = CUBO.edges[i];
+        if (!icoSet.has(Math.min(ia, ib) + ':' + Math.max(ia, ib))) {
+          const r = 0.0175 * (1 - t) * Rscale;
+          if (r > 0.0008) b.addRod(pts[ia], pts[ib], r, 8, 0.5, i * 0.27);
+        }
+      }
+    }
+    for (let i = 2; i < 12; i++) b.addSphere(pts[i], lerp(0.026, 0.023, t) * Rscale, 10, 12, 0.0);
+  }
+  return b.build();
+}
+
+function buildCoreDodeca(n = 8, radius = 0.388) {
+  const verts = [], idx = [];
+  for (const { normal, verts: fIdx } of ICO.dodeFaces) {
+    const points = fIdx.map(k => vScale(ICO.dodeUnit[k], radius));
+    const center = vScale(points.reduce(vAdd, [0, 0, 0]), 1 / 5);
+    for (let edge = 0; edge < 5; edge++) {
+      const p = points[edge], q = points[(edge + 1) % 5];
+      for (let i = 0; i <= n; i++) {
+        for (let j = 0; j <= n - i; j++) {
+          const k = n - i - j, a = verts.length / 8, b = a + k + j + 1;
+          const x = (i * p[0] + j * q[0] + k * center[0]) / n;
+          const y = (i * p[1] + j * q[1] + k * center[1]) / n;
+          const z = (i * p[2] + j * q[2] + k * center[2]) / n;
+          const radial = vUnit([x, y, z]);
+          const blend = 0.04 + 0.36 * (1 - smoothstep((k / n) / 0.09));
+          const nn = vUnit(vLerp(normal, radial, blend));
+          verts.push(x, y, z, nn[0], nn[1], nn[2], k / n, 4.0);
+          if (k > 0) idx.push(a, b, a + 1);
+          if (k > 1) idx.push(b, b + 1, a + 1);
+        }
+      }
+    }
+  }
+  return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+}
+
+function buildSmoothCoreSphere(R = 0.362, lat = 26, lon = 36) {
+  const b = createMeshBuilder();
+  b.addSphere([0, 0, 0], R, lat, lon, 4.0);
+  return b.build();
+}
+
+// ============================================================================
+// 6. DYNAMIC TRANSLUCENT WAVE-RING & SPIRAL GEOMETRY BUILDERS
+// ============================================================================
+
+// Builds a single smooth circular or faceted-polygonal translucent wave ring into target Float32Array
+// Vertex layout for waveProg (9 floats / 36 bytes): pos(3), norm(3), env(1), style(1), corner(1)
+function appendWaveLoop(out, pts, rTube, envAlpha, style, smoothLoop = true, sides = 6) {
+  const m = pts.length;
+  if (m < 3 || rTube < 0.0005 || envAlpha < 0.004) return;
+  const cx = 0, cz = 0; // all slices centered on Y axis
+  // Precompute outward XZ normals per segment and miter vectors per corner
+  const segN = [];
+  for (let i = 0; i < m; i++) {
+    const a = pts[i], b = pts[(i + 1) % m];
+    const dx = b[0] - a[0], dz = b[2] - a[2];
+    const l = Math.hypot(dx, dz) || 1;
+    // CW from +Y: e x Y = (dx,0,dz) x (0,1,0) = (-dz, 0, dx) -- verify sign against midpoint!
+    let nx = -dz / l, nz = dx / l;
+    const mx = 0.5 * (a[0] + b[0]) - cx, mz = 0.5 * (a[2] + b[2]) - cz;
+    if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }
+    segN.push([nx, nz]);
+  }
+  const miters = [];
+  for (let i = 0; i < m; i++) {
+    const n1 = segN[(i + m - 1) % m], n2 = segN[i];
+    const bx = n1[0] + n2[0], bz = n1[1] + n2[1];
+    const bl = Math.hypot(bx, bz) || 1;
+    const ux = bx / bl, uz = bz / bl;
+    const sc = 1 / Math.max(0.58, ux * n1[0] + uz * n1[1]);
+    miters.push([ux * sc, uz * sc, ux, uz]);
+  }
+
+  const cs = [], sn = [];
+  for (let j = 0; j < sides; j++) {
+    const ph = (j / sides) * Math.PI * 2;
+    cs.push(Math.cos(ph)); sn.push(Math.sin(ph));
+  }
+
+  const pushV = (px, py, pz, nx, ny, nz, ev, st, cr) => {
+    out.push(px, py, pz, nx, ny, nz, ev, st, cr);
+  };
+
+  for (let i = 0; i < m; i++) {
+    const jNext = (i + 1) % m;
+    const A = pts[i], B = pts[jNext];
+    const mA = miters[i], mB = miters[jNext];
+    const nSeg = segN[i];
+    for (let s = 0; s < sides; s++) {
+      const sNext = (s + 1) % sides;
+      const c0 = cs[s], y0 = sn[s], c1 = cs[sNext], y1 = sn[sNext];
+      // 4 ring positions
+      const a0x = A[0] + mA[0] * rTube * c0, a0y = A[1] + rTube * y0, a0z = A[2] + mA[1] * rTube * c0;
+      const a1x = A[0] + mA[0] * rTube * c1, a1y = A[1] + rTube * y1, a1z = A[2] + mA[1] * rTube * c1;
+      const b0x = B[0] + mB[0] * rTube * c0, b0y = B[1] + rTube * y0, b0z = B[2] + mB[1] * rTube * c0;
+      const b1x = B[0] + mB[0] * rTube * c1, b1y = B[1] + rTube * y1, b1z = B[2] + mB[1] * rTube * c1;
+
+      // Smooth circle uses radial corner normals; faceted polyhedron uses flat segment normals for crisp crystalline reflections!
+      const nAx0 = smoothLoop ? mA[2] * c0 : nSeg[0] * c0, nAz0 = smoothLoop ? mA[3] * c0 : nSeg[1] * c0;
+      const nAx1 = smoothLoop ? mA[2] * c1 : nSeg[0] * c1, nAz1 = smoothLoop ? mA[3] * c1 : nSeg[1] * c1;
+      const nBx0 = smoothLoop ? mB[2] * c0 : nSeg[0] * c0, nBz0 = smoothLoop ? mB[3] * c0 : nSeg[1] * c0;
+      const nBx1 = smoothLoop ? mB[2] * c1 : nSeg[0] * c1, nBz1 = smoothLoop ? mB[3] * c1 : nSeg[1] * c1;
+      // Corner shimmer attribute: 1.0 near corners of faceted polyhedra, 0 in segment middle!
+      const cA = smoothLoop ? 0.0 : 1.0;
+      const cB = smoothLoop ? 0.0 : 1.0;
+
+      // Two triangles (a0, b0, a1) & (a1, b0, b1) -> verified CCW outward!
+      pushV(a0x, a0y, a0z, nAx0, y0, nAz0, envAlpha, style, cA);
+      pushV(b0x, b0y, b0z, nBx0, y0, nBz0, envAlpha, style, cB);
+      pushV(a1x, a1y, a1z, nAx1, y1, nAz1, envAlpha, style, cA);
+
+      pushV(a1x, a1y, a1z, nAx1, y1, nAz1, envAlpha, style, cA);
+      pushV(b0x, b0y, b0z, nBx0, y0, nBz0, envAlpha, style, cB);
+      pushV(b1x, b1y, b1z, nBx1, y1, nBz1, envAlpha, style, cB);
+    }
+  }
+}
+
+// Build Diatonic Flowing Wave-Sphere (N circular translucent rings traveling smoothly South -> North, no polar dots!)
+function buildDiatonicWaveRings(ringCount, phase, R = 1.028) {
+  const out = [];
+  const segs = 68;
+  for (let k = 0; k < ringCount; k++) {
+    const u = fract((k + 0.5) / ringCount + phase);
+    const theta = Math.PI * (1 - u); // pi (South) -> 0 (North)
+    const sinT = Math.sin(theta), cosT = Math.cos(theta);
+    const y = R * cosT;
+    const rad = R * sinT;
+    if (rad < 0.014) continue;
+    const env = Math.pow(sinT, 0.85);
+    const rTube = 0.0122 * (0.32 + 0.68 * sinT);
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push([rad * Math.sin(a), y, rad * Math.cos(a)]);
+    }
+    appendWaveLoop(out, pts, rTube, env, 0.0, true, 6);
+  }
+  return new Float32Array(out);
+}
+
+// Build Chromatic Flowing Edge-Smoothed Polyhedron Contours (Dodekaeder / Ikosaeder / Kuboktaeder, no polar dots!)
+function buildSmoothPolyWaveRings(env, ringCount, phase, smoothPreset = 'medium') {
+  const out = [];
+  for (let k = 0; k < ringCount; k++) {
+    const u = fract((k + 0.5) / ringCount + phase);
+    const sinU = Math.sin(u * Math.PI);
+    if (sinU < 0.03) continue;
+    const pts = env.sliceAtPhase(u, smoothPreset, 72);
+    if (pts.length < 3) continue;
+    const envAlpha = Math.pow(sinU, 0.84);
+    const rTube = 0.0122 * (0.32 + 0.68 * sinU);
+    // smoothLoop = true -> silky continuous studio light gliding around every rounded corner!
+    appendWaveLoop(out, pts, rTube, envAlpha, 1.0, true, 6);
+  }
+  return new Float32Array(out);
+}
+
+// Build Diatonic Mittelweg 2: 3 gossamer precessing great-circle light-filaments
+function buildSilkFilaments(R = 1.020, t = 0) {
+  const out = [];
+  const segs = 80;
+  const specs = [
+    { rx: 0.34, ry: t * 0.14, rz: 0.22 },
+    { rx: -0.62, ry: Math.PI / 3 - t * 0.11, rz: -0.45 },
+    { rx: 1.05, ry: 2 * Math.PI / 3 + t * 0.09, rz: 0.68 },
+  ];
+  const m = M4();
+  for (const sp of specs) {
+    matEuler(m, sp.rx, sp.ry, sp.rz);
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const x = R * Math.sin(a), z = R * Math.cos(a);
+      pts.push([m[0] * x + m[8] * z, m[1] * x + m[9] * z, m[2] * x + m[10] * z]);
+    }
+    // General 3D oriented filament tube
+    appendFreeCurveTube(out, pts, 0.0058, 0.78, 3.0, true, 6);
+  }
+  return new Float32Array(out);
+}
+
+// Build Diatonic Mittelweg 3: 4 upward-flowing gossamer spherical spiral ribbons (South -> North pole!)
+function buildSphericalSpirals(R = 1.022, phase = 0) {
+  const out = [];
+  const strands = 4;
+  const steps = 64;
+  for (let s = 0; s < strands; s++) {
+    const baseAz = (s / strands) * Math.PI * 2;
+    const pts = [], radii = [], envs = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps; // 0 (South) -> 1 (North)
+      const theta = Math.PI * (1 - u);
+      const sinT = Math.sin(theta), cosT = Math.cos(theta);
+      // Graceful helical wind around sphere + smooth continuous upward flow via phase!
+      const az = baseAz + (u - phase * 1.0) * Math.PI * 1.5;
+      pts.push([R * sinT * Math.sin(az), R * cosT, R * sinT * Math.cos(az)]);
+      // Traveling harmonic wave modulation along the strand so you feel gentle upward breath!
+      const breath = 0.68 + 0.32 * Math.sin((u * 3.0 - phase * 3.0) * Math.PI * 2);
+      const poleFade = Math.pow(sinT, 0.85);
+      radii.push(0.0105 * (0.18 + 0.82 * poleFade) * (0.82 + 0.18 * breath));
+      envs.push(poleFade * breath);
+    }
+    appendOpenCurveTube(out, pts, radii, envs, 2.0, 6);
+  }
+  return new Float32Array(out);
+}
+
+function appendFreeCurveTube(out, pts, rTube, envAlpha, style, closed = true, sides = 6) {
+  const n = pts.length;
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i + n - 1) % n], curr = pts[i], next = pts[(i + 1) % n];
+    const T = vUnit(vSub(next, prev));
+    const N = vUnit(curr); // radial outward from sphere center!
+    const B = vUnit(vCross(T, N)); // N x B = +T!
+    frames.push({ p: curr, U: N, V: B });
+  }
+  const cs = [], sn = [];
+  for (let j = 0; j < sides; j++) { const a = (j / sides) * Math.PI * 2; cs.push(Math.cos(a)); sn.push(Math.sin(a)); }
+  const limit = closed ? n : n - 1;
+  for (let i = 0; i < limit; i++) {
+    const fA = frames[i], fB = frames[(i + 1) % n];
+    for (let s = 0; s < sides; s++) {
+      const sN = (s + 1) % sides;
+      const nA0 = [fA.U[0] * cs[s] + fA.V[0] * sn[s], fA.U[1] * cs[s] + fA.V[1] * sn[s], fA.U[2] * cs[s] + fA.V[2] * sn[s]];
+      const nA1 = [fA.U[0] * cs[sN] + fA.V[0] * sn[sN], fA.U[1] * cs[sN] + fA.V[1] * sn[sN], fA.U[2] * cs[sN] + fA.V[2] * sn[sN]];
+      const nB0 = [fB.U[0] * cs[s] + fB.V[0] * sn[s], fB.U[1] * cs[s] + fB.V[1] * sn[s], fB.U[2] * cs[s] + fB.V[2] * sn[s]];
+      const nB1 = [fB.U[0] * cs[sN] + fB.V[0] * sn[sN], fB.U[1] * cs[sN] + fB.V[1] * sn[sN], fB.U[2] * cs[sN] + fB.V[2] * sn[sN]];
+      const a0 = [fA.p[0] + nA0[0] * rTube, fA.p[1] + nA0[1] * rTube, fA.p[2] + nA0[2] * rTube];
+      const a1 = [fA.p[0] + nA1[0] * rTube, fA.p[1] + nA1[1] * rTube, fA.p[2] + nA1[2] * rTube];
+      const b0 = [fB.p[0] + nB0[0] * rTube, fB.p[1] + nB0[1] * rTube, fB.p[2] + nB0[2] * rTube];
+      const b1 = [fB.p[0] + nB1[0] * rTube, fB.p[1] + nB1[1] * rTube, fB.p[2] + nB1[2] * rTube];
+      out.push(...a0, ...nA0, envAlpha, style, 0, ...a1, ...nA1, envAlpha, style, 0, ...b0, ...nB0, envAlpha, style, 0);
+      out.push(...a1, ...nA1, envAlpha, style, 0, ...b1, ...nB1, envAlpha, style, 0, ...b0, ...nB0, envAlpha, style, 0);
+    }
+  }
+}
+
+function appendOpenCurveTube(out, pts, radii, envs, style, sides = 6) {
+  const n = pts.length;
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[Math.max(0, i - 1)], curr = pts[i], next = pts[Math.min(n - 1, i + 1)];
+    const T = vUnit(vSub(next, prev));
+    const N = vUnit(curr);
+    let B = vCross(T, N);
+    if (vLen(B) < 1e-4) B = [1, 0, 0];
+    else B = vUnit(B);
+    const U = vUnit(vCross(B, T)); // orthogonalized radial
+    frames.push({ p: curr, U, V: B, r: radii[i], env: envs[i] });
+  }
+  const cs = [], sn = [];
+  for (let j = 0; j < sides; j++) { const a = (j / sides) * Math.PI * 2; cs.push(Math.cos(a)); sn.push(Math.sin(a)); }
+  for (let i = 0; i < n - 1; i++) {
+    const fA = frames[i], fB = frames[i + 1];
+    if (fA.env < 0.004 && fB.env < 0.004) continue;
+    for (let s = 0; s < sides; s++) {
+      const sN = (s + 1) % sides;
+      const nA0 = [fA.U[0] * cs[s] + fA.V[0] * sn[s], fA.U[1] * cs[s] + fA.V[1] * sn[s], fA.U[2] * cs[s] + fA.V[2] * sn[s]];
+      const nA1 = [fA.U[0] * cs[sN] + fA.V[0] * sn[sN], fA.U[1] * cs[sN] + fA.V[1] * sn[sN], fA.U[2] * cs[sN] + fA.V[2] * sn[sN]];
+      const nB0 = [fB.U[0] * cs[s] + fB.V[0] * sn[s], fB.U[1] * cs[s] + fB.V[1] * sn[s], fB.U[2] * cs[s] + fB.V[2] * sn[s]];
+      const nB1 = [fB.U[0] * cs[sN] + fB.V[0] * sn[sN], fB.U[1] * cs[sN] + fB.V[1] * sn[sN], fB.U[2] * cs[sN] + fB.V[2] * sn[sN]];
+      const a0 = [fA.p[0] + nA0[0] * fA.r, fA.p[1] + nA0[1] * fA.r, fA.p[2] + nA0[2] * fA.r];
+      const a1 = [fA.p[0] + nA1[0] * fA.r, fA.p[1] + nA1[1] * fA.r, fA.p[2] + nA1[2] * fA.r];
+      const b0 = [fB.p[0] + nB0[0] * fB.r, fB.p[1] + nB0[1] * fB.r, fB.p[2] + nB0[2] * fB.r];
+      const b1 = [fB.p[0] + nB1[0] * fB.r, fB.p[1] + nB1[1] * fB.r, fB.p[2] + nB1[2] * fB.r];
+      out.push(...a0, ...nA0, fA.env, style, 0, ...a1, ...nA1, fA.env, style, 0, ...b0, ...nB0, fB.env, style, 0);
+      out.push(...a1, ...nA1, fA.env, style, 0, ...b1, ...nB1, fB.env, style, 0, ...b0, ...nB0, fB.env, style, 0);
+    }
+  }
+}
+
+// Whisper-thin Fresnel glass sphere (used gently on Mittelweg D2 & D3!)
+function buildGlassSphere(R = 1.015, lat = 40, lon = 56) {
+  const verts = [], idx = [];
+  for (let i = 0; i <= lat; i++) {
+    const phi = (i / lat) * Math.PI, sp = Math.sin(phi), cp = Math.cos(phi);
+    for (let j = 0; j <= lon; j++) {
+      const lam = (j / lon) * Math.PI * 2;
+      const nx = sp * Math.cos(lam), ny = cp, nz = sp * Math.sin(lam);
+      verts.push(nx * R, ny * R, nz * R, nx, ny, nz);
+    }
+  }
+  const stride = lon + 1;
+  for (let i = 0; i < lat; i++) {
+    for (let j = 0; j < lon; j++) {
+      const a = i * stride + j, b = a + stride, c = a + 1, d = b + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
+}
+
+// ============================================================================
+// 7. MODEL CATALOG
+// ============================================================================
+const MODELS = {
+  // New Chromatic 1-2-3 Sequence
+  'seq-d10': {
+    id: 'seq-d10', tab: 'chrSeq', chromatic: true, isSeq: true, seqStage: 0,
+    badge: 'Chromatisch 1', kicker: 'Neue chromatische Reihe · Stufe 1',
+    title: 'Pentagonales Trapezoeder (D10)',
+    specs: ['12 Ecken', '20 Kanten', '10 Drachenflächen'],
+    desc: 'Auftakt der chromatischen Reihe: zwei Pole und zwei versetzte Fünfecke, ruhig und offen.',
+  },
+  'seq-cubocta': {
+    id: 'seq-cubocta', tab: 'chrSeq', chromatic: true, isSeq: true, seqStage: 1, featured: true,
+    hasMorph: true, morphLabel: 'Übergang D10 → Kuboktaeder', morphFrom: 0, morphTo: 1,
+    badge: 'Chromatisch 2 · Neu!', kicker: 'Neue chromatische Reihe · Stufe 2',
+    title: 'Kuboktaeder (Zweitonfolgen)',
+    specs: ['12 Ecken', '24 Kanten', '4 Großkreis-Sechsecke · 6 Quadrate + 8 Dreiecke'],
+    desc: 'Rückt als neuer Körper auf die zweite Stufe: 12 Ecken und 24 ruhige Kanten bilden die perfekte Mitte zwischen D10 (20 Kanten) und Ikosaeder (30 Kanten).',
+  },
+  'seq-ico': {
+    id: 'seq-ico', tab: 'chrSeq', chromatic: true, isSeq: true, seqStage: 2, featured: true,
+    hasMorph: true, morphLabel: 'Jitterbug-Übergang Kuboktaeder → Ikosaeder', morphFrom: 1, morphTo: 2,
+    badge: 'Chromatisch 3 · Neu!', kicker: 'Neue chromatische Reihe · Stufe 3',
+    title: 'Ikosaeder (Dreitonfolgen)',
+    specs: ['12 Ecken', '30 Kanten', '20 Dreiecke · volle Symmetrie'],
+    desc: 'Krönt jetzt die dreistufige chromatische Melodiereihe (20 → 24 → 30 Kanten) — ruhig, regelmäßig und ohne jede Hilfskonstruktion. Gleichzeitig der innere Kernkörper für die Akkord-Sphären.',
+  },
+
+  // Chapter 1: Diatonic 4 — Three Gentle Middle-Ground Spheres
+  'd4-waves': {
+    id: 'd4-waves', tab: 'dia4', chromatic: false, featured: true, isWave: true,
+    badge: 'Mittelweg 1 · Wellen-Kontur', kicker: 'Diatonisch 4 · Mit Akkorden',
+    title: 'Atem-Wellen (Gleitende transparente Ringe)',
+    specs: ['Nur wandernde Ringe · kein Gitter', 'Punkt → Äquator → Punkt', 'weiche Tiefenstaffelung'],
+    desc: 'Sanfte, halbtransparente Ringe wandern gleichmäßig von Süd nach Nord entlang des Kugeldurchmessers. Sie öffnen sich am Pol aus einem Punkt, schwellen am Äquator an und verhauchen oben wieder zu einem Punkt — allein ihre fließenden Umrisse zeichnen die Kugel, während die 3 Meridiane und der Kern innen völlig frei bleiben.',
+  },
+  'd4-silk': {
+    id: 'd4-silk', tab: 'dia4', chromatic: false, isSilk: true,
+    badge: 'Mittelweg 2 · Hauch & Faden', kicker: 'Diatonisch 4 · Mit Akkorden',
+    title: 'Seiden-Sphäre (Glashauch + 3 Lichtfäden)',
+    specs: ['Ultra-feiner Fresnel-Hauch', 'nur 3 haarfeine Großkreise', 'ruhige Präzession'],
+    desc: 'Verbindet das Beste aus beiden Welten ohne Schwere: Ein hauchzarter optischer Glasmeniskus gibt den weichen Kugel-Umriss, während nur drei hauchdünne, halbtransparente Lichtfäden langsam gegeneinander kreisen und sofort klare 3D-Tiefe erzeugen.',
+  },
+  'd4-spiral': {
+    id: 'd4-spiral', tab: 'dia4', chromatic: false, isSpiral: true,
+    badge: 'Mittelweg 3 · Fließende Helix', kicker: 'Diatonisch 4 · Mit Akkorden',
+    title: 'Klang-Spirale (4 aufsteigende Kugel-Bahnen)',
+    specs: ['4 transparente Spiral-Ströme', 'sanfter Glashauch', 'Pol-zu-Pol-Fluss'],
+    desc: 'Vier hauchfeine, lichtdurchlässige Spiralbänder schrauben sich langsam und ununterbrochen vom Südpol zum Nordpol über die Kugeloberfläche. Wie aufsteigende Obertöne umschmeicheln sie die drei inneren Meridiane ohne harte Kreuzungen.',
+  },
+
+  // Chapter 2: Chromatic 4 — Three Edge-Smoothed Chromatic Polyhedra!
+  'c4-dodeca': {
+    id: 'c4-dodeca', tab: 'chr4', chromatic: true, featured: true, isPolyWave: true, envKey: 'dodeca', innerBody: 'ico',
+    badge: 'Variante 1 · Dual-Hülle', kicker: 'Chromatisch 4 · Kantengeglättet',
+    title: 'Kantengeglättetes Dodekaeder (um das Ikosaeder)',
+    specs: ['12 weich gerundete Fünfeck-Flächen', 'keine harten Ecken', 'innen: Ikosaeder'],
+    desc: 'Die gleitenden, halbtransparenten Wellen zeichnen ein allseitig kantengeglättetes Dodekaeder — das sanfte Gegenstück zum inneren Ikosaeder und zum dunklen Dodekaeder-Kern. Jede Welle fließt ohne harte Knicke weich vom abgerundeten Fünfeck zum weichen Zehneck.',
+  },
+  'c4-ico': {
+    id: 'c4-ico', tab: 'chr4', chromatic: true, featured: true, isPolyWave: true, envKey: 'ico', innerBody: 'ico',
+    badge: 'Variante 2 · Selbst-Echo (Stufe 3)', kicker: 'Chromatisch 4 · Kantengeglättet',
+    title: 'Kantengeglättetes Ikosaeder (um das Ikosaeder)',
+    specs: ['20 weich gerundete Dreiecks-Flächen', 'sanfte Eigenform', 'innen: Ikosaeder'],
+    desc: 'Die Wellen umfließen exakt eine vergrößerte, weich kantengeglättete Version des Dreiton-Ikosaeders selbst. So entsteht eine spürbare, atmende Resonanz-Aura genau in der Geometrie des inneren Körpers — deutlich kugeliger, aber erkennbar geschliffen.',
+  },
+  'c4-cubo': {
+    id: 'c4-cubo', tab: 'chr4', chromatic: true, isPolyWave: true, envKey: 'cubo', innerBody: 'cubo',
+    badge: 'Variante 3 · Selbst-Echo (Stufe 2)', kicker: 'Chromatisch 4 · Kantengeglättet',
+    title: 'Kantengeglättetes Kuboktaeder (um das Kuboktaeder)',
+    specs: ['6 gerundete Quadrate + 8 Dreiecke', 'weiche 4-/8-Eck-Wellen', 'innen: Kuboktaeder'],
+    desc: 'Zeigt dasselbe Prinzip am neuen Zweiton-Körper: Weich abgerundete Quadrat- und Achteck-Wellen umspülen das innere Kuboktaeder — super ruhig, architektonisch klar und ohne jede kantige Härte.',
+  },
+};
+
+const TABS = {
+  dia4: {
+    kicker: 'Kapitel 01 · Diatonisch 4 (Mit Akkorden)',
+    title: 'Drei sanfte Mittelwege für die Klangkugel',
+    intro: 'Weder unsichtbares Glas noch schweres Metallgitter: Drei leichte, räumlich sofort lesbare Lösungen — angeführt von den gleitenden, halbtransparenten Wellenringen, die allein durch ihre Bewegung die Kugel formen. Ziehe jede Ansicht zum freien Drehen mit echter Trägheit!',
+    items: ['d4-waves', 'd4-silk', 'd4-spiral'],
+    note: '<strong>Tipp zum Ausprobieren:</strong> Oben kannst du die <em>Wellen-Dichte</em> (6 / 8 / 11 Ringe) testen, mit <em>Nur Hülle</em> die reine Wellenkugel isoliert prüfen, mit <em>Außen-Fortschritt → Leuchtspur</em> sehen, wie sich der Fortschritt ganz ohne schweren Ring integrieren ließe, und per <em>Klang-Impuls</em> das sanfte Aufleuchten bei einem Treffer testen.',
+  },
+  chr4: {
+    kicker: 'Kapitel 02 · Chromatisch 4 (Mit Akkorden)',
+    title: 'Gleitende Wellen um kantengeglättete Körper',
+    intro: 'Statt harter Vielecke bewegen sich die sanften, halbtransparenten Linien um echt 3D-kantengeglättete Versionen der jeweiligen chromatischen Körper (Dodekaeder, Ikosaeder, Kuboktaeder) — fließend, weich abgerundet und im halbierten, ruhigen Atem-Tempo.',
+    items: ['c4-dodeca', 'c4-ico', 'c4-cubo'],
+    note: '<strong>Kantenglättung live justierbar:</strong> Oben in der Leiste (und im Detailfenster) kannst du zwischen <em>Leicht</em>, <em>Mittel</em> und <em>Weich</em> umschalten, um exakt den Übergang zwischen klar erkennbarer Polyeder-Form und organischer, kugelweicher Rundung zu testen.',
+  },
+  chrSeq: {
+    kicker: 'Kapitel 03 · Aktualisierte chromatische Reihe',
+    title: '12 Ecken in klarer Steigerung: 20 → 24 → 30 Kanten',
+    intro: 'Durch den Tausch von Kuboktaeder (Stufe 2) und Ikosaeder (Stufe 3) entsteht eine völlig ruhige, logische Steigerung ohne eine einzige Hilfslinie — alle drei Körper teilen exakt 12 Ecken. Klicke auf Stufe 2 oder 3, um den flüssigen Übergang im Detailfenster anzusehen.',
+    items: ['seq-d10', 'seq-cubocta', 'seq-ico'],
+    note: '<strong>Harmonie der Reihe:</strong> Stufe 1 (<em>D10</em>, 20 Kanten) öffnet den 12-eckigen Raum mit weiten Drachenflächen; Stufe 2 (<em>Kuboktaeder</em>, 24 Kanten) ordnet ihn in vier große Sechseck-Ebenen; Stufe 3 (<em>Ikosaeder</em>, 30 Kanten) schließt die Melodiefamilie in vollkommener platonischer Symmetrie — bereit für die umhüllenden Akkord-Wellen in Stufe 4.',
+  },
+};
+
+// ============================================================================
+// 8. SHARED WEBGL 1.0 RENDERER (Solid PBR + Translucent Wave-Rings + Soft Fresnel Glass)
+// ============================================================================
+const offscreen = document.createElement('canvas');
+const gl = offscreen.getContext('webgl', {
+  alpha: true, antialias: true, depth: true,
+  premultipliedAlpha: true, preserveDrawingBuffer: false,
+});
+
+function createRenderer() {
+  if (!gl) throw new Error('WebGL unavailable');
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const link = (vs, fs) => {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  };
+
+  // --- Program 1: Opaque index.html Studio Metallic & Obsidian Core ---
+  const solidProg = link(`
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute float aAngle;
+    attribute float aTag;
+    uniform mat4 uMVP;
+    uniform mat4 uModel;
+    varying vec3 vWorldPos;
+    varying vec3 vNorm;
+    varying vec3 vLocalPos;
+    varying float vAngle;
+    varying float vTag;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+      vLocalPos = aPos;
+      vAngle = aAngle;
+      vTag = aTag;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `, `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec3 vWorldPos;
+    varying vec3 vNorm;
+    varying vec3 vLocalPos;
+    varying float vAngle;
+    varying float vTag;
+    uniform vec3 uCamPos, uPaper, uAccent, uGlow, uArcColor, uMetal, uMetalAlt;
+    uniform float uProgress, uProgressRadius, uTime, uChromatic, uHit;
+
+    vec3 sampleStudioEnv(vec3 R) {
+      float topBox = smoothstep(0.36, 0.78, R.y) * (0.65 + 0.35 * smoothstep(-0.6, 0.4, -R.x));
+      float leftStrip = smoothstep(0.38, 0.80, -R.x) * smoothstep(-0.35, 0.55, R.y);
+      float rightStrip = smoothstep(0.48, 0.86, R.x) * smoothstep(-0.25, 0.55, R.y);
+      float horizonDark = 1.0 - 0.80 * exp(-R.y * R.y * 16.0);
+      float floorBounce = 1.0 - smoothstep(-0.78, -0.08, R.y);
+      vec3 env = mix(vec3(0.11, 0.125, 0.13), uPaper * 0.78, 0.34) * horizonDark;
+      env += vec3(1.55, 1.53, 1.47) * topBox;
+      env += vec3(0.82, 0.88, 0.92) * leftStrip * 0.72;
+      env += vec3(1.05, 0.92, 0.72) * rightStrip * 0.62;
+      env += (uPaper * 0.95) * floorBounce * 0.55;
+      return env;
+    }
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float NdotV = max(dot(N, V), 0.001);
+      vec3 R = reflect(-V, N);
+      vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
+      vec3 L2 = normalize(vec3(0.72, -0.32, 0.52));
+      vec3 H1 = normalize(L1 + V), H2 = normalize(L2 + V);
+      float diff1 = max(dot(N, L1), 0.0), diff2 = max(dot(N, L2), 0.0);
+      vec3 envCol = sampleStudioEnv(R);
+      vec3 glowCore = mix(uGlow, vec3(1.0, 0.99, 0.95), 0.68);
+      float lit = 0.0;
+      if (uProgress > 0.001) {
+        float sFade = uProgress >= 0.9995 ? 1.0 : smoothstep(0.0, 0.002, vAngle);
+        float eFade = uProgress >= 0.9995 ? 1.0 : (1.0 - smoothstep(uProgress - 0.002, uProgress + 0.002, vAngle));
+        lit = sFade * eFade;
+      }
+
+      vec3 col;
+      if (vTag > 4.5) {
+        float fresnel = pow(1.0 - NdotV, 2.3), deepRim = pow(1.0 - NdotV, 3.8);
+        vec3 orbBase = mix(vec3(0.06, 0.072, 0.078), uAccent * 0.44, 0.62);
+        float skyStrip = smoothstep(0.72, 0.94, R.y) * smoothstep(-0.4, 0.4, -R.x);
+        vec3 envRefl = envCol * (0.04 + 0.38 * fresnel) + vec3(0.95, 0.96, 0.93) * skyStrip * 0.30;
+        float spec1 = pow(max(dot(N, H1), 0.0), 110.0) * 0.34, spec2 = pow(max(dot(N, H2), 0.0), 34.0) * 0.16;
+        vec3 rimGlow = uGlow * fresnel * (0.46 + 0.55 * uHit) + glowCore * deepRim * (0.24 + 0.35 * uHit);
+        col = orbBase * (0.48 + 0.52 * diff1 + 0.18 * diff2) + envRefl
+            + vec3(1.0, 0.99, 0.96) * spec1 + mix(uMetal, vec3(1.0), 0.35) * spec2 + rimGlow;
+      } else if (vTag > 3.5) {
+        float fresnel = pow(1.0 - NdotV, 2.7), deepRim = pow(1.0 - NdotV, 4.2);
+        float mineral = 0.5 + 0.5 * sin(vLocalPos.x * 15.0 + uTime * 0.32) * cos(vLocalPos.y * 13.0 - vLocalPos.z * 11.0 - uTime * 0.2);
+        vec3 darkCore = mix(vec3(0.024, 0.032, 0.035), uAccent * 0.36, 0.54) + uAccent * 0.042 * mineral;
+        float lattice = uChromatic * (1.0 - smoothstep(0.005, 0.055, vAngle));
+        darkCore += uGlow * lattice * (0.20 + 0.18 * uHit) + uAccent * uChromatic * (0.03 + 0.10 * diff1 + 0.065 * mineral);
+        float skyStrip = smoothstep(0.76, 0.94, R.y) * smoothstep(-0.4, 0.3, -R.x);
+        float horizonLine = exp(-(R.y - 0.14) * (R.y - 0.14) * 80.0) * 0.24;
+        vec3 envRefl = envCol * (0.022 + 0.36 * fresnel) + vec3(0.95, 0.96, 0.93) * (skyStrip * 0.28 + horizonLine * (0.2 + 0.8 * fresnel));
+        float spec1 = pow(max(dot(N, H1), 0.0), mix(140.0, 185.0, uChromatic)) * (0.28 + 0.14 * uChromatic);
+        float spec2 = pow(max(dot(N, H2), 0.0), 40.0) * (0.16 + 0.08 * uChromatic);
+        vec3 rimGlow = uGlow * fresnel * (0.52 + 0.75 * uHit) + glowCore * deepRim * (0.30 + 0.45 * uHit);
+        col = darkCore * (0.44 + 0.54 * diff1 + 0.18 * diff2) + envRefl
+            + vec3(1.0, 0.99, 0.96) * spec1 + mix(uMetal, vec3(1.0), 0.35) * spec2 + rimGlow
+            + uGlow * (0.18 + 0.16 * mineral) * uHit;
+      } else {
+        vec3 baseMetal = (vTag > 0.25 && vTag < 0.75) ? uMetalAlt : uMetal;
+        float aniso = 0.93 + 0.07 * sin(vAngle * 420.0);
+        float fresnel = pow(1.0 - NdotV, 3.4);
+        float spec1 = pow(max(dot(N, H1), 0.0), 54.0 * aniso), spec2 = pow(max(dot(N, H2), 0.0), 24.0);
+        vec3 metalCol = baseMetal * (0.24 + 0.54 * diff1 + 0.16 * diff2)
+                      + envCol * mix(baseMetal, vec3(0.98), fresnel * 0.62) * 0.70
+                      + mix(baseMetal, vec3(1.0), 0.58) * spec1 * 0.80
+                      + baseMetal * spec2 * 0.32;
+        metalCol *= 0.56 + 0.44 * smoothstep(-0.62, 0.32, vWorldPos.z);
+        metalCol += uGlow * (0.34 + 0.32 * fresnel) * uHit;
+
+        if (vTag > 0.8 && vTag < 1.25) {
+          float dr = abs(length(vLocalPos.xy) - uProgressRadius);
+          float drs = dr * (uProgressRadius > 1.0 ? 2.4 : 1.0);
+          float tubeMask = 1.0 - smoothstep(0.011, 0.0175, drs);
+          float bodyGlow = exp(-drs * drs * 2700.0);
+          float coreGlow = exp(-drs * drs * 9600.0);
+          vec3 darkChannel = mix(baseMetal * 0.085 + envCol * 0.028, baseMetal * 0.125 + envCol * 0.075, tubeMask);
+          vec3 ember = uArcColor * uArcColor * vec3(1.08, 1.0, 0.94);
+          vec3 heart = mix(uArcColor, vec3(1.0, 0.77, 0.23), 0.76);
+          vec3 light = ember * (0.52 + 2.25 * bodyGlow) + heart * (0.89 * coreGlow * (0.83 + 0.23 * diff1));
+          col = darkChannel + light * clamp(lit + 0.35 * uHit, 0.0, 1.35);
+        } else if (vTag > 1.3 && vTag < 1.75) {
+          float wallFalloff = 1.0 - smoothstep(0.040, 0.064, abs(vLocalPos.z));
+          col = metalCol + uArcColor * (0.56 * lit + 0.25 * uHit) * wallFalloff;
+        } else {
+          col = metalCol;
+        }
+      }
+      col = (col * (2.35 * col + 0.04)) / (col * (2.15 * col + 0.52) + 0.12);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `);
+
+  // --- Program 2: Translucent Sculpted Wave-Rings / Polyhedral Contours / Silk Filaments ---
+  // Designed for silky clarity on light cream parchment:
+  // - Front/back depth attenuation (far half behind core fades whisper-soft!)
+  // - Delicate optical accent-glass body + crisp silver-pearl specular ridge
+  // - Crisp facet reflections on polyhedron segments (style == 1.0)
+  const waveProg = link(`
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute float aEnv;
+    attribute float aStyle;
+    attribute float aCorner;
+    uniform mat4 uMVP;
+    uniform mat4 uModel;
+    varying vec3 vWorldPos;
+    varying vec3 vNorm;
+    varying float vEnv;
+    varying float vStyle;
+    varying float vCorner;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+      vEnv = aEnv;
+      vStyle = aStyle;
+      vCorner = aCorner;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `, `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec3 vWorldPos;
+    varying vec3 vNorm;
+    varying float vEnv;
+    varying float vStyle;
+    varying float vCorner;
+    uniform vec3 uCamPos, uPaper, uAccent, uGlow, uMetalA, uMetalB;
+    uniform float uHit, uOpacityBoost;
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      if (!gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float NdotV = clamp(dot(N, V), 0.001, 1.0);
+      vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
+      vec3 L2 = normalize(vec3(0.72, -0.32, 0.52));
+      vec3 H1 = normalize(L1 + V);
+      float diff1 = max(dot(N, L1), 0.0);
+      float diff2 = max(dot(N, L2), 0.0);
+      float spec = pow(max(dot(N, H1), 0.0), vStyle > 0.5 && vStyle < 1.5 ? 86.0 : 54.0);
+      float fres = pow(1.0 - NdotV, 1.7);
+
+      // Crucial 3D sphere legibility: front hemisphere crisp & sculpted, back hemisphere gentle & airy!
+      float depthFactor = mix(0.24, 1.0, smoothstep(-0.78, 0.42, vWorldPos.z));
+      // Edge silhouette lift: arcs curving toward the outer rim of the sphere gain subtle definition!
+      float radialXY = clamp(length(vWorldPos.xy) / 1.05, 0.0, 1.0);
+      float rimLift = 0.74 + 0.44 * smoothstep(0.45, 0.98, radialXY);
+
+      // Refined smoky glass-silver pigment (clearly visible on cream paper without dark cage heaviness!)
+      vec3 baseTone = mix(uAccent * 0.52, mix(uMetalA, uMetalB, 0.32) * 0.72, 0.42 + 0.35 * diff1);
+      vec3 sheen = mix(uGlow, vec3(1.0, 0.992, 0.96), 0.62);
+      vec3 col = baseTone * (0.58 + 0.48 * diff1 + 0.16 * diff2)
+               + sheen * (spec * 0.95 + fres * 0.42 + 0.18 * vCorner * diff1)
+               + mix(uGlow, vec3(1.0, 0.98, 0.90), 0.5) * (0.55 + 0.45 * fres) * uHit;
+
+      // Soft translucent alpha governed by polar breath (vEnv), 3D depth, and subtle silhouette lift
+      float baseAlpha = vStyle > 2.5 ? 0.46 : (vStyle > 1.5 ? 0.50 : 0.54);
+      float a = baseAlpha * vEnv * depthFactor * rimLift * (0.80 + 0.35 * fres + 0.25 * spec) * uOpacityBoost;
+      a = clamp(a + 0.22 * uHit * vEnv * depthFactor, 0.0, 0.82);
+
+      col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
+    }
+  `);
+
+  // --- Program 3: Whisper-Light Fresnel Glass Breath (for Mittelweg D2 & D3!) ---
+  const glassProg = link(`
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uMVP;
+    uniform mat4 uModel;
+    varying vec3 vWorldPos;
+    varying vec3 vNorm;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `, `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec3 vWorldPos;
+    varying vec3 vNorm;
+    uniform vec3 uCamPos, uPaper, uAccent, uGlow;
+    uniform float uFrontFace, uStrength, uHit;
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      if (!gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float NdotV = clamp(dot(N, V), 0.001, 1.0);
+      vec3 R = reflect(-V, N);
+      vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
+      vec3 H1 = normalize(L1 + V);
+      float spec1 = pow(max(dot(N, H1), 0.0), 170.0);
+      float fresnel = pow(1.0 - NdotV, 2.9);
+      float meniscus = smoothstep(0.28, 0.03, NdotV);
+      float studioDome = smoothstep(0.45, 0.85, R.y) * smoothstep(-0.75, 0.25, -R.x) * smoothstep(-0.08, 0.55, R.z);
+
+      vec3 col;
+      float a;
+      if (uFrontFace < 0.5) {
+        col = mix(uAccent * 0.40, uGlow * 0.65, 0.5);
+        a = (0.01 + 0.11 * fresnel + 0.05 * meniscus) * uStrength;
+      } else {
+        vec3 rimDark = mix(uAccent * 0.28, uAccent * 0.55, 0.42);
+        vec3 rimLight = mix(uGlow, vec3(1.0, 0.992, 0.96), 0.58);
+        col = mix(rimLight, rimDark, meniscus * 0.75) * (0.45 + 0.55 * fresnel)
+            + vec3(1.0, 0.996, 0.975) * (studioDome * 0.48 + spec1 * 1.35)
+            + uGlow * fresnel * (0.32 + 0.65 * uHit);
+        a = (0.012 + 0.28 * fresnel + 0.26 * meniscus + 0.16 * studioDome + 0.30 * spec1) * uStrength;
+        a = clamp(a, 0.0, 0.64);
+      }
+      col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
+    }
+  `);
+
+  // --- Program 4: Subtle Progress Light-Trace & Corona ---
+  const glowProg = link(`
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute float aAngle;
+    attribute float aCross;
+    uniform mat4 uMVP;
+    varying vec3 vLocalPos;
+    varying vec3 vNorm;
+    varying float vAngle;
+    varying float vCross;
+    void main() {
+      vLocalPos = aPos; vNorm = aNorm; vAngle = aAngle; vCross = aCross;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `, `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec3 vLocalPos, vNorm;
+    varying float vAngle, vCross;
+    uniform vec3 uLocalCam, uGlow;
+    uniform float uProgress, uGain;
+    void main() {
+      vec3 V = normalize(uLocalCam - vLocalPos);
+      vec3 N = normalize(vNorm);
+      float zSign = vLocalPos.z >= 0.0 ? 1.0 : -1.0;
+      float faceVis = smoothstep(0.06, 0.38, V.z * zSign);
+      if (faceVis <= 0.002) discard;
+      float rimVis = smoothstep(0.0, 0.26, max(dot(N, V), 0.0));
+      if (rimVis <= 0.002) discard;
+      float r2 = vCross * vCross;
+      float radial = (0.55 * exp(-r2 * 13.0) + 0.28 * exp(-r2 * 4.5)) * (1.0 - exp(-r2 * 100.0));
+      if (radial <= 0.002) discard;
+      float lit = 0.0;
+      if (uProgress >= 0.9995) lit = 1.0;
+      else if (uProgress > 0.001) {
+        float d = abs(fract(vAngle - 0.5 * uProgress + 0.5) - 0.5);
+        lit = 1.0 - smoothstep(-0.012, 0.012, d - 0.5 * uProgress);
+        lit *= smoothstep(0.0, 0.012, uProgress);
+      }
+      float density = radial * faceVis * rimVis * (0.72 * lit) * uGain;
+      if (density < 0.003) discard;
+      float a = clamp(1.0 - exp(-density * 0.92), 0.0, 0.42);
+      vec3 halo = mix(uGlow, vec3(1.0, 0.87, 0.55), 0.42);
+      gl_FragColor = vec4(halo * a, a);
+    }
+  `);
+
+  const upload = geo => {
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.STATIC_DRAW);
+    return { vb, ib, count: geo.idx.length };
+  };
+
+  const OUTER_BEZEL_PROFILE = [
+    [ 0.056, -0.044, 0.0], [ 0.056,  0.044, 0.0], [ 0.036,  0.064, 1.5], [ 0.024,  0.045, 0.85],
+    [ 0.014,  0.046, 0.98],[ 0.006,  0.054, 1.14],[-0.006,  0.054, 0.98],[-0.014,  0.046, 0.85],
+    [-0.024,  0.045, 1.5], [-0.036,  0.064, 0.0], [-0.056,  0.044, 0.0], [-0.056, -0.044, 0.0],
+    [-0.036, -0.064, 1.5], [-0.024, -0.045, 0.85],[-0.014, -0.046, 0.98],[-0.006, -0.054, 1.14],
+    [ 0.006, -0.054, 0.98],[ 0.014, -0.046, 0.85],[ 0.024, -0.045, 1.5], [ 0.036, -0.064, 0.0],
+  ];
+  // Whisper-thin luminous progress thread (for optional "Leuchtspur" mode without a heavy bezel!)
+  const PROGRESS_THREAD_PROFILE = [
+    [ 0.012, -0.010, 0.5], [ 0.012,  0.010, 0.5], [ 0.007,  0.014, 1.5], [ 0.004,  0.012, 1.05],
+    [-0.004,  0.012, 1.05],[-0.007,  0.014, 1.5], [-0.012,  0.010, 0.5], [-0.012, -0.010, 0.5],
+    [-0.007, -0.014, 1.5], [-0.004, -0.012, 1.05],[ 0.004, -0.012, 1.05],[ 0.007, -0.014, 1.5],
+  ];
+  const MERIDIAN_PROFILE = (w, d, tag = 0.0) => [
+    [w, -d * 0.65, tag], [w, d * 0.65, tag], [w * 0.76, d, tag], [-w * 0.76, d, tag],
+    [-w, d * 0.65, tag], [-w, -d * 0.65, tag], [-w * 0.76, -d, tag], [w * 0.76, -d, tag],
+  ];
+
+  const MESH = {
+    outerBezel: upload(buildRingGeometry(0.99, OUTER_BEZEL_PROFILE, 128)),
+    outerCorona: upload(buildChannelGlowCircle(0.99, 128, 0.135, 0.0646, 0.004, 6)),
+    progressThread: upload(buildRingGeometry(1.032, PROGRESS_THREAD_PROFILE, 128)),
+    threadCorona: upload(buildChannelGlowCircle(1.032, 128, 0.065, 0.015, 0.0025, 6)),
+    meridianInner: upload(buildRingGeometry(0.708, MERIDIAN_PROFILE(0.025, 0.032, 0.0), 112)),
+    coreSphere: upload(buildSmoothCoreSphere(0.352, 26, 36)),
+    coreDodeca: upload(buildCoreDodeca(8, 0.376)),
+    pole: upload((() => { const b = createMeshBuilder(); b.addSphere([0, 0, 0], 0.050, 12, 16, 0.0); return b.build(); })()),
+    poleSmall: upload((() => { const b = createMeshBuilder(); b.addSphere([0, 0, 0], 0.027, 12, 16, 0.0); return b.build(); })()),
+    replayOrb: upload((() => { const b = createMeshBuilder(); b.addSphere([0, 0, 0], 0.092, 16, 22, 5.0); return b.build(); })()),
+    d10: upload(buildChromaticStepMesh(0.0, 1.0)),
+    cubocta: upload(buildChromaticStepMesh(1.0, 1.0)),
+    cuboctaInner: upload(buildChromaticStepMesh(1.0, 0.715 / 0.794)),
+    ico: upload(buildChromaticStepMesh(2.0, 1.0)),
+    icoInner: upload(buildChromaticStepMesh(2.0, 0.715 / 0.794)),
+    glassSphere: upload(buildGlassSphere(1.018, 42, 58)),
+  };
+
+  const dynSolidVb = gl.createBuffer(), dynSolidIb = gl.createBuffer();
+  const dynWaveVb = gl.createBuffer();
+
+  const sLoc = {
+    pos: gl.getAttribLocation(solidProg, 'aPos'), norm: gl.getAttribLocation(solidProg, 'aNorm'),
+    ang: gl.getAttribLocation(solidProg, 'aAngle'), tag: gl.getAttribLocation(solidProg, 'aTag'),
+    mvp: gl.getUniformLocation(solidProg, 'uMVP'), model: gl.getUniformLocation(solidProg, 'uModel'),
+    cam: gl.getUniformLocation(solidProg, 'uCamPos'), paper: gl.getUniformLocation(solidProg, 'uPaper'),
+    accent: gl.getUniformLocation(solidProg, 'uAccent'), glow: gl.getUniformLocation(solidProg, 'uGlow'),
+    arcColor: gl.getUniformLocation(solidProg, 'uArcColor'), metal: gl.getUniformLocation(solidProg, 'uMetal'),
+    metalAlt: gl.getUniformLocation(solidProg, 'uMetalAlt'), prog: gl.getUniformLocation(solidProg, 'uProgress'),
+    progR: gl.getUniformLocation(solidProg, 'uProgressRadius'), time: gl.getUniformLocation(solidProg, 'uTime'),
+    chrom: gl.getUniformLocation(solidProg, 'uChromatic'), hit: gl.getUniformLocation(solidProg, 'uHit'),
+  };
+  const wLoc = {
+    pos: gl.getAttribLocation(waveProg, 'aPos'), norm: gl.getAttribLocation(waveProg, 'aNorm'),
+    env: gl.getAttribLocation(waveProg, 'aEnv'), style: gl.getAttribLocation(waveProg, 'aStyle'),
+    corner: gl.getAttribLocation(waveProg, 'aCorner'),
+    mvp: gl.getUniformLocation(waveProg, 'uMVP'), model: gl.getUniformLocation(waveProg, 'uModel'),
+    cam: gl.getUniformLocation(waveProg, 'uCamPos'), paper: gl.getUniformLocation(waveProg, 'uPaper'),
+    accent: gl.getUniformLocation(waveProg, 'uAccent'), glow: gl.getUniformLocation(waveProg, 'uGlow'),
+    metalA: gl.getUniformLocation(waveProg, 'uMetalA'), metalB: gl.getUniformLocation(waveProg, 'uMetalB'),
+    hit: gl.getUniformLocation(waveProg, 'uHit'), boost: gl.getUniformLocation(waveProg, 'uOpacityBoost'),
+  };
+  const gLoc = {
+    pos: gl.getAttribLocation(glassProg, 'aPos'), norm: gl.getAttribLocation(glassProg, 'aNorm'),
+    mvp: gl.getUniformLocation(glassProg, 'uMVP'), model: gl.getUniformLocation(glassProg, 'uModel'),
+    cam: gl.getUniformLocation(glassProg, 'uCamPos'), paper: gl.getUniformLocation(glassProg, 'uPaper'),
+    accent: gl.getUniformLocation(glassProg, 'uAccent'), glow: gl.getUniformLocation(glassProg, 'uGlow'),
+    front: gl.getUniformLocation(glassProg, 'uFrontFace'), strength: gl.getUniformLocation(glassProg, 'uStrength'),
+    hit: gl.getUniformLocation(glassProg, 'uHit'),
+  };
+  const cLoc = {
+    pos: gl.getAttribLocation(glowProg, 'aPos'), norm: gl.getAttribLocation(glowProg, 'aNorm'),
+    ang: gl.getAttribLocation(glowProg, 'aAngle'), cross: gl.getAttribLocation(glowProg, 'aCross'),
+    mvp: gl.getUniformLocation(glowProg, 'uMVP'), localCam: gl.getUniformLocation(glowProg, 'uLocalCam'),
+    glow: gl.getUniformLocation(glowProg, 'uGlow'), prog: gl.getUniformLocation(glowProg, 'uProgress'),
+    gain: gl.getUniformLocation(glowProg, 'uGain'),
+  };
+
+  const CAM_Z = 5.05;
+  const proj = matPerspective(M4(), 30.5 * Math.PI / 180, 1, 0.5, 20);
+  const view = matTranslateZ(M4(), -CAM_Z);
+  const vp = matMul(M4(), proj, view);
+  const mSpin0 = M4(), mSpin1 = M4(), mSpin2 = M4();
+  const mOuter = M4(), mWave = M4(), mMid = M4(), mCore = M4(), mTmp = M4(), mAux = M4(), mvp = M4();
+  const localCam = new Float32Array(3);
+
+  function bindSolid(pal, time, progress, chrom, hit) {
+    gl.useProgram(solidProg);
+    gl.enableVertexAttribArray(sLoc.pos); gl.enableVertexAttribArray(sLoc.norm);
+    gl.enableVertexAttribArray(sLoc.ang); gl.enableVertexAttribArray(sLoc.tag);
+    gl.uniform3fv(sLoc.cam, [0, 0, CAM_Z]);
+    gl.uniform3fv(sLoc.paper, pal.paperRgb); gl.uniform3fv(sLoc.accent, pal.accentRgb);
+    gl.uniform3fv(sLoc.glow, pal.glowRgb); gl.uniform3fv(sLoc.arcColor, pal.arcRgb);
+    gl.uniform1f(sLoc.prog, progress); gl.uniform1f(sLoc.progR, 0.99);
+    gl.uniform1f(sLoc.time, time); gl.uniform1f(sLoc.chrom, chrom ? 1 : 0);
+    gl.uniform1f(sLoc.hit, hit);
+  }
+  function unbindSolid() {
+    gl.disableVertexAttribArray(sLoc.pos); gl.disableVertexAttribArray(sLoc.norm);
+    gl.disableVertexAttribArray(sLoc.ang); gl.disableVertexAttribArray(sLoc.tag);
+  }
+  function drawSolid(mesh, modelMat, metalRgb, altRgb, progR = 0.99) {
+    matMul(mvp, vp, modelMat);
+    gl.uniformMatrix4fv(sLoc.mvp, false, mvp);
+    gl.uniformMatrix4fv(sLoc.model, false, modelMat);
+    gl.uniform3fv(sLoc.metal, metalRgb); gl.uniform3fv(sLoc.metalAlt, altRgb);
+    gl.uniform1f(sLoc.progR, progR);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
+    gl.vertexAttribPointer(sLoc.pos, 3, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(sLoc.norm, 3, gl.FLOAT, false, 32, 12);
+    gl.vertexAttribPointer(sLoc.ang, 1, gl.FLOAT, false, 32, 24);
+    gl.vertexAttribPointer(sLoc.tag, 1, gl.FLOAT, false, 32, 28);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+  function drawDynamicSolid(geo, modelMat, metalRgb, altRgb) {
+    if (!geo.idx.length) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynSolidVb); gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dynSolidIb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.DYNAMIC_DRAW);
+    matMul(mvp, vp, modelMat);
+    gl.uniformMatrix4fv(sLoc.mvp, false, mvp); gl.uniformMatrix4fv(sLoc.model, false, modelMat);
+    gl.uniform3fv(sLoc.metal, metalRgb); gl.uniform3fv(sLoc.metalAlt, altRgb);
+    gl.uniform1f(sLoc.progR, 0.99);
+    gl.vertexAttribPointer(sLoc.pos, 3, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(sLoc.norm, 3, gl.FLOAT, false, 32, 12);
+    gl.vertexAttribPointer(sLoc.ang, 1, gl.FLOAT, false, 32, 24);
+    gl.vertexAttribPointer(sLoc.tag, 1, gl.FLOAT, false, 32, 28);
+    gl.drawElements(gl.TRIANGLES, geo.idx.length, gl.UNSIGNED_SHORT, 0);
+  }
+
+  function drawGlass(modelMat, pal, frontFace, strength, hit) {
+    gl.useProgram(glassProg);
+    gl.enableVertexAttribArray(gLoc.pos); gl.enableVertexAttribArray(gLoc.norm);
+    matMul(mvp, vp, modelMat);
+    gl.uniformMatrix4fv(gLoc.mvp, false, mvp); gl.uniformMatrix4fv(gLoc.model, false, modelMat);
+    gl.uniform3fv(gLoc.cam, [0, 0, CAM_Z]);
+    gl.uniform3fv(gLoc.paper, pal.paperRgb); gl.uniform3fv(gLoc.accent, pal.accentRgb);
+    gl.uniform3fv(gLoc.glow, pal.glowRgb);
+    gl.uniform1f(gLoc.front, frontFace ? 1 : 0); gl.uniform1f(gLoc.strength, strength);
+    gl.uniform1f(gLoc.hit, hit);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.CULL_FACE); gl.cullFace(frontFace ? gl.BACK : gl.FRONT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, MESH.glassSphere.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, MESH.glassSphere.ib);
+    gl.vertexAttribPointer(gLoc.pos, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(gLoc.norm, 3, gl.FLOAT, false, 24, 12);
+    gl.drawElements(gl.TRIANGLES, MESH.glassSphere.count, gl.UNSIGNED_SHORT, 0);
+    gl.cullFace(gl.BACK); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.disableVertexAttribArray(gLoc.pos); gl.disableVertexAttribArray(gLoc.norm);
+  }
+
+  function drawWaveBuffer(verts, modelMat, pal, hit, opacityBoost = 1.0) {
+    if (!verts || !verts.length) return;
+    gl.useProgram(waveProg);
+    gl.enableVertexAttribArray(wLoc.pos); gl.enableVertexAttribArray(wLoc.norm);
+    gl.enableVertexAttribArray(wLoc.env); gl.enableVertexAttribArray(wLoc.style);
+    gl.enableVertexAttribArray(wLoc.corner);
+    matMul(mvp, vp, modelMat);
+    gl.uniformMatrix4fv(wLoc.mvp, false, mvp); gl.uniformMatrix4fv(wLoc.model, false, modelMat);
+    gl.uniform3fv(wLoc.cam, [0, 0, CAM_Z]);
+    gl.uniform3fv(wLoc.paper, pal.paperRgb); gl.uniform3fv(wLoc.accent, pal.accentRgb);
+    gl.uniform3fv(wLoc.glow, pal.glowRgb);
+    gl.uniform3fv(wLoc.metalA, pal.metalA); gl.uniform3fv(wLoc.metalB, pal.metalB);
+    gl.uniform1f(wLoc.hit, hit); gl.uniform1f(wLoc.boost, opacityBoost);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynWaveVb);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(wLoc.pos, 3, gl.FLOAT, false, 36, 0);
+    gl.vertexAttribPointer(wLoc.norm, 3, gl.FLOAT, false, 36, 12);
+    gl.vertexAttribPointer(wLoc.env, 1, gl.FLOAT, false, 36, 24);
+    gl.vertexAttribPointer(wLoc.style, 1, gl.FLOAT, false, 36, 28);
+    gl.vertexAttribPointer(wLoc.corner, 1, gl.FLOAT, false, 36, 32);
+    gl.drawArrays(gl.TRIANGLES, 0, verts.length / 9);
+
+    gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.disableVertexAttribArray(wLoc.pos); gl.disableVertexAttribArray(wLoc.norm);
+    gl.disableVertexAttribArray(wLoc.env); gl.disableVertexAttribArray(wLoc.style);
+    gl.disableVertexAttribArray(wLoc.corner);
+  }
+
+  function drawCorona(coronaMesh, ringMat, pal, progress, gain = 1.0) {
+    if (progress <= 0.005) return;
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.CULL_FACE);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const invS2 = 1 / (ringMat[0] * ringMat[0] + ringMat[1] * ringMat[1] + ringMat[2] * ringMat[2] || 1);
+    const cdx = -ringMat[12], cdy = -ringMat[13], cdz = CAM_Z - ringMat[14];
+    localCam[0] = (ringMat[0] * cdx + ringMat[1] * cdy + ringMat[2] * cdz) * invS2;
+    localCam[1] = (ringMat[4] * cdx + ringMat[5] * cdy + ringMat[6] * cdz) * invS2;
+    localCam[2] = (ringMat[8] * cdx + ringMat[9] * cdy + ringMat[10] * cdz) * invS2;
+    gl.useProgram(glowProg);
+    matMul(mvp, vp, ringMat);
+    gl.uniformMatrix4fv(cLoc.mvp, false, mvp);
+    gl.uniform3fv(cLoc.localCam, localCam);
+    gl.uniform3fv(cLoc.glow, pal.arcRgb);
+    gl.uniform1f(cLoc.prog, progress);
+    gl.uniform1f(cLoc.gain, gain);
+    gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, coronaMesh.ib);
+    gl.enableVertexAttribArray(cLoc.pos); gl.enableVertexAttribArray(cLoc.norm);
+    gl.enableVertexAttribArray(cLoc.ang); gl.enableVertexAttribArray(cLoc.cross);
+    gl.vertexAttribPointer(cLoc.pos, 3, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(cLoc.norm, 3, gl.FLOAT, false, 32, 12);
+    gl.vertexAttribPointer(cLoc.ang, 1, gl.FLOAT, false, 32, 24);
+    gl.vertexAttribPointer(cLoc.cross, 1, gl.FLOAT, false, 32, 28);
+    gl.drawElements(gl.TRIANGLES, coronaMesh.count, gl.UNSIGNED_SHORT, 0);
+    gl.disableVertexAttribArray(cLoc.pos); gl.disableVertexAttribArray(cLoc.norm);
+    gl.disableVertexAttribArray(cLoc.ang); gl.disableVertexAttribArray(cLoc.cross);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  return function renderModel(ctx2d, size, modelId, opts) {
+    const {
+      pal, showFull = true, progMode = 'clean', ringCount = 8,
+      smoothPreset = 'medium', progress = 0.64, morphStage = null,
+    } = opts;
+    const spec = MODELS[modelId];
+    if (!spec) return;
+
+    if (offscreen.width !== size || offscreen.height !== size) {
+      offscreen.width = offscreen.height = size;
+      gl.viewport(0, 0, size, size);
+    }
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const t = physics.t;
+    const hit = physics.hitPulse;
+    const pulseScale = 1 + 0.015 * hit;
+
+    // Differential inertial orientations matching index.html!
+    qToMat4(mSpin0, physics.bodies[0].q);
+    qToMat4(mSpin1, physics.bodies[1].q);
+    qToMat4(mSpin2, physics.bodies[2].q);
+
+    // Outer progress ring / bezel frame
+    matMul(mOuter, mSpin0, matEuler(mTmp, -0.12 + 0.05 * Math.sin(t * 0.42), 0.14 + 0.06 * Math.cos(t * 0.34), 0));
+    scaleMat3(mOuter, pulseScale);
+
+    // Outer wave-envelope frame (gentle sculptural tilt so you see the ellipses/polygons clearly in 3D!)
+    matMul(mWave, mSpin0, matEuler(mTmp, 0.34 + 0.055 * Math.sin(t * 0.31), 0.22 + t * 0.11, -0.18 + 0.04 * Math.cos(t * 0.27)));
+    scaleMat3(mWave, 1 + 0.012 * hit);
+
+    // Middle melodic body frame
+    matMul(mMid, mSpin1, matEuler(mTmp, -0.34 + 0.05 * Math.sin(t * 0.38), 0.32 + physics.midSpin, -0.34));
+    scaleMat3(mMid, 1 + 0.014 * hit);
+
+    // Core sphere / dodecahedron frame
+    matMul(mCore, mSpin2, matEuler(mTmp, 0.28 + 0.06 * Math.sin(t * 0.28), 0.55 + physics.coreSpin, 0.14));
+    scaleMat3(mCore, 1 + 0.020 * hit);
+
+    const isEnvelopeModel = !spec.isSeq;
+    const hasSubtleGlass = Boolean(spec.isSilk || spec.isSpiral);
+
+    // 1. Subtle glass back-hemisphere (only for Mittelweg 2 & 3; Mittelweg 1 & Chromatic Waves are PURE contour waves!)
+    if (hasSubtleGlass) {
+      drawGlass(mWave, pal, false, spec.isSilk ? 0.68 : 0.46, hit);
+    }
+
+    // 2. Opaque inner instrument (Core + Middle Body + Poles + Optional Progress Thread / Seq Bezel)
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.disable(gl.BLEND);
+    bindSolid(pal, t, progress, spec.chromatic, hit);
+
+    if (spec.isSeq) {
+      // Updated Chromatic 1-2-3 Sequence (always rendered in classic outer bezel!)
+      if (showFull) {
+        drawSolid(MESH.coreDodeca, mCore, pal.metalA, pal.metalB);
+      }
+      const st = morphStage !== null ? morphStage : spec.seqStage;
+      if (st === 0) drawSolid(MESH.d10, mMid, pal.metalB, pal.metalA);
+      else if (st === 1) drawSolid(MESH.cubocta, mMid, pal.metalB, pal.metalA);
+      else if (st === 2) drawSolid(MESH.ico, mMid, pal.metalB, pal.metalA);
+      else drawDynamicSolid(buildChromaticStepMesh(st, 1.0), mMid, pal.metalB, pal.metalA);
+
+      if (showFull) {
+        mount(mAux, mMid, 0, 0.794, 0);
+        drawSolid(MESH.poleSmall, mAux, pal.metalB, pal.metalA);
+        mount(mAux, mMid, 0, -0.794, 0);
+        drawSolid(MESH.replayOrb, mAux, pal.metalB, pal.metalA);
+        drawSolid(MESH.outerBezel, mOuter, pal.metalA, pal.metalB, 0.99);
+      }
+    } else {
+      // Harmony 4 Models (Inner Melodic Climax: 3 Meridians for Diatonic / New Ikosaeder for Chromatic!)
+      if (showFull) {
+        drawSolid(spec.chromatic ? MESH.coreDodeca : MESH.coreSphere, mCore, pal.metalA, pal.metalB);
+        if (!spec.chromatic) {
+          drawSolid(MESH.meridianInner, mMid, pal.metalB, pal.metalA);
+          drawSolid(MESH.meridianInner, matMul(mAux, mMid, matEuler(mTmp, 0, Math.PI / 3, 0)), pal.metalB, pal.metalA);
+          drawSolid(MESH.meridianInner, matMul(mAux, mMid, matEuler(mTmp, 0, 2 * Math.PI / 3, 0)), pal.metalB, pal.metalA);
+          mount(mAux, mMid, 0, 0.708, 0);
+          drawSolid(MESH.pole, mAux, pal.metalB, pal.metalA);
+          mount(mAux, mMid, 0, -0.708, 0);
+          drawSolid(MESH.replayOrb, mAux, pal.metalB, pal.metalA);
+        } else {
+          // Inside Chromatic 4: matching inner chromatic polyhedron (Ikosaeder or Kuboktaeder)
+          drawSolid(spec.innerBody === 'cubo' ? MESH.cuboctaInner : MESH.icoInner, mMid, pal.metalB, pal.metalA);
+          mount(mAux, mMid, 0, 0.715, 0);
+          drawSolid(MESH.poleSmall, mAux, pal.metalB, pal.metalA);
+          mount(mAux, mMid, 0, -0.715, 0);
+          drawSolid(MESH.replayOrb, mAux, pal.metalB, pal.metalA);
+        }
+        if (progMode === 'arc') {
+          drawSolid(MESH.progressThread, mOuter, pal.metalA, pal.metalB, 1.032);
+        }
+      }
+    }
+    unbindSolid();
+
+    // 3. Translucent Flowing Wave-Rings / Polyhedral Contours / Silk Filaments / Spirals!
+    if (isEnvelopeModel) {
+      const opacityBoost = showFull ? 1.0 : 1.18;
+      if (spec.isWave) {
+        const wVerts = buildDiatonicWaveRings(ringCount, physics.wavePhase, 1.028);
+        drawWaveBuffer(wVerts, mWave, pal, hit, opacityBoost);
+      } else if (spec.isSilk) {
+        const sVerts = buildSilkFilaments(1.020, t);
+        drawWaveBuffer(sVerts, mWave, pal, hit, opacityBoost * 1.15);
+      } else if (spec.isSpiral) {
+        const spVerts = buildSphericalSpirals(1.024, physics.wavePhase);
+        drawWaveBuffer(spVerts, mWave, pal, hit, opacityBoost * 1.05);
+      } else if (spec.isPolyWave) {
+        const env = spec.envKey === 'dodeca' ? ENV_SMOOTH_DODECA : spec.envKey === 'ico' ? ENV_SMOOTH_ICO : ENV_SMOOTH_CUBO;
+        const pVerts = buildSmoothPolyWaveRings(env, ringCount, physics.wavePhase, smoothPreset);
+        drawWaveBuffer(pVerts, mWave, pal, hit, opacityBoost * 1.04);
+      }
+    }
+
+    // 4. Progress Glow Corona (on Sequence Bezel or Optional Leuchtspur)
+    if (showFull) {
+      if (spec.isSeq) drawCorona(MESH.outerCorona, mOuter, pal, progress, 1.0);
+      else if (progMode === 'arc') drawCorona(MESH.threadCorona, mOuter, pal, progress, 0.85);
+    }
+
+    // 5. Whisper-soft Fresnel Glass Front Hemisphere (Mittelweg D2 & D3 only!)
+    if (hasSubtleGlass) {
+      drawGlass(mWave, pal, true, spec.isSilk ? 0.68 : 0.44, hit);
+    }
+
+    ctx2d.clearRect(0, 0, size, size);
+    ctx2d.drawImage(offscreen, 0, 0);
+  };
+}
+
+// ============================================================================
+// 9. UI WIRING, GALLERY, DETAIL MODAL & PHYSICS INTERACTION
+// ============================================================================
+const $ = s => document.querySelector(s);
+const app = {
+  tab: 'dia4',
+  all: false,
+  paletteIdx: 0,
+  showFull: true,
+  progMode: 'clean', // 'clean' | 'arc'
+  ringCount: 8,
+  smoothPreset: 'medium', // 'crisp' | 'medium' | 'soft'
+  waveSpeed: 1.0,
+  playing: true,
+  progress: 0.66,
+  detailId: null,
+  morph: null, // { id, from, to, start, duration }
+  visibleCanvases: [],
+};
+
+function applyThemePalette() {
+  const p = PAL_DATA[app.paletteIdx];
+  const r = document.documentElement.style;
+  r.setProperty('--paper', p.paper);
+  r.setProperty('--accent', p.accent);
+  r.setProperty('--glow', p.glow);
+  for (const btn of document.querySelectorAll('.swatch')) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.pal) === app.paletteIdx));
+  }
+}
+
+function renderSwatches() {
+  $('#swatches').innerHTML = PAL_DATA.map((p, i) => `
+    <button class="swatch" data-pal="${i}" title="${p.name}" aria-label="Farbkapitel ${p.name}"
+      aria-pressed="${i === app.paletteIdx}"
+      style="background: radial-gradient(circle at 35% 32%, ${p.glow}, ${p.accent} 76%);"></button>
+  `).join('');
+}
+
+function cardHTML(id) {
+  const m = MODELS[id];
+  return `
+    <article class="card ${m.featured ? 'featured' : ''}" data-card="${id}">
+      <div class="card-stage" data-drag="${id}">
+        <div class="card-top-tags">
+          <span class="tag ${m.featured ? 'accent' : ''}">${m.badge}</span>
+          <button class="zoom-btn" data-open="${id}" title="Großansicht" aria-label="Großansicht für ${m.title}">
+            <svg class="ico"><use href="#i-expand"/></svg>
+          </button>
+        </div>
+        <div class="stage-box"><canvas data-model="${id}"></canvas></div>
+      </div>
+      <div class="card-body">
+        <h3>${m.title}</h3>
+        <div class="specs">${m.specs.map(s => `<span>${s}</span>`).join('')}</div>
+        <p>${m.desc}</p>
+        <div class="card-foot">
+          <button class="mini-btn" data-open="${id}">
+            <svg class="ico"><use href="#i-expand"/></svg><span>Großansicht${m.hasMorph ? ' &amp; Übergang' : ''}</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function sectionHTML(tabKey, withDivider) {
+  const t = TABS[tabKey];
+  return `
+    <section class="${withDivider ? 'section-divider' : ''}" data-section="${tabKey}">
+      <div class="chapter-head">
+        <div class="kicker">${t.kicker}</div>
+        <h2>${t.title}</h2>
+        <p class="chapter-intro">${t.intro}</p>
+      </div>
+      <div class="cards">
+        ${t.items.map(cardHTML).join('')}
+      </div>
+      <aside class="note-box">${t.note}</aside>
+    </section>
+  `;
+}
+
+function rebuildContent() {
+  const keys = app.all ? ['dia4', 'chr4', 'chrSeq'] : [app.tab];
+  $('#content').innerHTML = keys.map((k, i) => sectionHTML(k, app.all && i > 0)).join('');
+  app.visibleCanvases = Array.from(document.querySelectorAll('#content canvas[data-model]'), canvas => ({
+    canvas, ctx: canvas.getContext('2d'), id: canvas.dataset.model, painted: false,
+  }));
+  const isSeqOnly = !app.all && app.tab === 'chrSeq';
+  $('#prog-mode-group').hidden = isSeqOnly;
+  $('#rings-group').hidden = isSeqOnly;
+  $('#smooth-group').hidden = !app.all && app.tab !== 'chr4';
+  $('#tabs').hidden = app.all;
+  for (const b of document.querySelectorAll('#tabs button')) {
+    b.setAttribute('aria-pressed', String(!app.all && b.dataset.tab === app.tab));
+  }
+  $('#btn-all').setAttribute('aria-pressed', String(app.all));
+  $('#btn-all span').textContent = app.all ? 'Einzelkapitel' : 'Alle 6 vergleichen';
+  syncButtons();
+}
+
+function syncButtons() {
+  for (const b of document.querySelectorAll('[data-ctx]')) {
+    b.setAttribute('aria-pressed', String((b.dataset.ctx === 'full') === app.showFull));
+  }
+  for (const b of document.querySelectorAll('[data-prog]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.prog === app.progMode));
+  }
+  for (const b of document.querySelectorAll('[data-rings]')) {
+    b.setAttribute('aria-pressed', String(Number(b.dataset.rings) === app.ringCount));
+  }
+  for (const b of document.querySelectorAll('[data-smooth]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.smooth === app.smoothPreset));
+  }
+  $('#btn-play').setAttribute('aria-pressed', String(app.playing));
+  $('#btn-play use').setAttribute('href', app.playing ? '#i-pause' : '#i-play');
+  $('#btn-play span').textContent = app.playing ? 'Fließt' : 'Pause';
+}
+
+// Detail Modal
+const dlg = $('#detail-dlg');
+const dlgCanvas = $('#dlg-canvas');
+const dlgCtx = dlgCanvas.getContext('2d');
+
+function orderedDetailList() {
+  if (app.all) return [...TABS.dia4.items, ...TABS.chr4.items, ...TABS.chrSeq.items];
+  return TABS[app.tab].items;
+}
+
+function openDetail(id) {
+  const m = MODELS[id];
+  if (!m) return;
+  app.detailId = id;
+  app.morph = null;
+  $('#dlg-kicker').textContent = m.kicker;
+  $('#dlg-title').textContent = m.title;
+  $('#dlg-desc').textContent = m.desc;
+  $('#dlg-specs').innerHTML = m.specs.map(s => `<span>${s}</span>`).join('');
+  $('#dlg-morph').hidden = !m.hasMorph;
+  if (m.hasMorph) $('#dlg-morph-label').textContent = m.morphLabel;
+  $('#dlg-prog-seg').hidden = Boolean(m.isSeq);
+  $('#dlg-smooth-seg').hidden = !m.isPolyWave;
+  $('#dlg-speed-wrap').hidden = Boolean(m.isSeq || m.isSilk);
+  syncButtons();
+  if (!dlg.open) dlg.showModal();
+}
+
+function stepDetail(dir) {
+  const list = orderedDetailList();
+  const idx = list.indexOf(app.detailId);
+  openDetail(list[(idx + dir + list.length) % list.length]);
+}
+
+function triggerPulse() {
+  physics.hitPulse = 1.0;
+}
+
+// Real Trackball Drag Interaction (copied from index.html!)
+document.addEventListener('pointerdown', e => {
+  const host = e.target.closest('[data-drag], #dlg-drag');
+  if (!host || e.target.closest('button') || !e.isPrimary || e.button !== 0) return;
+  const now = performance.now();
+  drag.down = true;
+  drag.dragging = false;
+  drag.pointerId = e.pointerId;
+  drag.host = host;
+  drag.startX = e.clientX;
+  drag.startY = e.clientY;
+  drag.lastMoveMs = now;
+  drag.lastStepMs = now;
+  drag.samples = [];
+  projectTrackball(drag.prevP, e.clientX, e.clientY, host.getBoundingClientRect());
+  host.setPointerCapture(e.pointerId);
+});
+
+document.addEventListener('pointermove', e => {
+  if (!drag.down || e.pointerId !== drag.pointerId) return;
+  const now = performance.now();
+  const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+  if (!drag.dragging && dist < 5) return;
+  const rect = drag.host.getBoundingClientRect();
+  if (!drag.dragging) {
+    drag.dragging = true;
+    projectTrackball(drag.prevP, e.clientX, e.clientY, rect);
+    drag.lastMoveMs = now;
+    drag.lastStepMs = now;
+    return;
+  }
+  projectTrackball(drag.currP, e.clientX, e.clientY, rect);
+  const delta = trackballDelta(drag.prevP, drag.currP);
+  if (delta) {
+    drag.samples.push({ rx: delta[0], ry: delta[1], rz: delta[2], t0: drag.lastMoveMs, t1: now });
+    if (drag.samples.length > 10) drag.samples.shift();
+  }
+  drag.prevP.set(drag.currP);
+  drag.lastMoveMs = now;
+});
+
+function finishDrag(e, cancelled) {
+  if (!drag.down || (e && e.pointerId !== drag.pointerId)) return;
+  const wasDragging = drag.dragging;
+  const host = drag.host;
+  const now = performance.now();
+  if (wasDragging && !cancelled) {
+    const dtRem = clamp((now - drag.lastStepMs) * 0.001, 0, 0.025);
+    if (dtRem > 0.001) stepDragCoupling(dtRem, now);
+    if (now - drag.lastMoveMs > 110) {
+      for (const b of physics.bodies) { b.w[0] = b.w[1] = b.w[2] = 0; }
+    }
+  }
+  drag.down = false;
+  drag.dragging = false;
+  drag.host = null;
+  if (!wasDragging && !cancelled && host && host.dataset.drag && (!e || !e.target.closest('button'))) {
+    openDetail(host.dataset.drag);
+  }
+}
+document.addEventListener('pointerup', e => finishDrag(e, false));
+document.addEventListener('pointercancel', e => finishDrag(e, true));
+
+// Click handlers
+document.addEventListener('click', e => {
+  const openBtn = e.target.closest('[data-open]');
+  if (openBtn) { openDetail(openBtn.dataset.open); return; }
+
+  const tabBtn = e.target.closest('#tabs button');
+  if (tabBtn) { app.all = false; app.tab = tabBtn.dataset.tab; rebuildContent(); return; }
+
+  const ctxBtn = e.target.closest('[data-ctx]');
+  if (ctxBtn) {
+    app.showFull = ctxBtn.dataset.ctx === 'full';
+    for (const it of app.visibleCanvases) it.painted = false;
+    syncButtons(); return;
+  }
+
+  const progBtn = e.target.closest('[data-prog]');
+  if (progBtn) {
+    app.progMode = progBtn.dataset.prog;
+    for (const it of app.visibleCanvases) it.painted = false;
+    syncButtons(); return;
+  }
+
+  const rBtn = e.target.closest('[data-rings]');
+  if (rBtn) {
+    app.ringCount = Number(rBtn.dataset.rings);
+    for (const it of app.visibleCanvases) it.painted = false;
+    syncButtons(); return;
+  }
+
+  const smBtn = e.target.closest('[data-smooth]');
+  if (smBtn) {
+    app.smoothPreset = smBtn.dataset.smooth;
+    for (const it of app.visibleCanvases) it.painted = false;
+    syncButtons(); return;
+  }
+
+  const palBtn = e.target.closest('[data-pal]');
+  if (palBtn) {
+    app.paletteIdx = Number(palBtn.dataset.pal);
+    for (const it of app.visibleCanvases) it.painted = false;
+    applyThemePalette(); return;
+  }
+});
+
+$('#btn-all').onclick = () => { app.all = !app.all; rebuildContent(); };
+$('#btn-play').onclick = () => { app.playing = !app.playing; syncButtons(); };
+$('#btn-pulse').onclick = triggerPulse;
+$('#dlg-pulse').onclick = triggerPulse;
+$('#btn-reset').onclick = () => {
+  for (const b of physics.bodies) {
+    b.q[0] = b.q[1] = b.q[2] = 0; b.q[3] = 1;
+    b.w[0] = b.w[1] = b.w[2] = 0;
+  }
+  physics.t = 0; physics.midSpin = 0; physics.coreSpin = 0;
+  for (const it of app.visibleCanvases) it.painted = false;
+};
+$('#dlg-close').onclick = () => dlg.close();
+$('#dlg-prev').onclick = () => stepDetail(-1);
+$('#dlg-next').onclick = () => stepDetail(1);
+$('#dlg-morph').onclick = () => {
+  const m = MODELS[app.detailId];
+  if (!m || !m.hasMorph) return;
+  app.morph = { id: m.id, from: m.morphFrom, to: m.morphTo, start: performance.now(), duration: 2300 };
+};
+$('#dlg-speed').oninput = e => {
+  app.waveSpeed = Number(e.target.value) / 100;
+  $('#dlg-speed-out').textContent = app.waveSpeed.toFixed(1) + '×';
+};
+dlg.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { e.preventDefault(); stepDetail(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); stepDetail(-1); }
+});
+dlg.addEventListener('close', () => { app.detailId = null; app.morph = null; });
+
+// ============================================================================
+// 10. ANIMATION LOOP
+// ============================================================================
+let renderFn = null;
+let lastNow = 0;
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = lastNow ? Math.min(0.05, (now - lastNow) * 0.001) : 0.016;
+  lastNow = now;
+
+  stepPhysics(dt, now, app.playing, app.waveSpeed);
+
+  const pal = PAL_DATA[app.paletteIdx];
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  if (dlg.open && app.detailId) {
+    const rect = dlgCanvas.getBoundingClientRect();
+    const size = Math.max(360, Math.min(920, Math.round(rect.width * dpr)));
+    if (dlgCanvas.width !== size || dlgCanvas.height !== size) {
+      dlgCanvas.width = dlgCanvas.height = size;
+    }
+    let morphStage = null;
+    if (app.morph && app.morph.id === app.detailId) {
+      const u = clamp((now - app.morph.start) / app.morph.duration, 0, 1);
+      const k = clamp((u - 0.10) / 0.80, 0, 1);
+      morphStage = lerp(app.morph.from, app.morph.to, k);
+      if (u >= 1) app.morph = null;
+    }
+    renderFn(dlgCtx, size, app.detailId, {
+      pal, showFull: app.showFull, progMode: app.progMode,
+      ringCount: app.ringCount, smoothPreset: app.smoothPreset, progress: app.progress, morphStage,
+    });
+    return;
+  }
+
+  const vh = window.innerHeight || 900;
+  for (const item of app.visibleCanvases) {
+    const rect = item.canvas.getBoundingClientRect();
+    if (rect.width < 2) continue;
+    if (item.painted && (rect.bottom < -160 || rect.top > vh + 160)) continue;
+    const size = Math.max(320, Math.min(580, Math.round(rect.width * dpr)));
+    if (item.canvas.width !== size || item.canvas.height !== size) {
+      item.canvas.width = item.canvas.height = size;
+    }
+    renderFn(item.ctx, size, item.id, {
+      pal, showFull: app.showFull, progMode: app.progMode,
+      ringCount: app.ringCount, smoothPreset: app.smoothPreset, progress: app.progress, morphStage: null,
+    });
+    item.painted = true;
+  }
+}
+
+try {
+  renderFn = createRenderer();
+  renderSwatches();
+  applyThemePalette();
+  rebuildContent();
+  requestAnimationFrame(tick);
+} catch (err) {
+  console.error(err);
+  $('#error').hidden = false;
+  $('#error').textContent = 'WebGL-Fehler: ' + (err && err.message ? err.message : String(err));
+}
+</script>
+</body>
+</html>
