@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
-  <script type="module" src="amt/assist.mjs?v=4"></script>
+  <script type="module" src="amt/assist.mjs?v=5"></script>
   <style>
     :root {
       color-scheme: light;
@@ -3849,6 +3849,18 @@
     function readStageJumpState(src, dst, mode) {
       if (!src) return;
       const stageCount = modeStageCount(mode);
+      if (src.peakProgress !== undefined) {
+        if (!Number.isFinite(src.peakProgress) || src.peakProgress < 0 || src.peakProgress > 1) {
+          throw new Error('Ungültiger Fortschrittswert');
+        }
+        if (src.peakProgress > 0) dst.peakProgress = src.peakProgress;
+      }
+      if (src.stagePeak !== undefined) {
+        if (!Number.isFinite(src.stagePeak) || src.stagePeak < 0 || src.stagePeak > 1) {
+          throw new Error('Ungültiger Stufenfortschritt');
+        }
+        if (src.stagePeak > 0) dst.stagePeak = src.stagePeak;
+      }
       if (src.masteredStages !== undefined) {
         if (!Array.isArray(src.masteredStages) || src.masteredStages.length > stageCount ||
             src.masteredStages.some(n => !Number.isInteger(n) || n < 1 || n > stageCount)) {
@@ -3866,10 +3878,16 @@
         for (const [key, snap] of entries) {
           if (!/^[1-9]\d?$/.test(key) || +key > stageCount || !snap || typeof snap !== 'object' || Array.isArray(snap) ||
               !Number.isInteger(snap.stageNew) || snap.stageNew < 0 || snap.stageNew > 999 ||
-              !validResults(snap.stageLog, STAGE_WINDOW) || !validResults(snap.newLog, NEW_WINDOW)) {
+              !validResults(snap.stageLog, STAGE_WINDOW) || !validResults(snap.newLog, NEW_WINDOW) ||
+              (snap.stagePeak !== undefined && (!Number.isFinite(snap.stagePeak) || snap.stagePeak < 0 || snap.stagePeak > 1))) {
             throw new Error('Ungültige Stufensicherung');
           }
-          backups[key] = { stageNew: snap.stageNew, stageLog: [...snap.stageLog], newLog: [...snap.newLog] };
+          backups[key] = {
+            stageNew: snap.stageNew,
+            stageLog: [...snap.stageLog],
+            newLog: [...snap.newLog],
+            ...(snap.stagePeak > 0 ? { stagePeak: snap.stagePeak } : {}),
+          };
         }
         if (Object.keys(backups).length) dst.stageBackups = backups;
       }
@@ -3899,18 +3917,20 @@
       if (c.blocked && targetStage >= c.blocked.number) return false;
       const currentNum = activeStage(profile, mode).number;
       if (st.stage === targetStage && currentNum === targetStage) return false;
+      recordProgressPeak(profile, mode);
       if (!Array.isArray(st.masteredStages)) {
         st.masteredStages = st.completed
           ? c.stages.map(s => s.number)
           : Array.from({ length: Math.max(0, currentNum - 1) }, (_, i) => i + 1);
       }
-      const hasProgress = st.stageNew > 0 || st.stageLog.length > 0 || st.newLog.length > 0;
+      const hasProgress = st.stageNew > 0 || st.stageLog.length > 0 || st.newLog.length > 0 || (st.stagePeak || 0) > 0;
       if (hasProgress) {
         st.stageBackups ||= {};
         st.stageBackups[String(currentNum)] = {
           stageNew: st.stageNew,
           stageLog: [...st.stageLog],
           newLog: [...st.newLog],
+          ...(st.stagePeak > 0 ? { stagePeak: st.stagePeak } : {}),
         };
       } else if (st.stageBackups?.[String(currentNum)]) {
         delete st.stageBackups[String(currentNum)];
@@ -3921,11 +3941,14 @@
         st.stageNew = restored.stageNew;
         st.stageLog = [...restored.stageLog];
         st.newLog = [...restored.newLog];
+        if (restored.stagePeak > 0) st.stagePeak = restored.stagePeak;
+        else delete st.stagePeak;
         delete st.stageBackups[String(targetStage)];
       } else {
         st.stageNew = 0;
         st.stageLog = [];
         st.newLog = [];
+        delete st.stagePeak;
       }
       if (st.stageBackups && Object.keys(st.stageBackups).length === 0) {
         delete st.stageBackups;
@@ -3945,6 +3968,7 @@
       st.newLog = [];
       st.stageNew = 0;
       delete st.stageBackups;
+      delete st.stagePeak;
     }
 
     function validateChromaticState(d, c, paired = false, triple = false, customStageCount = undefined) {
@@ -4573,19 +4597,27 @@
         coverage(profile, stage).fraction, c.blocked ? .98 : 1, phraseMastery);
     }
 
-    function stageLocalProgress(profile, mode = profile?.mode || 'diatonic') {
+    function rawStageLocalProgress(profile, mode = profile?.mode || 'diatonic') {
       const status = stageStatus(profile, mode);
       if (status.stage.final) return finalMastery(profile, mode);
       return Math.min(.98, Math.max(status.challenge?.progress ?? 0,
         .3 * status.exposure + .25 * status.steadiness + .25 * status.skills + .2 * status.fraction));
     }
 
-    function overallProgress(profile, mode = profile?.mode || 'diatonic') {
+    function stageLocalProgress(profile, mode = profile?.mode || 'diatonic') {
+      const raw = rawStageLocalProgress(profile, mode);
+      const st = modeState(profile, mode);
+      const cap = activeStage(profile, mode).final ? .99 : .98;
+      const peak = Number.isFinite(st.stagePeak) ? Math.min(cap, st.stagePeak) : 0;
+      return Math.max(raw, peak);
+    }
+
+    function rawOverallProgress(profile, mode = profile?.mode || 'diatonic') {
       const status = stageStatus(profile, mode);
       const c = course(profile, mode);
       const totalStages = c.stages.length;
       const st = modeState(profile, mode);
-      const local = stageLocalProgress(profile, mode);
+      const local = rawStageLocalProgress(profile, mode);
       if (!Array.isArray(st.masteredStages)) {
         return (status.stage.number - 1 + local) / totalStages;
       }
@@ -4593,6 +4625,23 @@
       const mastered = new Set(st.masteredStages.filter(n => n >= 1 && n <= totalStages));
       const activeLocal = mastered.has(status.stage.number) ? 0 : local;
       return Math.min(c.blocked ? .99 : 1, (mastered.size + activeLocal) / totalStages);
+    }
+
+    function overallProgress(profile, mode = profile?.mode || 'diatonic') {
+      const raw = rawOverallProgress(profile, mode);
+      const c = course(profile, mode);
+      const st = modeState(profile, mode);
+      const cap = st.completed && !c.blocked ? 1 : .99;
+      const peak = Number.isFinite(st.peakProgress) ? Math.min(cap, st.peakProgress) : 0;
+      return Math.min(c.blocked ? .99 : 1, Math.max(raw, peak));
+    }
+
+    function recordProgressPeak(profile, mode = profile?.mode || 'diatonic') {
+      const st = modeState(profile, mode);
+      const rawLocal = rawStageLocalProgress(profile, mode);
+      const rawOverall = rawOverallProgress(profile, mode);
+      if (rawLocal > (st.stagePeak || 0)) st.stagePeak = rawLocal;
+      if (rawOverall > (st.peakProgress || 0)) st.peakProgress = rawOverall;
     }
     const diatonicProgress = (profile) => overallProgress(profile, 'diatonic');
     const chromaticProgress = (profile) => overallProgress(profile, 'chromatic');
@@ -6534,6 +6583,7 @@
       recordPair(task, value, elapsed, playedMidi = null) {
         if (this.preview) return;
         const st = this.state, p = this.profile;
+        recordProgressPeak(p, this.trainingMode);
         const regular = !practiceRole(task.role);
         const step = ++this.taskStep;
         const observed = [];
@@ -6639,6 +6689,7 @@
           }
           this.events.push({ type: 'complete', mode: this.trainingMode });
         }
+        recordProgressPeak(p, this.trainingMode);
       }
 
       answerPair(task, midi, elapsed, answer) {
@@ -7177,6 +7228,7 @@
         const e = task.interval;
         if (!e || this.preview) return;
         const p = this.profile, st = this.state, mode = this.trainingMode;
+        recordProgressPeak(p, mode);
         const isBoost = task.role === 'boost';
         const regular = !practiceRole(task.role);
         const step = ++this.taskStep;
@@ -7276,6 +7328,7 @@
             this.events.push({ type: 'complete', mode: this.trainingMode });
           }
         }
+        recordProgressPeak(p, mode);
       }
 
       answerOptions(task = this.current) {
@@ -7366,6 +7419,7 @@
         const st = this.state;
         const prevStage = this.stage.number;
         const stageList = course(this.profile, this.trainingMode).stages;
+        recordProgressPeak(this.profile, this.trainingMode);
         if (type === 'advance' && Array.isArray(st.masteredStages)) {
           if (!st.masteredStages.includes(prevStage)) {
             st.masteredStages = [...st.masteredStages, prevStage].sort((a, b) => a - b);
@@ -7383,11 +7437,14 @@
           st.stageNew = restored.stageNew;
           st.stageLog = [...restored.stageLog];
           st.newLog = [...restored.newLog];
+          if (restored.stagePeak > 0) st.stagePeak = restored.stagePeak;
+          else delete st.stagePeak;
           delete st.stageBackups[String(stage)];
           if (Object.keys(st.stageBackups).length === 0) delete st.stageBackups;
         } else {
           st.stageLog = [];
           st.newLog = [];
+          delete st.stagePeak;
           // On the way back, earlier evidence lets the learner return sooner after a steady phase.
           st.stageNew = type === 'retreat' ? Math.floor(stageList[stage - 1].minNew / 2) : 0;
         }
@@ -7403,6 +7460,7 @@
         this.boostBatch.clear();
         this.goal = null;
         if (this.harmonyEngine) this.harmonyEngine.obligation = null;
+        recordProgressPeak(this.profile, this.trainingMode);
         this.events.push({ type, stage, chromatic: this.chromatic, title: stageList[stage - 1].title });
       }
 
@@ -7412,7 +7470,6 @@
         if (!this.preview) {
           const status = stageStatus(this.profile, mode);
           if (status.ready) this.changeStage(st.stage + 1, 'advance');
-          else if (st.stage > 1 && !status.restricted && this.struggling()) this.changeStage(st.stage - 1, 'retreat');
           if (this.harmonyEngine) this.harmonyEngine.advanceRound(this.stage);
         }
         if (st.boosts) {
@@ -13200,7 +13257,13 @@
         };
         const known = this.selected(playbackOnly);
         const requested = known?.kind === 'audioinput' ? { ideal: known.deviceId } : undefined;
-        await Promise.all([ctx.resume(), playbackOnly ? null : capture(requested)]);
+        // Kick off resume synchronously inside the user gesture, then ensure the context
+        // is still running after getUserMedia switches the mobile audio session.
+        const resumePromise = ctx.resume().catch(() => {});
+        if (!playbackOnly) await capture(requested);
+        await resumePromise;
+        if (session.closed) return;
+        if (ctx.state !== 'running') await ctx.resume().catch(() => {});
         if (session.closed) return;
         // Device names are often hidden until the first microphone grant.
         await this.refresh();
@@ -13229,11 +13292,18 @@
     };
 
     class PracticeAudio {
+      static pendingCloses = new Set();
+
+      static flushClosing() {
+        for (const flush of [...PracticeAudio.pendingCloses]) flush();
+      }
+
       constructor(onFrame, onInterruption, recorder = null) {
         this.onFrame = onFrame;
         this.onInterruption = onInterruption;
         this.closed = false;
         this.voice = null;
+        this.microphone = null;
         this.inputLatency = 0;
         this.reportedLatency = 0;
         this.pianoEchoUntil = 0;
@@ -13249,8 +13319,12 @@
           lastVoices: null, start: 0, fadeEnd: 0, idleTimer: null, waveSeq: 0,
         };
         this.padCloseTimer = null;
+        this.pendingCloseFlush = null;
+        this.onContextStateChange = null;
         this.lastPadTouchAt = -Infinity;
         this.micLiveAt = null;
+        this.openedWallAt = 0;
+        this.lastFrameWallAt = 0;
       }
 
       get padVoice() {
@@ -13263,6 +13337,12 @@
         if (!AudioContext || (!options.playbackOnly && !navigator.mediaDevices?.getUserMedia)) throw new Error('insecure-context');
         this.context = options.context || new AudioContext({ latencyHint: 'interactive' });
         const context = this.context;
+        this.onContextStateChange = () => {
+          if (!this.closed && (context.state === 'suspended' || context.state === 'interrupted')) {
+            context.resume().catch(() => {});
+          }
+        };
+        context.addEventListener?.('statechange', this.onContextStateChange);
         const browserProcessing = Boolean(options.browserProcessing);
         try {
           this.output = context.createGain();
@@ -13276,6 +13356,7 @@
           this.reportedLatency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
 
           const microphone = context.createMediaStreamSource(this.stream);
+          this.microphone = microphone;
           const filterCutoff = Math.min(3900, context.sampleRate * .19);
           const makeBandpass = (sourceNode) => {
             const highpass = context.createBiquadFilter();
@@ -13300,6 +13381,8 @@
             try {
               await this.setupWorklet(lowpass, refLowpass, microphone, stride);
               this.capturePath = 'AudioWorklet';
+              this.openedWallAt = performance.now();
+              if (!this.closed && context.state !== 'running') await context.resume().catch(() => {});
               return;
             } catch (error) {
               if (this.closed) return;
@@ -13309,6 +13392,8 @@
           }
           this.setupAnalyser(lowpass, refLowpass, microphone, stride);
           this.capturePath = 'AnalyserNode';
+          this.openedWallAt = performance.now();
+          if (!this.closed && context.state !== 'running') await context.resume().catch(() => {});
         } catch (error) {
           this.close();
           throw error;
@@ -13414,6 +13499,7 @@
 
       analyse(samples, time, reference = null, capture = null, pilot = null) {
         if (this.closed) return;
+        this.lastFrameWallAt = performance.now();
         if (this.micLiveAt === null) {
           for (let i = 0; i < samples.length; i += 8) {
             if (samples[i] !== 0) { this.micLiveAt = time; break; }
@@ -13979,24 +14065,50 @@
         this.voice = null;
       }
 
+      isMicHealthy() {
+        if (this.closed || !this.tracker || !this.context || this.context.state === 'closed') return false;
+        const tracks = this.stream?.getAudioTracks?.() || [];
+        if (!tracks.length || !tracks.some((track) => track.readyState === 'live' && !track.muted)) return false;
+        const now = performance.now();
+        if (this.lastFrameWallAt > 0) return now - this.lastFrameWallAt <= 1500;
+        return !this.openedWallAt || now - this.openedWallAt <= 1500;
+      }
+
       close(fadePad = false) {
         if (this.closed) return;
         this.closed = true;
         this.finishCalibration?.();
         clearInterval(this.interval);
         clearTimeout(this.padCloseTimer);
+        if (this.pendingCloseFlush) {
+          PracticeAudio.pendingCloses.delete(this.pendingCloseFlush);
+          this.pendingCloseFlush = null;
+        }
         clearTimeout(this.padState.idleTimer);
         this.padState.idleTimer = null;
+        const ctx = this.context;
+        if (ctx && this.onContextStateChange) {
+          ctx.removeEventListener?.('statechange', this.onContextStateChange);
+          this.onContextStateChange = null;
+        }
+        try { this.microphone?.disconnect(); } catch {}
+        this.microphone = null;
+        try { this.worklet?.disconnect(); } catch {}
         this.worklet?.port.close();
         this.stream?.getTracks().forEach((track) => track.stop());
-        const ctx = this.context;
         if (ctx && ctx.state !== 'closed') {
           if (fadePad && (this.padState.notes.size || this.padState.fading.size) && ctx.state === 'running') {
             this.silenceCue();
             this.fadeOutPad(.28);
-            this.padCloseTimer = setTimeout(() => {
+            const flush = () => {
+              clearTimeout(this.padCloseTimer);
+              PracticeAudio.pendingCloses.delete(flush);
+              if (this.pendingCloseFlush === flush) this.pendingCloseFlush = null;
               if (ctx.state !== 'closed') ctx.close().catch(() => {});
-            }, 330);
+            };
+            this.pendingCloseFlush = flush;
+            PracticeAudio.pendingCloses.add(flush);
+            this.padCloseTimer = setTimeout(flush, 330);
           } else {
             this.fadeOutPad(.01);
             ctx.close().catch(() => {});
@@ -16417,7 +16529,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.difficultyDesc-1': 'Slightly more familiar intervals and a gentler pace with new goals. Stage progress stays unchanged.',
         'settings.difficultyDesc0': 'Balanced mix of new and familiar intervals within your stage.',
         'settings.difficultyDesc1': 'Stronger focus on weak intervals plus occasional previews from the next stage (without hurting progress).',
-        'settings.difficultyDesc2': 'Maximum focus on weak spots, wider leaps, and previews up to +2 stages ahead (no automatic stage retreat).',
+        'settings.difficultyDesc2': 'Maximum focus on weak spots, wider leaps, and previews up to +2 stages ahead.',
         'settings.lowAria': 'Lowest note',
         'settings.highAria': 'Highest note',
         'settings.apply': 'Apply',
@@ -16665,7 +16777,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         'settings.difficultyDesc-1': 'Etwas mehr vertraute Intervalle und ruhigeres Tempo bei neuen Zielen. Der Stufen-Fortschritt bleibt unverändert.',
         'settings.difficultyDesc0': 'Ausgewogene Mischung aus neuen und vertrauten Intervallen innerhalb deiner Stufe.',
         'settings.difficultyDesc1': 'Stärkerer Fokus auf schwache Intervalle plus einzelne Vorgriffe aus der nächsten Stufe (ohne Wertungsnachteil).',
-        'settings.difficultyDesc2': 'Maximaler Fokus auf Schwachstellen, größere Wechsel und Vorgriffe bis +2 Stufen (kein automatischer Rückfall).',
+        'settings.difficultyDesc2': 'Maximaler Fokus auf Schwachstellen, größere Wechsel und Vorgriffe bis +2 Stufen.',
         'settings.lowAria': 'Tiefster Ton',
         'settings.highAria': 'Höchster Ton',
         'settings.apply': 'Übernehmen',
@@ -19848,6 +19960,18 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       if (pianoOpen && phase === 'error') showPhase('idle', 'status.ready');
       renderStartHint();
       if (pianoOpen) requestAnimationFrame(() => positionStartPointer());
+      if (!pianoOpen && audio && phase !== 'opening') {
+        pianoSound.damp();
+        if (!audio.tracker || !audio.isMicHealthy()) {
+          stopSession('idle', 'status.ready', { fadePad: false });
+          toggleSession();
+          return;
+        }
+        if (audio.context && audio.context.state !== 'running') {
+          audio.context.resume().catch(() => {});
+        }
+        audio.pianoEchoUntil = Math.min(audio.pianoEchoUntil, audio.context.currentTime + audio.reportedLatency + .18);
+      }
       syncMicHint();
     }
 
@@ -20446,7 +20570,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       saveProfile();
     }
 
-    function stopSession(value = 'paused', keyOrText = 'status.paused') {
+    function stopSession(value = 'paused', keyOrText = 'status.paused', { fadePad = true } = {}) {
       clearTimeout(listenTimer);
       clearInactivityHint();
       restartPair();
@@ -20454,7 +20578,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       heldAccidentals.clear();
       if (training.current?.played) training.current.timeInvalid=true;
       window.pianoAssist?.disconnect();
-      audio?.close(true);
+      audio?.close(fadePad);
       audio?.recorder?.finish(value, audio.context?.currentTime ?? 0);
       issueMark.hidden = issueMark.disabled = true;
       clearTimeout(issueFeedbackTimer);
@@ -20523,7 +20647,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       try {
         stopTimbrePreview();
         pianoSound.damp();
-        const context = previewContext?.state === 'running' ? previewContext : null;
+        PracticeAudio.flushClosing();
+        // Never reuse a playback-only preview AudioContext for microphone capture:
+        // on iOS Safari switching an existing playback context to PlayAndRecord can silence mic input.
+        const context = playbackOnly && previewContext?.state === 'running' ? previewContext : null;
         if (!context && previewContext && previewContext.state !== 'closed') {
           previewContext.close().catch(() => {});
         }
@@ -20579,7 +20706,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
 
     function repeatPrompt(reason = 'repeat') {
       if (!audio || !cue || !training.current || ui.replay.disabled) return;
-      if (audio.context.state === 'suspended') audio.context.resume().catch(() => {});
+      if (audio.context && audio.context.state !== 'running' && audio.context.state !== 'closed') {
+        audio.context.resume().catch(() => {});
+      }
       training.current.replays++;
       promptNote(reason);
     }
@@ -21733,7 +21862,9 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
       startRequested = true;
       if (!audio) return toggleSession();
       // Browsers can defer the initial resume until a user gesture.
-      if (audio.context?.state === 'suspended') audio.context.resume().catch(() => {});
+      if (audio.context && audio.context.state !== 'running' && audio.context.state !== 'closed') {
+        audio.context.resume().catch(() => {});
+      }
       if (welcomeReady) beginTraining(audio);
     };
     get('welcome-suite').onclick = () => {

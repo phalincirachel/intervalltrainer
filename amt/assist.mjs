@@ -46,8 +46,12 @@ function clear() {
 function disconnect() {
   loading = null;
   if (tap) {
-    tap.source.disconnect();
-    tap.node.disconnect();
+    try {
+      if (tap.ownSource) tap.source.disconnect();
+      else if (tap.firstFilter) tap.source.disconnect(tap.firstFilter);
+    } catch {}
+    try { tap.firstFilter?.disconnect(); } catch {}
+    try { tap.node.disconnect(); } catch {}
     worker?.postMessage({type:'tap',port:null});
   }
   tap = null;
@@ -68,12 +72,19 @@ async function connect(session) {
   if (!ready || !session?.stream || !session.tracker || session.closed || tap || loading) return;
   const context = session.context;
   const token = loading = {};
-  let source;
+  let source, ownSource = false, firstFilter = null;
   try {
     if (!modules.has(context)) modules.set(context,context.audioWorklet.addModule(new URL('piano-input.js',import.meta.url)));
     await modules.get(context);
     if (loading !== token || audio !== session || session.closed) return;
-    source = context.createMediaStreamSource(session.stream);
+    // Reuse the session's existing MediaStreamAudioSourceNode when present.
+    // Calling createMediaStreamSource twice on the same MediaStream breaks mic capture on iOS Safari.
+    if (session.microphone) {
+      source = session.microphone;
+    } else {
+      source = context.createMediaStreamSource(session.stream);
+      ownSource = true;
+    }
     const node = new AudioWorkletNode(context,'piano-tap',{channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
     let head = source;
     for (const q of [.5411961,1.306563]) {
@@ -81,18 +92,23 @@ async function connect(session) {
       filter.type = 'lowpass';
       filter.frequency.value = 6800;
       filter.Q.value = 20*Math.log10(q);
+      if (!firstFilter) firstFilter = filter;
       head = head.connect(filter);
     }
     // The worklet leaves its silent output untouched.
     head.connect(node).connect(context.destination);
     const id = ++sequence;
     worker.postMessage({type:'tap',port:node.port,id},[node.port]);
-    tap = {node,source,session,id};
+    tap = {node,source,ownSource,firstFilter,session,id};
     loading = null;
     node.onprocessorerror = () => { if (node === tap?.node) off('error'); };
     show('live');
   } catch {
-    source?.disconnect();
+    try {
+      if (ownSource) source?.disconnect();
+      else if (firstFilter) source?.disconnect(firstFilter);
+      firstFilter?.disconnect();
+    } catch {}
     if (loading === token) off('error');
   }
 }

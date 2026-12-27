@@ -13,19 +13,19 @@ for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/sc
   if (id !== 'application') script.runInContext(context);
 }
 const {
-  STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress,
+  STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile, overallProgress, rawOverallProgress,
   diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
-  jumpToStage, stageProgressSummary, stageLocalProgress, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
+  jumpToStage, stageProgressSummary, stageLocalProgress, rawStageLocalProgress, stageStatus, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse, TIMBRES, PianoSound,
   HARMONY_STAGES, CHROMATIC_HARMONY_STAGES, HARMONY_CHORD_BY_ID, hasVoiceParallels, NATURAL_PCS, mod,
   PAD_TIMBRES, PAD_PRESETS, renderPadChord, padGain, responseDecision, DEFAULT_PREFERENCES,
 } = runInContext(`({ STAGES, CHROMATIC_STAGES, SCALE, CHROMATIC_SCALE, makeInterval, createProfile, parseProfile,
-  overallProgress, diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
+  overallProgress, rawOverallProgress, diatonicProgress, chromaticProgress, completionTarget, checkAnswer, Training, recordAccuracyMilestone, TonalContext, diagnoseChromaticError,
   toggleIntervalBoost, clearIntervalBoosts, activeBoostKeys, challengeStatus, skillReady, BOOST_ROUNDS,
-  jumpToStage, stageProgressSummary, stageLocalProgress, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
+  jumpToStage, stageProgressSummary, stageLocalProgress, rawStageLocalProgress, stageStatus, recentBreakthroughs, crossModeStageTransfer, estimateSuccess, skillFluency,
   Yin, PitchTracker, FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, SOUND, midiToHz, renderReference, renderCalibration,
   renderAnchorCalibration, measurePilotBands, measureAnchorProfile, PILOT_CANDIDATES, PILOT_AMPS, ANCHOR_PROBES,
   RoomFilter, measureRoomResponse, TIMBRES, PianoSound,
@@ -853,21 +853,29 @@ test('after a mistake the teacher gives an easier task and soon returns to the m
   }
 });
 
-test('the teacher offers less new material while it fails and finally goes back one stage', () => {
+test('the teacher offers less new material while it fails without retreating a stage or dropping visible progress', () => {
   const profile = createProfile();
   profile.stage = 4;
   const game = new Training(profile, randomSource(8));
+  playRound(game);
+  const peakOverall = overallProgress(profile);
+  const peakLocal = stageLocalProgress(profile);
   const initialShare = game.newShare();
   const shares = [];
   let retreat = null;
-  for (let round = 0; round < 40 && !retreat; round++) {
+  for (let round = 0; round < 12; round++) {
     shares.push(game.newShare());
     const events = playRound(game, (task) => task.fresh);
-    retreat = events.find((event) => event.type === 'retreat');
+    retreat ||= events.find((event) => event.type === 'retreat') || null;
+    assert.ok(overallProgress(profile) >= peakOverall - 1e-12, 'visible overall progress must never decrease');
+    assert.ok(stageLocalProgress(profile) >= peakLocal - 1e-12, 'visible stage progress must never decrease');
   }
-  assert.ok(retreat, 'No retreat');
-  assert.equal(profile.stage, 3);
+  assert.equal(retreat, null, 'must never automatically retreat a stage');
+  assert.equal(profile.stage, 4, 'stage must stay at 4 despite misses');
   assert.ok(Math.min(...shares) < initialShare, JSON.stringify(shares));
+  assert.ok(profile.newLog.length > 0 && profile.newLog.every(v => v === 0), 'underlying newLog must remain truthful');
+  assert.equal(stageStatus(profile).ready, false, 'stage must not advance while new skills fail');
+  assert.ok(profile.focus.length > 0, 'problematic intervals must still be tracked in focus');
 });
 
 test('full progress requires the final stage, broad practice and approximately 95% first attempts', () => {
@@ -913,8 +921,8 @@ test('older profiles keep points, settings and observations but restart the curr
   }
 });
 
-const { germanNote, curriculum, activeStage, stageStatus, timeMode, validTimes, recordTime, tempoWeight, coverage } =
-  runInContext('({germanNote,curriculum,activeStage,stageStatus,timeMode,validTimes,recordTime,tempoWeight,coverage})',context);
+const { germanNote, curriculum, activeStage, timeMode, validTimes, recordTime, tempoWeight, coverage } =
+  runInContext('({germanNote,curriculum,activeStage,timeMode,validTimes,recordTime,tempoWeight,coverage})',context);
 
 function finish(game, elapsed=.6) {
   const task=game.current;
@@ -3034,7 +3042,8 @@ test('direct stage jump preserves statistics, stage snapshots, honest progress, 
   assert.equal(JSON.stringify(p.skills), skillsBefore, 'skills must remain untouched');
   assert.equal(JSON.stringify(p.memory), memoryBefore, 'memory must remain untouched');
   assert.equal(JSON.stringify(p.evidence), evidenceBefore, 'evidence must remain untouched');
-  assert.equal(overallProgress(p), 0, 'jumping forward from stage 1 must not inflate overall progress');
+  assert.equal(rawOverallProgress(p), 0, 'raw progress after jumping forward from stage 1 must remain 0');
+  assert.equal(overallProgress(p), progressBefore, 'jumping forward from stage 1 must neither inflate nor drop earned overall progress');
   assert.deepEqual([...p.masteredStages], []);
   assert.equal(p.stageBackups['1'].stageNew, stage1NewBefore);
   assert.deepEqual([...p.stageBackups['1'].stageLog], stage1LogBefore);
@@ -3043,7 +3052,12 @@ test('direct stage jump preserves statistics, stage snapshots, honest progress, 
   const g11 = new Training(p, randomSource(72));
   playRound(g11);
   assert.ok(p.stageNew > 0 || p.stageLog.length > 0);
-  const stage11Snapshot = { stageNew: p.stageNew, stageLog: [...p.stageLog], newLog: [...p.newLog] };
+  const stage11Snapshot = {
+    stageNew: p.stageNew,
+    stageLog: [...p.stageLog],
+    newLog: [...p.newLog],
+    ...(p.stagePeak > 0 ? { stagePeak: p.stagePeak } : {}),
+  };
 
   assert.equal(jumpToStage(p, 1), true);
   assert.equal(p.stage, 1);
@@ -3070,7 +3084,8 @@ test('direct stage jump preserves statistics, stage snapshots, honest progress, 
   assert.equal(jumpToStage(adv, 3), true);
   assert.equal(adv.stage, 3);
   assert.deepEqual([...adv.masteredStages], [1, 2, 3, 4, 5, 6, 7]);
-  assert.equal(overallProgress(adv), 7 / STAGES.length, 'already mastered stages stay credited');
+  assert.equal(rawOverallProgress(adv), 7 / STAGES.length, 'raw progress credits already mastered stages');
+  assert.equal(overallProgress(adv), advBefore, 'displayed progress must not drop when revisiting an earlier stage');
   assert.deepEqual([...adv.accuracyMilestones], ['1:2', '2:4']);
   assert.equal(adv.points, 1200);
   assert.equal(adv.rounds, 45);
@@ -3901,4 +3916,44 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
       playerNotes: [{ midi: 60, start: 6.1, hold: .35 }, { midi: 64, start: 6.6, hold: .35 }, { midi: 67, start: 7.1, hold: .45 }] });
     assert.deepEqual(triple, [{ midi: 60, dec: 'correct' }, { midi: 64, dec: 'correct' }, { midi: 67, dec: 'correct' }], `${rName} 3-note over C: ${JSON.stringify(triple)}`);
   }
+});
+
+test('diatonic harmony keeps stage and displayed progress monotonic under misses while tracking honest stats', () => {
+  const p = createProfile();
+  p.mode = 'harmony';
+  const tr = new Training(p, randomSource(42));
+  let steps = 0;
+  while ((p.harmony.stage < HARMONY_STAGES.length || overallProgress(p, 'harmony') < .96) && ++steps < 10000) {
+    tr.submitKey(tr.current.note.midi, .5, false);
+    if (tr.review) tr.nextRound();
+  }
+  assert.equal(p.harmony.stage, HARMONY_STAGES.length);
+  const peak = overallProgress(p, 'harmony');
+  assert.ok(peak >= .96, `expected >= 96% before misses, got ${peak}`);
+
+  for (let r = 0; r < 6; r++) {
+    while (!tr.review) {
+      const task = tr.current;
+      const wrong = task.note.midi + (task.note.midi < 75 ? 2 : -2);
+      tr.submitKey(wrong, .8, false);
+      let guard = 0;
+      while (tr.current === task && !tr.review && ++guard < 12) {
+        tr.submitKey(tr.current.note.midi, .8, false);
+      }
+    }
+    const events = tr.takeEvents();
+    assert.equal(events.some(e => e.type === 'retreat'), false, 'must never emit retreat');
+    assert.equal(p.harmony.stage, HARMONY_STAGES.length, 'must stay on stage 16');
+    assert.ok(overallProgress(p, 'harmony') >= peak - 1e-12, 'visible progress must never drop from 96%');
+    tr.nextRound();
+  }
+
+  assert.ok(rawOverallProgress(p, 'harmony') < peak, 'underlying raw progress must honestly reflect misses');
+  assert.ok(stageStatus(p, 'harmony').accuracy < .5, 'underlying stage accuracy must remain truthful');
+  assert.ok(p.harmony.focus.length > 0, 'missed positions must still be queued for focused practice');
+  assert.equal(p.harmony.completed, false, 'must not falsely complete while raw accuracy is low');
+
+  const restored = parseProfile(JSON.stringify(p));
+  assert.equal(overallProgress(restored, 'harmony'), overallProgress(p, 'harmony'));
+  assert.equal(stageLocalProgress(restored, 'harmony'), stageLocalProgress(p, 'harmony'));
 });
