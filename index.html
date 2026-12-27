@@ -8655,6 +8655,7 @@
       return {
         mode: 'speaker',
         filter: new RoomFilter(best.impulse),
+        impulse: best.impulse,
         delay,
         errorRatio: isNL ? best.nl.err : linearError,
         compressionObserved: isNL,
@@ -10536,11 +10537,455 @@
       }
     }
 
+    // Listens for a player while the app's own chord pad and cue are sounding.
+    // The render reference tells which lines the loudspeaker may produce. Level changes,
+    // distortion and reverberation of the device go into an upper bound per frequency.
+    // Only a fresh harmonic series above that bound counts as a played note.
+    // Keep this path when restructuring: without it a phone marks its own cue as the
+    // right answer. The test 'a phone never answers its own chord question' shows it.
+    class ChordListener {
+      constructor(sampleRate) {
+        this.sampleRate = sampleRate;
+        this.binHz = sampleRate / FRAME_SIZE;
+        this.bins = Math.min(FRAME_SIZE / 2 - 2, Math.floor(3850 / this.binHz));
+        this.mic = new Spectrum(FRAME_SIZE);
+        this.render = new Spectrum(FRAME_SIZE);
+        this.cubic = new Spectrum(FRAME_SIZE);
+        this.clipped = new Spectrum(FRAME_SIZE);
+        this.hard = new Float64Array(FRAME_SIZE / 2 + 1);
+        // How strongly this device clips, learned per 3 dB of playback level.
+        this.dirt = new Float64Array(20);
+        this.pastPeak = new Float64Array(14);
+        this.ranked = new Float64Array(FRAME_SIZE / 2 + 1);
+        const line = () => new Float64Array(FRAME_SIZE / 2 + 1);
+        this.linear = line();
+        this.soft = line();
+        this.drive = line();
+        this.response = line();
+        this.trim = line();
+        this.bound = line();
+        this.before = line();
+        this.limit = line();
+        this.quiet = line();
+        this.past = Array.from({ length: 14 }, line);
+        this.pastDrive = Array.from({ length: 14 }, line);
+        this.pastGain = new Float64Array(14);
+        this.driven = line();
+        // Short-term complex transfer of every line, estimated from frames that end
+        // before the analysis window. What it cannot predict is the evidence.
+        this.sentRe = line();
+        this.sentIm = line();
+        this.cross = Array.from({ length: 14 }, () => ({ re: line(), im: line(), power: line() }));
+        this.numRe = line();
+        this.numIm = line();
+        this.den = line();
+        this.error = line();
+        this.heard = line();
+        this.expected = line();
+        this.ringing = new Uint8Array(FRAME_SIZE / 2 + 1);
+        this.pastHeard = Array.from({ length: 14 }, line);
+        this.room = null;
+        this.reset();
+      }
+
+      reset() {
+        this.gain = 1;
+        this.trim.fill(1);
+        this.drive.fill(0);
+        this.hard.fill(0);
+        this.pastPeak.fill(0);
+        this.peak = 0;
+        this.quiet.fill(0);
+        this.before.fill(0);
+        for (const frame of this.past) frame.fill(0);
+        for (const frame of this.pastDrive) frame.fill(0);
+        for (const frame of this.pastHeard) frame.fill(0);
+        this.heard.fill(0);
+        this.pastGain.fill(1);
+        this.driven.fill(0);
+        this.expected.fill(0);
+        for (const key of ['numRe', 'numIm', 'den']) this[key].fill(0);
+        for (const c of this.cross) { c.re.fill(0); c.im.fill(0); c.power.fill(0); }
+        this.gainBefore = 1;
+        this.frames = 0;
+        this.lastTime = -Infinity;
+        this.release();
+        this.commitTime = -Infinity;
+        this.ringing.fill(0);
+        this.rough = 0;
+      }
+
+      release() {
+        this.onsetAt = null;
+        this.runAt = -Infinity;
+        this.run = 0;
+        this.pitch = NaN;
+      }
+
+      // Magnitude response of the calibrated speaker path, widened by one bin.
+      learnRoom(room) {
+        this.room = room;
+        // The sound check already shows whether this speaker clips.
+        this.clips = Boolean(room?.compressionObserved);
+        this.dirt.fill(this.clips ? 1 : 0);
+        const impulse = room?.impulse;
+        if (!impulse?.length) { this.response.fill(1); this.known = false; return; }
+        const spectrum = new Spectrum(8192);
+        for (let i = 0; i < Math.min(8192, impulse.length); i++) spectrum.real[i] = impulse[i];
+        spectrum.transform();
+        const step = 8192 / FRAME_SIZE;
+        for (let k = 0; k < this.response.length; k++) {
+          let peak = 0;
+          for (let j = Math.max(0, (k - 1) * step); j <= Math.min(4096, (k + 1) * step); j++) {
+            peak = Math.max(peak, spectrum.real[j] ** 2 + spectrum.imaginary[j] ** 2);
+          }
+          this.response[k] = Math.sqrt(peak);
+        }
+        this.known = true;
+      }
+
+      // What the loudspeaker was told to play, plus its possible harmonic and
+      // intermodulation products. Room decay is a running maximum.
+      readRender(reference, delay) {
+        const { render, cubic, clipped, hard, linear, drive, bins } = this;
+        const lead = Math.round(.020 * this.sampleRate);
+        const end = Math.min(reference.length, reference.length - Math.round(delay * this.sampleRate) + lead);
+        const start = Math.max(0, end - FRAME_SIZE);
+        const aligned = Math.max(0, start - lead);
+        let peak = 0;
+        for (let i = 0; i < FRAME_SIZE; i++) peak = Math.max(peak, Math.abs(reference[start + i]));
+        const scale = peak > 1e-7 ? 1 / peak : 0;
+        for (let i = 0; i < FRAME_SIZE; i++) {
+          const w = render.window[i], x = reference[start + i], u = x * scale;
+          render.real[i] = x * w;
+          render.imaginary[i] = peak * u * u * w;
+          cubic.real[i] = peak * u * u * u * w;
+          cubic.imaginary[i] = reference[aligned + i] * w;
+          const flat = Math.tanh(4 * u);
+          clipped.real[i] = peak * flat * w;
+          clipped.imaginary[i] = peak * flat * flat * w;
+        }
+        render.transform();
+        cubic.transform();
+        clipped.transform();
+        this.peak = peak;
+        this.level = clamp(Math.round(20 + 20 * Math.log10(peak + 1e-7) / 3), 0, 19);
+        for (let k = 1; k <= bins; k++) {
+          const j = FRAME_SIZE - k;
+          const re = render.real, im = render.imaginary;
+          linear[k] = .5 * Math.hypot(re[k] + re[j], im[k] - im[j]);
+          const square = k < 3 ? 0 : .5 * Math.hypot(im[k] + im[j], re[k] - re[j]);
+          // Two real signals share each transform. Separate them by symmetry.
+          const cr = cubic.real, ci = cubic.imaginary;
+          const cube = .5 * Math.hypot(cr[k] + cr[j], ci[k] - ci[j]);
+          this.sentRe[k] = .5 * (ci[k] + ci[j]);
+          this.sentIm[k] = .5 * (cr[j] - cr[k]);
+          const hr = clipped.real, hi = clipped.imaginary;
+          const odd = .5 * Math.hypot(hr[k] + hr[j], hi[k] - hi[j]);
+          const even = k < 3 ? 0 : .5 * Math.hypot(hi[k] + hi[j], hr[k] - hr[j]);
+          hard[k] = Math.max(odd, even, hard[k] * .80);
+          this.soft[k] = Math.max(linear[k] + .7 * square + .8 * cube, this.soft[k] * .80);
+        }
+      }
+
+      // The phone's own loudness processing moves the whole pad up or down.
+      followGain(magnitudes, earlier) {
+        const { drive, linear, response, trim, bins } = this;
+        let top = 0;
+        for (let k = 4; k <= bins; k++) top = Math.max(top, linear[k] * response[k]);
+        if (top < 1e-6) return;
+        const ratios = this.ratios ??= [];
+        ratios.length = 0;
+        for (let k = 4; k <= bins; k++) {
+          const expected = linear[k] * response[k];
+          if (expected > top * .16 && drive[k] <= linear[k] * 2.4 && drive[k] < earlier[k] * 1.5) ratios.push(magnitudes[k] / (expected * trim[k]));
+        }
+        if (ratios.length < 3) return;
+        ratios.sort((a, b) => a - b);
+        const middle = clamp(ratios[ratios.length >> 1], .08, 8);
+        this.gain *= clamp(middle / this.gain, .90, this.onsetAt === null ? 1.16 : 1.04);
+      }
+
+      // Clipping adds lines far beyond the second and third order. Compare those lines
+      // with the microphone. The median ignores the few partials of a player.
+      learnClipping(magnitudes, frozen) {
+        const { hard, soft, drive, response, dirt, ranked, level, bins } = this;
+        if (!frozen && this.peak > .002) {
+          let count = 0, top = 0;
+          for (let k = 4; k <= bins; k++) top = Math.max(top, hard[k] * response[k]);
+          for (let k = 4; k <= bins; k++) {
+            const sent = hard[k] * response[k];
+            if (sent > top * .02 && soft[k] < hard[k] * .25) ranked[count++] = magnitudes[k] / (this.gain * sent);
+          }
+          if (count >= 8) {
+            const part = ranked.subarray(0, count).sort();
+            const seen = Math.min(1, 1.5 * part[Math.floor(count * .6)]);
+            dirt[level] += (seen > dirt[level] ? .35 : .06) * (seen - dirt[level]);
+            // Louder playback never clips less.
+            for (let i = level + 1; i < 20; i++) dirt[i] = Math.max(dirt[i], dirt[level]);
+          }
+        }
+        const share = dirt[level];
+        for (let k = 1; k <= bins; k++) drive[k] = Math.max(soft[k], share * hard[k]);
+        // A clipping speaker holds quiet voices down while a loud one sounds. They return afterwards.
+        let before = 0;
+        for (let j = 1; j <= 13; j++) before = Math.max(before, this.pastPeak[(this.frames + 14 - j) % 14]);
+        this.pastPeak[this.frames % 14] = this.peak;
+        const heldDown = before > this.peak && this.peak > 1e-5 ? Math.min(6, before / this.peak) : 1;
+        const loud = clamp(Math.round(20 + 20 * Math.log10(before + 1e-7) / 3), 0, 19);
+        this.returning = 1 + (heldDown - 1) * (this.clips ? 1 : clamp(dirt[loud] * 3, 0, 1));
+      }
+
+      // How far is each line from what the lying pad alone should sound like?
+      predict(slot, frozen) {
+        const { bins, sentRe, sentIm, numRe, numIm, den, error, expected, cross } = this;
+        const { real, imaginary, magnitudes } = this.mic;
+        const old = cross[(slot + 14 - 5) % 14], now = cross[slot];
+        for (let k = 1; k <= bins; k++) {
+          if (!frozen) {
+            numRe[k] = .80 * numRe[k] + old.re[k];
+            numIm[k] = .80 * numIm[k] + old.im[k];
+            den[k] = .80 * den[k] + old.power[k];
+          }
+          const x = sentRe[k], y = sentIm[k], power = x * x + y * y, m = magnitudes[k];
+          now.re[k] = real[k] * x + imaginary[k] * y;
+          now.im[k] = imaginary[k] * x - real[k] * y;
+          now.power[k] = power;
+          if (den[k] < 1e-9) { error[k] = m; expected[k] = 0; continue; }
+          const a = numRe[k] / den[k], b = numIm[k] / den[k];
+          expected[k] = Math.sqrt(power * (a * a + b * b));
+          error[k] = Math.min(m, Math.hypot(real[k] - a * x + b * y, imaginary[k] - a * y - b * x));
+        }
+        return error;
+      }
+
+      // The accepted note may ring on into the next question.
+      commit(midi, time) {
+        this.commitTime = time;
+        this.release();
+        this.ringing.fill(0);
+        for (let h = 1; h <= 6; h++) {
+          const k = Math.round(h * midiToHz(midi) / this.binHz);
+          for (let i = Math.max(0, k - 2); i <= k + 2 && i < this.ringing.length; i++) this.ringing[i] = 1;
+        }
+      }
+
+      process(input, time, reference, delay, room, yin, trace = null) {
+        if (time - this.lastTime > .25) this.reset();
+        if (this.room !== room) this.learnRoom(room);
+        this.lastTime = time;
+        const { bins, before, bound, limit, quiet, past, pastDrive, driven, drive, response, trim } = this;
+        this.mic.read(input.subarray(input.length - FRAME_SIZE));
+        const magnitudes = this.mic.magnitudes;
+        this.readRender(reference, delay);
+        const frozen = this.onsetAt !== null;
+        this.learnClipping(magnitudes, frozen);
+        const slot = this.frames++ % past.length;
+        this.followGain(magnitudes, pastDrive[(slot + 11) % 14]);
+        const residual = this.predict(slot, frozen);
+        if (!frozen) {
+          this.gainBefore = Infinity;
+          for (let j = 4; j <= 8; j++) this.gainBefore = Math.min(this.gainBefore, this.pastGain[(slot + 14 - j) % 14]);
+        }
+        const ring = time - this.commitTime < 2.5;
+        for (let k = 1; k <= bins; k++) {
+          const m = residual[k];
+          bound[k] = this.gain * response[k] * trim[k] * drive[k];
+          quiet[k] = this.frames < 3 ? m : m < quiet[k] ? quiet[k] + .3 * (m - quiet[k]) : quiet[k] * 1.004;
+          if (!frozen) {
+            // Frames older than the analysis window, so a strike never hides itself.
+            // The render is read slightly ahead of its arrival. Compare with the
+            // weakest drive in that margin, so a rising cue is never a surprise.
+            let old = 0, sent = Infinity, loud = 0;
+            // When the cue or a pad voice ends, its share of the old frames ends with it.
+            const still = Math.max(drive[k], pastDrive[(slot + 13) % 14][k], pastDrive[(slot + 12) % 14][k]);
+            const own = this.known && !(ring && this.ringing[k]) ? 2 * this.gain * response[k] * trim[k] : 0;
+            for (let j = 4; j <= 10; j++) {
+              const at = (slot + 14 - j) % 14, then = pastDrive[at][k];
+              let share = 1;
+              if (own && still < then * .7) {
+                const m = this.pastHeard[at][k], sent = Math.min(m, own * then);
+                share = m > 0 ? (m - sent + sent * 1.5 * still / then) / m : 1;
+                share = Math.min(1, share);
+              }
+              old = Math.max(old, past[at][k] * share);
+              loud = Math.max(loud, this.pastHeard[at][k] * share);
+            }
+            this.heard[k] = Math.max(loud, this.heard[k] * .70);
+            for (let j = 5; j <= 11; j++) sent = Math.min(sent, pastDrive[(slot + 14 - j) % 14][k]);
+            driven[k] = sent;
+            before[k] = Math.max(old, before[k] * (time - this.commitTime < .5 ? .72 : .70));
+          }
+        }
+        if (time - this.commitTime < .11) for (let k = 1; k <= bins; k++) before[k] = Math.max(before[k], residual[k]);
+        const floor = MIN_SIGNAL * FRAME_SIZE * .25;
+        // Small loudspeakers add weak partials of every order to whatever they play.
+        let loudest = 0;
+        for (let k = 3; k <= bins; k++) loudest = Math.max(loudest, Math.min(this.mic.magnitudes[k], 3 * bound[k]));
+        this.rough = Math.max(loudest, this.rough * .75);
+        const rough = this.rough * .02;
+        const louder = clamp(this.gain / this.gainBefore, 1, 2);
+        for (let k = 1; k <= bins; k++) {
+          const speaker = Math.max(bound[k], .7 * bound[k - 1], .7 * bound[k + 1]);
+          // A steady render is predictable: the recent prediction error is the yardstick.
+          // The absolute bound matters while the pad or the cue itself is rising.
+          const growth = louder * this.returning * Math.max(1, drive[k] / (driven[k] + 1e-9));
+          const heard = Math.max(this.heard[k], Math.min(this.expected[k], magnitudes[k]));
+          const rising = growth > 1.25 ? Math.min(2.0 * speaker, 1.6 * growth * heard) : 0;
+          limit[k] = Math.max(2.0 * before[k], speaker > .2 * heard ? .60 * heard : 0, rising, 2.8 * quiet[k], floor, rough);
+        }
+        this.pastHeard[slot].set(this.mic.magnitudes);
+        past[slot].set(residual);
+        pastDrive[slot].set(drive);
+        this.pastGain[slot] = this.gain;
+        const best = this.frames > 13 ? this.search(residual, yin) : null;
+        if (!frozen) {
+          // Correct slow differences between the calibrated and the actual path.
+          for (let k = 4; k <= bins; k++) {
+            if (drive[k] * response[k] * this.gain < 2 * quiet[k] || best) continue;
+            const ratio = magnitudes[k] / (this.gain * response[k] * drive[k] + 1e-12);
+            trim[k] = clamp(trim[k] * (ratio > trim[k] ? 1.05 : .985), .4, 4);
+          }
+        }
+        if (trace) { trace.chordGain = this.gain; trace.chordScore = best?.score ?? 0; trace.chordMidi = best?.midi; trace.chordShare = best?.share; }
+        if (!best) {
+          if (frozen && (this.expired(time) || ++this.misses > 1)) this.release();
+          return null;
+        }
+        if (!frozen) { this.onsetAt = time; this.misses = 0; this.run = 0; }
+        if (this.run && Math.abs(best.midi - this.pitch) > .45) this.run = 0;
+        if (this.run ? this.expired(time) : time - this.onsetAt > .8) { this.release(); return null; }
+        if (!this.run) { this.runAt = time; this.pitch = best.midi; this.proven = false; }
+        else this.pitch += (best.midi - this.pitch) / Math.min(4, this.run + 1);
+        this.run++;
+        this.misses = 0;
+        // Leftovers of the pad rarely repeat with one clear period. A played note does,
+        // at least once while it is being followed.
+        this.proven ||= best.proven || this.run >= 6 && best.seen >= 2;
+        if (!this.proven) return null;
+        return {
+          midi: this.pitch, stableFor: Math.min(time - this.runAt, this.run * ANALYSIS_INTERVAL),
+          onsetAt: this.onsetAt, lowerHidden: best.lowerHidden,
+        };
+      }
+
+      expired(time) {
+        return time - this.runAt > .38 || time - this.onsetAt > .9;
+      }
+
+      search(magnitudes, yin) {
+        const { limit, bins } = this;
+        let total = 0;
+        for (let k = 5; k <= bins; k++) if (magnitudes[k] > limit[k]) total += magnitudes[k] ** 2 - limit[k] ** 2;
+        if (!total) return null;
+        this.total = total;
+        const best = this.best ??= { midi: 0, score: 0 };
+        best.score = 0;
+        for (let midi = 45; midi <= 90; midi++) {
+          const found = this.compare(magnitudes, midi);
+          if (found.score > best.score) Object.assign(best, found);
+        }
+        // Nobody plays far below the level of the loudspeaker.
+        if (best.score < .4 || best.strongest < .03 * this.rough) return null;
+        // The comb proves that something new sounds. The period of what remains
+        // after removing the background tells the exact note and its octave.
+        const period = yin.estimate(this.isolate(), true);
+        let sure = false;
+        best.proven = best.score > 1.6 && best.share > .60;
+        if (period && period.clarity > .80 && period.midi > 44.5 && period.midi < 90.5) {
+          let midi = period.midi, found = this.compare(magnitudes, midi);
+          // Only every second or third partial rose: the note above sounds, not this one.
+          if (found.step > 1) found = this.compare(magnitudes, midi += 12 * Math.log2(found.step));
+          if (found.score > .4 * best.score) {
+            Object.assign(best, found, { midi });
+            best.proven = best.score > .85 || best.strongest > .35 * this.rough;
+            sure = period.clarity > .92 && best.score > .8 && best.seen >= 2;
+          }
+        }
+        // A jump of the output latency changes only the phase of the pad, not its level.
+        if (!best.rose) return null;
+        if (!sure && !(best.score > .62 && best.share > .30 && (best.seen >= 2 || best.first > 3.2))) return null;
+        // If the pad covers the odd partials of the lower octave, the octave stays open.
+        best.lowerHidden = true;
+        for (const h of [.5, 1.5]) {
+          const k = Math.round(h * midiToHz(best.midi) / this.binHz);
+          if (k < 5 || k > bins - 2 || Math.max(limit[k], magnitudes[k]) < .3 * best.strongest) best.lowerHidden = false;
+        }
+        return best;
+      }
+
+      // How well does one note explain everything above the limit?
+      compare(magnitudes, midi) {
+        const { limit, bins, binHz } = this;
+        const found = this.found ??= { midi: 0, score: 0, share: 0, seen: 0, step: 0, first: 0, strongest: 0, rose: false };
+        const f0 = midiToHz(midi);
+        let score = 0, seen = 0, step = 0, strongest = 0, weight = 0, shift = 0, explained = 0, first = 0, rose = false;
+        for (let h = 1; h <= 6; h++) {
+          const hz = h * f0, center = hz / binHz;
+          if (center > bins - 2) break;
+          const reach = Math.max(.75, center * .030);
+          let at = -1, peak = 0;
+          for (let k = Math.max(3, Math.ceil(center - reach)); k <= Math.min(bins - 1, Math.floor(center + reach)); k++) {
+            if (magnitudes[k] >= magnitudes[k - 1] && magnitudes[k] >= magnitudes[k + 1] && magnitudes[k] > peak) { peak = magnitudes[k]; at = k; }
+          }
+          if (at < 0 || peak <= limit[at]) continue;
+          const excess = peak / limit[at];
+          const cents = 12 * Math.log2(peakBin(magnitudes, at) * binHz / hz);
+          if (Math.abs(cents) > .55) continue;
+          score += Math.min(1, Math.log2(excess) / 2) * (h === 1 ? 1 : h === 2 ? .9 : h === 3 ? .8 : .5);
+          seen++;
+          for (let rest = h; rest;) { const next = step % rest; step = rest; rest = next; }
+          if (h === 1) first = excess;
+          if (this.mic.magnitudes[at] > 1.3 * this.heard[at]) rose = true;
+          strongest = Math.max(strongest, peak);
+          const trust = peak * h;
+          weight += trust;
+          shift += trust * cents;
+          for (let k = at - 1; k <= at + 1; k++) if (magnitudes[k] > limit[k]) explained += magnitudes[k] ** 2 - limit[k] ** 2;
+        }
+        // A visible place in the series that stays empty speaks against this note.
+        for (let h = 1; h <= 3 && seen; h++) {
+          const k = Math.round(h * f0 / binHz);
+          if (k > bins - 2) break;
+          const local = Math.max(magnitudes[k - 1], magnitudes[k], magnitudes[k + 1]);
+          if (local < strongest * .10 && limit[k] < strongest * .10) score -= h === 1 ? .8 : .12;
+        }
+        found.share = explained / this.total;
+        found.score = seen ? score * (.35 + found.share) : 0;
+        found.midi = seen ? midi + shift / weight : midi;
+        found.seen = seen;
+        found.step = step;
+        found.first = first;
+        found.strongest = strongest;
+        found.rose = rose;
+        return found;
+      }
+
+      // Time signal of everything the loudspeaker cannot explain.
+      isolate() {
+        const { real, imaginary, magnitudes, residual, size } = this.mic;
+        for (let k = 0; k <= size / 2; k++) {
+          const m = magnitudes[k];
+          const open = k > 4 && k <= this.bins && m > this.limit[k] ? Math.sqrt(1 - (this.limit[k] / m) ** 2) : 0;
+          real[k] *= open;
+          imaginary[k] *= open;
+          if (k > 0 && k < size / 2) {
+            real[size - k] = real[k];
+            imaginary[size - k] = -imaginary[k];
+          }
+        }
+        this.mic.transform(true);
+        for (let i = 0; i < size; i++) residual[i] = real[i] / size;
+        return residual;
+      }
+    }
+
     class PitchTracker {
       constructor(sampleRate) {
         this.yin = new Yin(sampleRate);
         this.spectrum = new Spectrum(FRAME_SIZE);
         this.canceller = new CleanEchoCanceller(sampleRate);
+        this.chords = new ChordListener(sampleRate);
         this.background = new Float64Array(FRAME_SIZE / 2 + 1);
         this.previousSpectrum = new Float64Array(this.background.length);
         this.preCueSpectrum = new Float64Array(this.background.length);
@@ -10809,6 +11254,9 @@
           pureCue: Boolean(pureCue), pilotFirstSeen: null, pilotLastSeen: null,
           speakerFirstSeen: null, speakerLastSeen: null, peakCueAmp: 0,
           hadEarlyPiano: false, tailMinFund: Infinity,
+          // Only a cue handed to the room filter can be removed by it. In the
+          // chord modes the filter knows the pad at most, never the asked note.
+          filtered: Boolean(echoCanceller),
         };
         if (secondBase) {
           prompt.firstBase = base;
@@ -10837,6 +11285,7 @@
         } else {
           this.canceller.sources.length = 0;
           this.canceller.history.length = 0;
+          this.canceller.usedRoomFilter = false;
         }
         this.clearAttack();
         return prompt;
@@ -10939,6 +11388,7 @@
           this.ringing.clear();
         }
         this.background.set(this.previousSpectrum);
+        this.chords.commit(midi, this.lastCommitTime);
         this.clearAttack();
       }
 
@@ -10987,6 +11437,9 @@
           return { level: 0 };
         }
         this.updatePilotState(pilot, time);
+        if (!this.canceller.sources.length && this.padSounds(time)) {
+          return this.processOverPad(input, time, reference, trace);
+        }
         const ec = this.canceller.process(input, time, reference, trace);
         let echoState = this.echoWindowState(time);
         const pair = this.prompt?.secondBase ? this.prompt : null;
@@ -11840,6 +12293,82 @@
         return {level:ec.rawLevel,floor,midi,stableFor,strongAttack,clarity:pitch.clarity,playerAt:playerOnset};
       }
 
+      // Deliberately independent of the headphone result of the sound check. A phone that
+      // was too quiet during the check would otherwise hear its own pad as the player.
+      padSounds(time) {
+        return Boolean(this.pad && time >= this.pad.start && time <= this.pad.until);
+      }
+
+      // Without its own playback signal the app cannot tell the pad from the player.
+      // It then accepts nothing over the pad, and PracticeAudio leaves the pad out.
+      missesOwnPad(reference, time) {
+        if (!(reference?.length >= FRAME_SIZE)) return this.padUnheard = true;
+        const pad = this.pad;
+        if (pad && pad.referenceGain > .01 && time > pad.start + .15 && time < Math.min(pad.end, pad.until) - 1) {
+          let peak = 0;
+          for (let i = reference.length - FRAME_SIZE; i < reference.length; i++) peak = Math.max(peak, Math.abs(reference[i]));
+          this.silentPadFrames = peak < .00004 ? (this.silentPadFrames || 0) + 1 : 0;
+          this.padUnheard = this.silentPadFrames > 4;
+        }
+        return Boolean(this.padUnheard);
+      }
+
+      // The cue is the answer. Its own echo must never be mistaken for one.
+      echoesCue(note, time, delay) {
+        const cue = this.prompt;
+        if (!cue || note.onsetAt > cue.end + delay + .07) return false;
+        return this.cueNotes().some(midi => {
+          const distance = Math.abs(note.midi - midi);
+          return [0, 12, 19, 24].some(step => Math.abs(distance - step) < .7);
+        });
+      }
+
+      cueNotes() {
+        const { base, firstBase, secondBase, thirdBase } = this.prompt || {};
+        return [firstBase ?? base, secondBase, thirdBase].filter(Boolean).map(hzToMidi);
+      }
+
+      // The room filter cannot be trusted here: phones change level and distort, and
+      // the remainder of the cue would then count as the right answer.
+      processOverPad(input, time, reference, trace) {
+        const pair = this.prompt?.secondBase ? this.prompt : null;
+        const echoState = this.advancePromptTone(pair, time, this.echoWindowState(time));
+        const rawFrame = input.subarray(input.length - FRAME_SIZE);
+        this.canceller.clean.set(rawFrame);
+        let power = 0;
+        for (const value of rawFrame) power += value * value;
+        const level = Math.sqrt(power / FRAME_SIZE);
+        const floor = Math.max(this.settings.minSignal, this.noise * 1.8);
+        const pilotGateOpen = !this.prompt?.strictEcho || !this.pilotState.active;
+        const started = Boolean(this.prompt && time >= this.prompt.responseAt && pilotGateOpen && (!pair || pair.onLast));
+        if (this.prompt) {
+          this.prompt.gateOpen = started;
+          if (started) this.prompt.openAt ??= time;
+        }
+        if (this.missesOwnPad(reference, time)) {
+          this.chords.mic.read(rawFrame);
+          this.previousSpectrum.set(this.chords.mic.magnitudes);
+          return { level, floor };
+        }
+        const room = this.canceller.room;
+        const delay = room.delay !== undefined ? room.delay / this.yin.sampleRate
+          : this.speakerProfile.mode === 'speaker' ? this.speakerProfile.delay : clamp(this.prompt?.latency || .055, .01, .35);
+        const note = this.chords.process(input, time, reference, delay, room, this.yin, trace);
+        this.previousSpectrum.set(this.chords.mic.magnitudes);
+        if (trace) trace.pitchReason = note ? 'over-pad' : 'pad-only';
+        if (!note) return { level, floor };
+        if (!started || time - this.lastCommitTime < this.settings.commitCooldown || this.echoesCue(note, time, delay)) {
+          // Not an answer. Learn it as part of the background right away.
+          this.chords.release();
+          return { level, floor };
+        }
+        this.reattacked = true;
+        let midi = note.midi;
+        if (note.lowerHidden && this.cueNotes().some(asked => Math.abs(asked - midi + 12) < .6)) midi -= 12;
+        return { level, floor, midi, stableFor: note.stableFor, strongAttack: false,
+          playerAt: echoState.direct ? null : note.onsetAt };
+      }
+
       beginCalibration(options) {
         this.canceller.beginCalibration(options);
       }
@@ -12613,7 +13142,7 @@
 
       classifyAgainstSpeakerCue(pitch, signal, rawFrame, time, echoState, floor, cachedSig = null) {
         if (!echoState.active || !this.prompt?.base) return true;
-        if (this.canceller.usedRoomFilter && this.canceller.room.mode === 'speaker') {
+        if (this.prompt.filtered && this.canceller.usedRoomFilter && this.canceller.room.mode === 'speaker') {
           if (!(this.pilotState.active && !this.canceller.linearRoomFrame && this.canceller.echoCoherence > .92)) {
             return true;
           }
@@ -14087,7 +14616,7 @@
         const start = now + .012 + startDelay;
         oscillator.start(start);
         const end = start + buffer.duration;
-        const padInfo = opts.pad?.voices?.length && (opts.padLevel ?? 65) > 0 ? opts.pad : null;
+        const padInfo = opts.pad?.voices?.length && (opts.padLevel ?? 65) > 0 && !this.tracker?.padUnheard ? opts.pad : null;
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         if (padInfo) {
           const padStart = Math.max(now + .008, start - Math.min(.080, startDelay * .55));
@@ -14115,7 +14644,7 @@
             midi, secondMidi: opts.secondMidi, secondBase, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain,
             thirdMidi: opts.thirdMidi, thirdBase,
             pairExtraSec: secondBase ? PAIR_EXTRA_SEC : undefined,
-            strictEcho, listenGapMs, cueDurationMs: Math.round(durationSec * 1000),releaseSec,pilot, pureCue, echoCanceller, pilotFreq: pilot?.freq || 0,
+            strictEcho, listenGapMs, cueDurationMs: Math.round(durationSec * 1000),releaseSec,pilot, pureCue, echoCanceller: effectiveEc, pilotFreq: pilot?.freq || 0,
           });
           this.recorder.beginQuiet(start);
         }
@@ -14314,8 +14843,13 @@
         return fadeEnd;
       }
 
+      reportPad(info) {
+        this.tracker?.setPad(info);
+        if (this.recorder?.active) this.recorder.event('pad', this.context.currentTime, { ...info, room: this.tracker?.canceller?.room?.mode });
+      }
+
       reportHeldPad(voices, end, gain, latency) {
-        this.tracker?.setPad({
+        this.reportPad({
           start: this.padState.start, end, latency, voices,
           freqs: voices.map(midiToHz),
           referenceGain: this.outputLevel, padGain: gain,
@@ -14325,7 +14859,7 @@
 
       playPad(voices, presetName = 'juno', levelPercent = 65, startTime = null, latency = 0) {
         const context = this.context;
-        if (!context || this.closed) return null;
+        if (!context || this.closed || this.tracker?.padUnheard) return null;
         const gainVal = padGain(levelPercent);
         if (gainVal <= 0) { this.fadeOutPad(.22); return null; }
         const presetKey = PAD_PRESETS[presetName] ? presetName : 'juno';
@@ -14362,7 +14896,7 @@
             const weight = this.padVoiceWeight(i, vList.length, detuneCount);
             s.notes.set(midi, this.createPadNote(midi, weight, presetKey, start, preset.attack));
           }
-          this.tracker?.setPad({
+          this.reportPad({
             start, end: fadeEnd, attackEnd: start + preset.attack, latency,
             voices: vList, freqs: vList.map(midiToHz),
             referenceGain: this.outputLevel, padGain: gainVal,
@@ -14397,7 +14931,7 @@
           }
         }
         const fadeEnd = this.schedulePadMaster(start, gainVal, preset, true);
-        this.tracker?.setPad({
+        this.reportPad({
           start, end: fadeEnd, attackEnd: start + enterAttack, latency,
           voices: vList, fadingVoices: leavingVoices, fadingUntil: start + .32,
           freqs: vList.map(midiToHz),
@@ -14838,7 +15372,7 @@
 
       event(type, time, details) {
         if (type === 'preferences') this.preferences = details.prefs;
-        if (type === 'piano-assist' || type === 'volume' || type === 'piano-block' &&
+        if (type === 'piano-assist' || type === 'volume' || type === 'pad' || type === 'piano-block' &&
             this.origin !== null && details.end * this.rate >= this.origin) this.events.push({ type, time, ...details });
       }
 
@@ -17580,7 +18114,7 @@
     function syncTrackerSettings() {
       audio?.tracker?.configure({
         ...profile.preferences,
-        echoCanceller: profile.preferences.echoCanceller || isHarmonyMode(profile.mode),
+        echoCanceller: profile.preferences.echoCanceller,
       });
     }
 
@@ -21557,7 +22091,7 @@
         cueReleaseMs: p.cueReleaseMs,
         listenGapMs: p.listenGapMs,
         startDelayMs,
-        echoCanceller: p.echoCanceller || isHarmonyMode(profile.mode),
+        echoCanceller: p.echoCanceller,
       });
       const task = training.current;
       if (task.played && ['start','settings'].includes(reason)) task.replays++;

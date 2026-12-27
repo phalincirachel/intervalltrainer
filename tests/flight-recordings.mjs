@@ -58,6 +58,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
         tracker.beginCalibration({ ...event, samples: engine.renderCalibration(event.referenceRate) });
       }
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
+      if (event.type === 'pad') tracker.setPad?.(event);
       if (event.type !== 'cue') continue;
       replayCue(engine, tracker, event);
       target = event.midi;
@@ -177,6 +178,7 @@ export function replayCapturedAudio(recording, {
         tracker.beginCalibration({ ...event, samples: engine.renderCalibration(event.referenceRate) });
       }
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
+      if (event.type === 'pad') tracker.setPad?.(event);
       if (event.type !== 'cue') continue;
       replayCue(engine, tracker, event);
       target = event.midi;

@@ -4283,7 +4283,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     }
     return out;
   };
-  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [] }) => {
+  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [], stepBack = false }) => {
     const tracker = new PitchTracker(rate);
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: calRoom, speakerGuard: true, pilotSignal: false });
     if (calRoom) {
@@ -4315,10 +4315,13 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
       cueMidis[1] ? midiToHz(cueMidis[1]) : null, .085,
       cueMidis[2] ? midiToHz(cueMidis[2]) : null
     );
+    // PracticeAudio takes the pad back to 40 % and then 20 % while it listens.
+    const asked = tCue - padStart + cueSamples.length / rate - .045;
+    const back = t => !stepBack || t < asked ? 1 : t < asked + .3 ? 1 - (t - asked) * 2 : Math.max(.2, .4 - (t - asked - .3) * .1);
     const ref = new Float32Array(totalN);
     const co = Math.round((tCue - tOrigin) * rate), po = Math.round((padStart - tOrigin) * rate);
     for (let i = 0; i < cueSamples.length && co + i < totalN; i++) ref[co + i] += cueSamples[i];
-    for (let i = 0; i < padSamples.length && po + i < totalN; i++) ref[po + i] += padSamples[i] * pGain;
+    for (let i = 0; i < padSamples.length && po + i < totalN; i++) ref[po + i] += padSamples[i] * pGain * back(i / rate);
     const mic = applyRoom(ref, room);
     let rng = 12345;
     for (let i = 0; i < totalN; i++) {
@@ -4408,7 +4411,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     assert.deepEqual(triple, [{ midi: 60, dec: 'correct' }, { midi: 64, dec: 'correct' }, { midi: 67, dec: 'correct' }], `${rName} 3-note over C: ${JSON.stringify(triple)}`);
 
     // PracticeAudio disables cue cancellation over a pad even after calibration.
-    const livePad = { room, calRoom, cancelCue: false, padVoices: [48, 55, 60, 64] };
+    const livePad = { room, calRoom, cancelCue: false, stepBack: true, padVoices: [48, 55, 60, 64] };
     if (room.saturation) {
       assert.deepEqual(runPadCase({ ...livePad, cueMidis: [64] }), [], `${rName}: distorted pad answered itself`);
       const softE = runPadCase({ ...livePad, cueMidis: [64], playerNotes: [{ midi: 64, start: 5.7, level: .028 }] });
@@ -4540,6 +4543,126 @@ test('a compressed, distorted pad and cue never answer themselves while strikes 
     assert.deepEqual(listen(preset, 65, 65), ['65 correct'], preset);
     assert.deepEqual(listen(preset, 65, 62), ['62 wrong'], preset);
   }
+});
+
+test('a phone never answers its own chord question, whatever the sound check or the pad did before', () => {
+  // On a phone the asked note itself comes back through the microphone, distorted
+  // and louder than the player. These are the four states real sessions run into.
+  const hop = Math.round(ANALYSIS_INTERVAL * rate), voices = [48, 55, 60, 64], targets = [64, 60, 67], every = 3.4, origin = 9;
+  const delay = .16;
+  const phone = (input, dirt, gain = 1, shift = 0) => {
+    const out = new Float32Array(input.length);
+    let level = 1e-4;
+    for (let i = 0; i < input.length; i++) {
+      const size = Math.abs(input[i]);
+      level += (size - level) * (size > level ? .02 : .0004);
+      const u = Math.max(-1.6, Math.min(1.6, input[i] / Math.max(level * 1.15, 2e-4)));
+      const x = input[i] * .55 / Math.max(.55, Math.sqrt(level / .1)) + dirt * level * (.4 * (u * u - .3) + .3 * u * u * u);
+      for (const [seconds, tap] of [[delay, .9], [delay + .011, .22], [delay + .03, .1]]) {
+        const at = i + Math.round((seconds + shift) * rate);
+        if (at < out.length) out[at] += tap * gain * x;
+      }
+    }
+    return out;
+  };
+  const feed = (tracker, ref, mic, t0, each) => {
+    const ring = tracker.canceller.refRingSize;
+    for (let i = ring; i <= mic.length; i += hop) {
+      const reference = each.reference === false ? null : ref.subarray(i - ring, i);
+      if (each(tracker.process(mic.subarray(i - CAPTURE_SIZE, i), t0 + i / rate, reference), t0 + i / rate) === false) break;
+    }
+  };
+  let room = null, profile = null;
+  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1 }) => {
+    const tracker = new PitchTracker(rate), ring = tracker.canceller.refRingSize;
+    tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: false, pilotSignal: false });
+    if (!room) {
+      const check = (samples, seconds, begin, busy) => {
+        const ref = new Float32Array(ring + Math.round(seconds * rate));
+        ref.set(samples, ring);
+        const t0 = begin.at;
+        begin.run(t0 + ring / rate);
+        feed(tracker, ref, phone(ref, .15), t0, () => Boolean(busy()));
+      };
+      const sweep = renderCalibration(rate);
+      check(sweep, 1.4, { at: 0, run: start => tracker.beginCalibration({ start, end: start + sweep.length / rate, samples: sweep, referenceRate: rate, gain: 1 }) },
+        () => tracker.canceller.calibration);
+      const anchors = renderAnchorCalibration(rate, SOUND.pure, false);
+      check(anchors, 2, { at: 3, run: start => tracker.beginAnchorCalibration({ start, gain: 1 }) }, () => tracker.anchorCalibration);
+      if (tracker.anchorCalibration) tracker.finalizeAnchorCalibration();
+      assert.equal(tracker.canceller.room.mode, 'speaker');
+      assert.equal(tracker.speakerProfile.mode, 'speaker');
+      room = tracker.canceller.room;
+      profile = tracker.speakerProfile;
+    }
+    tracker.speakerProfile = headphones ? { ...profile, mode: 'headphones' } : { ...profile };
+    tracker.canceller.room = headphones ? { ...room, mode: 'headphones', filter: null } : { ...room, filter: room.filter.cloneFresh() };
+
+    const length = Math.round((targets.length * every + 1) * rate), ref = new Float32Array(length);
+    const put = (samples, at, gain) => {
+      const from = Math.round((at - origin) * rate);
+      for (let i = 0; i < samples.length && from + i < length; i++) ref[from + i] += gain(i / rate) * samples[i];
+    };
+    const cueAt = i => origin + .9 + i * every;
+    const sounds = targets.map(midi => renderReference(midiToHz(midi), SOUND.pure, rate, .2, .045));
+    const pad = renderPadChord(voices, 'juno', rate, 3.4);
+    // The app takes the pad back to 40 % and then 20 % once the question is over.
+    const stepBack = t => t < .28 ? 1 : t < .58 ? 1 - (t - .28) * 2 : Math.max(.2, .4 - (t - .58) * .1);
+    targets.forEach((_, i) => {
+      if (i < padUntil) put(pad, cueAt(i) - .05, t => padGain(65) * stepBack(t));
+      put(sounds[i], cueAt(i), () => 1);
+    });
+    // Since the sound check the output has moved by 3 ms, which is ordinary on Android.
+    const mic = phone(ref, .9, volume, .003);
+    let seed = 11;
+    for (let i = 0; i < length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      mic[i] += (seed / 4294967296 - .5) * .0004;
+      const age = i / rate - (cueAt(2) + 1.4 - origin);
+      if (played && age > 0 && age < .7) {
+        const env = .08 * Math.min(1, age / .006, (.7 - age) / .02) * Math.exp(-1.6 * age);
+        for (const [h, w] of [[1, .7], [2, .4], [3, .25], [4, .14], [5, .08]]) mic[i] += env * w * Math.sin(2 * Math.PI * h * midiToHz(played) * age);
+      }
+    }
+    const answers = [];
+    let asked = -1;
+    const each = (ob, t) => {
+      if (asked + 1 < targets.length && t >= cueAt(asked + 1) - .1) {
+        const start = cueAt(++asked), base = midiToHz(targets[asked]);
+        tracker.setPad(asked >= padUntil ? null : {
+          start: start - .05, end: start + 3.3, attackEnd: start + .1, latency: delay, voices, freqs: voices.map(midiToHz),
+          referenceGain: 1, padGain: padGain(65), continuous: true, sameVoices: asked > 0,
+        });
+        tracker.cue({ start, end: start + sounds[asked].length / rate, frequencies: [base], latency: delay, base, reference: sounds[asked],
+          referenceRate: rate, referenceGain: 1, strictEcho: false, listenGapMs: 220, echoCanceller: false, pureCue: true });
+        return;
+      }
+      if (asked < 0 || !tracker.prompt?.gateOpen || ob.midi === undefined) return;
+      const decision = responseDecision(targets[asked], ob.midi, ob.stableFor, ob.strongAttack, DEFAULT_PREFERENCES);
+      if (decision !== 'correct' && decision !== 'wrong') return;
+      answers.push(`${asked + 1}: ${Math.round(ob.midi)} ${decision}`);
+      tracker.commit(ob.midi);
+    };
+    each.reference = reference;
+    feed(tracker, ref, mic, origin, each);
+    return answers;
+  };
+  const states = {
+    'after a good sound check': {},
+    'phone mistaken for headphones': { headphones: true },
+    'pad switched off after the first question': { padUntil: 1 },
+    // Without its own playback signal the app leaves the pad out from the next question on.
+    'no playback reference': { reference: false, padUntil: 1 },
+  };
+  const own = Object.entries(states).map(([name, state]) => [name, session(state)]).filter(([, answers]) => answers.length);
+  assert.deepEqual(own, [], 'the phone answered itself');
+  for (const [name, state] of Object.entries(states)) {
+    if (state.reference === false) continue;
+    assert.deepEqual(session({ ...state, played: 67 }), ['3: 67 correct'], `${name}: right note`);
+    assert.deepEqual(session({ ...state, played: 69 }), ['3: 69 wrong'], `${name}: wrong note`);
+  }
+  // Turned up after the sound check. G4 must not become the G3 of the pad.
+  assert.deepEqual(session({ volume: 1.6, played: 67 }), ['3: 67 correct'], 'louder phone');
 });
 
 test('diatonic harmony keeps stage and displayed progress monotonic under misses while tracking honest stats', () => {
