@@ -8541,7 +8541,6 @@
       return {
         mode: 'speaker',
         filter: new RoomFilter(best.impulse),
-        impulse: best.impulse,
         delay,
         errorRatio: isNL ? best.nl.err : linearError,
         compressionObserved: isNL,
@@ -10402,389 +10401,11 @@
       }
     }
 
-    // Listens for a player while the app's own chord pad and cue are sounding.
-    // The render reference tells which lines the loudspeaker may produce. Level changes,
-    // distortion and reverberation of the device go into an upper bound per frequency.
-    // Only a fresh harmonic series above that bound counts as a played note.
-    class ChordListener {
-      constructor(sampleRate) {
-        this.sampleRate = sampleRate;
-        this.binHz = sampleRate / FRAME_SIZE;
-        this.bins = Math.min(FRAME_SIZE / 2 - 2, Math.floor(3850 / this.binHz));
-        this.mic = new Spectrum(FRAME_SIZE);
-        this.render = new Spectrum(FRAME_SIZE);
-        this.cubic = new Spectrum(FRAME_SIZE);
-        const line = () => new Float64Array(FRAME_SIZE / 2 + 1);
-        this.linear = line();
-        this.drive = line();
-        this.response = line();
-        this.trim = line();
-        this.bound = line();
-        this.before = line();
-        this.limit = line();
-        this.quiet = line();
-        this.past = Array.from({ length: 14 }, line);
-        this.pastDrive = Array.from({ length: 14 }, line);
-        this.pastGain = new Float64Array(14);
-        this.driven = line();
-        // Short-term complex transfer of every line, estimated from frames that end
-        // before the analysis window. What it cannot predict is the evidence.
-        this.sentRe = line();
-        this.sentIm = line();
-        this.cross = Array.from({ length: 14 }, () => ({ re: line(), im: line(), power: line() }));
-        this.numRe = line();
-        this.numIm = line();
-        this.den = line();
-        this.error = line();
-        this.heard = line();
-        this.expected = line();
-        this.ringing = new Uint8Array(FRAME_SIZE / 2 + 1);
-        this.pastHeard = Array.from({ length: 14 }, line);
-        this.room = null;
-        this.reset();
-      }
-
-      reset() {
-        this.gain = 1;
-        this.trim.fill(1);
-        this.drive.fill(0);
-        this.quiet.fill(0);
-        this.before.fill(0);
-        for (const frame of this.past) frame.fill(0);
-        for (const frame of this.pastDrive) frame.fill(0);
-        for (const frame of this.pastHeard) frame.fill(0);
-        this.heard.fill(0);
-        this.pastGain.fill(1);
-        this.driven.fill(0);
-        this.expected.fill(0);
-        for (const key of ['numRe', 'numIm', 'den']) this[key].fill(0);
-        for (const c of this.cross) { c.re.fill(0); c.im.fill(0); c.power.fill(0); }
-        this.gainBefore = 1;
-        this.frames = 0;
-        this.lastTime = -Infinity;
-        this.release();
-        this.commitTime = -Infinity;
-        this.ringing.fill(0);
-        this.rough = 0;
-      }
-
-      release() {
-        this.onsetAt = null;
-        this.runAt = -Infinity;
-        this.run = 0;
-        this.pitch = NaN;
-      }
-
-      // Magnitude response of the calibrated speaker path, widened by one bin.
-      learnRoom(room) {
-        this.room = room;
-        const impulse = room?.impulse;
-        if (!impulse?.length) { this.response.fill(1); this.known = false; return; }
-        const spectrum = new Spectrum(8192);
-        for (let i = 0; i < Math.min(8192, impulse.length); i++) spectrum.real[i] = impulse[i];
-        spectrum.transform();
-        const step = 8192 / FRAME_SIZE;
-        for (let k = 0; k < this.response.length; k++) {
-          let peak = 0;
-          for (let j = Math.max(0, (k - 1) * step); j <= Math.min(4096, (k + 1) * step); j++) {
-            peak = Math.max(peak, spectrum.real[j] ** 2 + spectrum.imaginary[j] ** 2);
-          }
-          this.response[k] = Math.sqrt(peak);
-        }
-        this.known = true;
-      }
-
-      // What the loudspeaker was told to play, plus its possible harmonic and
-      // intermodulation products. Room decay is a running maximum.
-      readRender(reference, delay) {
-        const { render, cubic, linear, drive, bins } = this;
-        const lead = Math.round(.020 * this.sampleRate);
-        const end = Math.min(reference.length, reference.length - Math.round(delay * this.sampleRate) + lead);
-        const start = Math.max(0, end - FRAME_SIZE);
-        const aligned = Math.max(0, start - lead);
-        let peak = 0;
-        for (let i = 0; i < FRAME_SIZE; i++) peak = Math.max(peak, Math.abs(reference[start + i]));
-        const scale = peak > 1e-7 ? 1 / peak : 0;
-        for (let i = 0; i < FRAME_SIZE; i++) {
-          const w = render.window[i], x = reference[start + i], u = x * scale;
-          render.real[i] = x * w;
-          render.imaginary[i] = peak * u * u * w;
-          cubic.real[i] = peak * u * u * u * w;
-          cubic.imaginary[i] = reference[aligned + i] * w;
-        }
-        render.transform();
-        cubic.transform();
-        for (let k = 1; k <= bins; k++) {
-          const j = FRAME_SIZE - k;
-          const re = render.real, im = render.imaginary;
-          linear[k] = .5 * Math.hypot(re[k] + re[j], im[k] - im[j]);
-          const square = k < 3 ? 0 : .5 * Math.hypot(im[k] + im[j], re[k] - re[j]);
-          // Two real signals share each transform. Separate them by symmetry.
-          const cr = cubic.real, ci = cubic.imaginary;
-          const cube = .5 * Math.hypot(cr[k] + cr[j], ci[k] - ci[j]);
-          this.sentRe[k] = .5 * (ci[k] + ci[j]);
-          this.sentIm[k] = .5 * (cr[j] - cr[k]);
-          drive[k] = Math.max(linear[k] + .7 * square + .8 * cube, drive[k] * .80);
-        }
-      }
-
-      // The phone's own loudness processing moves the whole pad up or down.
-      followGain(magnitudes, earlier) {
-        const { drive, linear, response, trim, bins } = this;
-        let top = 0;
-        for (let k = 4; k <= bins; k++) top = Math.max(top, linear[k] * response[k]);
-        if (top < 1e-6) return;
-        const ratios = this.ratios ??= [];
-        ratios.length = 0;
-        for (let k = 4; k <= bins; k++) {
-          const expected = linear[k] * response[k];
-          if (expected > top * .16 && drive[k] <= linear[k] * 2.4 && drive[k] < earlier[k] * 1.5) ratios.push(magnitudes[k] / (expected * trim[k]));
-        }
-        if (ratios.length < 3) return;
-        ratios.sort((a, b) => a - b);
-        const middle = clamp(ratios[ratios.length >> 1], .08, 8);
-        this.gain *= clamp(middle / this.gain, .90, this.onsetAt === null ? 1.16 : 1.04);
-      }
-
-      // How far is each line from what the lying pad alone should sound like?
-      predict(slot, frozen) {
-        const { bins, sentRe, sentIm, numRe, numIm, den, error, expected, cross } = this;
-        const { real, imaginary, magnitudes } = this.mic;
-        const old = cross[(slot + 14 - 5) % 14], now = cross[slot];
-        for (let k = 1; k <= bins; k++) {
-          if (!frozen) {
-            numRe[k] = .80 * numRe[k] + old.re[k];
-            numIm[k] = .80 * numIm[k] + old.im[k];
-            den[k] = .80 * den[k] + old.power[k];
-          }
-          const x = sentRe[k], y = sentIm[k], power = x * x + y * y, m = magnitudes[k];
-          now.re[k] = real[k] * x + imaginary[k] * y;
-          now.im[k] = imaginary[k] * x - real[k] * y;
-          now.power[k] = power;
-          if (den[k] < 1e-9) { error[k] = m; expected[k] = 0; continue; }
-          const a = numRe[k] / den[k], b = numIm[k] / den[k];
-          expected[k] = Math.sqrt(power * (a * a + b * b));
-          error[k] = Math.min(m, Math.hypot(real[k] - a * x + b * y, imaginary[k] - a * y - b * x));
-        }
-        return error;
-      }
-
-      // The accepted note may ring on into the next question.
-      commit(midi, time) {
-        this.commitTime = time;
-        this.release();
-        this.ringing.fill(0);
-        for (let h = 1; h <= 6; h++) {
-          const k = Math.round(h * midiToHz(midi) / this.binHz);
-          for (let i = Math.max(0, k - 2); i <= k + 2 && i < this.ringing.length; i++) this.ringing[i] = 1;
-        }
-      }
-
-      process(input, time, reference, delay, room, yin, trace = null) {
-        if (time - this.lastTime > .25) this.reset();
-        if (this.room !== room) this.learnRoom(room);
-        this.lastTime = time;
-        const { bins, before, bound, limit, quiet, past, pastDrive, driven, drive, response, trim } = this;
-        this.mic.read(input.subarray(input.length - FRAME_SIZE));
-        const magnitudes = this.mic.magnitudes;
-        this.readRender(reference, delay);
-        const frozen = this.onsetAt !== null;
-        const slot = this.frames++ % past.length;
-        this.followGain(magnitudes, pastDrive[(slot + 11) % 14]);
-        const residual = this.predict(slot, frozen);
-        if (!frozen) {
-          this.gainBefore = Infinity;
-          for (let j = 4; j <= 8; j++) this.gainBefore = Math.min(this.gainBefore, this.pastGain[(slot + 14 - j) % 14]);
-        }
-        const ring = time - this.commitTime < 2.5;
-        for (let k = 1; k <= bins; k++) {
-          const m = residual[k];
-          bound[k] = this.gain * response[k] * trim[k] * drive[k];
-          quiet[k] = this.frames < 3 ? m : m < quiet[k] ? quiet[k] + .3 * (m - quiet[k]) : quiet[k] * 1.004;
-          if (!frozen) {
-            // Frames older than the analysis window, so a strike never hides itself.
-            // The render is read slightly ahead of its arrival. Compare with the
-            // weakest drive in that margin, so a rising cue is never a surprise.
-            let old = 0, sent = Infinity, loud = 0;
-            // When the cue or a pad voice ends, its share of the old frames ends with it.
-            const still = Math.max(drive[k], pastDrive[(slot + 13) % 14][k], pastDrive[(slot + 12) % 14][k]);
-            const own = this.known && !(ring && this.ringing[k]) ? 2 * this.gain * response[k] * trim[k] : 0;
-            for (let j = 4; j <= 10; j++) {
-              const at = (slot + 14 - j) % 14, then = pastDrive[at][k];
-              let share = 1;
-              if (own && still < then * .7) {
-                const m = this.pastHeard[at][k], sent = Math.min(m, own * then);
-                share = m > 0 ? (m - sent + sent * 1.5 * still / then) / m : 1;
-                share = Math.min(1, share);
-              }
-              old = Math.max(old, past[at][k] * share);
-              loud = Math.max(loud, this.pastHeard[at][k] * share);
-            }
-            this.heard[k] = Math.max(loud, this.heard[k] * .70);
-            for (let j = 5; j <= 11; j++) sent = Math.min(sent, pastDrive[(slot + 14 - j) % 14][k]);
-            driven[k] = sent;
-            before[k] = Math.max(old, before[k] * (time - this.commitTime < .5 ? .72 : .70));
-          }
-        }
-        if (time - this.commitTime < .11) for (let k = 1; k <= bins; k++) before[k] = Math.max(before[k], residual[k]);
-        const floor = MIN_SIGNAL * FRAME_SIZE * .25;
-        // Small loudspeakers add weak partials of every order to whatever they play.
-        let loudest = 0;
-        for (let k = 3; k <= bins; k++) loudest = Math.max(loudest, Math.min(this.mic.magnitudes[k], 3 * bound[k]));
-        this.rough = Math.max(loudest, this.rough * .75);
-        const rough = this.rough * .02;
-        const louder = clamp(this.gain / this.gainBefore, 1, 2);
-        for (let k = 1; k <= bins; k++) {
-          const speaker = Math.max(bound[k], .7 * bound[k - 1], .7 * bound[k + 1]);
-          // A steady render is predictable: the recent prediction error is the yardstick.
-          // The absolute bound matters while the pad or the cue itself is rising.
-          const growth = louder * Math.max(1, drive[k] / (driven[k] + 1e-9));
-          const heard = Math.max(this.heard[k], Math.min(this.expected[k], magnitudes[k]));
-          const rising = growth > 1.25 ? Math.min(2.0 * speaker, 1.6 * growth * heard) : 0;
-          limit[k] = Math.max(2.0 * before[k], speaker > .2 * heard ? .60 * heard : 0, rising, 2.8 * quiet[k], floor, rough);
-        }
-        this.pastHeard[slot].set(this.mic.magnitudes);
-        past[slot].set(residual);
-        pastDrive[slot].set(drive);
-        this.pastGain[slot] = this.gain;
-        const best = this.frames > 13 ? this.search(residual, yin) : null;
-        if (!frozen) {
-          // Correct slow differences between the calibrated and the actual path.
-          for (let k = 4; k <= bins; k++) {
-            if (drive[k] * response[k] * this.gain < 2 * quiet[k] || best) continue;
-            const ratio = magnitudes[k] / (this.gain * response[k] * drive[k] + 1e-12);
-            trim[k] = clamp(trim[k] * (ratio > trim[k] ? 1.05 : .985), .4, 4);
-          }
-        }
-        if (trace) { trace.chordGain = this.gain; trace.chordScore = best?.score ?? 0; trace.chordMidi = best?.midi; trace.chordShare = best?.share; }
-        if (!best) {
-          if (frozen && (this.expired(time) || ++this.misses > 1)) this.release();
-          return null;
-        }
-        if (!frozen) { this.onsetAt = time; this.misses = 0; this.run = 0; }
-        if (this.run && Math.abs(best.midi - this.pitch) > .45) this.run = 0;
-        if (this.run ? this.expired(time) : time - this.onsetAt > .8) { this.release(); return null; }
-        if (!this.run) { this.runAt = time; this.pitch = best.midi; }
-        else this.pitch += (best.midi - this.pitch) / Math.min(4, this.run + 1);
-        this.run++;
-        this.misses = 0;
-        return {
-          midi: this.pitch, stableFor: Math.min(time - this.runAt, this.run * ANALYSIS_INTERVAL),
-          onsetAt: this.onsetAt, lowerHidden: best.lowerHidden,
-        };
-      }
-
-      expired(time) {
-        return time - this.runAt > .38 || time - this.onsetAt > .9;
-      }
-
-      search(magnitudes, yin) {
-        const { limit, bins } = this;
-        let total = 0;
-        for (let k = 5; k <= bins; k++) if (magnitudes[k] > limit[k]) total += magnitudes[k] ** 2 - limit[k] ** 2;
-        if (!total) return null;
-        this.total = total;
-        const best = this.best ??= { midi: 0, score: 0 };
-        best.score = 0;
-        for (let midi = 45; midi <= 90; midi++) {
-          const found = this.compare(magnitudes, midi);
-          if (found.score > best.score) Object.assign(best, found);
-        }
-        // Nobody plays far below the level of the loudspeaker.
-        if (best.score < .4 || best.strongest < .03 * this.rough) return null;
-        // The comb proves that something new sounds. The period of what remains
-        // after removing the background tells the exact note and its octave.
-        const period = yin.estimate(this.isolate(), true);
-        let sure = false;
-        if (period && period.clarity > .84 && period.midi > 44.5 && period.midi < 90.5) {
-          const found = this.compare(magnitudes, period.midi);
-          if (found.score > .4 * best.score) {
-            Object.assign(best, found, { midi: period.midi });
-            sure = period.clarity > .92 && best.score > .8 && best.seen >= 2;
-          }
-        }
-        // A jump of the output latency changes only the phase of the pad, not its level.
-        if (!best.rose) return null;
-        if (!sure && !(best.score > .62 && best.share > .30 && (best.seen >= 2 || best.first > 3.2))) return null;
-        // If the pad covers the odd partials of the lower octave, the octave stays open.
-        best.lowerHidden = true;
-        for (const h of [.5, 1.5]) {
-          const k = Math.round(h * midiToHz(best.midi) / this.binHz);
-          if (k < 5 || k > bins - 2 || Math.max(limit[k], magnitudes[k]) < .3 * best.strongest) best.lowerHidden = false;
-        }
-        return best;
-      }
-
-      // How well does one note explain everything above the limit?
-      compare(magnitudes, midi) {
-        const { limit, bins, binHz } = this;
-        const found = this.found ??= { midi: 0, score: 0, share: 0, seen: 0, first: 0, strongest: 0, rose: false };
-        const f0 = midiToHz(midi);
-        let score = 0, seen = 0, strongest = 0, weight = 0, shift = 0, explained = 0, first = 0, rose = false;
-        for (let h = 1; h <= 6; h++) {
-          const hz = h * f0, center = hz / binHz;
-          if (center > bins - 2) break;
-          const reach = Math.max(.75, center * .030);
-          let at = -1, peak = 0;
-          for (let k = Math.max(3, Math.ceil(center - reach)); k <= Math.min(bins - 1, Math.floor(center + reach)); k++) {
-            if (magnitudes[k] >= magnitudes[k - 1] && magnitudes[k] >= magnitudes[k + 1] && magnitudes[k] > peak) { peak = magnitudes[k]; at = k; }
-          }
-          if (at < 0 || peak <= limit[at]) continue;
-          const excess = peak / limit[at];
-          const cents = 12 * Math.log2(peakBin(magnitudes, at) * binHz / hz);
-          if (Math.abs(cents) > .55) continue;
-          score += Math.min(1, Math.log2(excess) / 2) * (h === 1 ? 1 : h === 2 ? .9 : h === 3 ? .8 : .5);
-          seen++;
-          if (h === 1) first = excess;
-          if (this.mic.magnitudes[at] > 1.3 * this.heard[at]) rose = true;
-          strongest = Math.max(strongest, peak);
-          const trust = peak * h;
-          weight += trust;
-          shift += trust * cents;
-          for (let k = at - 1; k <= at + 1; k++) if (magnitudes[k] > limit[k]) explained += magnitudes[k] ** 2 - limit[k] ** 2;
-        }
-        // A visible place in the series that stays empty speaks against this note.
-        for (let h = 1; h <= 3 && seen; h++) {
-          const k = Math.round(h * f0 / binHz);
-          if (k > bins - 2) break;
-          const local = Math.max(magnitudes[k - 1], magnitudes[k], magnitudes[k + 1]);
-          if (local < strongest * .10 && limit[k] < strongest * .10) score -= h === 1 ? .8 : .12;
-        }
-        found.share = explained / this.total;
-        found.score = seen ? score * (.35 + found.share) : 0;
-        found.midi = seen ? midi + shift / weight : midi;
-        found.seen = seen;
-        found.first = first;
-        found.strongest = strongest;
-        found.rose = rose;
-        return found;
-      }
-
-      // Time signal of everything the loudspeaker cannot explain.
-      isolate() {
-        const { real, imaginary, magnitudes, residual, size } = this.mic;
-        for (let k = 0; k <= size / 2; k++) {
-          const m = magnitudes[k];
-          const open = k > 4 && k <= this.bins && m > this.limit[k] ? Math.sqrt(1 - (this.limit[k] / m) ** 2) : 0;
-          real[k] *= open;
-          imaginary[k] *= open;
-          if (k > 0 && k < size / 2) {
-            real[size - k] = real[k];
-            imaginary[size - k] = -imaginary[k];
-          }
-        }
-        this.mic.transform(true);
-        for (let i = 0; i < size; i++) residual[i] = real[i] / size;
-        return residual;
-      }
-    }
-
     class PitchTracker {
       constructor(sampleRate) {
         this.yin = new Yin(sampleRate);
         this.spectrum = new Spectrum(FRAME_SIZE);
         this.canceller = new CleanEchoCanceller(sampleRate);
-        this.chords = new ChordListener(sampleRate);
         this.background = new Float64Array(FRAME_SIZE / 2 + 1);
         this.previousSpectrum = new Float64Array(this.background.length);
         this.preCueSpectrum = new Float64Array(this.background.length);
@@ -11172,7 +10793,6 @@
           this.ringing.clear();
         }
         this.background.set(this.previousSpectrum);
-        this.chords.commit(midi, this.lastCommitTime);
         this.clearAttack();
       }
 
@@ -11221,9 +10841,6 @@
           return { level: 0 };
         }
         this.updatePilotState(pilot, time);
-        if (reference?.length >= FRAME_SIZE && !this.canceller.sources.length && this.padEchoWindow(time).active) {
-          return this.processOverPad(input, time, reference, trace);
-        }
         const ec = this.canceller.process(input, time, reference, trace);
         let echoState = this.echoWindowState(time);
         const pair = this.prompt?.secondBase ? this.prompt : null;
@@ -12075,57 +11692,6 @@
           }
         }
         return {level:ec.rawLevel,floor,midi,stableFor,strongAttack,clarity:pitch.clarity,playerAt:playerOnset};
-      }
-
-      // The cue is the answer. Its own echo must never be mistaken for one.
-      echoesCue(note, time, delay) {
-        const cue = this.prompt;
-        if (!cue || note.onsetAt > cue.end + delay + .07) return false;
-        return this.cueNotes().some(midi => {
-          const distance = Math.abs(note.midi - midi);
-          return [0, 12, 19, 24].some(step => Math.abs(distance - step) < .7);
-        });
-      }
-
-      cueNotes() {
-        const { base, firstBase, secondBase, thirdBase } = this.prompt || {};
-        return [firstBase ?? base, secondBase, thirdBase].filter(Boolean).map(hzToMidi);
-      }
-
-      // The room filter cannot be trusted here: phones change level and distort, and
-      // the remainder of the cue would then count as the right answer.
-      processOverPad(input, time, reference, trace) {
-        const pair = this.prompt?.secondBase ? this.prompt : null;
-        const echoState = this.advancePromptTone(pair, time, this.echoWindowState(time));
-        const rawFrame = input.subarray(input.length - FRAME_SIZE);
-        this.canceller.clean.set(rawFrame);
-        let power = 0;
-        for (const value of rawFrame) power += value * value;
-        const level = Math.sqrt(power / FRAME_SIZE);
-        const floor = Math.max(this.settings.minSignal, this.noise * 1.8);
-        const pilotGateOpen = !this.prompt?.strictEcho || !this.pilotState.active;
-        const started = Boolean(this.prompt && time >= this.prompt.responseAt && pilotGateOpen && (!pair || pair.onLast));
-        if (this.prompt) {
-          this.prompt.gateOpen = started;
-          if (started) this.prompt.openAt ??= time;
-        }
-        const room = this.canceller.room;
-        const delay = room.delay !== undefined ? room.delay / this.yin.sampleRate
-          : this.speakerProfile.mode === 'speaker' ? this.speakerProfile.delay : clamp(this.prompt?.latency || .055, .01, .35);
-        const note = this.chords.process(input, time, reference, delay, room, this.yin, trace);
-        this.previousSpectrum.set(this.chords.mic.magnitudes);
-        if (trace) trace.pitchReason = note ? 'over-pad' : 'pad-only';
-        if (!note) return { level, floor };
-        if (!started || time - this.lastCommitTime < this.settings.commitCooldown || this.echoesCue(note, time, delay)) {
-          // Not an answer. Learn it as part of the background right away.
-          this.chords.release();
-          return { level, floor };
-        }
-        this.reattacked = true;
-        let midi = note.midi;
-        if (note.lowerHidden && this.cueNotes().some(asked => Math.abs(asked - midi + 12) < .6)) midi -= 12;
-        return { level, floor, midi, stableFor: note.stableFor, strongAttack: false,
-          playerAt: echoState.direct ? null : note.onsetAt };
       }
 
       beginCalibration(options) {
@@ -13300,12 +12866,6 @@
       },
     };
 
-    // The pad blooms with the question and steps back while the app listens.
-    const PAD_LISTEN_GAIN = .40;
-    const PAD_WAIT_GAIN = .20;
-    const PAD_STEP_BACK_SEC = .30;
-    const PAD_RECEDE_SEC = 2;
-
     function padGain(percent) {
       const p = clamp(percent ?? 65, 0, 100) / 100;
       return p <= 0 ? 0 : .32 * (p ** 1.25);
@@ -14379,7 +13939,6 @@
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         if (padInfo) {
           const padStart = Math.max(now + .008, start - Math.min(.080, startDelay * .55));
-          this.padState.listenAt = this.tracker ? end - releaseSec : Infinity;
           this.playPad(padInfo.voices, opts.padTimbre || 'juno', opts.padLevel ?? 65, padStart, latency);
         } else if (this.padState.notes.size) {
           this.fadeOutPad(.28);
@@ -14392,7 +13951,7 @@
         const pureCue = !sound.rich;
         const frequencies = sound.partials.map(([multiple]) => base * multiple);
         const referenceGain = this.outputLevel;
-        const effectiveEc = echoCanceller && !padInfo;
+        const effectiveEc = echoCanceller || Boolean(padInfo && this.tracker.canceller.room.filter);
         const prompt = this.tracker.cue({
           start, end, frequencies, latency, base, reference: samples, referenceRate: context.sampleRate, referenceGain,
           strictEcho, listenGapMs, echoCanceller: effectiveEc, pureCue, secondBase, thirdBase,
@@ -14418,8 +13977,7 @@
       rampPadParam(param, currentPoints, startTime, segments) {
         const cur = evalPadCurve(currentPoints, startTime);
         param.cancelScheduledValues(startTime);
-        // Finish the interrupted segment exactly, so the redirect cannot click.
-        param.linearRampToValueAtTime(cur, startTime);
+        param.setValueAtTime(cur, startTime);
         const next = [[startTime, cur]];
         for (const [dt, val] of segments) {
           const t = startTime + dt;
@@ -14546,8 +14104,6 @@
         clearTimeout(s.idleTimer);
         s.idleTimer = null;
         const segments = [];
-        const stepBack = (s.listenAt ?? Infinity) - start;
-        if (stepBack <= 0) gainVal *= PAD_LISTEN_GAIN;
         let holdFrom;
         if (!smoothLift) {
           s.master.gain.cancelScheduledValues(start);
@@ -14569,14 +14125,6 @@
           } else {
             holdFrom = preset.hold;
           }
-        }
-        if (stepBack > 0 && stepBack < Infinity) {
-          const from = Math.max(stepBack, segments.length ? .27 : 0);
-          const near = from + PAD_STEP_BACK_SEC, low = gainVal * PAD_LISTEN_GAIN;
-          segments.push([from, gainVal], [from + PAD_STEP_BACK_SEC * .5, (gainVal + low) * .45], [near, low]);
-          gainVal *= PAD_WAIT_GAIN;
-          segments.push([near + PAD_RECEDE_SEC, gainVal]);
-          holdFrom = near + Math.max(preset.hold, PAD_RECEDE_SEC);
         }
         const f = preset.fade;
         segments.push(
@@ -17887,7 +17435,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
     function syncTrackerSettings() {
       audio?.tracker?.configure({
         ...profile.preferences,
-        echoCanceller: profile.preferences.echoCanceller,
+        echoCanceller: profile.preferences.echoCanceller || isHarmonyMode(profile.mode),
       });
     }
 
@@ -18348,7 +17896,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         return ang;
       }
 
-      // Lagging outer harmony sphere & true 3D inertial sloshing progress liquid.
+      // Lagging outer harmony sphere & true 3D inertial sloshing progress volume.
       const fluid = {
         q: Q(), w: V3(),
         liqQ: Q(), liqW: V3(),
@@ -18460,26 +18008,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           for (let j = 0; j < lonSegs; j++) {
             const a = i * stride + j, b = a + stride, c = a + 1, d = b + 1;
             idx.push(a, c, b, b, c, d);
-          }
-        }
-        return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
-      }
-
-      // Unit polar disc mesh for the real 3D undulating liquid surface plane
-      function buildDiscGeometry(rings, segs) {
-        const verts = [], idx = [];
-        const stride = segs + 1;
-        for (let r = 0; r <= rings; r++) {
-          const rad = r / rings;
-          for (let s = 0; s <= segs; s++) {
-            const ang = (s / segs) * Math.PI * 2;
-            verts.push(Math.cos(ang), Math.sin(ang), rad, 0, 1, 0, ang, rad);
-          }
-        }
-        for (let r = 0; r < rings; r++) {
-          for (let s = 0; s < segs; s++) {
-            const a = r * stride + s, b = a + stride, c = a + 1, d = b + 1;
-            idx.push(a, b, c, c, b, d);
           }
         }
         return { verts: new Float32Array(verts), idx: new Uint16Array(idx) };
@@ -18871,7 +18399,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         matMul(mTwinMid, mMid, matEuler(mTmp, 0, axis-spread, 0));
         matMul(mThirdMid, mMid, matEuler(mTmp, 0, axis+spread, 0));
 
-        // Couple the outer optical sphere & inner 3D progress liquid to the body's rotation
+        // Couple the outer optical sphere & inner 3D progress volume to the body's rotation
         // via true 3-axis quaternion spring-dampers for tactile inertia, visible lag, and slosh!
         const invMidS = 1 / (Math.hypot(mMid[0], mMid[1], mMid[2]) || 1);
         matToQuat(fluid.qTarget, mMid, invMidS);
@@ -18886,7 +18414,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           fluid.slosh = 0;
           fluid.ready = true;
         } else {
-          // Interactive rotational inertia & liquid slosh work identically under reduced motion
+          // Interactive rotational inertia & fluid slosh work identically under reduced motion
           // (just like ring dragging), while staying calm (<1 deg lag) during gentle idle drift.
           stepQuatSpring(fluid.q, fluid.w, fluid.qTarget, 10.5, 3.2, dt, null);
           fluid.lagAng = stepQuatSpring(fluid.liqQ, fluid.liqW, fluid.qTarget, 4.6, 1.15, dt, fluid.lagVec);
@@ -18905,13 +18433,14 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const lagZ = fluid.lagVec[0]*fx + fluid.lagVec[1]*fy + fluid.lagVec[2]*fz;
         const wLocX = fluid.liqW[0]*lx + fluid.liqW[1]*ly + fluid.liqW[2]*lz;
         const wLocZ = fluid.liqW[0]*fx + fluid.liqW[1]*fy + fluid.liqW[2]*fz;
-        const tgtTiltX = clamp(lagZ * 0.82 - wLocZ * 0.26, -0.95, 0.95);
-        const tgtTiltZ = clamp(-lagX * 0.82 + wLocX * 0.26, -0.95, 0.95);
+        const tgtTiltX = clamp(lagZ * 0.85 - wLocZ * 0.28, -0.95, 0.95);
+        const tgtTiltZ = clamp(-lagX * 0.85 + wLocX * 0.28, -0.95, 0.95);
         const tiltK = Math.min(1, dt * 11);
         fluid.tilt[0] = lerp(fluid.tilt[0], tgtTiltX, tiltK);
         fluid.tilt[1] = lerp(fluid.tilt[1], tgtTiltZ, tiltK);
         const wMag = Math.hypot(fluid.liqW[0], fluid.liqW[1], fluid.liqW[2]);
-        const tgtSlosh = clamp(fluid.lagAng * 2.25 + wMag * 0.42, 0, 1.75);
+        const riseSwell = Math.max(0, state.targetProgress - state.progress) * 1.4;
+        const tgtSlosh = clamp(fluid.lagAng * 2.25 + wMag * 0.42 + riseSwell, 0, 1.75);
         fluid.slosh = lerp(fluid.slosh, tgtSlosh, Math.min(1, dt * 9));
 
         mLiquid[12] = vibX; mLiquid[13] = vibY;
@@ -19556,8 +19085,12 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           }
         `);
 
-        // Shared 3D slosh-wave height displacement used identically by liquid shell, surface disc, and rim aura!
+        // Shared 3D slosh-wave & C2-continuous quintic fade used identically by the 3D progress shell and exterior bloom!
         const LIQ_WAVE_GLSL = `
+          float smootherstep(float e0, float e1, float x) {
+            float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+            return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+          }
           float liqWave(vec2 xz, float t, float slosh, vec2 tilt, float env) {
             float w1 = sin(xz.x * 4.2 - t * 4.8) * cos(xz.y * 3.8 + t * 4.0);
             float w2 = sin((xz.x - xz.y) * 5.2 + t * 5.6) * 0.45;
@@ -19566,10 +19099,20 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             float slope = dot(xz, tilt) * 0.16;
             return (calm + dyn + slope) * env;
           }
+          // Wide, Mach-band-free fade-out into pure transparent glass (zero sharp demarcation!)
+          float liqFillMask(float dH, float prog) {
+            if (prog >= 0.996) return 1.0;
+            if (prog <= 0.002) return 0.0;
+            float gate = smootherstep(0.0, 0.04, prog);
+            float fullBlend = smootherstep(0.91, 0.996, prog);
+            float tFade = 1.0 - smootherstep(-0.20, 0.24, dH);
+            float softFill = tFade * tFade * (1.5 - 0.5 * tFade);
+            return mix(softFill * gate, 1.0, fullBlend);
+          }
         `;
 
-        // True 3D translucent Progress Liquid Shell (Back pass behind inner body + Front pass in front!)
-        // Always visible and readable from all 360° orientations — including when rotated to the back!
+        // Seamless 3D translucent Progress Volume Shell (Back pass behind inner body + Front pass in front!)
+        // Always visible from all 360° (including behind the core), zero replay-orb cutout, wide genuine fade-out!
         const liquidProg = link(`
           attribute vec3 aPos;
           attribute vec3 aNorm;
@@ -19619,150 +19162,48 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             float rim = smoothstep(0.36, 0.04, NdotV);
 
             float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-            float y0 = mix(-0.955, 0.955, uProgress) * R;
-            float surfY = clamp(y0 + liqWave(vLocalPos.xz, uTime, uSlosh, uTilt, env) * R, -R * 0.975, R * 0.975);
+            float y0 = mix(-0.92, 0.96, uProgress) * R;
+            float surfY = clamp(y0 + liqWave(vLocalPos.xz, uTime, uSlosh, uTilt, env) * R, -R * 0.985, R * 0.985);
             float dH = (vLocalPos.y - surfY) / R;
+            float fill = liqFillMask(dH, uProgress);
 
-            float fill = 0.0, menSoft = 0.0;
-            if (uProgress >= 0.996) {
-              fill = 1.0;
-            } else if (uProgress > 0.003) {
-              fill = 1.0 - smoothstep(-0.026, 0.018, dH);
-              float capEdge = smoothstep(0.005, 0.06, uProgress) * smoothstep(0.996, 0.95, uProgress);
-              menSoft = exp(-pow(dH / 0.055, 2.0)) * capEdge;
-            }
             float yN = clamp(vLocalPos.y / R * 0.5 + 0.5, 0.0, 1.0);
-            float swpWave = uSweep > 0.002 ? exp(-pow((yN - uSweep) / 0.12, 2.0)) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
+            float swpWave = uSweep > 0.002 ? exp(-pow((yN - uSweep) / 0.13, 2.0)) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
 
             vec3 col = vec3(0.0);
             float a = 0.0;
             float pulse = 0.22 * uHit + 0.48 * uStageGlow;
-            vec3 sheenCol = mix(uAccent * 0.35, mix(uGlow, vec3(1.0, 0.98, 0.92), 0.35), 0.72);
+            vec3 swpCol = mix(uAccent * 0.35, mix(uGlow, vec3(1.0, 0.98, 0.92), 0.35), 0.72);
 
             if (uFront < 0.5) {
               // Back bowl: rich jewel-tinted translucent mass, clearly visible behind inner body from all 360°!
               float caust = 0.5 + 0.5 * sin(vLocalPos.x * 6.5 + uTime * 0.85) * cos(vLocalPos.z * 6.0 - uTime * 0.72);
-              vec3 bodyCol = mix(uAccent * 0.36, uGlow, 0.36 + 0.28 * fresnel + 0.10 * caust) + uGlow * pulse * 0.45;
-              float bodyA = fill * (0.38 + 0.30 * fresnel + 0.14 * rim + 0.04 * caust);
-              float mA = menSoft * 0.08 + swpWave * 0.34;
-              a = (bodyA + mA + uStageGlow * 0.16 * fresnel) * uHalo;
-              col = (bodyCol * bodyA + sheenCol * (mA + uStageGlow * 0.16 * fresnel)) / max(a, 0.0005);
+              vec3 bodyCol = mix(uAccent * 0.34, uGlow, 0.34 + 0.26 * fresnel + 0.09 * caust) + uGlow * pulse * 0.45;
+              float bodyA = fill * (0.44 + 0.28 * fresnel + 0.14 * rim + 0.04 * caust);
+              float sA = swpWave * 0.34 + uStageGlow * 0.16 * fresnel;
+              a = (bodyA + sA) * uHalo;
+              col = (bodyCol * bodyA + swpCol * sA) / max(a, 0.0005);
             } else {
-              // Front wall: noticeably tinted translucent liquid mass, smoothly thickening toward the curved rim — zero hard ring seam!
-              float wallGrad = mix(0.24, 1.0, pow(1.0 - NdotV, 1.45));
+              // Front wall: smooth jewel-tinted mass thickening naturally toward the curved glass wall, fading seamlessly to zero!
+              float wallGrad = mix(0.28, 1.0, pow(1.0 - NdotV, 1.40));
               vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
               float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), 96.0) * fill;
-              vec3 bodyCol = mix(uAccent * 0.32, uGlow, 0.40 + 0.32 * fresnel) + uGlow * pulse * 0.45;
-              float bodyA = fill * (0.44 * wallGrad + 0.26 * rim);
-              float mA = menSoft * (0.07 + 0.06 * fresnel) + swpWave * 0.38;
-              a = (bodyA + mA + spec * 0.20 + uStageGlow * 0.20 * fresnel) * uHalo;
-              col = (bodyCol * bodyA + sheenCol * (mA + uStageGlow * 0.20 * fresnel) + vec3(1.0, 0.995, 0.97) * spec * 0.38) / max(a, 0.0005);
+              vec3 bodyCol = mix(uAccent * 0.30, uGlow, 0.38 + 0.30 * fresnel) + uGlow * pulse * 0.45;
+              float bodyA = fill * (0.46 * wallGrad + 0.26 * rim);
+              float sA = swpWave * 0.38 + uStageGlow * 0.20 * fresnel;
+              a = (bodyA + sA + spec * 0.18) * uHalo;
+              col = (bodyCol * bodyA + swpCol * sA + vec3(1.0, 0.995, 0.97) * spec * 0.36) / max(a, 0.0005);
             }
 
             col = mix(col, vec3(0.92, 0.30, 0.24), uWrong * 0.42);
-            a = clamp(a, 0.0, 0.84);
-            if (a < 0.003) discard;
+            a = clamp(a, 0.0, 0.85);
+            if (a < 0.002) discard;
             col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
           }
         `);
 
-        // Real 3D Undulating Translucent Liquid Surface Plane (on Y-axis, depth-tested around inner instrument!)
-        const meniscusProg = link(`
-          attribute vec3 aPos;
-          uniform mat4 uMVP;
-          uniform mat4 uModel;
-          uniform vec2 uTilt;
-          uniform float uSlosh;
-          uniform float uProgress;
-          uniform float uTime;
-          varying vec3 vWorldPos;
-          varying vec3 vLocalPos;
-          varying vec3 vNorm;
-          varying float vRad;
-          ${LIQ_WAVE_GLSL}
-          void main() {
-            float R = 0.962;
-            float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-            float y0 = mix(-0.955, 0.955, uProgress) * R;
-            float r0 = sqrt(max(0.0001, R * R - y0 * y0));
-            vec2 dirXZ = aPos.xy;
-            float rad = aPos.z;
-            vec2 xz0 = dirXZ * (r0 * rad);
-            float y1 = clamp(y0 + liqWave(xz0, uTime, uSlosh, uTilt, env) * R, -R * 0.975, R * 0.975);
-            float r1 = sqrt(max(0.0001, R * R - y1 * y1));
-            vec2 xz = dirXZ * (r1 * rad);
-            float y = clamp(y0 + liqWave(xz, uTime, uSlosh, uTilt, env) * R, -R * 0.975, R * 0.975);
-            float rFinal = sqrt(max(0.0001, R * R - y * y));
-            vec3 localPos = vec3(dirXZ.x * (rFinal * rad), y, dirXZ.y * (rFinal * rad));
-
-            float eps = 0.035;
-            float h0 = liqWave(localPos.xz, uTime, uSlosh, uTilt, env) * R;
-            float hx = liqWave(localPos.xz + vec2(eps, 0.0), uTime, uSlosh, uTilt, env) * R;
-            float hz = liqWave(localPos.xz + vec2(0.0, eps), uTime, uSlosh, uTilt, env) * R;
-            vec3 localN = normalize(vec3(-(hx - h0) / eps, 1.0, -(hz - h0) / eps));
-
-            vec4 wp = uModel * vec4(localPos, 1.0);
-            vWorldPos = wp.xyz;
-            vLocalPos = localPos;
-            vNorm = normalize((uModel * vec4(localN, 0.0)).xyz);
-            vRad = rad;
-            gl_Position = uMVP * vec4(localPos, 1.0);
-          }
-        `, `
-          #ifdef GL_FRAGMENT_PRECISION_HIGH
-          precision highp float;
-          #else
-          precision mediump float;
-          #endif
-          varying vec3 vWorldPos;
-          varying vec3 vLocalPos;
-          varying vec3 vNorm;
-          varying float vRad;
-          uniform vec3 uCamPos;
-          uniform vec3 uAccent;
-          uniform vec3 uGlow;
-          uniform float uSlosh;
-          uniform float uProgress;
-          uniform float uHalo;
-          uniform float uHit;
-          uniform float uStageGlow;
-          uniform float uWrong;
-          uniform float uTime;
-
-          void main() {
-            float capVis = smoothstep(0.005, 0.045, uProgress) * smoothstep(0.996, 0.965, uProgress) * uHalo;
-            if (capVis < 0.003) discard;
-            vec3 N = normalize(vNorm);
-            if (!gl_FrontFacing) N = -N;
-            vec3 V = normalize(uCamPos - vWorldPos);
-            float NdotV = clamp(dot(N, V), 0.001, 1.0);
-            float grazing = pow(1.0 - NdotV, 1.65);
-            vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
-            vec3 H1 = normalize(L1 + V);
-            float spec = pow(max(dot(N, H1), 0.0), 44.0);
-            float specWide = pow(max(dot(N, H1), 0.0), 10.0);
-
-            float ripple = 0.5 + 0.5 * sin(vRad * 14.0 - uTime * 2.4 + (vLocalPos.x - vLocalPos.z) * 3.0);
-            // Dissolve outer edge gently into the curved liquid wall so the surface-to-fill transition is seamless!
-            float wallWeld = smoothstep(1.0, 0.88, vRad);
-
-            vec3 baseCol = mix(uAccent * 0.38, uGlow, 0.44 + 0.28 * grazing + 0.14 * specWide);
-            vec3 col = baseCol
-                     + vec3(1.0, 0.995, 0.96) * (spec * 0.85)
-                     + uGlow * (0.24 * uHit + 0.40 * uStageGlow);
-            col = mix(col, vec3(0.92, 0.30, 0.24), uWrong * 0.40);
-
-            float a = (0.26 + 0.20 * grazing + 0.24 * spec
-                    + 0.045 * ripple * (0.35 + 0.65 * uSlosh)) * capVis * (0.28 + 0.72 * wallWeld);
-            a = clamp(a, 0.0, 0.72);
-            if (a < 0.003) discard;
-            col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
-            gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
-          }
-        `);
-
-        // Whisper-soft exterior rim bloom melting imperceptibly out of the filled liquid mass!
+        // Whisper-soft exterior rim bloom melting imperceptibly out of the filled mass with the exact same wide fade!
         const auraProg = link(`
           attribute vec3 aPos;
           attribute vec3 aNorm;
@@ -19809,32 +19250,27 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             float NdotV = clamp(dot(N, V), 0.0, 1.0);
 
             float sR = sqrt(max(0.0, 1.0 - NdotV * NdotV));
-            float outerFade = smoothstep(0.992, 0.905, sR);
+            float outerFade = smootherstep(0.992, 0.900, sR);
             outerFade = outerFade * outerFade;
-            float innerFade = smoothstep(0.76, 0.915, sR);
+            float innerFade = smootherstep(0.74, 0.915, sR);
             float haloRing  = outerFade * innerFade * innerFade * 0.95;
 
             vec3 pN = normalize(vLocalPos);
             float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-            float y0 = mix(-0.955, 0.955, uProgress);
-            float surfY = clamp(y0 + liqWave(pN.xz * 0.962, uTime, uSlosh, uTilt, env), -0.975, 0.975);
+            float y0 = mix(-0.92, 0.96, uProgress);
+            float surfY = clamp(y0 + liqWave(pN.xz * 0.962, uTime, uSlosh, uTilt, env), -0.985, 0.985);
             float dH = pN.y - surfY;
+            float mask = liqFillMask(dH, uProgress);
 
-            float mask = 0.0;
-            if (uProgress >= 0.996) {
-              mask = 1.0;
-            } else if (uProgress > 0.003) {
-              mask = 1.0 - smoothstep(-0.04, 0.04, dH);
-            }
             float yNorm = clamp(pN.y * 0.5 + 0.5, 0.0, 1.0);
             float swpWave = uSweep > 0.002 ? exp(-pow((yNorm - uSweep) / 0.13, 2.0)) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
 
             float ambientPulse = 0.18 * uHit + 0.12 * uStatsHover + 0.38 * uMorphFlash + 0.78 * uStageGlow;
             float breath = 0.94 + 0.06 * sin(uTime * 1.4) + 0.24 * uHit;
             float energy = (haloRing * (0.58 * mask * breath + 0.75 * swpWave + 0.55 * ambientPulse)) * uHalo * (1.0 - 0.25 * uWrong);
-            if (energy < 0.004) discard;
+            if (energy < 0.003) discard;
 
-            vec3 col = mix(uAccent * 0.55, uGlow, 0.55 + 0.35 * swpWave);
+            vec3 col = mix(uAccent * 0.52, uGlow, 0.52 + 0.35 * swpWave);
             col = mix(col, vec3(0.95, 0.34, 0.26), uWrong * 0.45);
             float a = clamp(1.0 - exp(-energy * 0.65), 0.0, 0.34);
             gl_FragColor = vec4(col * a, a);
@@ -19876,7 +19312,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.135, 0.0646, 0.004, 6));
         const meshVfxSphere = uploadMesh(buildSphereGeometry(0.975, 44, 60, 0));
         const meshLiquidSphere = uploadMesh(buildSphereGeometry(0.962, 44, 60, 0));
-        const meshMeniscusDisc = uploadMesh(buildDiscGeometry(16, 64));
         const meshAuraSphere = uploadMesh(buildSphereGeometry(1.056, 44, 60, 0));
 
         const shapeLoc = gl.getUniformLocation(mainProg, 'uShape');
@@ -19949,22 +19384,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           sglow: gl.getUniformLocation(liquidProg, 'uStageGlow'),
           wrg: gl.getUniformLocation(liquidProg, 'uWrong'),
           time: gl.getUniformLocation(liquidProg, 'uTime'),
-        };
-        const mloc = {
-          pos: gl.getAttribLocation(meniscusProg, 'aPos'),
-          mvp: gl.getUniformLocation(meniscusProg, 'uMVP'),
-          model: gl.getUniformLocation(meniscusProg, 'uModel'),
-          cam: gl.getUniformLocation(meniscusProg, 'uCamPos'),
-          accent: gl.getUniformLocation(meniscusProg, 'uAccent'),
-          glow: gl.getUniformLocation(meniscusProg, 'uGlow'),
-          tilt: gl.getUniformLocation(meniscusProg, 'uTilt'),
-          slosh: gl.getUniformLocation(meniscusProg, 'uSlosh'),
-          prog: gl.getUniformLocation(meniscusProg, 'uProgress'),
-          halo: gl.getUniformLocation(meniscusProg, 'uHalo'),
-          hit: gl.getUniformLocation(meniscusProg, 'uHit'),
-          sglow: gl.getUniformLocation(meniscusProg, 'uStageGlow'),
-          wrg: gl.getUniformLocation(meniscusProg, 'uWrong'),
-          time: gl.getUniformLocation(meniscusProg, 'uTime'),
         };
         const aloc = {
           pos: gl.getAttribLocation(auraProg, 'aPos'),
@@ -20080,21 +19499,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
           gl.disableVertexAttribArray(lloc.pos); gl.disableVertexAttribArray(lloc.norm);
 
-          gl.useProgram(meniscusProg);
-          gl.uniformMatrix4fv(mloc.mvp, false, vp);
-          gl.uniformMatrix4fv(mloc.model, false, mTmp);
-          gl.uniform3f(mloc.cam, 0, 0, CAM_Z);
-          gl.uniform3f(mloc.accent, state.accent[0], state.accent[1], state.accent[2]);
-          gl.uniform3f(mloc.glow, state.glow[0], state.glow[1], state.glow[2]);
-          gl.uniform2f(mloc.tilt, 0, 0);
-          gl.uniform1f(mloc.prog, 0.5); gl.uniform1f(mloc.halo, 1.0);
-          gl.bindBuffer(gl.ARRAY_BUFFER, meshMeniscusDisc.vb);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshMeniscusDisc.ib);
-          gl.enableVertexAttribArray(mloc.pos);
-          gl.vertexAttribPointer(mloc.pos, 3, gl.FLOAT, false, 32, 0);
-          gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0);
-          gl.disableVertexAttribArray(mloc.pos);
-
           gl.useProgram(auraProg);
           gl.uniformMatrix4fv(aloc.mvp, false, vp);
           gl.uniformMatrix4fv(aloc.model, false, mTmp);
@@ -20199,34 +19603,6 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           gl.cullFace(gl.BACK); gl.depthMask(true); gl.disable(gl.BLEND);
         };
 
-        const drawMeniscusDisc = (haloVis) => {
-          gl.useProgram(meniscusProg);
-          matMul(mvp, vp, mLiquid);
-          gl.uniformMatrix4fv(mloc.mvp, false, mvp);
-          gl.uniformMatrix4fv(mloc.model, false, mLiquid);
-          gl.uniform3f(mloc.cam, 0, 0, CAM_Z);
-          gl.uniform3f(mloc.accent, state.accent[0], state.accent[1], state.accent[2]);
-          gl.uniform3f(mloc.glow, state.glow[0], state.glow[1], state.glow[2]);
-          gl.uniform2f(mloc.tilt, fluid.tilt[0], fluid.tilt[1]);
-          gl.uniform1f(mloc.slosh, fluid.slosh);
-          gl.uniform1f(mloc.prog, state.progress);
-          gl.uniform1f(mloc.halo, haloVis);
-          gl.uniform1f(mloc.hit, Math.max(ringLight, hitEnv * .7));
-          gl.uniform1f(mloc.sglow, stageGlowEnv);
-          gl.uniform1f(mloc.wrg, state.wrongFlash);
-          gl.uniform1f(mloc.time, state.t);
-          gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
-          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-          gl.disable(gl.CULL_FACE);
-          gl.bindBuffer(gl.ARRAY_BUFFER, meshMeniscusDisc.vb);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshMeniscusDisc.ib);
-          gl.enableVertexAttribArray(mloc.pos);
-          gl.vertexAttribPointer(mloc.pos, 3, gl.FLOAT, false, 32, 0);
-          gl.drawElements(gl.TRIANGLES, meshMeniscusDisc.count, gl.UNSIGNED_SHORT, 0);
-          gl.disableVertexAttribArray(mloc.pos);
-          gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.disable(gl.BLEND);
-        };
-
         drawWebGL = () => {
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -20235,7 +19611,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           const bezelVis = 1 - haloVis;
           const hasLiquid = state.progress > .003 || state.sweep > .002 || stageGlowEnv > .005;
 
-          // Back hemisphere of outer optical sphere & back bowl of 3D progress liquid (drawn behind inner solid bodies!)
+          // Back hemisphere of outer optical sphere & back bowl of 3D progress volume (drawn behind inner solid bodies!)
           if (haloVis > .005) {
             drawVfxSphere(false, haloVis);
             if (hasLiquid) drawLiquidShell(false, haloVis);
@@ -20380,12 +19756,8 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
             gl.disable(gl.BLEND);
           }
 
-          // Real 3D undulating liquid surface (depth-tested around inner instrument!), front liquid wall,
-          // front optical sphere (Raumzeit-Linse / Holtzman-Schleier), and subtle exterior rim bloom!
+          // Front 3D progress shell, front optical sphere (Raumzeit-Linse / Holtzman-Schleier), and soft exterior bloom!
           if (haloVis > .005) {
-            if (state.progress > .005 && state.progress < .995) {
-              drawMeniscusDisc(haloVis);
-            }
             if (hasLiquid) {
               drawLiquidShell(true, haloVis);
             }
@@ -20599,20 +19971,15 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
           ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb*1.03, 0, Math.PI*2); ctx2d.fill();
           if (state.progress > .005) {
             ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb, 0, Math.PI*2); ctx2d.clip();
-            const yNorm = lerp(-0.95, 0.95, state.progress);
+            const yNorm = lerp(-0.92, 0.96, state.progress);
             const xyLen = Math.hypot(fluid.up[0], fluid.up[1]);
             const yCut = -rOrb * yNorm * Math.max(0.18, xyLen);
-            const rMen = rOrb * Math.sqrt(Math.max(0.02, 1 - yNorm * yNorm));
-            const ryMen = Math.max(3, rMen * Math.abs(fluid.up[2]));
-            const gFill = ctx2d.createRadialGradient(0, rOrb*.2, rOrb*.18, 0, 0, rOrb);
-            gFill.addColorStop(0, toCss(state.glow, .12 * hA));
-            gFill.addColorStop(.78, toCss(state.accent, .22 * hA));
-            gFill.addColorStop(1, toCss(state.glow, .42 * hA));
+            const gFill = ctx2d.createLinearGradient(0, yCut - rOrb*.26, 0, yCut + rOrb*.28);
+            gFill.addColorStop(0, toCss(state.glow, 0));
+            gFill.addColorStop(.55, toCss(state.accent, .26 * hA));
+            gFill.addColorStop(1, toCss(state.accent, .46 * hA));
             ctx2d.fillStyle = gFill;
-            ctx2d.fillRect(-rOrb*1.1, yCut, rOrb*2.2, rOrb*2.2);
-            ctx2d.strokeStyle = toCss(state.glow, .72 * hA);
-            ctx2d.lineWidth = Math.max(1.5, w * .005);
-            ctx2d.beginPath(); ctx2d.ellipse(0, yCut, rMen, ryMen, 0, 0, Math.PI*2); ctx2d.stroke();
+            ctx2d.fillRect(-rOrb*1.1, yCut - rOrb*.28, rOrb*2.2, rOrb*2.6);
           }
           ctx2d.restore();
         }
@@ -20827,7 +20194,10 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         const k = calm ? Math.min(1, dt * 10) : Math.min(1, dt * 6.5);
         state.progressDelay = Math.max(0, state.progressDelay - Math.min(dtRaw,.08));
         if (!state.progressDelay) {
-          state.progress = lerp(state.progress, state.targetProgress, Math.min(1, dt * 10));
+          const rising = state.targetProgress > state.progress;
+          const pRate = rising ? lerp(4.8, 1.9, state.halo) : lerp(8.5, 3.8, state.halo);
+          const nextP = lerp(state.progress, state.targetProgress, 1 - Math.exp(-dt * pRate));
+          state.progress = Math.abs(state.targetProgress - nextP) < .0004 ? state.targetProgress : nextP;
         }
         state.energy = lerp(state.energy, state.targetEnergy, Math.min(1, dt * 10));
         state.targetEnergy *= Math.exp(-dt * 4.5);
@@ -22028,7 +21398,7 @@ ZkxhQwAAACIQABAAAAAMABGcBWIg8AAEcPTAi6DqE75f0Zycrt//HXDGhAAAKCAAAAByZWZlcmVuY2Ug
         cueReleaseMs: p.cueReleaseMs,
         listenGapMs: p.listenGapMs,
         startDelayMs,
-        echoCanceller: p.echoCanceller,
+        echoCanceller: p.echoCanceller || isHarmonyMode(profile.mode),
       });
       const task = training.current;
       if (task.played && ['start','settings'].includes(reason)) task.replays++;
