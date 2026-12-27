@@ -340,15 +340,15 @@
     }
     .dial #session:hover { transform: scale(1.04); }
     body:is([data-mode="pairs"], [data-mode="triples"]) .dial #session {
-      background: radial-gradient(circle, #06171270 15%, #06171242 36%, transparent 62%);
+      background: radial-gradient(circle, color-mix(in srgb, var(--accent-deep) 24%, transparent) 0%, transparent 62%);
     }
     body[data-mode="triples"] .dial #session {
-      background: radial-gradient(circle, #061712b0 12%, #06171282 32%, transparent 61%);
-      text-shadow: 0 1px 3px #000, 0 0 6px #000;
+      background: radial-gradient(circle, color-mix(in srgb, var(--accent-deep) 34%, transparent) 0%, transparent 60%);
+      text-shadow: 0 1px 4px #000000c8, 0 0 8px #00000080;
     }
     body[data-mode^="chromatic"] .dial #session {
-      background: radial-gradient(ellipse 42% 34%, #061216a6 18%, #06121670 56%, transparent);
-      text-shadow: 0 1px 3px #000, 0 0 6px #000;
+      background: radial-gradient(ellipse 38% 30%, color-mix(in srgb, var(--accent-deep) 34%, transparent) 0%, transparent 72%);
+      text-shadow: 0 1px 4px #000000cc, 0 0 10px #00000088;
     }
     .dial #session:active { transform: scale(.96); }
     .dial #session:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 8px; }
@@ -671,77 +671,106 @@
       pointer-events: none; overflow: hidden; border-radius: 4px;
     }
     .piano-stage-sheen::after {
-      content: ""; position: absolute; inset: -10% -30%;
-      background: linear-gradient(104deg,
-        transparent 24%,
-        color-mix(in srgb, var(--glow) 36%, transparent) 44%,
-        color-mix(in srgb, #fffdf6 48%, var(--glow) 52%) 50%,
-        color-mix(in srgb, var(--glow) 34%, transparent) 56%,
-        transparent 76%);
-      opacity: 0; transform: translateX(-80%);
+      content: ""; position: absolute; top: -16%; bottom: -16%; left: 0; width: 64%;
+      background: linear-gradient(106deg,
+        transparent 0%,
+        color-mix(in srgb, var(--glow) 18%, transparent) 28%,
+        color-mix(in srgb, #fffdf6 30%, var(--glow) 70%) 50%,
+        color-mix(in srgb, var(--glow) 16%, transparent) 72%,
+        transparent 100%);
+      opacity: 0;
+      transform: translate3d(-115%, 0, 0);
+      will-change: transform, opacity;
+    }
+    .piano-key.white::after,
+    .piano-key.black::after {
+      content: ""; position: absolute; pointer-events: none; opacity: 0;
+      will-change: opacity;
+    }
+    .piano-key.white::after {
+      inset: 0; border-radius: inherit;
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--glow) 34%, transparent) 0%,
+        color-mix(in srgb, var(--glow) 14%, transparent) 52%,
+        color-mix(in srgb, var(--glow) 44%, transparent) 100%);
+    }
+    .piano-key.black::after {
+      inset: 0 8% 8%; border-radius: 0 0 2px 2px;
+      background: linear-gradient(180deg,
+        color-mix(in srgb, #fffdf6 28%, var(--glow) 72%) 0%,
+        color-mix(in srgb, var(--glow) 22%, transparent) 42%,
+        color-mix(in srgb, var(--glow) 46%, transparent) 100%);
     }
     .piano.stage-glow .piano-case {
-      animation: piano-case-stage-glow 1.75s cubic-bezier(.22,.8,.36,1) both;
+      animation: piano-case-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
     }
     .piano.stage-glow .piano-case::before {
-      background: linear-gradient(90deg, var(--accent), var(--glow) 35%, #fffdf6 50%, var(--glow) 65%, var(--accent));
-      box-shadow: 0 0 12px var(--glow);
+      animation: piano-trim-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
     }
     .piano.stage-glow .piano-keys {
-      box-shadow: 0 -3px 0 var(--glow), 0 -4px 10px color-mix(in srgb, var(--glow) 70%, transparent), 0 1px 2px #000;
+      animation: piano-felt-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
     }
     .piano.stage-glow .piano-stage-sheen::after {
-      animation: piano-sheen-sweep 1.45s cubic-bezier(.2,.72,.28,1) both;
+      animation: piano-sheen-sweep 1.55s cubic-bezier(.38, .02, .22, 1) .10s both;
     }
-    .piano.stage-glow .piano-key.white:enabled {
-      animation: piano-white-stage-glow 1.75s ease-out both;
+    .piano.stage-glow .piano-key.white::after {
+      --key-peak: .42;
+      animation: piano-key-stage-wave 1.05s cubic-bezier(.36, 0, .24, 1) calc(.16s + var(--key-pos, 0) * .68s) both;
     }
-    .piano.stage-glow .piano-key.black:enabled::before {
-      animation: piano-black-stage-glow 1.75s ease-out both;
+    .piano.stage-glow .piano-key.white:disabled::after {
+      --key-peak: .22;
+    }
+    .piano.stage-glow .piano-key.black::after {
+      --key-peak: .48;
+      animation: piano-key-stage-wave 1.05s cubic-bezier(.36, 0, .24, 1) calc(.16s + var(--key-pos, 0) * .68s) both;
+    }
+    .piano.stage-glow .piano-key.black:disabled::after {
+      --key-peak: .24;
     }
     @keyframes piano-case-stage-glow {
-      0% {
+      0%, 100% {
         border-color: #131514;
         box-shadow: inset 0 1px 0 #ffffff35, inset 2px 0 2px #ffffff18, inset -2px 0 2px #0005,
           0 2px 2px #131a1738, 0 8px 14px -5px #131a1740;
       }
-      18% {
-        border-color: var(--glow);
-        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glow) 85%, #fff 15%),
-          inset 0 0 18px color-mix(in srgb, var(--glow) 42%, transparent),
-          0 0 26px color-mix(in srgb, var(--glow) 62%, transparent),
-          0 8px 22px -4px color-mix(in srgb, var(--accent) 44%, transparent);
+      34% {
+        border-color: color-mix(in srgb, var(--glow) 68%, #131514 32%);
+        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glow) 62%, #fff 38%),
+          inset 0 0 14px color-mix(in srgb, var(--glow) 22%, transparent),
+          0 0 18px color-mix(in srgb, var(--glow) 34%, transparent),
+          0 8px 18px -5px color-mix(in srgb, var(--accent) 28%, transparent);
       }
-      100% {
-        border-color: #131514;
-        box-shadow: inset 0 1px 0 #ffffff35, inset 2px 0 2px #ffffff18, inset -2px 0 2px #0005,
-          0 2px 2px #131a1738, 0 8px 14px -5px #131a1740;
+    }
+    @keyframes piano-trim-stage-glow {
+      0%, 100% {
+        filter: brightness(1);
+        box-shadow: 0 0 0 transparent;
+      }
+      36% {
+        filter: brightness(1.38);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 62%, transparent);
+      }
+    }
+    @keyframes piano-felt-stage-glow {
+      0%, 100% {
+        box-shadow: 0 -3px 0 #8e3436, 0 -4px 2px #000b, 0 1px 2px #000;
+      }
+      36% {
+        box-shadow: 0 -3px 0 color-mix(in srgb, var(--glow) 56%, #8e3436 44%),
+          0 -4px 8px color-mix(in srgb, var(--glow) 44%, transparent),
+          0 1px 2px #000;
       }
     }
     @keyframes piano-sheen-sweep {
-      0% { opacity: 0; transform: translateX(-65%); }
-      18% { opacity: .95; }
-      72% { opacity: .7; }
-      100% { opacity: 0; transform: translateX(72%); }
+      0% { opacity: 0; transform: translate3d(-115%, 0, 0); }
+      14% { opacity: .58; }
+      78% { opacity: .50; }
+      100% { opacity: 0; transform: translate3d(265%, 0, 0); }
     }
-    @keyframes piano-white-stage-glow {
-      0% { filter: none; }
-      22% {
-        background: linear-gradient(#aaa69c, #e1ded6 6%, color-mix(in srgb, #f6f4ee 80%, var(--glow) 20%) 32%, color-mix(in srgb, #fffef9 72%, var(--glow) 28%) 78%, color-mix(in srgb, #f7f5eb 66%, var(--glow) 34%));
-        box-shadow: inset 0 2px 0 color-mix(in srgb, var(--glow) 80%, transparent),
-          inset 0 -1px 0 #413f39, inset 0 -4px 0 #c7c3bb, inset 0 -5px 0 #fff,
-          inset 0 -22px 34px color-mix(in srgb, var(--glow) 56%, transparent),
-          inset 1px 0 0 #fff9, inset -2px 0 2px #0002;
-      }
-      100% { filter: none; }
-    }
-    @keyframes piano-black-stage-glow {
-      0% { filter: none; }
-      22% {
-        box-shadow: inset 0 2px 0 var(--glow), inset 0 -5px 14px color-mix(in srgb, var(--glow) 55%, transparent),
-          inset 1px 0 #ffffff38, inset -1px 0 #0009, 0 1px #ffffff50, 0 2px 2px #0008;
-      }
-      100% { filter: none; }
+    @keyframes piano-key-stage-wave {
+      0% { opacity: 0; }
+      34% { opacity: var(--key-peak, .38); }
+      100% { opacity: 0; }
     }
 
     /* Feedback & Architectural Progress Pop-Ins (Einblendungen) */
@@ -10571,6 +10600,19 @@
         this.pastDrive = Array.from({ length: 14 }, line);
         this.pastGain = new Float64Array(14);
         this.driven = line();
+        this.pastFresh = Array.from({ length: 14 }, line);
+        this.tail = new Float64Array(14);
+        // Peaks above the limit, filled anew in every frame.
+        this.count = 0;
+        this.peakAt = new Float64Array(200);
+        this.peakWeight = new Float64Array(200);
+        this.peakSize = new Float64Array(200);
+        this.peakBins = new Uint16Array(200);
+        this.pick = new Int16Array(12);
+        this.tonal = new Uint8Array(FRAME_SIZE / 2 + 1);
+        const note = () => ({ midi: 0, score: 0, share: 0, seen: 0, first: 0, low: 0, upper: 0, strongest: 0, clear: 0, rose: false });
+        this.found = note();
+        this.best = { ...note(), quiet: 0, proven: false };
         // Short-term complex transfer of every line, estimated from frames that end
         // before the analysis window. What it cannot predict is the evidence.
         this.sentRe = line();
@@ -10599,6 +10641,7 @@
         this.before.fill(0);
         for (const frame of this.past) frame.fill(0);
         for (const frame of this.pastDrive) frame.fill(0);
+        for (const frame of this.pastFresh) frame.fill(0);
         for (const frame of this.pastHeard) frame.fill(0);
         this.heard.fill(0);
         this.pastGain.fill(1);
@@ -10629,6 +10672,7 @@
         this.clips = Boolean(room?.compressionObserved);
         this.dirt.fill(this.clips ? 1 : 0);
         const impulse = room?.impulse;
+        this.learnTail(impulse);
         if (!impulse?.length) { this.response.fill(1); this.known = false; return; }
         const spectrum = new Spectrum(8192);
         for (let i = 0; i < Math.min(8192, impulse.length); i++) spectrum.real[i] = impulse[i];
@@ -10642,6 +10686,24 @@
           this.response[k] = Math.sqrt(peak);
         }
         this.known = true;
+      }
+
+      // How fast does the room fall silent after the speaker stops? One value per frame.
+      learnTail(impulse) {
+        const { tail } = this;
+        for (let j = 0; j < tail.length; j++) tail[j] = .80 ** j;
+        if (!impulse?.length) return;
+        const hop = Math.round(ANALYSIS_INTERVAL * this.sampleRate);
+        let peak = 0, at = 0, rest = 0;
+        for (let i = 0; i < impulse.length; i++) if (Math.abs(impulse[i]) > peak) { peak = Math.abs(impulse[i]); at = i; }
+        const left = new Float64Array(tail.length);
+        for (let i = impulse.length - 1; i >= 0; i--) {
+          rest += impulse[i] ** 2;
+          const j = (i - at) / hop;
+          if (Number.isInteger(j) && j >= 0 && j < left.length) left[j] = rest;
+        }
+        // Two frames cover the read-ahead of the render and a jumping output latency.
+        for (let j = 2; j < tail.length; j++) tail[j] = Math.min(tail[j], 2 * Math.sqrt(left[j - 2] / (rest + 1e-12)));
       }
 
       // What the loudspeaker was told to play, plus its possible harmonic and
@@ -10683,8 +10745,8 @@
           const hr = clipped.real, hi = clipped.imaginary;
           const odd = .5 * Math.hypot(hr[k] + hr[j], hi[k] - hi[j]);
           const even = k < 3 ? 0 : .5 * Math.hypot(hi[k] + hi[j], hr[k] - hr[j]);
-          hard[k] = Math.max(odd, even, hard[k] * .80);
-          this.soft[k] = Math.max(linear[k] + .7 * square + .8 * cube, this.soft[k] * .80);
+          hard[k] = Math.max(odd, even);
+          this.soft[k] = linear[k] + .7 * square + .8 * cube;
         }
       }
 
@@ -10726,7 +10788,13 @@
           }
         }
         const share = dirt[level];
-        for (let k = 1; k <= bins; k++) drive[k] = Math.max(soft[k], share * hard[k]);
+        // The room keeps sounding for a while after the speaker has stopped.
+        const { pastFresh, tail } = this, fresh = pastFresh[this.frames % 14];
+        for (let k = 1; k <= bins; k++) fresh[k] = drive[k] = Math.max(soft[k], share * hard[k]);
+        for (let j = 1; j < 14; j++) {
+          const then = pastFresh[(this.frames + 14 - j) % 14], left = tail[j];
+          for (let k = 1; k <= bins; k++) drive[k] = Math.max(drive[k], left * then[k]);
+        }
         // A clipping speaker holds quiet voices down while a loud one sounds. They return afterwards.
         let before = 0;
         for (let j = 1; j <= 13; j++) before = Math.max(before, this.pastPeak[(this.frames + 14 - j) % 14]);
@@ -10759,6 +10827,45 @@
         return error;
       }
 
+      // What was there before a possible strike: only frames older than the analysis
+      // window count, so a strike never hides itself.
+      learnBackground(slot, time) {
+        const { bins, before, heard, driven, drive, response, trim, ringing, past, pastHeard, pastDrive } = this;
+        const ring = time - this.commitTime < 2.5, fresh = time - this.commitTime < .5;
+        const last = pastDrive[(slot + 13) % 14], second = pastDrive[(slot + 12) % 14], none = Infinity;
+        for (let k = 1; k <= bins; k++) {
+          let old = 0, loud = 0, sent = none, lasting = none, lastingLoud = none, ended = false;
+          // When the cue or a pad voice ends, its share of the old frames ends with it.
+          const still = Math.max(drive[k], last[k], second[k]);
+          const own = this.known && !(ring && ringing[k]) ? 2 * this.gain * response[k] * trim[k] : 0;
+          for (let j = 4; j <= 11; j++) {
+            const at = (slot + 14 - j) % 14, then = pastDrive[at][k];
+            // The render is read slightly ahead of its arrival. Compare with the
+            // weakest drive in that margin, so a rising cue is never a surprise.
+            if (j > 4) sent = Math.min(sent, then);
+            if (j > 10) break;
+            const all = pastHeard[at][k];
+            let share = 1;
+            if (own && still < then * .7) {
+              const sound = Math.min(all, own * then);
+              share = all > 0 ? Math.min(1, (all - sound + sound * 1.5 * still / then) / all) : 1;
+              ended = true;
+            }
+            const rest = past[at][k] * share, total = all * share;
+            // A note that rings on is in every one of these frames, the ended cue is not.
+            if (rest < lasting) lasting = rest;
+            if (total < lastingLoud) lastingLoud = total;
+            if (rest > old) old = rest;
+            if (total > loud) loud = total;
+          }
+          if (ended) { old = lasting; loud = lastingLoud; }
+          const fall = clamp(drive[k] / (last[k] + 1e-12), .35, .70);
+          driven[k] = sent;
+          heard[k] = Math.max(loud, heard[k] * fall);
+          before[k] = Math.max(old, before[k] * (fresh ? .72 : fall));
+        }
+      }
+
       // The accepted note may ring on into the next question.
       commit(midi, time) {
         this.commitTime = time;
@@ -10787,43 +10894,22 @@
           this.gainBefore = Infinity;
           for (let j = 4; j <= 8; j++) this.gainBefore = Math.min(this.gainBefore, this.pastGain[(slot + 14 - j) % 14]);
         }
-        const ring = time - this.commitTime < 2.5;
         for (let k = 1; k <= bins; k++) {
           const m = residual[k];
           bound[k] = this.gain * response[k] * trim[k] * drive[k];
           quiet[k] = this.frames < 3 ? m : m < quiet[k] ? quiet[k] + .3 * (m - quiet[k]) : quiet[k] * 1.004;
-          if (!frozen) {
-            // Frames older than the analysis window, so a strike never hides itself.
-            // The render is read slightly ahead of its arrival. Compare with the
-            // weakest drive in that margin, so a rising cue is never a surprise.
-            let old = 0, sent = Infinity, loud = 0;
-            // When the cue or a pad voice ends, its share of the old frames ends with it.
-            const still = Math.max(drive[k], pastDrive[(slot + 13) % 14][k], pastDrive[(slot + 12) % 14][k]);
-            const own = this.known && !(ring && this.ringing[k]) ? 2 * this.gain * response[k] * trim[k] : 0;
-            for (let j = 4; j <= 10; j++) {
-              const at = (slot + 14 - j) % 14, then = pastDrive[at][k];
-              let share = 1;
-              if (own && still < then * .7) {
-                const m = this.pastHeard[at][k], sent = Math.min(m, own * then);
-                share = m > 0 ? (m - sent + sent * 1.5 * still / then) / m : 1;
-                share = Math.min(1, share);
-              }
-              old = Math.max(old, past[at][k] * share);
-              loud = Math.max(loud, this.pastHeard[at][k] * share);
-            }
-            this.heard[k] = Math.max(loud, this.heard[k] * .70);
-            for (let j = 5; j <= 11; j++) sent = Math.min(sent, pastDrive[(slot + 14 - j) % 14][k]);
-            driven[k] = sent;
-            before[k] = Math.max(old, before[k] * (time - this.commitTime < .5 ? .72 : .70));
-          }
         }
+        if (!frozen) this.learnBackground(slot, time);
         if (time - this.commitTime < .11) for (let k = 1; k <= bins; k++) before[k] = Math.max(before[k], residual[k]);
-        const floor = MIN_SIGNAL * FRAME_SIZE * .25;
-        // Small loudspeakers add weak partials of every order to whatever they play.
+        const floor = MIN_SIGNAL * FRAME_SIZE * .04;
+        // Small loudspeakers add weak partials of every order to whatever they play,
+        // most of them while the playback is getting louder.
         let loudest = 0;
         for (let k = 3; k <= bins; k++) loudest = Math.max(loudest, Math.min(this.mic.magnitudes[k], 3 * bound[k]));
         this.rough = Math.max(loudest, this.rough * .75);
-        const rough = this.rough * .02;
+        let then = Infinity;
+        for (let j = 5; j <= 11; j++) then = Math.min(then, this.pastPeak[(slot + 14 - j) % 14]);
+        const rough = this.rough * (this.peak > 1.25 * then ? .02 : .006);
         const louder = clamp(this.gain / this.gainBefore, 1, 2);
         for (let k = 1; k <= bins; k++) {
           const speaker = Math.max(bound[k], .7 * bound[k - 1], .7 * bound[k + 1]);
@@ -10861,11 +10947,11 @@
         this.misses = 0;
         // Leftovers of the pad rarely repeat with one clear period. A played note does,
         // at least once while it is being followed.
-        this.proven ||= best.proven || this.run >= 6 && best.seen >= 2;
+        this.proven ||= best.proven || this.run >= 6 && best.seen >= 2 && !best.quiet;
         if (!this.proven) return null;
         return {
           midi: this.pitch, stableFor: Math.min(time - this.runAt, this.run * ANALYSIS_INTERVAL),
-          onsetAt: this.onsetAt, lowerHidden: best.lowerHidden,
+          onsetAt: this.onsetAt,
         };
       }
 
@@ -10873,90 +10959,118 @@
         return time - this.runAt > .38 || time - this.onsetAt > .9;
       }
 
-      search(magnitudes, yin) {
-        const { limit, bins } = this;
-        let total = 0;
-        for (let k = 5; k <= bins; k++) if (magnitudes[k] > limit[k]) total += magnitudes[k] ** 2 - limit[k] ** 2;
-        if (!total) return null;
+      // Everything a player adds shows up as narrow peaks above the limit. How far a peak
+      // rises counts, not its energy: otherwise the thump of the keys outweighs the tone.
+      collectPeaks(magnitudes) {
+        const { limit, bins, binHz, peakAt, peakWeight, peakSize, peakBins } = this;
+        let count = 0, total = 0;
+        for (let k = 5; k < bins - 3 && count < peakAt.length; k++) {
+          const m = magnitudes[k], open = .8 * limit[k];
+          if (m <= open || m < magnitudes[k - 1] || m <= magnitudes[k + 1]) continue;
+          const rise = Math.min(1.4, Math.log2(m / open) / 2.4);
+          const sharp = clamp((Math.log2(m / (Math.max(magnitudes[k - 3], magnitudes[k + 3]) + 1e-9)) - .3) / 1.5, 0, 1);
+          const w = rise * sharp;
+          if (w < .03) continue;
+          peakAt[count] = hzToMidi(peakBin(magnitudes, k) * binHz);
+          peakWeight[count] = w;
+          peakSize[count] = m;
+          peakBins[count++] = k;
+          total += w ** 1.5;
+        }
+        this.count = count;
         this.total = total;
-        const best = this.best ??= { midi: 0, score: 0 };
-        best.score = 0;
+      }
+
+      search(magnitudes, yin) {
+        this.collectPeaks(magnitudes);
+        if (this.total < .15) return null;
+        const best = this.best;
+        best.score = -1;
         for (let midi = 45; midi <= 90; midi++) {
-          const found = this.compare(magnitudes, midi);
+          let found = this.compare(midi, .6);
+          if (found.score <= best.score) continue;
+          found = this.compare(found.midi, .4);
           if (found.score > best.score) Object.assign(best, found);
         }
-        // Nobody plays far below the level of the loudspeaker.
-        if (best.score < .4 || best.strongest < .03 * this.rough) return null;
+        // A jump of the output latency changes only the phase of the pad, not its level.
+        // And nobody plays far below the level of the loudspeaker.
+        if (best.score < .3 || !best.rose || best.strongest < .03 * this.rough) return null;
         // The comb proves that something new sounds. The period of what remains
         // after removing the background tells the exact note and its octave.
         const period = yin.estimate(this.isolate(), true);
-        let sure = false;
-        best.proven = best.score > 1.6 && best.share > .60;
+        let sure = 0;
         if (period && period.clarity > .80 && period.midi > 44.5 && period.midi < 90.5) {
-          let midi = period.midi, found = this.compare(magnitudes, midi);
-          // Only every second or third partial rose: the note above sounds, not this one.
-          if (found.step > 1) found = this.compare(magnitudes, midi += 12 * Math.log2(found.step));
-          if (found.score > .4 * best.score) {
-            Object.assign(best, found, { midi });
-            best.proven = best.score > .85 || best.strongest > .35 * this.rough;
-            sure = period.clarity > .92 && best.score > .8 && best.seen >= 2;
+          const midi = period.midi, found = this.compare(midi, .5);
+          if (found.score > .5 * best.score) {
+            Object.assign(best, found);
+            best.midi = midi;
+            sure = clamp((period.clarity - .8) / .15, 0, 1);
           }
         }
-        // A jump of the output latency changes only the phase of the pad, not its level.
-        if (!best.rose) return null;
-        if (!sure && !(best.score > .62 && best.share > .30 && (best.seen >= 2 || best.first > 3.2))) return null;
-        // If the pad covers the odd partials of the lower octave, the octave stays open.
-        best.lowerHidden = true;
-        for (const h of [.5, 1.5]) {
-          const k = Math.round(h * midiToHz(best.midi) / this.binHz);
-          if (k < 5 || k > bins - 2 || Math.max(limit[k], magnitudes[k]) < .3 * best.strongest) best.lowerHidden = false;
-        }
+        if (best.score < .6 - .3 * sure || best.share < .35) return null;
+        // Lines of the pad that beat against each other leave one weak peak or a few high
+        // ones. A played note shows its low partials. Only a strong one may stand alone.
+        if (best.low < .7 || best.upper < .4 && best.first < 1.35) return null;
+        // What a device invents by itself is weaker than its playback. The quieter a note
+        // is, the better its partials have to fit. Two of them far above the limit do.
+        best.quiet = best.clear > 9 ? 0 : clamp((.7 - best.strongest / this.rough) / .3, 0, 1);
+        best.proven = best.score > 1.2 + 1.8 * best.quiet;
         return best;
       }
 
-      // How well does one note explain everything above the limit?
-      compare(magnitudes, midi) {
-        const { limit, bins, binHz } = this;
-        const found = this.found ??= { midi: 0, score: 0, share: 0, seen: 0, step: 0, first: 0, strongest: 0, rose: false };
+      // How well does one note explain the peaks above the limit?
+      compare(midi, reach) {
+        const { limit, bins, binHz, peakAt, peakWeight, peakSize, peakBins, count, pick, found } = this;
         const f0 = midiToHz(midi);
-        let score = 0, seen = 0, step = 0, strongest = 0, weight = 0, shift = 0, explained = 0, first = 0, rose = false;
-        for (let h = 1; h <= 6; h++) {
-          const hz = h * f0, center = hz / binHz;
-          if (center > bins - 2) break;
-          const reach = Math.max(.75, center * .030);
-          let at = -1, peak = 0;
-          for (let k = Math.max(3, Math.ceil(center - reach)); k <= Math.min(bins - 1, Math.floor(center + reach)); k++) {
-            if (magnitudes[k] >= magnitudes[k - 1] && magnitudes[k] >= magnitudes[k + 1] && magnitudes[k] > peak) { peak = magnitudes[k]; at = k; }
+        let strongest = 0, top = 11;
+        for (let h = 1; h <= 10; h++) {
+          const hz = h * f0;
+          if (hz / binHz > bins - 4) { top = h; break; }
+          const place = midi + 12 * Math.log2(h), wide = Math.max(reach, 12 * Math.log2(1 + .6 * binHz / hz));
+          let nearest = -1;
+          for (let i = 0; i < count; i++) {
+            if (Math.abs(peakAt[i] - place) < wide && (nearest < 0 || peakWeight[i] > peakWeight[nearest])) nearest = i;
           }
-          if (at < 0 || peak <= limit[at]) continue;
-          const excess = peak / limit[at];
-          const cents = 12 * Math.log2(peakBin(magnitudes, at) * binHz / hz);
-          if (Math.abs(cents) > .55) continue;
-          score += Math.min(1, Math.log2(excess) / 2) * (h === 1 ? 1 : h === 2 ? .9 : h === 3 ? .8 : .5);
-          seen++;
-          for (let rest = h; rest;) { const next = step % rest; step = rest; rest = next; }
-          if (h === 1) first = excess;
-          if (this.mic.magnitudes[at] > 1.3 * this.heard[at]) rose = true;
-          strongest = Math.max(strongest, peak);
-          const trust = peak * h;
-          weight += trust;
-          shift += trust * cents;
-          for (let k = at - 1; k <= at + 1; k++) if (magnitudes[k] > limit[k]) explained += magnitudes[k] ** 2 - limit[k] ** 2;
+          pick[h] = nearest;
+          if (nearest >= 0) strongest = Math.max(strongest, peakSize[nearest]);
         }
-        // A visible place in the series that stays empty speaks against this note.
-        for (let h = 1; h <= 3 && seen; h++) {
-          const k = Math.round(h * f0 / binHz);
-          if (k > bins - 2) break;
-          const local = Math.max(magnitudes[k - 1], magnitudes[k], magnitudes[k + 1]);
-          if (local < strongest * .10 && limit[k] < strongest * .10) score -= h === 1 ? .8 : .12;
+        let score = 0, seen = 0, first = 0, low = 0, upper = 0, explained = 0, miss = 0, most = 0, clear = 0, rose = false;
+        let odd = 0, even = 0, third = 0, others = 0, trust = 0, shift = 0;
+        for (let h = 1; h < top; h++) {
+          const i = pick[h], w = i < 0 ? 0 : peakWeight[i];
+          if (i >= 0) {
+            const k = peakBins[i], part = w * (h <= 3 ? 1 : h <= 6 ? .8 : .5);
+            score += part;
+            explained += w ** 1.5;
+            if (w > .25) seen++;
+            if (h % 2) odd += part; else even += part;
+            if (h % 3) others += part; else third += part;
+            if (h === 1) first = w; else upper += w;
+            if (h <= 3) low += w;
+            const excess = peakSize[i] / limit[k];
+            if (excess > most) { clear = most; most = excess; } else if (excess > clear) clear = excess;
+            if (this.mic.magnitudes[k] > 1.3 * this.heard[k]) rose = true;
+            trust += w * Math.sqrt(h);
+            shift += w * Math.sqrt(h) * (peakAt[i] - midi - 12 * Math.log2(h));
+          }
+          // A visible place in the series that stays empty speaks against this note.
+          if (h <= 5 && w < .25) {
+            const expect = strongest * .10;
+            if (limit[Math.round(h * f0 / binHz)] < expect && (i < 0 || peakSize[i] < 2 * expect)) miss += (1 - 4 * w) * (h === 1 ? .6 : .25);
+          }
         }
-        found.share = explained / this.total;
-        found.score = seen ? score * (.35 + found.share) : 0;
-        found.midi = seen ? midi + shift / weight : midi;
+        // Only every second or third partial rose: the note above sounds, not this one.
+        if (even > .5 && odd < .35 * even) miss += .8 * (1 - odd / (.35 * even)) * Math.min(even, 2);
+        if (third > .5 && others < .35 * third) miss += .8 * (1 - others / (.35 * third)) * Math.min(third, 2);
+        found.share = explained / (this.total + 1e-9);
+        found.score = score ? score * Math.min(1, found.share) ** .4 - miss : 0;
+        found.midi = trust ? midi + shift / trust : midi;
         found.seen = seen;
-        found.step = step;
         found.first = first;
+        found.low = low;
+        found.upper = upper;
         found.strongest = strongest;
+        found.clear = clear;
         found.rose = rose;
         return found;
       }
@@ -10964,9 +11078,12 @@
       // Time signal of everything the loudspeaker cannot explain.
       isolate() {
         const { real, imaginary, magnitudes, residual, size } = this.mic;
+        const { tonal, peakBins } = this;
+        tonal.fill(0);
+        for (let i = 0; i < this.count; i++) for (let k = peakBins[i] - 2; k <= peakBins[i] + 2; k++) tonal[k] = 1;
         for (let k = 0; k <= size / 2; k++) {
           const m = magnitudes[k];
-          const open = k > 4 && k <= this.bins && m > this.limit[k] ? Math.sqrt(1 - (this.limit[k] / m) ** 2) : 0;
+          const open = tonal[k] && m > this.limit[k] ? Math.sqrt(1 - (this.limit[k] / m) ** 2) : 0;
           real[k] *= open;
           imaginary[k] *= open;
           if (k > 0 && k < size / 2) {
@@ -12351,22 +12468,35 @@
           return { level, floor };
         }
         const room = this.canceller.room;
-        const delay = room.delay !== undefined ? room.delay / this.yin.sampleRate
-          : this.speakerProfile.mode === 'speaker' ? this.speakerProfile.delay : clamp(this.prompt?.latency || .055, .01, .35);
+        const delay = this.padDelay(room);
         const note = this.chords.process(input, time, reference, delay, room, this.yin, trace);
         this.previousSpectrum.set(this.chords.mic.magnitudes);
         if (trace) trace.pitchReason = note ? 'over-pad' : 'pad-only';
         if (!note) return { level, floor };
-        if (!started || time - this.lastCommitTime < this.settings.commitCooldown || this.echoesCue(note, time, delay)) {
+        // A note that was there before the question could be heard does not answer it.
+        const early = started && note.onsetAt < Math.min(this.prompt.end, this.prompt.start + .25) + delay;
+        if (!started || early || time - this.lastCommitTime < this.settings.commitCooldown || this.echoesCue(note, time, delay)) {
           // Not an answer. Learn it as part of the background right away.
           this.chords.release();
           return { level, floor };
         }
         this.reattacked = true;
-        let midi = note.midi;
-        if (note.lowerHidden && this.cueNotes().some(asked => Math.abs(asked - midi + 12) < .6)) midi -= 12;
-        return { level, floor, midi, stableFor: note.stableFor, strongAttack: false,
+        return { level, floor, midi: note.midi, stableFor: note.stableFor, strongAttack: false,
           playerAt: echoState.direct ? null : note.onsetAt };
+      }
+
+      // Between an answer and the next cue nothing can be answered. The listener still
+      // needs these frames: they show the pad alone, without the cue that follows.
+      overhear(input, time, reference) {
+        if (time <= this.chords.lastTime || this.canceller.sources.length || !this.padSounds(time) || this.missesOwnPad(reference, time)) return;
+        const room = this.canceller.room;
+        this.chords.process(input, time, reference, this.padDelay(room), room, this.yin);
+        this.chords.release();
+      }
+
+      padDelay(room) {
+        return room.delay !== undefined ? room.delay / this.yin.sampleRate
+          : this.speakerProfile.mode === 'speaker' ? this.speakerProfile.delay : clamp(this.prompt?.latency || .055, .01, .35);
       }
 
       beginCalibration(options) {
@@ -14435,7 +14565,9 @@
         }
         const trace = this.recorder?.capture(samples, reference, time, capture, this.context.currentTime);
         if (time <= (this.lastAnalysisTime ?? -Infinity) || time < (this.tracker.prompt?.start ?? -Infinity)) {
-          if (trace) trace.skipped = time <= (this.lastAnalysisTime ?? -Infinity) ? 'out-of-order' : 'before-cue';
+          const late = time <= (this.lastAnalysisTime ?? -Infinity);
+          if (trace) trace.skipped = late ? 'out-of-order' : 'before-cue';
+          if (!late) this.tracker.overhear(samples, time, reference);
           return;
         }
         this.lastAnalysisTime = time;
@@ -18394,7 +18526,7 @@
         fan: 0, split: 0, facets: 0, kite: 0, cubo: 0, halo: 0,
         tonalClarity: 0.72, targetTonalClarity: 0.72,
         morphFlash: 0,
-        stageGlow: 0,
+        stageWave: 0,
         morph: {
           active: false, started: false, elapsed: 0, duration: 5.16, celebration: false,
           targetChromatic: false, targetPaired: false, targetTriple: false, targetHarmony: false,
@@ -18851,7 +18983,7 @@
           const len = Math.hypot(bx, by, bz) || 1;
           v[0] = bx / len * targetR; v[1] = by / len * targetR; v[2] = bz / len * targetR;
         }
-        const wire = facets * (.015 + .002*fD + .0022*fC);
+        const wire = facets * (.0138 + .0016*fD + .0018*fC);
         for (let i = 0; i < cage.edges.length; i++) {
           const presence = fD*cage.inD10[i] + fC*cage.inCubo[i] + fI*cage.inIco[i];
           cage.widths[i] = wire * presence;
@@ -18882,6 +19014,10 @@
           let x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2];
           const len = Math.hypot(x,y,z);
           x /= len; y /= len; z /= len;
+          // Inset cylinder ends inside the solid vertex hubs so adjacent struts never clip outside joints.
+          const inset = Math.min(len * .2, .018);
+          const ax = a[0]+x*inset, ay = a[1]+y*inset, az = a[2]+z*inset;
+          const bx = b[0]-x*inset, by = b[1]-y*inset, bz = b[2]-z*inset;
           let ux = y*a[2]-z*a[1], uy = z*a[0]-x*a[2], uz = x*a[1]-y*a[0];
           const d = Math.hypot(ux,uy,uz);
           ux /= d; uy /= d; uz /= d;
@@ -18890,8 +19026,8 @@
             const c = cosines[j], s = sines[j];
             const nx = ux*c+vx*s, ny = uy*c+vy*s, nz = uz*c+vz*s;
             for (let end = 0; end < 2; end++) {
-              const p = end ? b : a;
-              wireVerts[n++] = p[0]+nx*r; wireVerts[n++] = p[1]+ny*r; wireVerts[n++] = p[2]+nz*r;
+              const px = end ? bx : ax, py = end ? by : ay, pz = end ? bz : az;
+              wireVerts[n++] = px+nx*r; wireVerts[n++] = py+ny*r; wireVerts[n++] = pz+nz*r;
               wireVerts[n++] = nx; wireVerts[n++] = ny; wireVerts[n++] = nz;
               wireVerts[n++] = end + i*.317;
               wireVerts[n++] = 0;
@@ -18920,10 +19056,11 @@
       const mBase = M(), mSpin = M(), mBaseSpin = M(), mTmp = M(), mTmp2 = M(), mTmp3 = M(), mvp = M();
 
       let hitEnv = 0, middleLight = 0, ringLight = 0, stageGlowEnv = 0;
+      let stageWavePos = -2.0, stageWaveEnv = 0, sweepEased = 0;
       // Independent packets let quick phrases overlap without restarting the
       // previous note's journey. Contacts stay attached even during a drag.
       const packets = Array.from({ length: 10 }, () => ({
-        age: Infinity, power: 1, contact: -1, u: 0, score: 0,
+        age: Infinity, power: 1, contact: -1, u: 0, score: 0, waveFired: false,
       }));
       let packetIndex = 0, pointCount = 0;
       const trail = new Float32Array(packets.length * 12 * 4);
@@ -18936,13 +19073,18 @@
         for (let i = 0; i < packets.length; i++) {
           const p = packets[i];
           if (p.age > 1.6) continue;
+          const prevAge = p.age;
           p.age += dt;
           if (p.age < 0) continue;
+          if (!p.waveFired && p.age >= arrivalTime - .02 && prevAge < arrivalTime + .15) {
+            p.waveFired = true;
+            if (state.halo > .01) fluid.hitWaveAge = 0;
+          }
           middleLight = Math.max(middleLight, p.power * afterglow(p.age-touchTime+.026));
           ringLight = Math.max(ringLight, p.power * afterglow(p.age-arrivalTime+.026));
         }
       }
-      const contact = new Float32Array(3), tip = new Float32Array(3);
+      const contact = new Float32Array(3), tip = new Float32Array(3), poleTarget = new Float32Array(3);
       const sparkContact = new Float32Array(3);
       function world(out, m, x, y, z) {
         for (let k = 0; k < 3; k++) out[k] = m[12+k] + x*m[k] + y*m[4+k] + z*m[8+k];
@@ -18978,16 +19120,13 @@
         const a = 2*Math.PI*state.progress;
         world(tip, mOuter, .99*Math.sin(a), .99*Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
         if (state.halo > .01) {
-          // Aim hit sparks smoothly toward the rising aura horizon crest on the outer sphere.
-          const yLvl = lerp(-.88, .88, state.progress);
-          const rHor = Math.sqrt(Math.max(.04, .97 - yLvl*yLvl));
-          const ux = fluid.up[0], uy = fluid.up[1], uz = fluid.up[2];
-          let sx = uy, sy = -ux, sz = 0;
-          const sl = Math.hypot(sx, sy, sz) || 1;
-          sx /= sl; sy /= sl; sz /= sl;
-          const hx = ux*yLvl + sx*rHor, hy = uy*yLvl + sy*rHor, hz = uz*yLvl + sz*rHor;
+          // Aim hit sparks straight into the south-pole epicenter where the
+          // harmony shockwave originates and expands outward.
+          world(poleTarget, mField, 0, -0.975, 0);
           const hb = smooth(state.halo);
-          tip[0] = lerp(tip[0], hx, hb); tip[1] = lerp(tip[1], hy, hb); tip[2] = lerp(tip[2], hz, hb);
+          tip[0] = lerp(tip[0], poleTarget[0], hb);
+          tip[1] = lerp(tip[1], poleTarget[1], hb);
+          tip[2] = lerp(tip[2], poleTarget[2], hb);
         }
         for (let i = 0; i < packets.length; i++) {
           const p = packets[i];
@@ -19010,7 +19149,8 @@
               const origin = mSphere[12+k] + (k === 2 ? .31 : 0);
               trail[offset+k] = inside ? lerp(origin,contact[k],u) : lerp(contact[k],tip[k],u);
             }
-            const curl = calm ? 0 : .30*u*(1-u);
+            const curlAmp = inside ? .30 : lerp(.30, .10, state.halo);
+            const curl = calm ? 0 : curlAmp*u*(1-u);
             trail[offset] -= contact[1]*curl;
             trail[offset+1] += contact[0]*curl;
             trail[offset+3] = fade * (1-j/12)**2 * p.power * (calm ? .84 : 1);
@@ -19055,12 +19195,13 @@
         const mScale = state.morph.active ? state.morph.scale : 1.0;
         const mSpinBoost = state.morph.active ? state.morph.spinBoost : 0.0;
 
+        const haloSmooth = smooth(state.halo);
         // Same gentle precession and clock angle at every tone count.
         const oRx = -.13 + .085 * Math.sin(t * .21);
         const oRy = .16 + .10 * Math.cos(t * .16) + state.impulse * .08;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
         matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
-        scaleMat3(mOuter, (1 + .009 * ringLight - .072 * missContract) * mScale);
+        scaleMat3(mOuter, (1 + .009 * ringLight - .072 * missContract + .065 * haloSmooth) * mScale);
 
         shapeCage();
         const prec = state.midSpin - .43;
@@ -19070,13 +19211,15 @@
         matMul(mTmp3, mTmp, mTmp2);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[1].q));
         matMul(mMid, mBaseSpin, mTmp3);
-        const haloSmooth = smooth(state.halo);
         const midScale = (1 + .012 * middleLight - .092 * missContract) * mScale * (1 - .088 * haloSmooth);
         scaleMat3(mMid, midScale);
         const spread = state.split * Math.PI / 6;
         const axis = state.fan * Math.PI / 2;
+        // Distinct radial nesting steps prevent coplanar pole & morph Z-fighting between meridian rings.
         matMul(mTwinMid, mMid, matEuler(mTmp, 0, axis-spread, 0));
+        scaleMat3(mTwinMid, .992);
         matMul(mThirdMid, mMid, matEuler(mTmp, 0, axis+spread, 0));
+        scaleMat3(mThirdMid, .984);
 
         // Couple the outer optical sphere & inner 3D progress volume to the body's rotation
         // via true 3-axis quaternion spring-dampers for tactile inertia, visible lag, and slosh!
@@ -19232,6 +19375,42 @@
 
       // Runs again after a lost context, which comes back without shaders or buffers.
       const initWebGL = () => {
+        // Unified world-space stage-completion light wave shared across every 3D body.
+        const STAGE_WAVE_GLSL = `
+          float evalStageWave(vec3 worldPos, vec2 stageWave) {
+            if (stageWave.y <= 0.001) return 0.0;
+            float coord = dot(worldPos, vec3(0.258, 0.933, 0.251));
+            float d = coord - stageWave.x;
+            float w = d > 0.0 ? 0.20 : 0.36;
+            float x = d / w;
+            return exp(-x * x) * stageWave.y;
+          }
+        `;
+        // Shared 3D slosh-wave & C2-continuous quintic fade used identically by the 3D progress shell, marbling, and bloom!
+        const LIQ_WAVE_GLSL = `
+          float smootherstep(float e0, float e1, float x) {
+            float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+            return clamp(t * t * t * (t * (t * 6.0 - 15.0) + 10.0), 0.0, 1.0);
+          }
+          float liqWave(vec2 xz, float t, float slosh, vec2 tilt, float env) {
+            float w1 = sin(xz.x * 4.2 - t * 4.8) * cos(xz.y * 3.8 + t * 4.0);
+            float w2 = sin((xz.x - xz.y) * 5.2 + t * 5.6) * 0.45;
+            float calm = 0.010 * sin(xz.x * 3.5 + t * 1.15) * cos(xz.y * 3.1 - t * 0.9);
+            float dyn  = slosh * (0.072 * w1 + 0.035 * w2);
+            float slope = dot(xz, tilt) * 0.16;
+            return (calm + dyn + slope) * env;
+          }
+          // Wide, Mach-band-free fade-out into pure transparent glass while keeping the filled cap at full rich opacity!
+          float liqFillMask(float dH, float prog) {
+            if (prog >= 0.996) return 1.0;
+            if (prog <= 0.002) return 0.0;
+            float gate = smootherstep(0.0, 0.035, prog);
+            float fullBlend = smootherstep(0.90, 0.996, prog);
+            float tFade = clamp(1.0 - smootherstep(-0.06, 0.34, dH), 0.0, 1.0);
+            float softFill = tFade * sqrt(sqrt(tFade));
+            return mix(softFill * gate, 1.0, fullBlend);
+          }
+        `;
         const mainProg = link(`
           attribute vec3 aPos;
           attribute vec3 aNorm;
@@ -19299,7 +19478,9 @@
           uniform float uTonalClarity;
           uniform float uMorphFlash;
           uniform float uStageGlow;
+          uniform vec2 uStageWave;
           uniform float uAlpha;
+          ${STAGE_WAVE_GLSL}
 
           // Kubrick 2001 architectural studio environment reflection
           vec3 sampleStudioEnv(vec3 R) {
@@ -19347,6 +19528,7 @@
               dSw = min(dSw, 1.0 - dSw);
               sweepPulse = exp(-dSw * dSw * 140.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159);
             }
+            float sw = evalStageWave(vWorldPos, uStageWave);
 
             vec3 col;
 
@@ -19360,10 +19542,10 @@
               float spec1 = pow(max(dot(N, H1), 0.0), 110.0) * 0.34;
               float spec2 = pow(max(dot(N, H2), 0.0), 34.0) * 0.16;
 
-              float rimLevel = 0.18 + 0.62 * uReplayActive + 0.55 * uReplayHover + 0.45 * uHit + 0.95 * uStageGlow;
+              float rimLevel = 0.18 + 0.62 * uReplayActive + 0.55 * uReplayHover + 0.45 * uHit + 0.68 * sw + 0.18 * uStageGlow;
               vec3 rimGlow = uGlow * fresnel * rimLevel
-                           + glowCore * deepRim * (0.08 + 0.36 * uReplayActive + 0.35 * uReplayHover + 0.25 * uHit + 0.65 * uStageGlow);
-              vec3 hitWash = uGlow * (0.14 + 0.16 * diff1) * (uHit + 1.85 * uStageGlow);
+                           + glowCore * deepRim * (0.08 + 0.36 * uReplayActive + 0.35 * uReplayHover + 0.25 * uHit + 0.40 * sw + 0.10 * uStageGlow);
+              vec3 hitWash = uGlow * (0.14 + 0.16 * diff1) * (uHit + 0.50 * sw + 0.12 * uStageGlow);
               vec3 wrongRim = vec3(0.92, 0.28, 0.22) * fresnel * uWrong * 0.65;
 
               col = orbBase * (0.48 + 0.52 * diff1 + 0.18 * diff2)
@@ -19382,7 +19564,7 @@
               float lattice = uChromatic * (1.0 - smoothstep(.005, .045, vAngle));
               float floatingFactor = uChromatic * (1.0 - uTonalClarity);
               vec3 prismTint = mix(uGlow, uAccent, mineral);
-              darkCore += uGlow * lattice * (.13 + .09 * uActive + .13 * uHit);
+              darkCore += uGlow * lattice * (.13 + .09 * uActive + .13 * uHit + .34 * sw);
               darkCore += uAccent * uChromatic * (.03 + .10*diff1 + .065*mineral);
 
               float skyStrip = smoothstep(0.76, 0.94, R.y) * smoothstep(-0.4, 0.3, -R.x);
@@ -19394,12 +19576,13 @@
               float arcN = max(dot(N, uArcLightDir), 0.0);
               vec3 arcBounce = uGlow * (arcN * 0.26 + pow(max(dot(N, normalize(uArcLightDir + V)), 0.0), 22.0) * 0.40) * uArcLightPower;
 
-              float rimBoost = 0.30 + 0.34 * uActive + 0.40 * uEnergy + 0.30 * uHover + 0.62 * uHit + 0.85 * uMorphFlash + 1.15 * uStageGlow;
+              float rimBoost = 0.30 + 0.34 * uActive + 0.40 * uEnergy + 0.30 * uHover + 0.62 * uHit + 0.85 * uMorphFlash + 0.72 * sw + 0.18 * uStageGlow;
               vec3 rimTint = mix(uGlow, mix(uGlow, prismTint, 0.48), floatingFactor * 0.65);
-              vec3 rimGlow = rimTint * fresnel * rimBoost + glowCore * deepRim * (0.18 + 0.28 * uActive + 0.22 * uHover + 0.40 * uHit + 0.65 * uMorphFlash + 0.48 * uStageGlow);
+              vec3 rimGlow = rimTint * fresnel * rimBoost + glowCore * deepRim * (0.18 + 0.28 * uActive + 0.22 * uHover + 0.40 * uHit + 0.65 * uMorphFlash + 0.34 * sw + 0.08 * uStageGlow);
               vec3 hitCore = uGlow * (0.16 + 0.14 * mineral + 0.24 * lattice) * uHit
                            + glowCore * (0.35 + 0.35 * lattice) * uMorphFlash
-                           + (uAccent * (0.42 + 0.22 * mineral) + uGlow * (0.28 + 0.34 * lattice + 0.26 * fresnel)) * uStageGlow;
+                           + (uAccent * (0.18 + 0.12 * mineral) + uGlow * (0.18 + 0.30 * lattice + 0.26 * fresnel) + glowCore * (0.20 * spec1 + 0.10 * diff1)) * sw
+                           + (uAccent * 0.06 + uGlow * 0.04) * uStageGlow;
               vec3 wrongRim = vec3(0.95, 0.26, 0.20) * fresnel * uWrong * 0.85;
 
               col = darkCore * (0.44 + 0.54 * diff1 + 0.18 * diff2)
@@ -19409,7 +19592,8 @@
                   + arcBounce + rimGlow + hitCore + wrongRim;
             } else {
               // ── Precision Brushed 3D Metallic Rings ──
-              float aniso = 0.93 + 0.07 * sin(vAngle * 420.0);
+              // Seamless Nyquist-safe brushed micro-grain (18 full cycles around 360 deg; zero seam or rotation shimmer)
+              float aniso = 0.965 + 0.035 * sin(vAngle * 113.097335);
               float fresnel = pow(1.0 - NdotV, 3.4);
               float spec1 = pow(max(dot(N, H1), 0.0), 54.0 * aniso);
               float spec2 = pow(max(dot(N, H2), 0.0), 24.0);
@@ -19426,7 +19610,8 @@
               vec3 delta = vWorldPos - uContact;
               float bloom = exp(-dot(delta,delta)*6.);
               metalCol += (uGlow * (.33 + .29*fresnel + .67*bloom) + glowCore * .35*bloom) * uHit;
-              metalCol += (uAccent * .36 + uGlow * (.46 + .52*fresnel) + glowCore * (.12 + .24*spec1)) * uStageGlow;
+              metalCol += (uAccent * .22 + uGlow * (.48 + .58*fresnel) + glowCore * (.24 + .38*spec1)) * sw
+                        + (uAccent * .06 + uGlow * .08) * uStageGlow;
               // Subtle dissonant metallic rim glint on miss
               metalCol += vec3(0.88, 0.28, 0.22) * fresnel * uWrong * 0.42;
 
@@ -19441,8 +19626,8 @@
                 float delta = abs(vAngle-uProgress);
                 delta = min(delta, 1.0-delta);
                 float arrival = uHit * exp(-delta*delta*390.0);
-                float hitFil = .26*uHit + .09*uStatsHover + .42*uMorphFlash + .40*arrival + .88*uStageGlow;
-                float activeLvl = clamp((lit + .80*sweepPulse) * (1.0 - .26*uWrong) + hitFil, 0.0, 1.42);
+                float hitFil = .26*uHit + .09*uStatsHover + .42*uMorphFlash + .40*arrival + .82*sw + .16*uStageGlow;
+                float activeLvl = clamp((lit + .65*sweepPulse) * (1.0 - .26*uWrong) + hitFil, 0.0, 1.32);
                 // The mineral colour shows through at the edges of a warm pool of light.
                 vec3 ember = uGlow * uGlow * vec3(1.08, 1.0, .94);
                 vec3 heart = mix(uGlow, vec3(1., .77, .23), .76);
@@ -19451,8 +19636,8 @@
                 col = darkChannel + light * activeLvl;
               } else if (vTag > 1.3 && vTag < 1.75) {
                 float wallFalloff = 1.0 - smoothstep(.045, .064, abs(vLocalPos.z));
-                float lipHit = 0.20 * uHit + 0.08 * uStatsHover + 0.30 * uMorphFlash + 0.72 * uStageGlow;
-                col = metalCol + uGlow * (.64 * lit + .5 * sweepPulse + lipHit) * wallFalloff;
+                float lipHit = 0.20 * uHit + 0.08 * uStatsHover + 0.30 * uMorphFlash + 0.62 * sw + 0.12 * uStageGlow;
+                col = metalCol + uGlow * (.64 * lit + .42 * sweepPulse + lipHit) * wallFalloff;
               } else if (vTag > 2.8 && vTag < 3.25) {
                 float glint = pow(.5+.5*cos(6.283*vAngle - 4.0*uTime), 6.0);
                 col = mix(metalCol, uAccent, .31) + glowCore * (.04 + .52*glint);
@@ -19473,12 +19658,15 @@
           attribute float aAngle;
           attribute float aCross;
           uniform mat4 uMVP;
+          uniform mat4 uModel;
           varying vec3 vLocalPos;
+          varying vec3 vWorldPos;
           varying vec3 vNorm;
           varying float vAngle;
           varying float vCross;
           void main() {
             vLocalPos = aPos;
+            vWorldPos = (uModel * vec4(aPos, 1.0)).xyz;
             vNorm = aNorm;
             vAngle = aAngle;
             vCross = aCross;
@@ -19491,6 +19679,7 @@
           precision mediump float;
           #endif
           varying vec3 vLocalPos;
+          varying vec3 vWorldPos;
           varying vec3 vNorm;
           varying float vAngle;
           varying float vCross;
@@ -19503,6 +19692,8 @@
           uniform float uStatsHover;
           uniform float uMorphFlash;
           uniform float uStageGlow;
+          uniform vec2 uStageWave;
+          ${STAGE_WAVE_GLSL}
 
           void main() {
             vec3 V = normalize(uLocalCam - vLocalPos);
@@ -19535,17 +19726,18 @@
               dSw = min(dSw, 1.0 - dSw);
               if (dSw < 0.28) sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
             }
+            float sw = evalStageWave(vWorldPos, uStageWave);
 
-            float flashHit = uHit + 0.85 * uMorphFlash + 1.15 * uStageGlow;
+            float flashHit = uHit + 0.85 * uMorphFlash + 0.68 * sw + 0.24 * uStageGlow;
             float litGain = 1.0 + 0.22 * uHit + 0.10 * uStatsHover;
             float energy = (0.68 * lit * litGain
-                          + 0.56 * sweepPulse
+                          + 0.48 * sweepPulse
                           + 0.28 * flashHit
                           + 0.10 * uStatsHover) * (0.94 + 0.10 * uActive);
             float density = radial * faceVis * rimVis * energy;
             if (density < 0.003) discard;
 
-            float a = clamp(1.0 - exp(-density * 0.92), 0.0, 0.44);
+            float a = clamp(1.0 - exp(-density * 0.90), 0.0, 0.40);
             vec3 halo = mix(uGlow, vec3(1., .87, .55), .42);
             gl_FragColor = vec4(halo * a, a);
           }
@@ -19581,7 +19773,7 @@
         const sparkSize = gl.getUniformLocation(sparkProg, 'uSize');
         const sparkLight = gl.getUniformLocation(sparkProg, 'uLight');
 
-        // Harmony VFX outer sphere shader: Raumzeit-Linse (diatonic) & raymarched Äther-Atmosphäre (chromatic).
+        // Harmony VFX outer sphere shader: Raumzeit-Linse (diatonic) & color-dyed Crystal Marbling (chromatic).
         const vfxProg = link(`
           attribute vec3 aPos;
           attribute vec3 aNorm;
@@ -19610,6 +19802,8 @@
           uniform vec3 uAccent;
           uniform vec3 uGlow;
           uniform vec3 uMetalB;
+          uniform vec2 uTilt;
+          uniform float uProgress;
           uniform float uTime;
           uniform float uFront;
           uniform float uChrom;
@@ -19619,6 +19813,9 @@
           uniform float uSlosh;
           uniform float uWrong;
           uniform float uStageGlow;
+          uniform vec2 uStageWave;
+          ${STAGE_WAVE_GLSL}
+          ${LIQ_WAVE_GLSL}
 
           float hash31(vec3 p) {
             p = fract(p * 0.1031);
@@ -19686,11 +19883,22 @@
             float fresnel = oneMinusNV > 0.0 ? pow(oneMinusNV, 2.75) : 0.0;
             float meniscus = smoothstep(0.32, 0.03, NdotV);
 
+            // True geodesic shockwave radiating from the exact south-pole impact center (0, -1, 0)
+            float poleAng = acos(clamp(-pU.y, -1.0, 1.0));
             float pRipple = 0.0;
-            if (uHitAge < 2.2) {
-              float dR = abs(pU.y - (-1.0 + uHitAge * 1.65));
-              pRipple = exp(-dR * dR * 26.0) * exp(-uHitAge * 1.45) * smoothstep(0.0, 0.08, uHitAge);
+            float pImpact = 0.0;
+            if (uHitAge < 2.0) {
+              float front = uHitAge * 2.65;
+              float dSigned = poleAng - front;
+              float ringW = mix(0.085, 0.17, clamp(uHitAge / 1.3, 0.0, 1.0));
+              float wSide = dSigned > 0.0 ? ringW : ringW * 2.1;
+              float dAng = dSigned / wSide;
+              float envR = smoothstep(0.0, 0.04, uHitAge) * exp(-uHitAge * 1.45) * smoothstep(2.0, 1.40, uHitAge);
+              pRipple = exp(-dAng * dAng) * envR;
+              float dPole = poleAng / 0.26;
+              pImpact = exp(-dPole * dPole) * smoothstep(0.0, 0.025, uHitAge) * exp(-uHitAge * 5.2);
             }
+            float sw = evalStageWave(vWorldPos, uStageWave);
 
             // 1. Diatonic Raumzeit-Linse (gravitational Einstein photon-ring + curved optical caustics)
             vec3 cLens = vec3(0.0);
@@ -19709,55 +19917,109 @@
               float dIL = (NdotV - 0.34) / 0.11;
               float innerLens = exp(-dIL * dIL);
               float doppler = 0.48 + 0.52 * cos(atan(N.y, N.x) - uTime * 0.34);
-              float causticMask = smoothstep(0.84, 0.20, NdotV) * smoothstep(0.03, 0.18, NdotV);
+              // Grazing-angle smoothing prevents caustic rim shimmer while rotating
+              float causticMask = smoothstep(0.84, 0.22, NdotV) * smoothstep(0.05, 0.21, NdotV);
               if (uFront < 0.5) {
-                cLens = mix(uAccent * 0.30, uGlow * 0.88, 0.42 + 0.55 * caustic) + vec3(1.0, 0.97, 0.88) * caustic * 0.42;
-                aLens = 0.015 + 0.14 * fresnel + 0.22 * caustic * causticMask;
+                cLens = mix(uAccent * 0.30, uGlow * 0.88, 0.42 + 0.55 * caustic) + vec3(1.0, 0.97, 0.88) * caustic * 0.42
+                      + mix(uGlow, vec3(1.0, 0.98, 0.90), 0.45) * (pRipple * 0.65 + sw * 0.48);
+                aLens = 0.015 + 0.14 * fresnel + 0.22 * caustic * causticMask + 0.14 * pRipple + 0.12 * sw;
               } else {
                 vec3 shadowTint = mix(vec3(0.03, 0.045, 0.05), uAccent * 0.32, 0.60);
                 vec3 photonCol = mix(uGlow, vec3(1.0, 0.94, 0.74), 0.65) * (0.75 + 0.85 * doppler);
                 vec3 causticCol = mix(uAccent * 0.52, vec3(1.0, 0.98, 0.92), 0.55 + 0.45 * caustic);
+                vec3 shockCol = mix(uGlow * 1.15, vec3(1.0, 0.98, 0.90), 0.52);
+                vec3 waveCol = mix(uGlow * 1.08, vec3(1.0, 0.97, 0.88), 0.44);
                 cLens = shadowTint * outerShadow * 1.35
-                      + photonCol * photonRing * (1.05 + 0.55 * uHit + 0.75 * uStageGlow)
+                      + photonCol * photonRing * (1.05 + 0.48 * uHit + 0.62 * sw + 0.14 * uStageGlow)
                       + mix(uAccent * 0.42, uGlow * 0.95, doppler) * innerLens * 0.38
-                      + causticCol * caustic * causticMask * (0.88 + 0.45 * pRipple)
-                      + vec3(1.0, 0.995, 0.97) * (spec1 * 1.40 + specSoft * 0.16)
-                      + uGlow * (pRipple * 0.95 + uStageGlow * 0.55);
-                aLens = 0.015 + 0.44 * outerShadow + 0.48 * photonRing * (0.62 + 0.38 * doppler)
-                      + 0.14 * innerLens + 0.34 * caustic * causticMask + 0.28 * spec1 + 0.28 * pRipple;
+                      + causticCol * caustic * causticMask * (0.88 + 0.72 * pRipple + 0.56 * sw)
+                      + vec3(1.0, 0.995, 0.97) * (spec1 * 1.36 + specSoft * 0.15)
+                      + shockCol * (pRipple * 1.35 + pImpact * 1.65)
+                      + waveCol * (sw * 0.54 + uStageGlow * 0.08);
+                aLens = 0.015 + 0.44 * outerShadow + 0.46 * photonRing * (0.62 + 0.38 * doppler)
+                      + 0.14 * innerLens + 0.34 * caustic * causticMask + 0.26 * spec1
+                      + 0.36 * pRipple + 0.46 * pImpact + 0.22 * sw;
               }
             }
 
-            // 2. Chromatic Holtzman-Schleier (Latent Micro-Prismatic Crystal Shield)
+            // 2. Chromatic Crystal Marbling (Progress color organically dyes the marble cells & veins)
             vec3 cHoltz = vec3(0.0);
             float aHoltz = 0.0;
             if (uChrom > 0.005) {
-              vec3 vor = voronoi3(pU * 6.8);
-              float cellEdge = 1.0 - smoothstep(0.018, 0.095, vor.y);
-              float cellId   = vor.z;
-              float sweepPos = sin(uTime * 0.44) * 0.92;
+              // Subtle 3D domain warp gives the Voronoi lattice natural organic mineral marbling flow
+              float warpN = fbm3(pU * 3.1 + vec3(1.7, -2.3, 0.9));
+              vec3 pWarp = pU * 6.2 + vec3(warpN - 0.5) * 0.46;
+              vec3 vor = voronoi3(pWarp);
+              // Natural per-cell mineral clouding & organic marble vein thickness variation
+              float cellId = vor.z;
+              float cloud = fbm3(pU * 4.4 + vec3(cellId * 5.7, -cellId * 3.1, uTime * 0.04));
+              // Grazing-angle filter eliminates silhouette shimmering while preserving crisp organic veins
+              float aaV = mix(0.052, 0.0, smoothstep(0.08, 0.52, NdotV));
+              float veinOuter = mix(0.062, 0.114, cloud);
+              float cellEdge = 1.0 - smoothstep(0.014, veinOuter + aaV, vor.y);
+              float fineVein = 1.0 - smoothstep(0.005, 0.032 + aaV * 0.6, vor.y);
+              float veinMargin = smoothstep(0.04, 0.24, vor.y);
+              float cellTone = clamp(0.26 + 0.46 * cellId + 0.36 * (cloud - 0.5) - 0.12 * (1.0 - veinMargin), 0.08, 1.0);
+
+              // Exact same 3D sloshing progress horizon so stage pigment organically dyes the marble!
+              float envF = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
+              float y0F = mix(-0.98, 0.86, uProgress);
+              float surfYF = clamp(y0F + liqWave(pU.xz * 0.962, uTime, uSlosh, uTilt, envF), -0.985, 0.985);
+              float fill = liqFillMask(pU.y - surfYF, uProgress);
+
+              // Gentle travelling luster enhances the always-visible marble network without ever hiding it
+              float sweepPos = sin(uTime * 0.36) * 0.88;
               float dSweep = abs(dot(pU, normalize(vec3(0.45, 0.85, 0.26))) - sweepPos);
-              float sweepMask = exp(-dSweep * dSweep * 11.5);
-              float reveal = clamp(fresnel * 1.15 + sweepMask * 1.05 + pRipple * 1.45 + uHit * 0.72 + uSlosh * 0.48 + uStageGlow * 0.75, 0.0, 1.0);
-              float fg = clamp(0.5 + 0.5 * sin(cellId * 31.4 + uTime * 2.2 + dot(N, H1) * 4.0), 0.0, 1.0);
-              fg *= fg;
-              float facetGlint = fg * fg * fg * reveal;
+              float sweepMask = exp(-dSweep * dSweep * 6.5);
+
+              float baseVis = mix(0.28, 0.78, fill);
+              float reveal = clamp(baseVis + fresnel * 0.52 + sweepMask * 0.40 + pRipple * 0.95 + pImpact * 0.95 + uHit * 0.28 + uSlosh * 0.22 + sw * 0.68, 0.0, 1.0);
+
+              // Calm crystal luster (slow dignified phase, zero strobe flicker)
+              float fg = clamp(0.5 + 0.5 * sin(cellId * 24.0 + uTime * 0.65 + dot(N, H1) * 3.2), 0.0, 1.0);
+              float facetGlint = fg * fg * fg * smoothstep(0.07, 0.25, NdotV) * (0.24 + 0.46 * sweepMask + 0.65 * pRipple + 0.55 * sw);
+
+              // Unfilled pale quartz glass vs richly dyed mineral marble
+              vec3 glassCell = mix(vec3(0.76, 0.80, 0.82), uAccent * 0.52 + vec3(0.44), 0.28);
+              vec3 dyedCell  = mix(uAccent * 0.32, mix(uAccent * 0.94, uGlow * 0.88, 0.32), cellTone);
+              vec3 cellCol   = mix(glassCell, dyedCell, fill);
+
+              // Veins are richly tinted by the stage pigment (never flat chalk-white net lines),
+              // catching delicate pearl highlights along the finest crystalline seam!
+              vec3 glassVein = mix(uMetalB * 0.88, vec3(0.94, 0.95, 0.93), 0.46);
+              vec3 dyedVeinBase = mix(uGlow * 0.96, mix(uAccent * 1.32, uGlow, 0.60), 0.38);
+              float pearlCatch = fineVein * (0.24 + 0.44 * sweepMask + 0.60 * sw + 0.72 * pRipple);
+              vec3 dyedVein  = mix(dyedVeinBase, vec3(1.0, 0.98, 0.92), clamp(pearlCatch, 0.0, 0.74));
+              vec3 veinCol   = mix(glassVein, dyedVein, fill);
+
+              vec3 goldSpark = mix(uGlow, vec3(1.0, 0.96, 0.86), 0.52);
 
               if (uFront < 0.5) {
-                cHoltz = mix(uAccent * 0.34, uGlow * 0.75, 0.42 + 0.48 * cellEdge);
-                aHoltz = 0.012 + 0.13 * fresnel + 0.14 * cellEdge * reveal;
+                vec3 bCol = mix(cellCol * 0.84, veinCol * 0.96, cellEdge * 0.72)
+                          + mix(uGlow, vec3(1.0, 0.98, 0.90), 0.42) * (pRipple * 0.58 + sw * 0.44);
+                cHoltz = bCol;
+                aHoltz = 0.02 + 0.14 * fresnel + fill * (0.14 + 0.14 * cellTone)
+                       + cellEdge * (0.09 + 0.18 * fill + 0.08 * reveal) + 0.12 * pRipple + 0.11 * sw;
               } else {
-                vec3 glassDark = mix(uAccent * 0.24, uAccent * 0.48, 0.48);
-                vec3 edgeInk   = mix(uAccent * 0.35, mix(uGlow, vec3(1.0, 0.96, 0.82), 0.68), 0.52 + 0.48 * sweepMask);
-                vec3 goldSpark = mix(uMetalB * 1.15, vec3(1.0, 0.96, 0.82), 0.62);
-                cHoltz = mix(glassDark, edgeInk, 0.32 + 0.55 * reveal) * (0.56 + 0.44 * fresnel)
-                       + edgeInk * cellEdge * reveal * (0.95 + 0.65 * sweepMask + 0.85 * pRipple + 0.55 * uStageGlow)
-                       + goldSpark * facetGlint * (0.55 + 0.65 * sweepMask + 0.75 * pRipple)
-                       + vec3(1.0, 0.995, 0.97) * (spec1 * 1.40 + spec2 * 0.22);
-                aHoltz = 0.015 + 0.28 * fresnel + 0.26 * meniscus
-                       + 0.44 * cellEdge * reveal * (0.42 + 0.58 * fresnel + 0.65 * sweepMask)
-                       + 0.22 * facetGlint * (0.35 + 0.65 * sweepMask)
-                       + 0.28 * spec1 + 0.32 * pRipple;
+                float cellBody = fill * (0.18 + 0.24 * cellTone) * (0.58 + 0.54 * fresnel);
+                float veinMask = cellEdge * (0.26 + 0.42 * reveal + 0.24 * fill) * (0.76 + 0.34 * fresnel);
+                float rimDepth = (0.20 * fresnel + 0.18 * meniscus) * (0.65 + 0.52 * fill);
+                vec3 rimCol = mix(glassCell * 0.70, mix(uAccent * 0.40, uGlow * 0.86, 0.42), fill);
+                vec3 shockCol = mix(uGlow * 1.15, vec3(1.0, 0.98, 0.90), 0.52);
+                vec3 waveTint = mix(uGlow * 1.08, vec3(1.0, 0.97, 0.88), 0.42);
+
+                vec3 accum = rimCol * rimDepth
+                           + cellCol * cellBody
+                           + veinCol * veinMask * (0.94 + 0.34 * sweepMask + 0.85 * pRipple + 0.95 * pImpact + 0.48 * sw)
+                           + goldSpark * facetGlint * (0.22 + 0.34 * fill)
+                           + shockCol * (pRipple * 0.95 + pImpact * 1.35)
+                           + waveTint * (sw * 0.30 + uStageGlow * 0.05)
+                           + vec3(1.0, 0.995, 0.97) * (spec1 * 1.22 + spec2 * 0.18);
+                aHoltz = 0.015 + rimDepth + cellBody * 0.85
+                       + veinMask * 0.48
+                       + facetGlint * 0.14
+                       + spec1 * 0.24 + pRipple * 0.32 + pImpact * 0.42 + sw * 0.12;
+                cHoltz = accum / max(aHoltz, 0.001);
               }
             }
 
@@ -19766,41 +20028,15 @@
             vec3 col = mix(cLens * aLens, cHoltz * aHoltz, wC) / max(a, 0.0005);
             // Subtle crimson meniscus dissonance on miss
             col += vec3(0.92, 0.28, 0.22) * fresnel * uWrong * 0.85;
-            a = clamp((a + fresnel * uWrong * 0.22) * uHalo, 0.0, 0.82);
+            a = clamp((a + fresnel * uWrong * 0.22) * uHalo, 0.0, 0.80);
             if (!(a >= 0.002)) discard;
             col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
           }
         `);
 
-        // Shared 3D slosh-wave & C2-continuous quintic fade used identically by the 3D progress shell and exterior bloom!
-        const LIQ_WAVE_GLSL = `
-          float smootherstep(float e0, float e1, float x) {
-            float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
-            return clamp(t * t * t * (t * (t * 6.0 - 15.0) + 10.0), 0.0, 1.0);
-          }
-          float liqWave(vec2 xz, float t, float slosh, vec2 tilt, float env) {
-            float w1 = sin(xz.x * 4.2 - t * 4.8) * cos(xz.y * 3.8 + t * 4.0);
-            float w2 = sin((xz.x - xz.y) * 5.2 + t * 5.6) * 0.45;
-            float calm = 0.010 * sin(xz.x * 3.5 + t * 1.15) * cos(xz.y * 3.1 - t * 0.9);
-            float dyn  = slosh * (0.072 * w1 + 0.035 * w2);
-            float slope = dot(xz, tilt) * 0.16;
-            return (calm + dyn + slope) * env;
-          }
-          // Wide, Mach-band-free fade-out into pure transparent glass while keeping the filled cap at full rich opacity!
-          float liqFillMask(float dH, float prog) {
-            if (prog >= 0.996) return 1.0;
-            if (prog <= 0.002) return 0.0;
-            float gate = smootherstep(0.0, 0.035, prog);
-            float fullBlend = smootherstep(0.90, 0.996, prog);
-            float tFade = clamp(1.0 - smootherstep(-0.06, 0.34, dH), 0.0, 1.0);
-            float softFill = tFade * sqrt(sqrt(tFade));
-            return mix(softFill * gate, 1.0, fullBlend);
-          }
-        `;
-
         // Seamless 3D translucent Progress Volume Shell (Back pass behind inner body + Front pass in front!)
-        // Always visible from all 360° (including behind the core), zero replay-orb cutout, wide genuine fade-out!
+        // In chromatic mode, softens smoothly into a sheer dyed depth bath so vfxProg's colored marbling shines clearly!
         const liquidProg = link(`
           attribute vec3 aPos;
           attribute vec3 aNorm;
@@ -19832,12 +20068,15 @@
           uniform float uSlosh;
           uniform float uProgress;
           uniform float uSweep;
+          uniform float uChrom;
           uniform float uHalo;
           uniform float uFront;
           uniform float uHit;
           uniform float uStageGlow;
+          uniform vec2 uStageWave;
           uniform float uWrong;
           uniform float uTime;
+          ${STAGE_WAVE_GLSL}
           ${LIQ_WAVE_GLSL}
 
           void main() {
@@ -19857,37 +20096,41 @@
             float fill = liqFillMask(dH, uProgress);
 
             float yN = clamp(vLocalPos.y / R * 0.5 + 0.5, 0.0, 1.0);
-            float dSwp = (yN - uSweep) / 0.13;
+            float dSwp = (yN - uSweep) / 0.14;
             float swpWave = uSweep > 0.002 ? exp(-dSwp * dSwp) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
+            float sw = evalStageWave(vWorldPos, uStageWave);
+            float wC = smoothstep(0.0, 1.0, uChrom);
 
             vec3 col = vec3(0.0);
             float a = 0.0;
-            float pulse = 0.22 * uHit + 0.48 * uStageGlow;
-            vec3 swpCol = mix(uAccent * 0.35, mix(uGlow, vec3(1.0, 0.98, 0.92), 0.35), 0.72);
+            float pulse = 0.20 * uHit + 0.18 * sw + 0.12 * uStageGlow;
+            vec3 swpCol = mix(uAccent * 0.35, mix(uGlow, vec3(1.0, 0.98, 0.92), 0.34), 0.72);
 
             if (uFront < 0.5) {
-              // Back bowl: rich jewel-tinted translucent mass, clearly visible behind inner body from all 360°!
+              // Back bowl: rich jewel mass in diatonic; sheerer dyed-glass depth behind chromatic marble!
               float caust = 0.5 + 0.5 * sin(vLocalPos.x * 6.5 + uTime * 0.85) * cos(vLocalPos.z * 6.0 - uTime * 0.72);
-              vec3 bodyCol = mix(uAccent * 0.34, uGlow, 0.32 + 0.26 * fresnel + 0.08 * caust) + uGlow * pulse * 0.45;
-              float bodyA = fill * (0.50 + 0.24 * fresnel + 0.12 * rim + 0.04 * caust);
-              float sA = swpWave * 0.34 + uStageGlow * 0.16 * fresnel;
+              vec3 bodyCol = mix(uAccent * 0.34, uGlow, 0.32 + 0.26 * fresnel + 0.08 * caust) + uGlow * pulse * 0.42;
+              float bodyA = fill * (0.46 + 0.22 * fresnel + 0.11 * rim + 0.04 * caust) * mix(1.0, 0.52, wC);
+              float sA = (swpWave * 0.26 + sw * 0.15 + uStageGlow * 0.05 * fresnel) * mix(1.0, 0.58, wC);
               a = (bodyA + sA) * uHalo;
               col = (bodyCol * bodyA + swpCol * sA) / max(a, 0.0005);
             } else {
-              // Front wall: substantial, evenly present jewel-tinted mass thickening smoothly toward the rim, fading seamlessly to zero!
+              // Front wall: crisp translucent volume in diatonic; whisper-sheer horizon glaze in chromatic so marble is NEVER covered!
               float wallGrad = mix(0.68, 1.0, oneMinusNV > 0.0 ? pow(oneMinusNV, 1.30) : 0.0);
               vec3 L1 = normalize(vec3(-0.55, 0.78, 0.68));
               float nh = max(dot(N, normalize(L1 + V)), 0.0);
               float spec = (nh > 0.0 ? pow(nh, 96.0) : 0.0) * fill * fill;
-              vec3 bodyCol = mix(uAccent * 0.32, uGlow, 0.36 + 0.28 * fresnel) + uGlow * pulse * 0.45;
-              float bodyA = fill * (0.56 * wallGrad + 0.22 * rim);
-              float sA = swpWave * 0.38 + uStageGlow * 0.20 * fresnel;
-              a = (bodyA + sA + spec * 0.16) * uHalo;
-              col = (bodyCol * bodyA + swpCol * sA + vec3(1.0, 0.995, 0.97) * spec * 0.32) / max(a, 0.0005);
+              vec3 bodyCol = mix(uAccent * 0.32, uGlow, 0.36 + 0.28 * fresnel) + uGlow * pulse * 0.42;
+              float meniscusBand = exp(-dH * dH * 18.0) * env;
+              float chromFrontMul = 0.22 + 0.14 * rim + 0.16 * meniscusBand;
+              float bodyA = fill * (0.50 * wallGrad + 0.20 * rim) * mix(1.0, chromFrontMul, wC);
+              float sA = (swpWave * 0.28 + sw * 0.16 + uStageGlow * 0.06 * fresnel) * mix(1.0, 0.50, wC);
+              a = (bodyA + sA + spec * 0.14 * mix(1.0, 0.55, wC)) * uHalo;
+              col = (bodyCol * bodyA + swpCol * sA + vec3(1.0, 0.995, 0.97) * spec * 0.28) / max(a, 0.0005);
             }
 
             col = mix(col, vec3(0.92, 0.30, 0.24), uWrong * 0.42);
-            a = clamp(a, 0.0, 0.86);
+            a = clamp(a, 0.0, mix(0.82, 0.48, wC));
             if (!(a >= 0.001)) discard;
             col = (col * (2.25 * col + 0.04)) / (col * (2.05 * col + 0.52) + 0.12);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
@@ -19931,8 +20174,10 @@
           uniform float uStatsHover;
           uniform float uMorphFlash;
           uniform float uStageGlow;
+          uniform vec2 uStageWave;
           uniform float uWrong;
           uniform float uTime;
+          ${STAGE_WAVE_GLSL}
           ${LIQ_WAVE_GLSL}
 
           void main() {
@@ -19954,17 +20199,18 @@
             float mask = liqFillMask(dH, uProgress);
 
             float yNorm = clamp(pN.y * 0.5 + 0.5, 0.0, 1.0);
-            float dSwp = (yNorm - uSweep) / 0.13;
+            float dSwp = (yNorm - uSweep) / 0.14;
             float swpWave = uSweep > 0.002 ? exp(-dSwp * dSwp) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159) : 0.0;
+            float sw = evalStageWave(vWorldPos, uStageWave);
 
-            float ambientPulse = 0.18 * uHit + 0.12 * uStatsHover + 0.38 * uMorphFlash + 0.78 * uStageGlow;
-            float breath = 0.94 + 0.06 * sin(uTime * 1.4) + 0.24 * uHit;
-            float energy = (haloRing * (0.58 * mask * breath + 0.75 * swpWave + 0.55 * ambientPulse)) * uHalo * (1.0 - 0.25 * uWrong);
+            float ambientPulse = 0.18 * uHit + 0.12 * uStatsHover + 0.36 * uMorphFlash + 0.58 * sw + 0.18 * uStageGlow;
+            float breath = 0.94 + 0.06 * sin(uTime * 1.4) + 0.22 * uHit;
+            float energy = (haloRing * (0.56 * mask * breath + 0.58 * swpWave + 0.55 * ambientPulse)) * uHalo * (1.0 - 0.25 * uWrong);
             if (!(energy >= 0.003)) discard;
 
-            vec3 col = mix(uAccent * 0.52, uGlow, 0.52 + 0.35 * swpWave);
+            vec3 col = mix(uAccent * 0.52, uGlow, 0.52 + 0.32 * max(swpWave, sw));
             col = mix(col, vec3(0.95, 0.34, 0.26), uWrong * 0.45);
-            float a = clamp(1.0 - exp(-energy * 0.65), 0.0, 0.34);
+            float a = clamp(1.0 - exp(-energy * 0.62), 0.0, 0.32);
             gl_FragColor = vec4(col * a, a);
           }
         `);
@@ -19997,11 +20243,11 @@
           [-.032,.026,2], [-.032,-.026,2], [-.025,-.041,2], [.025,-.041,2],
         ], 128));
         const meshCage = uploadMesh(wireGeometry());
-        const meshHub = uploadMesh(buildSphereGeometry(.024, 8, 12, 0));
-        const meshPole = uploadMesh(buildSphereGeometry(.064, 14, 20, 0));
+        const meshHub = uploadMesh(buildSphereGeometry(.0295, 10, 14, 0));
+        const meshPole = uploadMesh(buildSphereGeometry(.070, 14, 20, 0));
         const meshCore = uploadMesh(buildCore(10));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
-        const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.135, 0.0646, 0.004, 6));
+        const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.135, 0.0665, 0.004, 6));
         const meshVfxSphere = uploadMesh(buildSphereGeometry(0.975, 44, 60, 0));
         const meshLiquidSphere = uploadMesh(buildSphereGeometry(0.962, 44, 60, 0));
         const meshAuraSphere = uploadMesh(buildSphereGeometry(1.056, 44, 60, 0));
@@ -20037,6 +20283,7 @@
           clarity: gl.getUniformLocation(mainProg, 'uTonalClarity'),
           mflash: gl.getUniformLocation(mainProg, 'uMorphFlash'),
           sglow: gl.getUniformLocation(mainProg, 'uStageGlow'),
+          swave: gl.getUniformLocation(mainProg, 'uStageWave'),
           alpha: gl.getUniformLocation(mainProg, 'uAlpha'),
         };
         const vloc = {
@@ -20048,6 +20295,8 @@
           accent: gl.getUniformLocation(vfxProg, 'uAccent'),
           glow: gl.getUniformLocation(vfxProg, 'uGlow'),
           metalB: gl.getUniformLocation(vfxProg, 'uMetalB'),
+          tilt: gl.getUniformLocation(vfxProg, 'uTilt'),
+          prog: gl.getUniformLocation(vfxProg, 'uProgress'),
           time: gl.getUniformLocation(vfxProg, 'uTime'),
           front: gl.getUniformLocation(vfxProg, 'uFront'),
           chrom: gl.getUniformLocation(vfxProg, 'uChrom'),
@@ -20057,6 +20306,7 @@
           slosh: gl.getUniformLocation(vfxProg, 'uSlosh'),
           wrg: gl.getUniformLocation(vfxProg, 'uWrong'),
           sglow: gl.getUniformLocation(vfxProg, 'uStageGlow'),
+          swave: gl.getUniformLocation(vfxProg, 'uStageWave'),
         };
         const lloc = {
           pos: gl.getAttribLocation(liquidProg, 'aPos'),
@@ -20070,10 +20320,12 @@
           slosh: gl.getUniformLocation(liquidProg, 'uSlosh'),
           prog: gl.getUniformLocation(liquidProg, 'uProgress'),
           swp: gl.getUniformLocation(liquidProg, 'uSweep'),
+          chrom: gl.getUniformLocation(liquidProg, 'uChrom'),
           halo: gl.getUniformLocation(liquidProg, 'uHalo'),
           front: gl.getUniformLocation(liquidProg, 'uFront'),
           hit: gl.getUniformLocation(liquidProg, 'uHit'),
           sglow: gl.getUniformLocation(liquidProg, 'uStageGlow'),
+          swave: gl.getUniformLocation(liquidProg, 'uStageWave'),
           wrg: gl.getUniformLocation(liquidProg, 'uWrong'),
           time: gl.getUniformLocation(liquidProg, 'uTime'),
         };
@@ -20094,6 +20346,7 @@
           shov: gl.getUniformLocation(auraProg, 'uStatsHover'),
           mflash: gl.getUniformLocation(auraProg, 'uMorphFlash'),
           sglow: gl.getUniformLocation(auraProg, 'uStageGlow'),
+          swave: gl.getUniformLocation(auraProg, 'uStageWave'),
           wrg: gl.getUniformLocation(auraProg, 'uWrong'),
           time: gl.getUniformLocation(auraProg, 'uTime'),
         };
@@ -20103,6 +20356,7 @@
           ang: gl.getAttribLocation(glowProg, 'aAngle'),
           cross: gl.getAttribLocation(glowProg, 'aCross'),
           mvp: gl.getUniformLocation(glowProg, 'uMVP'),
+          model: gl.getUniformLocation(glowProg, 'uModel'),
           localCam: gl.getUniformLocation(glowProg, 'uLocalCam'),
           glow: gl.getUniformLocation(glowProg, 'uGlow'),
           prog: gl.getUniformLocation(glowProg, 'uProgress'),
@@ -20112,6 +20366,7 @@
           shov: gl.getUniformLocation(glowProg, 'uStatsHover'),
           mflash: gl.getUniformLocation(glowProg, 'uMorphFlash'),
           sglow: gl.getUniformLocation(glowProg, 'uStageGlow'),
+          swave: gl.getUniformLocation(glowProg, 'uStageWave'),
         };
 
         const drawSolid = (mesh, modelMat, metalRgb) => {
@@ -20149,6 +20404,7 @@
           gl.uniform1f(loc.chrom, 1.0);
           gl.uniform1f(loc.clarity, 0.5);
           gl.uniform1f(loc.mflash, 0.5);
+          gl.uniform2f(loc.swave, 0, 0);
           gl.uniform1f(loc.alpha, 1.0);
           mTmp.fill(0); mTmp[0] = mTmp[5] = mTmp[10] = mTmp[15] = 1;
           drawSolid(meshCore, mTmp, state.metalA);
@@ -20166,6 +20422,7 @@
           gl.uniform3f(vloc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
+          gl.uniform2f(vloc.tilt, 0, 0); gl.uniform1f(vloc.prog, 0.5); gl.uniform2f(vloc.swave, 0, 0);
           gl.uniform1f(vloc.front, 1.0); gl.uniform1f(vloc.chrom, 1.0); gl.uniform1f(vloc.halo, 1.0);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshVfxSphere.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshVfxSphere.ib);
@@ -20181,7 +20438,7 @@
           gl.uniform3f(lloc.cam, 0, 0, CAM_Z);
           gl.uniform3f(lloc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(lloc.glow, state.glow[0], state.glow[1], state.glow[2]);
-          gl.uniform2f(lloc.tilt, 0, 0);
+          gl.uniform2f(lloc.tilt, 0, 0); gl.uniform1f(lloc.chrom, 1.0); gl.uniform2f(lloc.swave, 0, 0);
           gl.uniform1f(lloc.prog, 0.5); gl.uniform1f(lloc.halo, 1.0); gl.uniform1f(lloc.front, 1.0);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshLiquidSphere.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshLiquidSphere.ib);
@@ -20197,7 +20454,7 @@
           gl.uniform3f(aloc.cam, 0, 0, CAM_Z);
           gl.uniform3f(aloc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(aloc.glow, state.glow[0], state.glow[1], state.glow[2]);
-          gl.uniform2f(aloc.tilt, 0, 0);
+          gl.uniform2f(aloc.tilt, 0, 0); gl.uniform2f(aloc.swave, 0, 0);
           gl.uniform1f(aloc.prog, 0.5); gl.uniform1f(aloc.halo, 1.0);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshAuraSphere.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshAuraSphere.ib);
@@ -20209,10 +20466,12 @@
 
           gl.useProgram(glowProg);
           gl.uniformMatrix4fv(gloc.mvp, false, vp);
+          gl.uniformMatrix4fv(gloc.model, false, mTmp);
           gl.uniform3f(gloc.localCam, 0, 0, CAM_Z);
           gl.uniform3f(gloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform1f(gloc.prog, 0.5);
           gl.uniform1f(gloc.mflash, 0.5);
+          gl.uniform2f(gloc.swave, 0, 0);
           gl.enableVertexAttribArray(gloc.pos);
           gl.enableVertexAttribArray(gloc.norm);
           gl.enableVertexAttribArray(gloc.ang);
@@ -20242,6 +20501,8 @@
           gl.uniform3f(vloc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
+          gl.uniform2f(vloc.tilt, fluid.tilt[0], fluid.tilt[1]);
+          gl.uniform1f(vloc.prog, state.progress);
           gl.uniform1f(vloc.time, state.t);
           gl.uniform1f(vloc.front, front ? 1.0 : 0.0);
           gl.uniform1f(vloc.chrom, state.facets);
@@ -20251,6 +20512,7 @@
           gl.uniform1f(vloc.slosh, fluid.slosh);
           gl.uniform1f(vloc.wrg, state.wrongFlash);
           gl.uniform1f(vloc.sglow, stageGlowEnv);
+          gl.uniform2f(vloc.swave, stageWavePos, stageWaveEnv);
           gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
           gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           gl.enable(gl.CULL_FACE); gl.cullFace(front ? gl.BACK : gl.FRONT);
@@ -20275,11 +20537,13 @@
           gl.uniform2f(lloc.tilt, fluid.tilt[0], fluid.tilt[1]);
           gl.uniform1f(lloc.slosh, fluid.slosh);
           gl.uniform1f(lloc.prog, state.progress);
-          gl.uniform1f(lloc.swp, state.sweep);
+          gl.uniform1f(lloc.swp, sweepEased);
+          gl.uniform1f(lloc.chrom, state.facets);
           gl.uniform1f(lloc.halo, haloVis);
           gl.uniform1f(lloc.front, front ? 1.0 : 0.0);
           gl.uniform1f(lloc.hit, Math.max(ringLight, hitEnv * .7));
           gl.uniform1f(lloc.sglow, stageGlowEnv);
+          gl.uniform2f(lloc.swave, stageWavePos, stageWaveEnv);
           gl.uniform1f(lloc.wrg, state.wrongFlash);
           gl.uniform1f(lloc.time, state.t);
           gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
@@ -20301,7 +20565,7 @@
 
           const haloVis = smooth(state.halo);
           const bezelVis = 1 - haloVis;
-          const hasLiquid = state.progress > .003 || state.sweep > .002 || stageGlowEnv > .005;
+          const hasLiquid = state.progress > .003 || sweepEased > .002 || stageWaveEnv > .004 || stageGlowEnv > .005;
 
           // Back hemisphere of outer optical sphere & back bowl of 3D progress volume (drawn behind inner solid bodies!)
           if (haloVis > .005) {
@@ -20345,13 +20609,14 @@
           gl.uniform1f(loc.rhov, state.replayHover);
           gl.uniform1f(loc.hit, hitEnv);
           gl.uniform1f(loc.wrg, state.wrongFlash);
-          gl.uniform1f(loc.swp, state.sweep);
+          gl.uniform1f(loc.swp, sweepEased);
           gl.uniform1f(loc.time, state.t);
           gl.uniform1f(loc.chrom, state.facets);
           gl.uniform1f(shapeLoc, state.facets);
           gl.uniform1f(loc.clarity, state.tonalClarity);
           gl.uniform1f(loc.mflash, state.morphFlash);
           gl.uniform1f(loc.sglow, stageGlowEnv);
+          gl.uniform2f(loc.swave, stageWavePos, stageWaveEnv);
           gl.uniform1f(loc.alpha, 1.0);
 
           drawSolid(meshCore, mSphere, state.metalA);
@@ -20372,11 +20637,11 @@
             for (let i = 2; i < 12; i++) {
               const v = cage.points[i];
               mount(mHub, mMid, v[0], v[1], v[2]);
-              scaleMat3(mHub, state.facets * (1 + .12 * state.cubo));
+              scaleMat3(mHub, state.facets * (1 + .08 * state.cubo));
               drawSolid(meshHub, mHub, state.metalB);
             }
           }
-          scaleMat3(mNorth, 1-.58*state.facets);
+          scaleMat3(mNorth, 1 - .50 * state.facets);
           drawSolid(meshPole, mNorth, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           if (bezelVis > .005) {
@@ -20384,16 +20649,24 @@
             gl.uniform1f(loc.hit, ringLight);
             gl.uniform3fv(loc.glow, state.arcColor);
             if (bezelVis < .995) {
+              // Two-pass depth-sorted fade prevents self-overdraw flickering on the beveled bezel.
+              gl.colorMask(false, false, false, false);
+              gl.depthMask(true);
+              gl.disable(gl.BLEND);
+              drawSolid(meshOuter, mOuter, state.metalA);
+              gl.colorMask(true, true, true, true);
+              gl.depthFunc(gl.LEQUAL);
               gl.enable(gl.BLEND);
               gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
               gl.depthMask(false);
               gl.uniform1f(loc.alpha, bezelVis);
-            }
-            drawSolid(meshOuter, mOuter, state.metalA);
-            if (bezelVis < .995) {
+              drawSolid(meshOuter, mOuter, state.metalA);
               gl.uniform1f(loc.alpha, 1.0);
+              gl.depthFunc(gl.LESS);
               gl.depthMask(true);
               gl.disable(gl.BLEND);
+            } else {
+              drawSolid(meshOuter, mOuter, state.metalA);
             }
           }
 
@@ -20403,11 +20676,13 @@
           gl.disableVertexAttribArray(loc.tag);
 
           // Outer bezel progress corona (modes 1-3; fades out cleanly when entering Harmony sphere).
-          if (bezelVis > .01 && (state.progress > .001 || state.sweep > .001 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008 || stageGlowEnv > .005)) {
+          if (bezelVis > .01 && (state.progress > .001 || sweepEased > .001 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008 || stageWaveEnv > .004 || stageGlowEnv > .005)) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
             gl.enable(gl.CULL_FACE);
+            gl.enable(gl.POLYGON_OFFSET_FILL);
+            gl.polygonOffset(-1.0, -2.0);
 
             const invS2 = 1 / (mOuter[0] * mOuter[0] + mOuter[1] * mOuter[1] + mOuter[2] * mOuter[2] || 1);
             const cdx = -mOuter[12], cdy = -mOuter[13], cdz = CAM_Z - mOuter[14];
@@ -20418,15 +20693,17 @@
             gl.useProgram(glowProg);
             matMul(mvp, vp, mOuter);
             gl.uniformMatrix4fv(gloc.mvp, false, mvp);
+            gl.uniformMatrix4fv(gloc.model, false, mOuter);
             gl.uniform3fv(gloc.localCam, localCam);
             gl.uniform3fv(gloc.glow, state.arcColor);
             gl.uniform1f(gloc.prog, state.progress * bezelVis);
-            gl.uniform1f(gloc.swp, state.sweep);
+            gl.uniform1f(gloc.swp, sweepEased);
             gl.uniform1f(gloc.act, state.active);
             gl.uniform1f(gloc.hit, ringLight * bezelVis);
             gl.uniform1f(gloc.shov, state.statsHover * bezelVis);
             gl.uniform1f(gloc.mflash, state.morphFlash * bezelVis);
             gl.uniform1f(gloc.sglow, stageGlowEnv * bezelVis);
+            gl.uniform2f(gloc.swave, stageWavePos, stageWaveEnv * bezelVis);
 
             const coronaMesh = meshCoronaCircle;
             gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
@@ -20444,11 +20721,12 @@
             gl.disableVertexAttribArray(gloc.norm);
             gl.disableVertexAttribArray(gloc.ang);
             gl.disableVertexAttribArray(gloc.cross);
+            gl.disable(gl.POLYGON_OFFSET_FILL);
             gl.depthMask(true);
             gl.disable(gl.BLEND);
           }
 
-          // Front 3D progress shell, front optical sphere (Raumzeit-Linse / Holtzman-Schleier), and soft exterior bloom!
+          // Front 3D progress shell, front optical sphere (Raumzeit-Linse / Chromatic Marbling), and soft exterior bloom!
           if (haloVis > .005) {
             if (hasLiquid) {
               drawLiquidShell(true, haloVis);
@@ -20466,12 +20744,13 @@
               gl.uniform2f(aloc.tilt, fluid.tilt[0], fluid.tilt[1]);
               gl.uniform1f(aloc.slosh, fluid.slosh);
               gl.uniform1f(aloc.prog, state.progress);
-              gl.uniform1f(aloc.swp, state.sweep);
+              gl.uniform1f(aloc.swp, sweepEased);
               gl.uniform1f(aloc.halo, haloVis);
               gl.uniform1f(aloc.hit, Math.max(ringLight, hitEnv * .7));
               gl.uniform1f(aloc.shov, state.statsHover);
               gl.uniform1f(aloc.mflash, state.morphFlash);
               gl.uniform1f(aloc.sglow, stageGlowEnv);
+              gl.uniform2f(aloc.swave, stageWavePos, stageWaveEnv);
               gl.uniform1f(aloc.wrg, state.wrongFlash);
               gl.uniform1f(aloc.time, state.t);
               gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
@@ -20627,8 +20906,8 @@
           } else {
             ctx2d.lineCap = 'round';
             const shade = clamp(.68 + s.z*.25 + (s.rgb === state.metalA ? ringLight : middleLight)*.57, .35, 1.4);
-            const litRgb = stageGlowEnv > .01
-              ? s.rgb.map((c, i) => Math.min(1, lerp(c * shade, state.glow[i] * 1.15, stageGlowEnv * .62)))
+            const litRgb = stageWaveEnv > .01
+              ? s.rgb.map((c, i) => Math.min(1, lerp(c * shade, state.glow[i] * 1.08, stageWaveEnv * .36)))
               : s.rgb.map(c => Math.min(1, c * shade));
             ctx2d.strokeStyle = s.paint || toCss(litRgb, 1);
             ctx2d.lineWidth = s.w;
@@ -20790,8 +21069,8 @@
           const hitAo = Math.min(.42, .08*hitEnv + .16*middleLight + .26*ringLight + .14*state.breakthrough);
           const flowAo = state.active * state.flow * (calm ? .035 : .10);
           const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
-          const stageAo = 0.58 * stageGlowEnv;
-          const ao = Math.min(0.76, Math.max(hitAo, morphAo, flowAo, stageAo));
+          const stageAo = 0.24 * stageWaveEnv;
+          const ao = Math.min(0.68, Math.max(hitAo, morphAo, flowAo, stageAo));
           const aoStr = ao > 0.004 ? ao.toFixed(3) : '0';
           if (aoStr !== lastAuraOp) {
             auraEl.style.opacity = aoStr;
@@ -20800,7 +21079,7 @@
           }
           if (ao > 0.004) {
             const baseScale = (state.dialW * 1.48) / 64;
-            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash, state.breakthrough * .75, state.flow * .28, stageGlowEnv * 1.45) * 0.09 - state.settle * 0.025)) * baseScale;
+            const sc = (m.active ? m.auraScale : (0.94 + Math.max(hitEnv, state.morphFlash, state.breakthrough * .75, state.flow * .28, stageWaveEnv * .55) * 0.09 - state.settle * 0.025)) * baseScale;
             const tf = `scale(${sc.toFixed(3)})`;
             if (tf !== lastAuraTf) {
               auraEl.style.transform = tf;
@@ -20912,14 +21191,23 @@
           state.hit += dt / 0.78;
           if (state.hit >= 1) state.hit = 0;
         }
-        if (state.stageGlow > 0) {
-          state.stageGlow += dt / 1.75;
-          if (state.stageGlow >= 1) state.stageGlow = 0;
+        if (state.stageWave > 0) {
+          const waveDur = calm ? 1.15 : 1.95;
+          state.stageWave += dt / waveDur;
+          if (state.stageWave >= 1) state.stageWave = 0;
         }
-        const sg = state.stageGlow;
-        stageGlowEnv = sg > 0
-          ? (sg < .18 ? Math.sin((sg / .18) * Math.PI * .5) : Math.pow(1 - (sg - .18) / .82, 1.85)) * (calm ? .55 : 1)
-          : 0;
+        if (state.stageWave > 0) {
+          const u = state.stageWave;
+          const eased = u * u * u * (10 + u * (6 * u - 15));
+          stageWavePos = lerp(-1.55, 1.55, eased);
+          const bell = Math.max(0, Math.sin(Math.PI * u));
+          stageWaveEnv = Math.pow(bell, 1.35) * (calm ? .52 : 1);
+          stageGlowEnv = Math.max(0, Math.sin(Math.PI * Math.pow(u, .78))) * Math.pow(1 - u, .65) * (calm ? .24 : .42);
+        } else {
+          stageWavePos = -2.0;
+          stageWaveEnv = 0;
+          stageGlowEnv = 0;
+        }
         if (state.miss > 0) {
           state.miss += dt / 0.50;
           if (state.miss >= 1) state.miss = 0;
@@ -20929,6 +21217,9 @@
           state.sweep += dt * sweepRate;
           if (state.sweep >= 1) state.sweep = 0;
         }
+        sweepEased = state.sweep > 0
+          ? state.sweep * state.sweep * state.sweep * (10 + state.sweep * (6 * state.sweep - 15))
+          : 0;
         state.tonalClarity = lerp(state.tonalClarity, state.targetTonalClarity, Math.min(1, dt * 3.5));
         const flashDecay = (state.morph.active && state.morph.celebration) ? 1.35 : 2.1;
         state.morphFlash *= Math.exp(-dt * flashDecay);
@@ -20936,7 +21227,7 @@
         // Interpolate shape parameters independently of the lesson swap.
         const m = state.morph;
         advanceModeMorph(m, dtRaw, calm);
-        const palK = state.stageGlow > 0 ? Math.min(1, dt * 16) : k;
+        const palK = state.stageWave > 0 ? Math.min(1, dt * 4.2) : k;
         lerp3(state.paper, state.tPaper, palK);
         lerp3(state.accent, state.tAccent, palK);
         lerp3(state.glow, state.tGlow, palK);
@@ -21220,9 +21511,9 @@
           state.morph.onSwap = onSwap;
           state.morph.onDone = onDone;
           if (celebration) {
-            state.sweep = 0.01;
+            state.stageWave = 0.001;
             state.hit = 0.001;
-            state.hitIntensity = 1.45;
+            state.hitIntensity = 1.12;
           }
           kick();
         },
@@ -21257,9 +21548,9 @@
           packetIndex = (packetIndex+1) % packets.length;
           p.age = 0;
           p.contact = -1;
+          p.waveFired = false;
           p.power = (isRoundEnd ? 1.2 : 1) * flowScale;
           state.hit = .001;
-          fluid.hitWaveAge = 0;
           state.hitIntensity = (isRoundEnd ? 1.32 : 1.0) * flowScale;
           state.impulse = Math.max(state.impulse, (isRoundEnd ? 0.21 : 0.09) * flowScale);
           kick();
@@ -21271,13 +21562,13 @@
             packetIndex = (packetIndex + 1) % packets.length;
             p.age = i === 0 ? 0 : -0.11;
             p.contact = -1;
+            p.waveFired = false;
             p.power = i === 0 ? 1.28 : 1.05;
           }
           state.breakthrough = 1;
           state.hit = .001;
-          fluid.hitWaveAge = 0;
-          state.hitIntensity = Math.max(state.hitIntensity, 1.46);
-          state.impulse = Math.max(state.impulse, 0.42);
+          state.hitIntensity = Math.max(state.hitIntensity, 1.36);
+          state.impulse = Math.max(state.impulse, 0.36);
           if (state.sweep === 0) state.sweep = 0.01;
           kick();
         },
@@ -21301,27 +21592,13 @@
           kick();
         },
         pulseAdvance() {
-          lerp3(state.paper, state.tPaper, .62);
-          lerp3(state.accent, state.tAccent, .72);
-          lerp3(state.glow, state.tGlow, .78);
-          lerp3(state.metalA, state.tMetalA, .55);
-          lerp3(state.metalB, state.tMetalB, .55);
-          state.stageGlow = 0.001;
-          state.sweep = 0.01;
-          state.impulse = 1;
-          state.hit = 0.001;
-          fluid.hitWaveAge = 0;
-          state.hitIntensity = 1.45;
-          for (let i = 0; i < 2; i++) {
-            const p = packets[packetIndex];
-            packetIndex = (packetIndex + 1) % packets.length;
-            p.age = i === 0 ? 0 : -0.14;
-            p.contact = -1;
-            p.power = i === 0 ? 1.35 : 1.15;
-          }
+          // Let the unified world-space stage wave glide across every body while the
+          // new stage palette eases in smoothly—no single-frame jump or overexposed flash.
+          state.stageWave = 0.001;
+          state.impulse = Math.max(state.impulse, 0.42);
           kick();
         },
-        pulseComplete() { state.sweep = 0.01; state.impulse = 0.8; state.hit = 0.001; state.hitIntensity = 1.45; kick(); },
+        pulseComplete() { state.stageWave = 0.001; state.impulse = 0.55; kick(); },
         snapNow() {
           state.progressDelay = 0;
           state.progress = state.targetProgress;
@@ -21716,7 +21993,7 @@
       pianoStageGlowTimer = setTimeout(() => {
         pianoStageGlowTimer = 0;
         ui.piano.classList.remove('stage-glow');
-      }, 1850);
+      }, 2080);
     }
 
     if (typeof ResizeObserver === 'function' && ui['piano-keys']) {
@@ -21728,6 +22005,7 @@
     function buildPianoKeys(low, high) {
       const keys = ui['piano-keys'];
       const columns = [];
+      const span = Math.max(1, high - low);
       const fragment = document.createDocumentFragment();
       for (let midi = low; midi <= high; midi++) {
         const pc = mod(midi, 12);
@@ -21737,6 +22015,7 @@
         key.type = 'button';
         key.dataset.midi = midi;
         key.className = natural ? 'piano-key white' : 'piano-key black';
+        key.style.setProperty('--key-pos', ((midi - low) / span).toFixed(3));
         // White keys form the grid. Accidentals overlap their joint, except at cut ends.
         if (natural) {
           columns.push('1fr');

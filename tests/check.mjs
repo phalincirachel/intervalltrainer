@@ -4545,6 +4545,24 @@ test('a compressed, distorted pad and cue never answer themselves while strikes 
   }
 });
 
+test('the chord listener keeps hearing the pad between an answer and the next cue', () => {
+  const heard = [], processed = [];
+  const audio = Object.assign(Object.create(runInContext('PracticeAudio', context).prototype), {
+    context: { currentTime: 0 }, micLiveAt: 0, onFrame() {},
+    tracker: {
+      prompt: { start: 5 }, canceller: {},
+      overhear: (samples, time) => heard.push(time),
+      process: (samples, time) => { processed.push(time); return {}; },
+    },
+  });
+  context.performance = performance;
+  try {
+    for (const time of [4.96, 4.98, 5, 5.02, 5.02]) audio.analyse(new Float32Array(8), time);
+  } finally { delete context.performance; }
+  assert.deepEqual(heard, [4.96, 4.98], 'frames before the cue only teach the listener');
+  assert.deepEqual(processed, [5, 5.02], 'answers count from the cue on');
+});
+
 test('a phone never answers its own chord question, whatever the sound check or the pad did before', () => {
   // On a phone the asked note itself comes back through the microphone, distorted
   // and louder than the player. These are the four states real sessions run into.
@@ -4568,12 +4586,15 @@ test('a phone never answers its own chord question, whatever the sound check or 
   const feed = (tracker, ref, mic, t0, each) => {
     const ring = tracker.canceller.refRingSize;
     for (let i = ring; i <= mic.length; i += hop) {
-      const reference = each.reference === false ? null : ref.subarray(i - ring, i);
-      if (each(tracker.process(mic.subarray(i - CAPTURE_SIZE, i), t0 + i / rate, reference), t0 + i / rate) === false) break;
+      const reference = each.reference === false ? null : ref.subarray(i - ring, i), t = t0 + i / rate, input = mic.subarray(i - CAPTURE_SIZE, i);
+      // Like PracticeAudio.analyse: nothing can be answered before the cue.
+      const waiting = t < (tracker.prompt?.start ?? -Infinity);
+      if (waiting) tracker.overhear(input, t, reference);
+      if (each(waiting ? {} : tracker.process(input, t, reference), t) === false) break;
     }
   };
   let room = null, profile = null;
-  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1 }) => {
+  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1, wait = 1.4, level = .08, thump = 0 }) => {
     const tracker = new PitchTracker(rate), ring = tracker.canceller.refRingSize;
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: false, pilotSignal: false });
     if (!room) {
@@ -4618,10 +4639,12 @@ test('a phone never answers its own chord question, whatever the sound check or 
     for (let i = 0; i < length; i++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       mic[i] += (seed / 4294967296 - .5) * .0004;
-      const age = i / rate - (cueAt(2) + 1.4 - origin);
+      const age = i / rate - (cueAt(2) + wait - origin);
       if (played && age > 0 && age < .7) {
-        const env = .08 * Math.min(1, age / .006, (.7 - age) / .02) * Math.exp(-1.6 * age);
+        const env = level * Math.min(1, age / .006, (.7 - age) / .02) * Math.exp(-1.6 * age);
         for (const [h, w] of [[1, .7], [2, .4], [3, .25], [4, .14], [5, .08]]) mic[i] += env * w * Math.sin(2 * Math.PI * h * midiToHz(played) * age);
+        // A phone lying on the keyboard also picks up the blow of the key.
+        for (const [hz, w] of [[71, 1], [113, .8], [167, .5]]) mic[i] += thump * w * Math.exp(-14 * age) * Math.sin(2 * Math.PI * hz * age);
       }
     }
     const answers = [];
@@ -4663,6 +4686,10 @@ test('a phone never answers its own chord question, whatever the sound check or 
   }
   // Turned up after the sound check. G4 must not become the G3 of the pad.
   assert.deepEqual(session({ volume: 1.6, played: 67 }), ['3: 67 correct'], 'louder phone');
+  // Real players do not wait for silence, play softly and hit the keys.
+  assert.deepEqual(session({ played: 67, level: .03, wait: .45 }), ['3: 67 correct'], 'right after the cue');
+  assert.deepEqual(session({ played: 67, level: .02, thump: .4 }), ['3: 67 correct'], 'under the blow of the key');
+  assert.deepEqual(session({ played: 69, level: .02, thump: .4 }), ['3: 69 wrong'], 'wrong note under the blow of the key');
 });
 
 test('diatonic harmony keeps stage and displayed progress monotonic under misses while tracking honest stats', () => {

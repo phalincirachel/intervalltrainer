@@ -91,8 +91,6 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
     }
     const skipped = time <= lastTime ? 'out-of-order' : time < (tracker.prompt?.start ?? -Infinity) ? 'before-cue' : undefined;
     assert.equal(skipped, frame.skipped, label + ': capture skip');
-    if (skipped) continue;
-    lastTime = time;
 
     let input = mic.subarray(end - micWindowSize, end);
     if (frame.micWindow !== undefined) {
@@ -101,6 +99,10 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
         label + ': analyser window');
       input = micWindows.subarray(start, start + micWindowSize);
     }
+    // The chord listener keeps learning the pad between two questions.
+    if (skipped === 'before-cue') tracker.overhear(input, time, reference);
+    if (skipped) continue;
+    lastTime = time;
     const trace = { sources: [] };
     const observation = tracker.process(input, time, reference, trace,frame.pilot);
     assertClose(observation.level, frame.observation.level, label + ': level');
