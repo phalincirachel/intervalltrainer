@@ -33,6 +33,38 @@ const {
 const note = (midi) => SCALE.find((item) => item.midi === midi);
 const steps = (key) => Number(key.split(':')[0]);
 
+test('guided test covers every kind of strike evenly and counts only finished steps', () => {
+  const { guideSteps, guideSummary, codeStamp } = runInContext('({ guideSteps, guideSummary, codeStamp })', context);
+  const plan = guideSteps(), played = plan.filter(s => !s.rest);
+  assert.equal(played.length, 32);
+  assert.equal(plan.length - played.length, 4);
+  for (const pad of [true, false]) {
+    for (const soft of [true, false]) {
+      assert.equal(played.filter(s => (s.kind === 'pad') === pad && s.soft === soft).length, 8, `pad ${pad}, soft ${soft}`);
+    }
+  }
+  for (const [i, step] of plan.entries()) {
+    assert.ok(step.midi >= 59 && step.midi <= 72);
+    assert.equal(step.kind === 'pad', step.voices.includes(step.midi));
+    if (i) assert.notEqual(step.midi, plan[i - 1].midi, 'A repeated note cannot be told from a ringing one');
+  }
+  plan.forEach((step, i) => Object.assign(step, { done: i < 7, answer: 'correct', via: 'microphone', heardMidi: step.midi }));
+  Object.assign(plan[0], { answer: 'wrong', heardMidi: 59 });
+  Object.assign(plan[1], { answer: null });
+  Object.assign(plan[3], { via: 'supported' });
+  // Steps 1 to 7 hold six strikes and one rest that answered itself.
+  const summary = JSON.parse(JSON.stringify(guideSummary(plan)));
+  assert.deepEqual(summary, {
+    heard: 4, total: 6, assisted: 1,
+    pad: { soft: { heard: 1, total: 1 }, loud: { heard: 1, total: 2 } },
+    clear: { soft: { heard: 1, total: 2 }, loud: { heard: 1, total: 1 } },
+    missed: [{ midi: 62, soft: true }], wrong: [{ midi: 60, soft: false, heardMidi: 59 }],
+    rests: { answered: 1, total: 1 },
+  });
+  assert.equal(codeStamp(['a']), 'e40c292c');
+  assert.equal(codeStamp(['foo', 'bar']), 'bf9cf968');
+});
+
 test('refactor DSP changes prompt tones only after acoustic arrival', () => {
   const tr = new PitchTracker(12000);
   const q = tr.cue({

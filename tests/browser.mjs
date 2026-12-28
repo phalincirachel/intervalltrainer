@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readDiagnosticWav } from './analyze-recording.mjs';
-import { replayFlight } from './flight-recordings.mjs';
+import { detectionCode, replayFlight, scoreGuide } from './flight-recordings.mjs';
 
 const browserPaths = {
   win32: [
@@ -321,7 +321,7 @@ try {
     }
   }
 
-  async function boot({ welcomeStart = false, diagnostic = false, issue = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
+  async function boot({ welcomeStart = false, diagnostic = false, guided = false, issue = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -374,7 +374,14 @@ try {
       await click('#piano-toggle');
       await delay(550);
     }
-    if (!welcomeStart) await click(diagnostic ? '#flight-quiet' : '#session');
+    if (guided) {
+      await page.evaluate(`for (const [id, value] of [['flight-instrument', 'Test Piano, soft'], ['flight-distance', '30']]) {
+        get(id).value = value;
+        get(id).dispatchEvent(new Event('input'));
+      }`);
+      await click('#flight-guided');
+      await click('#flight-guide-start');
+    } else if (!welcomeStart) await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
       const state = await snapshot();
       return (state.cues.length > 0 || state.phase === 'error' || options.pendingPermission && state.phase === 'opening') && state;
@@ -1433,6 +1440,67 @@ try {
         await assertCaptureStopped();
       } catch (error) {
         console.error('FAIL ' + capturePath + ' | flight recorder\n' + error.stack);
+        process.exitCode = 1;
+      }
+    }
+
+    for (capturePath of ['AudioWorklet', 'AnalyserNode']) {
+      try {
+        const before = () => page.evaluate(`JSON.stringify([profile.points, profile.attempts, profile.harmony, training.trainingMode])`);
+        await boot({ diagnostic: true, guided: true, echoDelay: .024 });
+        const saved = await page.evaluate('JSON.stringify([profile.points, profile.attempts, profile.harmony, guide.own.trainingMode])');
+        // Correct, wrong, missed, rest, then a slip that is taken again.
+        await page.evaluate('guide.steps.splice(6, 1); guide.steps.splice(7, 99); guide.steps[3].rest = true');
+        const step = async index => {
+          await eventually(() => page.evaluate('guide?.index === ' + index + ' && audio.context.currentTime >= cue.end + .1'),
+            'Guided step ' + index + ' did not start', 8000);
+        };
+        await step(0);
+        assert.deepEqual(await page.evaluate(`['flight-action', 'flight-note', 'flight-how', 'flight-next', 'flight-position'].map(id => get(id).textContent)`),
+          ['Play', 'C4', 'firm', 'Next: D4 soft', '1 / 7']);
+        await page.evaluate('smoke.play()');
+        await step(1);
+        await page.evaluate('smoke.play(66)');
+        await step(3);
+        assert.equal(await page.evaluate(`get('flight-action').textContent + get('flight-note').textContent`), 'Do not play–');
+        await step(4);
+        await page.evaluate('smoke.play(70)');
+        await eventually(() => page.evaluate('guide.step.answer === "wrong"'), 'The slip was not heard');
+        await click('#flight-again');
+        assert.equal(await page.evaluate('guide.index + ":" + guide.step.answer'), '4:null');
+        await step(4);
+        await click('#flight-pause');
+        assert.equal(await page.evaluate(`get('flight-action').textContent + get('flight-pause').textContent`), 'PausedContinue');
+        const takes = await page.evaluate('guide.takes');
+        await delay(2700);
+        assert.equal(await page.evaluate('guide.takes'), takes, 'A paused test must wait');
+        await click('#flight-pause');
+        await step(4);
+        await page.evaluate('smoke.play()');
+        const recording = await readDownload(async () => {
+          await step(5);
+          await page.evaluate('smoke.play()');
+          await step(6);
+          await page.evaluate('smoke.play()');
+        }, 12000);
+        const { meta } = recording;
+        const { summary, steps } = meta.guide;
+        assert.equal(meta.reason, 'completed');
+        assert.deepEqual(steps.map(s => s.done), Array(7).fill(true));
+        assert.deepEqual(steps.map(s => s.answer), ['correct', 'wrong', null, null, 'correct', 'correct', 'correct']);
+        assert.deepEqual([summary.heard, summary.total, summary.rests], [4, 6, { answered: 0, total: 1 }]);
+        assert.equal(summary.wrong[0].heardMidi, 66);
+        assert.deepEqual(meta.setup, { instrument: 'Test Piano, soft', distanceCm: 30 });
+        assert.equal(meta.code, detectionCode(String(html)));
+        assert.match(await page.evaluate('flight.filename'), /-guided-Test-Piano-soft-30cm\.wav$/);
+        assert.match(await page.evaluate(`get('flight-result').textContent`), /^4 of 6 notes detected \(67%\)/);
+        assert.equal(await page.evaluate(`!audio && !guide && get('flight-guide').hidden && !get('flight-guided').disabled && phase === 'idle'`), true);
+        assert.equal(await before(), saved, 'A guided test must not touch the progress');
+        replayFlight(recording);
+        assert.deepEqual(scoreGuide(recording).map(s => s.answer), steps.map(s => s.answer));
+        console.log('PASS ' + capturePath + ' | guided test: answer key, retake, pause, result and untouched progress');
+      } catch (error) {
+        console.error('FAIL ' + capturePath + ' | guided test\n' + error.stack);
         process.exitCode = 1;
       }
     }

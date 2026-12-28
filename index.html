@@ -836,6 +836,31 @@
     .flight-controls { display: flex; flex-wrap: wrap; gap: 6px; }
     .flight-panel p { margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
     .flight-clock { margin-left: .5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* The stage title floats over this area in landscape. */
+    .flight-panel { position: relative; z-index: 3; }
+    .flight-panel:has(> .flight-guide:not([hidden])) > :is(.flight-setup, .flight-controls) { display: none; }
+    .flight-setup { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; font-size: .82rem; color: var(--muted); }
+    .flight-setup label { display: flex; align-items: center; gap: 6px; }
+    .flight-setup input { min-width: 0; width: 13em; padding: 6px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); color: var(--ink); font-size: 1rem; }
+    .flight-setup input[type="number"] { width: 5em; }
+    .flight-panel .control.primary { background: var(--accent); border-color: var(--accent-deep); color: #fffdf6; }
+    .flight-intro, .flight-guide, .flight-result { margin-bottom: 8px; }
+    .flight-intro p { margin: 0 0 8px; font-size: .92rem; color: var(--ink); }
+    .flight-signal {
+      position: relative; overflow: hidden; display: grid; align-content: center; justify-items: center; gap: 4px;
+      min-height: clamp(190px, 38svh, 340px); margin-bottom: 8px; padding: 14px 8px 20px;
+      border: 2px solid var(--line-strong); border-radius: 2px; background: var(--surface); color: var(--ink); text-align: center;
+    }
+    .flight-signal[data-phase="play"] { background: var(--accent); border-color: var(--accent); color: #fffdf6; }
+    .flight-signal[data-phase="rest"] { background: #fbf4e4; border-color: #c89a4a; color: #7a5210; }
+    .flight-signal strong { font-size: clamp(1.3rem, 5vw, 1.9rem); line-height: 1.15; }
+    #flight-note { font: 500 clamp(4rem, 22vw, 7.5rem)/1.05 Georgia, serif; }
+    #flight-how { font-size: clamp(1.05rem, 5vw, 1.5rem); font-weight: 600; min-height: 1.4em; }
+    #flight-bar { position: absolute; inset: auto 0 0; height: 8px; background: currentColor; transform: scaleX(0); transform-origin: left; }
+    .flight-foot { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: .95rem; }
+    .flight-result strong { display: block; margin-bottom: 6px; font-size: 1.15rem; }
+    .flight-result table { border-collapse: collapse; margin-bottom: 4px; font-size: .88rem; }
+    .flight-result :is(th, td) { padding: 4px 12px 4px 0; text-align: left; font-weight: 500; }
     #issue-mark { color: var(--wrong); border-color: currentColor; background: var(--surface); }
     #issue-mark::before { content: '●'; margin-right: .55em; font-size: .78em; }
     #issue-mark:hover { background: var(--wrong-light); }
@@ -1809,7 +1834,31 @@
           <div class="achievement-feed" id="achievement-feed" role="status" aria-atomic="true"></div>
         </div>
         <section class="flight-panel" id="flight-panel" aria-label="Audio diagnostics" data-i18n-aria="flight.panelLabel" hidden>
+          <div class="flight-setup">
+            <label><span data-i18n="flight.instrument">Instrument and sound</span> <input id="flight-instrument" maxlength="40" autocomplete="off" placeholder="e.g. Roland, piano" data-i18n-placeholder="flight.instrumentHint"></label>
+            <label><span data-i18n="flight.distance">Distance in cm</span> <input id="flight-distance" type="number" inputmode="numeric" min="0" max="999"></label>
+          </div>
+          <div class="flight-intro" id="flight-intro" hidden>
+            <p data-i18n="flight.guideIntro">Place your device just as you practice. You always see the next note in advance. Strike it exactly once when "Play" appears. Stay quiet on "Do not play". No pedal, please. Played a wrong note? Tap "Again".</p>
+            <button type="button" class="control primary" id="flight-guide-start" data-i18n="flight.guideStart">Start test</button>
+          </div>
+          <div class="flight-guide" id="flight-guide" hidden>
+            <div class="flight-signal" id="flight-signal">
+              <strong id="flight-action"></strong>
+              <div id="flight-note"></div>
+              <div id="flight-how"></div>
+              <div id="flight-bar"></div>
+            </div>
+            <div class="flight-foot"><span id="flight-next"></span><span id="flight-position"></span></div>
+            <div class="flight-controls">
+              <button type="button" class="control" id="flight-again" data-i18n="flight.guideAgain">Again</button>
+              <button type="button" class="control" id="flight-pause">Pause</button>
+              <button type="button" class="control" id="flight-stop" data-i18n="flight.guideStop">Stop and save</button>
+            </div>
+          </div>
+          <div class="flight-result" id="flight-result" role="status" hidden></div>
           <div class="flight-controls">
+            <button type="button" class="control" id="flight-guided" data-i18n="flight.guidedBtn">Guided test (2 minutes)</button>
             <button type="button" class="control" id="flight-quiet" data-i18n="flight.quietBtn">Stay quiet for 1 minute</button>
             <button type="button" class="control" id="flight-play" data-i18n="flight.playBtn" disabled>Play normally for 2 minutes</button>
             <button type="button" class="control" id="flight-save" data-i18n="flight.saveBtn" hidden>Save diagnostic log</button>
@@ -15689,6 +15738,58 @@
     const FLIGHT_REPEAT_SECONDS = 6;
     const FLIGHT_MAX_SECONDS = FLIGHT_QUIET_SECONDS + FLIGHT_WAIT_SECONDS + FLIGHT_PLAY_SECONDS + 2;
 
+    // Guided test: the player strikes a known note once per step, so every
+    // recording carries its own answer key. The voicings come from the lessons.
+    // + firm, - soft, x stay quiet.
+    const GUIDE_ANSWER_SECONDS = 2.3;
+    const GUIDE_MAX_SECONDS = 270; // Two minutes plus pauses and retakes
+    const GUIDE_BLOCKS = [
+      [[48, 55, 60, 64], '60+ 62- 64- 67+'],
+      [[41, 57, 60, 65], '65+ 67- 60x 69+ 60-'],
+      [[43, 55, 59, 62], '62- 67+ 64- 59+'],
+      [[45, 52, 60, 69], '60- 62+ 69x 64- 69+'],
+      [[52, 55, 59, 67], '67- 71+ 69- 67+'],
+      [[50, 53, 62, 69], '69+ 65- 62x 64+ 62-'],
+      [[41, 57, 60, 65], '65- 64+ 60+ 69-'],
+      [[48, 55, 60, 64], '64+ 67- 65+ 72x 60-'],
+    ];
+
+    function guideSteps() {
+      return GUIDE_BLOCKS.flatMap(([voices, line]) => line.split(' ').map(entry => {
+        const midi = parseInt(entry, 10), how = entry.at(-1);
+        const kind = voices.includes(midi) ? 'pad' : voices.some(v => (midi - v) % 12 === 0) ? 'octave' : 'free';
+        return { midi, voices, kind, soft: how === '-', rest: how === 'x', done: false, answer: null };
+      }));
+    }
+
+    // Only the first verdict of a step counts, as in the lesson.
+    function guideSummary(steps) {
+      const done = steps.filter(s => s.done), played = done.filter(s => !s.rest);
+      const heard = s => s.answer === 'correct';
+      const count = list => ({ heard: list.filter(heard).length, total: list.length });
+      const group = (pad, soft) => count(played.filter(s => (s.kind === 'pad') === pad && s.soft === soft));
+      const rests = done.filter(s => s.rest);
+      return {
+        ...count(played),
+        assisted: played.filter(s => heard(s) && s.via !== 'microphone').length,
+        pad: { soft: group(true, true), loud: group(true, false) },
+        clear: { soft: group(false, true), loud: group(false, false) },
+        missed: played.filter(s => !heard(s) && s.answer !== 'wrong').map(({ midi, soft }) => ({ midi, soft })),
+        wrong: played.filter(s => s.answer === 'wrong').map(({ midi, soft, heardMidi }) => ({ midi, soft, heardMidi })),
+        rests: { answered: rests.filter(s => s.answer).length, total: rests.length },
+      };
+    }
+
+    // Names the exact note detection code without a build step (FNV-1a).
+    function codeStamp(texts) {
+      let hash = 0x811c9dc5;
+      for (const text of texts) {
+        for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+      }
+      return (hash >>> 0).toString(16).padStart(8, '0');
+    }
+    const FLIGHT_CODE_BLOCKS = ['pitch-analysis', 'browser-audio'];
+
     function encodeFlightWav(wave, frames, micWindows, refWindows, meta) {
       const wavRate = Math.round(meta.audio.analysisRate);
       const audio = new Uint8Array(wave.buffer, 0, frames * 8);
@@ -15756,7 +15857,11 @@
     }
 
     class FlightRecorder {
-      constructor(panel, repeat, translate = null) {
+      constructor(panel, repeat, translate = null, noteName = germanNote) {
+        this.noteName = noteName;
+        this.setup = null;
+        this.guidedButton = panel.querySelector('#flight-guided');
+        this.resultBox = panel.querySelector('#flight-result');
         this.quietButton = panel.querySelector('#flight-quiet');
         this.playButton = panel.querySelector('#flight-play');
         this.saveButton = panel.querySelector('#flight-save');
@@ -15778,14 +15883,18 @@
       }
 
       get active() { return this.recording !== null; }
+      get guided() { return Boolean(this.recording?.guide); }
 
-      start() {
+      start({ guided = false } = {}) {
         if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
         this.downloadUrl = null;
         this.recording = {
           startedAt: new Date().toISOString(), stage: 'starting', deadline: Infinity, correct: 0,
           origin: null, length: 0, frames: [], events: [], micWindows: [], refWindows: [],
+          guide: guided ? guideSteps() : null, maxSeconds: guided ? GUIDE_MAX_SECONDS : FLIGHT_MAX_SECONDS,
         };
+        this.resultBox.hidden = true;
+        this.guidedButton.disabled = true;
         this.quietButton.disabled = true;
         this.playButton.disabled = true;
         this.saveButton.hidden = true;
@@ -15798,7 +15907,7 @@
       configure(context, micTrack, stride, refWindowSize) {
         if (!this.active) return;
         this.recording.audio = diagnosticAudio(context, micTrack, stride, refWindowSize);
-        const maxSamples = Math.ceil(FLIGHT_MAX_SECONDS * this.recording.audio.analysisRate);
+        const maxSamples = Math.ceil(this.recording.maxSeconds * this.recording.audio.analysisRate);
         this.recording.wave = new DataView(new ArrayBuffer(maxSamples * 8));
       }
 
@@ -15810,11 +15919,13 @@
         const rec = this.recording;
         if (rec?.stage !== 'starting') return;
         clearTimeout(this.startHint);
-        rec.stage = 'quiet';
-        rec.deadline = time + FLIGHT_QUIET_SECONDS;
-        rec.nextRepeat = time + FLIGHT_REPEAT_SECONDS;
+        rec.stage = rec.guide ? 'guided' : 'quiet';
+        if (!rec.guide) {
+          rec.deadline = time + FLIGHT_QUIET_SECONDS;
+          rec.nextRepeat = time + FLIGHT_REPEAT_SECONDS;
+        }
         this.event('stage', time, { stage: rec.stage });
-        this.status.textContent = this.translate('stayQuiet');
+        this.status.textContent = this.translate(rec.guide ? 'guideRunning' : 'stayQuiet');
         navigator.wakeLock?.request('screen').then(lock => {
           if (this.recording !== rec) return lock.release();
           rec.wakeLock = lock;
@@ -15840,7 +15951,7 @@
           rec.deadline = time + FLIGHT_WAIT_SECONDS;
           this.playButton.disabled = false;
           this.status.textContent = this.translate('tapPlay');
-        } else if (time >= rec.deadline || rec.frames.length >= Math.ceil(FLIGHT_MAX_SECONDS / ANALYSIS_INTERVAL)) {
+        } else if (time >= rec.deadline || rec.frames.length >= Math.ceil(rec.maxSeconds / ANALYSIS_INTERVAL)) {
           const completed = rec.stage === 'playing' && time >= rec.deadline;
           this.finish(completed ? 'completed' : 'timeout', time);
           return null;
@@ -15925,6 +16036,7 @@
         this.event('stop', time, { reason });
         this.recording = null;
         rec.wakeLock?.release().catch(() => {});
+        this.guidedButton.disabled = false;
         this.quietButton.disabled = false;
         this.playButton.disabled = true;
         this.clock.hidden = true;
@@ -15937,14 +16049,54 @@
         const device = userAgent.includes('Android') ? 'android-' : userAgent.includes('CrOS') ? 'chromebook-' : '';
         const meta = {
           format: 'intervalltrainer-flight', version: 1, engine: ECHO_ENGINE, startedAt: rec.startedAt, userAgent,
+          code: codeStamp(FLIGHT_CODE_BLOCKS.map(id => document.getElementById(id).textContent)),
+          page: document.lastModified, setup: this.setup,
           audio: rec.audio, sampleOrigin: rec.origin, reason, correct: rec.correct,
           events: rec.events, frames: rec.frames,
         };
+        if (rec.guide) meta.guide = { summary: guideSummary(rec.guide), steps: rec.guide };
         const file = encodeFlightWav(rec.wave, rec.length, rec.micWindows, rec.refWindows, meta);
         this.downloadUrl = URL.createObjectURL(file);
-        this.filename = 'flight-' + device + rec.startedAt.replace(/[:.]/g, '-') + '.wav';
+        const place = [this.setup?.instrument, this.setup?.distanceCm && this.setup.distanceCm + 'cm'].filter(Boolean).join('-')
+          .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+        this.filename = 'flight-' + device + rec.startedAt.replace(/[:.]/g, '-') +
+          (rec.guide ? '-guided' : '') + (place ? '-' + place : '') + '.wav';
         this.status.textContent = this.translate('finished');
+        if (rec.guide) this.showResult(meta.guide.summary, meta.code);
         this.download();
+      }
+
+      showResult(summary, code) {
+        const box = this.resultBox;
+        const say = (key, values = {}) => this.translate(key).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+        const add = (parent, tag, text = '') => {
+          const element = document.createElement(tag);
+          element.textContent = text;
+          parent.append(element);
+          return element;
+        };
+        const name = ({ midi, soft }) => this.noteName(midi) + ' ' + say(soft ? 'guideSoft' : 'guideLoud');
+        box.replaceChildren();
+        box.hidden = !summary.total;
+        if (!summary.total) return;
+        add(box, 'strong', say('resultHeard', { ...summary, percent: Math.round(100 * summary.heard / summary.total) }));
+        const table = add(box, 'table');
+        const head = add(table, 'tr');
+        for (const text of ['', say('guideSoft'), say('guideLoud')]) add(head, 'th', text);
+        for (const [key, group] of [['resultPad', summary.pad], ['resultClear', summary.clear]]) {
+          const row = add(table, 'tr');
+          add(row, 'th', say(key));
+          add(row, 'td', say('resultCount', group.soft));
+          add(row, 'td', say('resultCount', group.loud));
+        }
+        if (summary.missed.length) add(box, 'p', say('resultMissed', { notes: summary.missed.map(name).join(', ') }));
+        if (summary.wrong.length) {
+          add(box, 'p', say('resultWrong', { notes: summary.wrong.map(note =>
+            say('resultInstead', { heard: this.noteName(note.heardMidi), note: name(note) })).join(', ') }));
+        }
+        add(box, 'p', say('resultRests', summary.rests));
+        if (summary.assisted) add(box, 'p', say('resultAssisted', summary));
+        add(box, 'p', say('resultCode', { code }));
       }
 
       download() {
@@ -18069,6 +18221,34 @@
         'flight.tapPlay': 'Tap "Play normally for 2 minutes" and play back the prompts.',
         'flight.noSignal': 'No audio signal recorded. Start the diagnostic again.',
         'flight.finished': 'Recording finished. If needed, download the WAV file again.',
+        'flight.guidedBtn': 'Guided test (2 minutes)',
+        'flight.instrument': 'Instrument and sound',
+        'flight.instrumentHint': 'e.g. Roland, piano',
+        'flight.distance': 'Distance in cm',
+        'flight.guideIntro': 'Place your device just as you practice. You always see the next note in advance. Strike it exactly once when "Play" appears. Stay quiet on "Do not play". No pedal, please. Played a wrong note? Tap "Again".',
+        'flight.guideStart': 'Start test',
+        'flight.guideRunning': 'Strike each note exactly once.',
+        'flight.guideReady': 'Get ready',
+        'flight.guidePlay': 'Play',
+        'flight.guideRest': 'Do not play',
+        'flight.guidePaused': 'Paused',
+        'flight.guideSoft': 'soft',
+        'flight.guideLoud': 'firm',
+        'flight.guideNext': 'Next: {note}',
+        'flight.guideAgain': 'Again',
+        'flight.guidePause': 'Pause',
+        'flight.guideResume': 'Continue',
+        'flight.guideStop': 'Stop and save',
+        'flight.resultHeard': '{heard} of {total} notes detected ({percent}%)',
+        'flight.resultPad': 'Note is in the pad',
+        'flight.resultClear': 'Note is not in the pad',
+        'flight.resultCount': '{heard} of {total}',
+        'flight.resultMissed': 'Missed: {notes}',
+        'flight.resultWrong': 'Heard wrong: {notes}',
+        'flight.resultInstead': '{heard} instead of {note}',
+        'flight.resultRests': 'Answered by itself: {answered} of {total} rests',
+        'flight.resultAssisted': 'Detected by the piano model: {assisted}',
+        'flight.resultCode': 'Note detection {code}',
         'issue.title': 'Pitch detection report',
         'issue.enable': 'Record errors during microphone practice',
         'issue.midi': 'Record MIDI keys for comparison',
@@ -18314,6 +18494,34 @@
         'flight.tapPlay': 'Tippe auf „2 Minuten normal spielen“ und spiele die Vorgaben nach.',
         'flight.noSignal': 'Kein Audiosignal aufgezeichnet. Starte die Diagnose erneut.',
         'flight.finished': 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.',
+        'flight.guidedBtn': 'Geführter Test (2 Minuten)',
+        'flight.instrument': 'Instrument und Klang',
+        'flight.instrumentHint': 'z. B. Roland, Klavier',
+        'flight.distance': 'Abstand in cm',
+        'flight.guideIntro': 'Leg dein Gerät so hin wie beim Üben. Du siehst den nächsten Ton immer schon vorab. Spiel ihn genau einmal, sobald „Spielen“ erscheint. Bei „Nicht spielen“ bleibst du still. Bitte ohne Pedal. Verspielt? Tippe auf „Nochmal“.',
+        'flight.guideStart': 'Test starten',
+        'flight.guideRunning': 'Spiel jeden Ton genau einmal.',
+        'flight.guideReady': 'Gleich',
+        'flight.guidePlay': 'Spielen',
+        'flight.guideRest': 'Nicht spielen',
+        'flight.guidePaused': 'Pause',
+        'flight.guideSoft': 'leise',
+        'flight.guideLoud': 'kräftig',
+        'flight.guideNext': 'Danach: {note}',
+        'flight.guideAgain': 'Nochmal',
+        'flight.guidePause': 'Pause',
+        'flight.guideResume': 'Weiter',
+        'flight.guideStop': 'Beenden und speichern',
+        'flight.resultHeard': '{heard} von {total} Tönen erkannt ({percent} %)',
+        'flight.resultPad': 'Ton liegt im Pad',
+        'flight.resultClear': 'Ton liegt nicht im Pad',
+        'flight.resultCount': '{heard} von {total}',
+        'flight.resultMissed': 'Überhört: {notes}',
+        'flight.resultWrong': 'Falsch gehört: {notes}',
+        'flight.resultInstead': '{heard} statt {note}',
+        'flight.resultRests': 'Von selbst gewertet: {answered} von {total} Pausen',
+        'flight.resultAssisted': 'Davon durch das Klaviermodell erkannt: {assisted}',
+        'flight.resultCode': 'Tonerkennung {code}',
         'issue.title': 'Fehler bei der Tonerkennung',
         'issue.enable': 'Fehleraufnahme im Mikrofontraining aktivieren',
         'issue.midi': 'MIDI-Tasten zum Vergleich aufnehmen',
@@ -18682,8 +18890,10 @@
     let bannerTimer = null;
     let lastMeterTime = 0;
     const flight = new URLSearchParams(location.search).get('debug') === '1'
-      ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'), (k) => t(`flight.${k}`))
+      ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'), (k) => t(`flight.${k}`),
+        (midi) => formatNote(midi))
       : null;
+    let guide = null;
     const issueEnabled = get('issue-enabled');
     const issueMark = get('issue-mark');
     const ISSUE_STORAGE = 'intervalltrainer.issueEnabled';
@@ -22848,7 +23058,7 @@
     }
 
     function promptDelayMs(reason, nextDelayMs) {
-      if (reason === 'start') return Math.max(nextDelayMs, FIRST_QUESTION_DELAY_MS);
+      if (reason === 'start' || reason === 'guide') return Math.max(nextDelayMs, FIRST_QUESTION_DELAY_MS);
       if (reason === 'follow-up' || reason === 'recovery' || reason === 'retry') {
         return nextDelayMs;
       }
@@ -22856,7 +23066,7 @@
     }
 
     function promptNote(reason = 'follow-up') {
-      if (!audio || !training.current) return;
+      if (!audio || !training.current || (guide && reason !== 'guide')) return;
       clearTimeout(listenTimer);
       restartPair();
       const p = profile.preferences;
@@ -22895,7 +23105,7 @@
         showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : listenStatus());
       }
       const cueSpanMs = startDelayMs + (cue ? Math.round((cue.end - cue.start) * 1000) : p.cueDurationMs);
-      scheduleInactivityHint(task, cueSpanMs);
+      if (!guide) scheduleInactivityHint(task, cueSpanMs);
       renderStartHint();
     }
 
@@ -23081,13 +23291,17 @@
       }
       const task = training.current;
       updateListeningFeedback(task, observation, time);
+      if (guide?.step.answer) {
+        if (trace) trace.decision = 'answered';
+        return;
+      }
       if (!(audio.recorder instanceof FlightRecorder) && (pianoOpen || time < audio.pianoEchoUntil)) {
         if (trace) trace.decision = pianoOpen ? 'piano-open' : 'piano-echo';
         return;
       }
       // Only ask for a new strike once a real candidate has failed to settle.
       // Keep listening to the same part, without submitting or replaying it.
-      if (cue.gateOpen && phase === 'listen' && lastStatusKey !== 'status.anchor') {
+      if (!guide && cue.gateOpen && phase === 'listen' && lastStatusKey !== 'status.anchor') {
         if (observation.unresolved || observation.stableFor >= .018) cue.heardAt ??= time;
         if (time - cue.heardAt > .4 && lastStatusKey !== 'status.unclear') {
           task.timeInvalid = true;
@@ -23152,7 +23366,87 @@
         trace?.decision, !wasRecovered && task.recovered);
       window.pianoAssist?.committed();
       audio.tracker.commit(observation.midi);
+      if (guide) {
+        Object.assign(guide.step, {
+          answer, heardMidi: Math.round(observation.midi), via: assist || 'microphone', after: Number((time - cue.end).toFixed(3)),
+        });
+        return;
+      }
       handleAnswer(answer, time);
+    }
+
+    // The guided test runs through the normal cue, pad and grading path. A stand-in
+    // lesson on an empty profile keeps its answers out of the player's progress.
+    function beginGuide() {
+      const stand = new Training(Object.assign(createProfile(), { mode: 'harmony', preferences: profile.preferences }));
+      const open = answer => !guide.step.answer && (answer === 'correct' || answer === 'wrong') ? answer : null;
+      Object.defineProperty(stand, 'current', { get: () => guide?.task ?? null });
+      Object.assign(stand, {
+        answerOptions: () => profile.preferences,
+        submit: (midi, stableFor, elapsed, strongAttack) =>
+          open(responseDecision(guide.step.midi, midi, stableFor, strongAttack, profile.preferences)),
+        applyAnswer: (task, midi, elapsed, answer) => open(answer),
+        submitKey: () => null,
+      });
+      guide = { own: training, stand, steps: flight.recording.guide, step: null, task: null, index: 0, takes: 0, until: Infinity, paused: false };
+      training = stand;
+      get('flight-guide').hidden = false;
+      get('flight-guide').scrollIntoView({ block: 'nearest' });
+      syncMicHint();
+      playGuideStep(0);
+    }
+
+    function playGuideStep(index) {
+      const step = guide.steps[index];
+      guide.index = index;
+      guide.step = step;
+      guide.paused = false;
+      guide.task = { id: 'guide-' + ++guide.takes, note: { midi: step.midi }, chord: { voices: step.voices }, status: 'open' };
+      promptNote('guide');
+      guide.until = cue.end + cue.latency + GUIDE_ANSWER_SECONDS;
+      Object.assign(step, {
+        done: false, answer: null, heardMidi: undefined, via: undefined, after: undefined,
+        start: cue.start, end: cue.end, until: guide.until,
+      });
+      flight.event('guide-step', audio.context.currentTime, { index, take: guide.takes });
+      paintGuide(step.rest ? 'rest' : 'ready');
+    }
+
+    function tickGuide(time) {
+      if (!flight.active) return stopSession('idle', 'status.ready'); // The recorder has reached its limit.
+      if (guide.paused || time < cue.end) return;
+      if (time < guide.until) {
+        paintGuide(guide.step.rest ? 'rest' : 'play', (time - cue.end) / (guide.until - cue.end));
+        return;
+      }
+      guide.step.done = true;
+      if (guide.index + 1 < guide.steps.length) return playGuideStep(guide.index + 1);
+      flight.finish('completed', time);
+      stopSession('idle', 'status.ready');
+    }
+
+    function paintGuide(state, passed = 0) {
+      const { step, steps, index } = guide;
+      const signal = get('flight-signal');
+      get('flight-bar').style.transform = `scaleX(${passed.toFixed(3)})`;
+      if (signal.dataset.phase === state && passed) return;
+      const how = s => s.rest ? '' : t(s.soft ? 'flight.guideSoft' : 'flight.guideLoud');
+      const next = steps[index + 1];
+      signal.dataset.phase = state;
+      get('flight-action').textContent = t(`flight.guide${state[0].toUpperCase()}${state.slice(1)}`);
+      get('flight-note').textContent = step.rest ? '–' : formatNote(step.midi);
+      get('flight-how').textContent = how(step);
+      get('flight-next').textContent = !next ? '' : t('flight.guideNext').replace('{note}',
+        next.rest ? t('flight.guideRest') : `${formatNote(next.midi)} ${how(next)}`);
+      get('flight-position').textContent = `${index + 1} / ${steps.length}`;
+      get('flight-pause').textContent = t(guide.paused ? 'flight.guideResume' : 'flight.guidePause');
+    }
+
+    function endGuide() {
+      if (!guide) return;
+      if (training === guide.stand) training = guide.own;
+      guide = null;
+      get('flight-guide').hidden = true;
     }
 
     function handleAnswer(answer, time) {
@@ -23236,6 +23530,7 @@
     function stopSession(value = 'paused', keyOrText = 'status.paused', { fadePad = true } = {}) {
       cancelSessionInput();
       closeSessionMedia(value, fadePad);
+      endGuide();
       issueMark.hidden = issueMark.disabled = true;
       clearTimeout(issueFeedbackTimer);
       issueMark.removeAttribute('data-exported');
@@ -23261,6 +23556,7 @@
     function createPracticeSession(recorder) {
       const session = new PracticeAudio((frame, time, trace) => {
         if (audio === session) handleFrame(frame, time, trace);
+        if (audio === session && guide) tickGuide(time);
       }, () => {
         if (audio === session) stopSession('error', 'status.micDisconnected');
       }, recorder);
@@ -23322,7 +23618,7 @@
         if (session.recorder?.active) session.recorder.event('preferences',session.context.currentTime,{prefs:{...profile.preferences}});
         session.volume(profile.preferences.volume);
         const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
-        const runRoom = profile.preferences.echoCanceller || isHarmonyMode(profile.mode);
+        const runRoom = profile.preferences.echoCanceller || isHarmonyMode(profile.mode) || Boolean(flight?.guided);
         if (!playbackOnly && (runAnchors || runRoom)) {
           await session.waitForMic();
           if (audio !== session) return;
@@ -23342,6 +23638,7 @@
 
     function beginTraining(session) {
       window.pianoAssist?.connect(session);
+      if (flight?.guided) return beginGuide();
       if (session.recorder instanceof IssueRecorder) connectIssueMidi();
       if (welcome.open) welcome.close();
       training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
@@ -23480,7 +23777,42 @@
     };
 
     if (flight) {
+      const FLIGHT_STORAGE = 'intervalltrainer.flightSetup';
+      const instrument = get('flight-instrument'), distance = get('flight-distance'), intro = get('flight-intro');
+      const saveSetup = () => {
+        flight.setup = { instrument: instrument.value.trim(), distanceCm: distance.value === '' ? null : Number(distance.value) };
+        try { localStorage.setItem(FLIGHT_STORAGE, JSON.stringify(flight.setup)); } catch {}
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(FLIGHT_STORAGE)) || {};
+        instrument.value = saved.instrument || '';
+        distance.value = saved.distanceCm ?? '';
+      } catch {}
+      saveSetup();
+      instrument.addEventListener('input', saveSetup);
+      distance.addEventListener('input', saveSetup);
+      flight.guidedButton.addEventListener('click', () => { intro.hidden = !intro.hidden; });
+      get('flight-guide-start').addEventListener('click', () => {
+        intro.hidden = true;
+        if (audio) stopSession();
+        flight.start({ guided: true });
+        toggleSession();
+      });
+      get('flight-again').addEventListener('click', () => {
+        if (!guide) return;
+        // A slip is usually noticed just after the next note has been announced.
+        const late = !guide.paused && guide.index > 0 && audio.context.currentTime < cue.end;
+        playGuideStep(guide.index - Number(late));
+      });
+      get('flight-pause').addEventListener('click', () => {
+        if (!guide) return;
+        if (guide.paused) return playGuideStep(guide.index);
+        guide.paused = true;
+        paintGuide('paused');
+      });
+      get('flight-stop').addEventListener('click', () => { if (guide) stopSession('idle', 'status.ready'); });
       flight.quietButton.addEventListener('click', () => {
+        intro.hidden = true;
         if (audio) stopSession();
         flight.start();
         toggleSession();

@@ -17,6 +17,7 @@ export function loadTrainer(path = process.argv[2] ?? process.env.TRAINER_HTML ?
     echoEngine: typeof ECHO_ENGINE === 'string' ? ECHO_ENGINE : null,
     renderCalibration: typeof renderCalibration === 'function' ? renderCalibration : null,
     responseDecision: typeof responseDecision === 'function' ? responseDecision : null,
+    guideSummary: typeof guideSummary === 'function' ? guideSummary : null,
   })`, context);
 }
 

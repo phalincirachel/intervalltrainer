@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readDiagnosticWav } from './analyze-recording.mjs';
@@ -19,6 +20,76 @@ function replayCue(engine, tracker, event) {
   const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,
     event.cueDurationMs / 1000, event.releaseSec, event.pilot, event.secondBase, pairExtraSec, event.thirdBase);
   tracker.cue({ ...event, pairExtraSec, reference });
+}
+
+function replayEvent(engine, tracker, event) {
+  if (event.type === 'preferences') tracker.configure(event.prefs);
+  if (event.type === 'anchor-calibration') tracker.beginAnchorCalibration(event);
+  if (event.type === 'anchor-calibration-timeout' && tracker.anchorCalibration) tracker.finalizeAnchorCalibration();
+  if (event.type === 'volume' && tracker.canceller.setVolume) {
+    tracker.canceller.setVolume(event.time, event.level, event.smooth);
+  }
+  if (event.type === 'calibration' && tracker.beginCalibration) {
+    tracker.beginCalibration({ ...event, samples: engine.renderCalibration(event.referenceRate) });
+  }
+  if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
+  if (event.type === 'pad') tracker.setPad?.(event);
+  if (event.type === 'cue') replayCue(engine, tracker, event);
+}
+
+// The same stamp as codeStamp() in the app: which note detection made a recording?
+export function detectionCode(html) {
+  let hash = 0x811c9dc5;
+  for (const id of ['pitch-analysis', 'browser-audio']) {
+    const source = html.replaceAll('\r\n', '\n').split('<script id="' + id + '">')[1]?.split('</script>')[0] ?? '';
+    for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function commitOf(code) {
+  const git = (...args) => execFileSync('git', args, { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8', maxBuffer: 1 << 26 });
+  try {
+    return git('log', '-40', '--format=%h', '--', 'index.html').split('\n').filter(Boolean)
+      .find(commit => detectionCode(git('show', commit + ':index.html')) === code) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Replay a guided test with any version of the note detection. The step list is
+// the answer key, so nothing has to be labelled by ear. The piano model is not part of it.
+export function scoreGuide({ mic, ref, meta, micWindows, refWindows }, engine = loadTrainer(trainerHtml)) {
+  const { micWindowSize, refWindowSize, analysisRate } = meta.audio;
+  const tracker = new engine.PitchTracker(analysisRate);
+  const steps = meta.guide.steps.map(step => ({ ...step, answer: null, heardMidi: undefined, after: undefined }));
+  let eventIndex = 0, lastTime = -Infinity, prefs, step = null;
+  for (const frame of meta.frames) {
+    for (; eventIndex < frame.eventIndex; eventIndex++) {
+      const event = meta.events[eventIndex];
+      if (event.type === 'preferences') prefs = event.prefs;
+      replayEvent(engine, tracker, event);
+      if (event.type === 'cue') step = steps.find(s => s.start === event.start) ?? null;
+    }
+    const { end, time } = frame;
+    if (time <= lastTime) continue;
+    const input = frame.micWindow === undefined ? mic.subarray(end - micWindowSize, end)
+      : micWindows.subarray(frame.micWindow * micWindowSize, (frame.micWindow + 1) * micWindowSize);
+    const reference = frame.refRms === null ? null : frame.refWindow === undefined ? ref.subarray(end - refWindowSize, end)
+      : refWindows.subarray(frame.refWindow * refWindowSize, (frame.refWindow + 1) * refWindowSize);
+    if (time < (tracker.prompt?.start ?? -Infinity)) {
+      tracker.overhear?.(input, time, reference);
+      continue;
+    }
+    lastTime = time;
+    const { midi, stableFor, strongAttack } = tracker.process(input, time, reference, { sources: [] }, frame.pilot);
+    if (!step || step.answer || time > step.until || !tracker.prompt?.gateOpen || midi === undefined) continue;
+    const answer = engine.responseDecision(step.midi, midi, stableFor, strongAttack, prefs);
+    if (answer !== 'correct' && answer !== 'wrong') continue;
+    tracker.commit(midi);
+    Object.assign(step, { answer, heardMidi: Math.round(midi), via: 'microphone', after: time - step.end });
+  }
+  return steps;
 }
 
 export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindows }, engine = loadTrainer(trainerHtml)) {
@@ -48,21 +119,11 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       label + ': event index');
     for (; eventIndex < frame.eventIndex; eventIndex++) {
       const event = events[eventIndex];
-      if (event.type === 'preferences') {prefs=event.prefs;tracker.configure(prefs);}
-      if (event.type === 'anchor-calibration') tracker.beginAnchorCalibration(event);
-      if (event.type === 'anchor-calibration-timeout' && tracker.anchorCalibration) tracker.finalizeAnchorCalibration();
-      if (event.type === 'volume' && tracker.canceller.setVolume) {
-        tracker.canceller.setVolume(event.time, event.level, event.smooth);
-      }
-      if (event.type === 'calibration' && tracker.beginCalibration) {
-        tracker.beginCalibration({ ...event, samples: engine.renderCalibration(event.referenceRate) });
-      }
-      if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
-      if (event.type === 'pad') tracker.setPad?.(event);
+      if (event.type === 'preferences') prefs = event.prefs;
+      replayEvent(engine, tracker, event);
       // The piano model answered instead of the tracker. The app then commits its note.
       if (event.type === 'piano-assist' && event.kind === 'supported') tracker.commit(event.modelMidi);
       if (event.type !== 'cue') continue;
-      replayCue(engine, tracker, event);
       target = event.midi;
       second = event.secondMidi;
       third = event.thirdMidi;
@@ -128,6 +189,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
 
     let decision;
     if (frame.trainingPhase === 'opening' || !tracker.prompt) decision = 'no-cue';
+    else if (frame.decision === 'answered') decision = 'answered'; // The guided test waits for its next step.
     else if (!tracker.prompt.gateOpen) decision = 'before-listen';
     else if (observation.midi === undefined) decision = 'no-pitch';
     else {
@@ -238,6 +300,30 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const engine = loadTrainer(process.env.TRAINER_HTML || trainerHtml);
       const { frames, audio, events, userAgent } = recording.meta;
       const paths = [...new Set(frames.map(frame => frame.path))].join(', ');
+      const { code, setup, guide } = recording.meta;
+      const current = code && detectionCode(readFileSync(process.env.TRAINER_HTML || trainerHtml, 'utf8'));
+      if (code) {
+        console.log(basename(file) + ' | Tonerkennung ' + code + (code === current ? ' (diese Fassung)'
+          : ' (Commit ' + (commitOf(code) ?? 'unbekannt') + ', jetzt ' + current + ')') +
+          ' | ' + (setup?.instrument || 'Instrument unbekannt') + ', ' + (setup?.distanceCm ?? '?') + ' cm');
+      }
+      if (guide) {
+        const show = (label, { heard, total, pad, clear, wrong, rests }) => console.log('  ' + label + ': ' + heard + '/' + total +
+          ' | im Pad leise ' + pad.soft.heard + '/' + pad.soft.total + ', kräftig ' + pad.loud.heard + '/' + pad.loud.total +
+          ' | nicht im Pad leise ' + clear.soft.heard + '/' + clear.soft.total + ', kräftig ' + clear.loud.heard + '/' + clear.loud.total +
+          ' | falsch ' + wrong.length + ' | Pausen ' + rests.answered + '/' + rests.total);
+        const summary = engine.guideSummary ?? loadTrainer(trainerHtml).guideSummary;
+        const steps = scoreGuide(recording, engine);
+        show('Live (' + guide.summary.assisted + ' durch das Klaviermodell)', guide.summary);
+        show('Replay ohne Klaviermodell', summary(steps));
+        for (const [i, step] of steps.entries()) {
+          if (step.done && (step.answer !== (step.rest ? null : 'correct') || showTrace)) {
+            console.log('    ' + step.end.toFixed(2) + ' s: ' + step.midi + (step.rest ? ' Pause' : step.soft ? ' leise' : ' kräftig') + ' (' + step.kind +
+              ') -> ' + (step.answer ? step.answer + ' ' + step.heardMidi : 'überhört') + ', live ' + (guide.steps[i].answer ?? 'überhört'));
+          }
+        }
+        if (code !== current) continue; // Another version cannot match frame by frame.
+      }
       if (engine.echoEngine !== (recording.meta.engine ?? null)) {
         const quietEnd = events.find(event => event.type === 'stage' && event.stage === 'waiting')?.time ?? Infinity;
         const original = events.filter(event => event.type === 'submit' && frames[event.frame].section === 'quiet');
@@ -253,13 +339,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const submissions = replayFlight(recording, engine);
       console.log(basename(file) + ' | ' + paths + ' | ' + frames.length + ' Frames, ' + submissions.length + ' Wertungen reproduziert');
       console.log('  Browserkennung: ' + userAgent);
+      if (guide) continue;
       for (const submit of submissions) {
         const frame = frames[submit.frame];
         const phase = frame.section === 'playing' ? 'Mitspielen' : 'Ruhe';
         const delay = frame.bulkDelay === null ? '?' : (1000 * frame.bulkDelay / audio.analysisRate).toFixed(1) + ' ms';
         console.log('  ' + phase + ' bei ' + frame.time.toFixed(3) + ' s, Ziel ' + submit.target + ', erkannt ' + submit.midi.toFixed(2) +
           ' (' + submit.answer + '), refRms=' + (frame.refRms?.toExponential(3) ?? 'synthetisch') +
-          ', bulkDelay=' + delay + ', Double-Talk=' + frame.doubleTalk + ', Sperrbänder=' + frame.suppressedBands.length);
+          ', bulkDelay=' + delay + ', Double-Talk=' + frame.doubleTalk + ', Sperrbänder=' + (frame.suppressedBands?.length ?? 0));
         if (showTrace && phase === 'Ruhe') console.log(JSON.stringify(frames.slice(Math.max(0, submit.frame - 20), submit.frame + 1), null, 2));
       }
     } catch (error) {
