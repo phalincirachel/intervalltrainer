@@ -1,6 +1,6 @@
 // The classic trainer script owns the session,
 // task, cue and grading functions. A disabled or missing module is a no-op.
-import { PianoJudge } from './judge.mjs?v=3';
+import { PianoJudge } from './judge.mjs?v=4';
 
 const key = 'ear.pianoAssist.v1';
 const controls = [get('net-start'), get('net-toggle')];
@@ -144,8 +144,9 @@ function enable() {
       if (data.lost && judge.pending) finish('original');
       if (data.lost > 1) clear();
       if (count % 30 === 0) display();
-      judge.block(data.end,data.notes);
-      if (current()) resolve(audio.context.currentTime);
+      const open = current(), now = audio.context.currentTime;
+      judge.block(data.end,data.notes,open && audio.tracker.overPad(now) ? Math.round(training.current.note.midi) : null);
+      if (open) resolve(now);
     };
     w.postMessage({type:'load',trainer:true});
   } catch { off('error'); }

@@ -56,6 +56,26 @@ test('An isolated onset can fill a missing pitch only with fresh, stable spectra
   t.lastPlayed = 57;
   assert.equal(j.evidence(t,opts,.29),false);
 });
+test('Over the chord pad the network and the tracker must both know the asked note', () => {
+  const t = tracker(), j = judge(), seen = [];
+  let risen = false;
+  t.answersOverPad = (...args) => { seen.push(args); return risen; };
+  // Pad notes in the same block do not matter, but the asked note must be among them.
+  j.block(.28,[48,55,60],69);
+  assert.equal(j.verdict(.29,t,opts,true,true),null);
+  assert.equal(seen.length,0);
+  j.block(.31,[55,69],69);
+  assert.equal(j.verdict(.32,t,opts,true,true),null, 'the network alone never answers');
+  assert.deepEqual(seen[0].map(x => Math.round(x*100)/100),[69,.15,.32]);
+  // The slower tracker may confirm a few frames later, even against a spurious wrong note.
+  risen = true;
+  assert.equal(j.verdict(.36,t,opts,false,true),null);
+  assert.equal(j.verdict(.36,t,opts,true,true),'supported');
+  j.pending = {ob:{midi:48},first:.2,at:0,expires:.4};
+  assert.equal(j.verdict(.36,t,opts,true,true),'supported');
+  j.pending = null;
+  assert.equal(j.verdict(.60,t,opts,true,true),null, 'an old report is worth nothing');
+});
 test('Reject speaker windows, simultaneous pitches, stale blocks and previous tasks', () => {
   assert.equal(trial({allowed:false}).ok,false);
   assert.equal(trial({notes:[69,70]}).ok,false);

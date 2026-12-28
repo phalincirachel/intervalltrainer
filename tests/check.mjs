@@ -1495,27 +1495,29 @@ test('targeted practice contrasts a confusion, isolates it and restores the exac
     let last = null;
     for (let i = 0; i < 110; i++) {
       const t = g.current, e = t.intervals?.[part] ?? t.interval;
-      const phase = t.study?.phase;
+      const plannedPhase = t.study?.phase;
       if (last) assert.equal((t.link || t.interval).from, t.recall ? g.lastTask.notes[0] : last);
       for (const move of t.intervals || [t.interval]) if (move) {
         const choices = (move.silent ? g.stage.entries : g.stage.moves).get(move.from);
         assert.ok(choices.some(x => x.to === move.to), mode + ' exceeded the stage');
       }
       last = t.notes?.at(-1) || t.note;
+      const before = st.stageNew;
+      const beforeStudies = st.attempts.filter(a => a.study).length;
+      solveTask(g);
+      const lastStudyAttempt = st.attempts.filter(a => a.study).length > beforeStudies
+        ? st.attempts.findLast(a => a.study) : null;
+      const phase = plannedPhase ?? (t.study?.part === part ? lastStudyAttempt?.study : null);
       if (phase) {
         phases.push(phase);
         at.push(i);
-        assert.equal(t.role, 'review');
+        if (plannedPhase) assert.equal(t.role, 'review');
         assert.equal(t.study.kind, 'sequence');
         assert.equal(e.from.midi, from);
         assert.equal(e.to.midi, phase === 'contrast' ? other : to);
         if (phase === 'isolate') assert.notEqual(e.previous?.midi, lead);
         if (phase === 'check' || phase === 'retain') assert.equal(e.previous.midi, lead);
-      }
-      const before = st.stageNew;
-      solveTask(g);
-      if (phase) {
-        const a = st.attempts.findLast(a => a.study);
+        const a = lastStudyAttempt;
         assert.equal(a.study, phase);
         assert.equal(a.pos, e.position);
         assert.equal(st.skills[e.keys.directions].at(-1), 1);
@@ -4716,7 +4718,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     }
     return out;
   };
-  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [], stepBack = false, asks = false }) => {
+  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [], stepBack = false, asks = false, onFrame = null }) => {
     const tracker = new PitchTracker(rate);
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: calRoom, speakerGuard: true, pilotSignal: false });
     if (calRoom) {
@@ -4798,6 +4800,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
         rs = padded;
       }
       const ob = tracker.process(mic.subarray(i - CAPTURE_SIZE, i), t, rs);
+      if (onFrame && tracker.prompt.gateOpen) { onFrame(tracker, t); continue; }
       if (!tracker.prompt.gateOpen || ob.midi === undefined) continue;
       const target = cueMidis[Math.min(partIdx, cueMidis.length - 1)];
       if (cueMidis.length > 1 && tracker.pairOverlap(t, target, ob.midi, DEFAULT_PREFERENCES)) continue;
@@ -4871,7 +4874,50 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     }
     const other = next(62, .32);
     assert.equal(other.filter(c => c.dec === 'correct').length, 1, `${rName}: another second note was accepted: ${JSON.stringify(other)}`);
+    if (rName !== 'laptop') continue;
+    // The piano model also reports swelling pad notes and octaves. Let it claim the asked note all the time.
+    const claimed = (asked, playerNotes) => {
+      let answers = 0;
+      runPadCase({ room, calRoom, cancelCue: false, stepBack: true, asks: true, padVoices: [48, 55, 60, 64], cueMidis: [asked], playerNotes,
+        onFrame: (tracker, t) => { if (tracker.overPad(t) && tracker.answersOverPad(asked, t - .2, t)) answers++; } });
+      return answers;
+    };
+    for (const asked of [60, 72]) assert.equal(claimed(asked, []), 0, `${rName}: the pad and the piano model answered ${asked}`);
+    assert.equal(claimed(76, [{ midi: 64, start: 5.9 }]), 0, `${rName}: the octave above the played note was accepted`);
+    assert.ok(claimed(64, [{ midi: 64, start: 5.9, level: .03 }]) > 0, `${rName}: a soft right note found no support`);
   }
+});
+
+test('a phone that turns its own microphone down after every cue does not make the pad a new note', () => {
+  const MicLevel = runInContext('MicLevel', context), rate = 12000, hop = Math.round(ANALYSIS_INTERVAL * rate), refSize = 9600;
+  // A chord, the room noise and a level control as recorded on a ThinkPhone in Chrome.
+  const chord = [48, 55, 60, 64].map(midiToHz), n = 14 * rate, ref = new Float32Array(n), room = new Float32Array(n), down = new Float32Array(n);
+  let rng = 4711;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, since = t < 2 ? 9 : (t - 2) % 4;
+    for (const f of chord) ref[i] += .05 * Math.sin(2 * Math.PI * f * t);
+    rng = (rng * 1664525 + 1013904223) >>> 0;
+    room[i] = ((rng / 4294967296) - .5) * .002;
+    down[i] = 10 ** (-(since < .1 ? since * 200 : since < 1 ? 20 : since < 1.4 ? 50 * (1.4 - since) : 0) / 20);
+  }
+  const run = (padFalls, noiseFalls) => {
+    const level = new MicLevel(rate), mic = ref.map((x, i) => .4 * x * (padFalls ? down[i] : 1) + room[i] * (noiseFalls ? down[i] : 1));
+    let touched = 0, worst = 0;
+    for (let end = refSize; end < n; end += hop) {
+      const input = mic.subarray(end - CAPTURE_SIZE, end), out = level.steady(input, ref.subarray(end - refSize, end), end / rate);
+      if (out !== input) touched++;
+      if (end < 7 * rate) continue;
+      let heard = 0, sent = 0;
+      for (let i = CAPTURE_SIZE / 2; i < CAPTURE_SIZE; i++) { heard += out[i] ** 2; sent += (.4 * ref[end - CAPTURE_SIZE + i]) ** 2; }
+      worst = Math.max(worst, Math.abs(10 * Math.log10(heard / sent)));
+    }
+    return { touched, worst };
+  };
+  const phone = run(true, true);
+  assert.ok(phone.touched > 100 && phone.worst < 5, `The level control of 20 dB must shrink below 5 dB: ${JSON.stringify(phone)}`);
+  assert.equal(run(false, false).touched, 0, 'A steady microphone stays untouched');
+  assert.equal(run(false, true).touched, 0, 'A noise that stops on its own says nothing about the microphone');
+  assert.equal(run(true, false).touched, 0, 'A pad that fades on its own is no level control');
 });
 
 test('chord cues never trust the room filter and the pad steps back while listening', (t) => {

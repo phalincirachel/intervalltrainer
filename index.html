@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
-  <script type="module" src="amt/assist.mjs?v=6"></script>
+  <script type="module" src="amt/assist.mjs?v=7"></script>
   <style>
     :root {
       color-scheme: light;
@@ -5330,10 +5330,10 @@
       const baseReg = chromIntro ? 19
         : stage.harmony ? Math.round(14 + stageFrac * 11)
         : stage.chromatic ? Math.round(15 + stageFrac * 9)
-        : Math.round(11 + stageFrac * 3);
+        : Math.round(11 + stageFrac * 2);
       const diaTrim = !stage.harmony && !stage.chromatic ? (turbo ? .78 : stageClean ? .86 : 1) : cleanTrim;
       const minStageRegular = Math.max(stage.harmony || stage.chromatic ? 14 : 9, Math.min(STAGE_WINDOW, Math.round(baseReg * diaTrim)));
-      const minStageTotal = Math.max(minStageRegular, Math.round(12 + stageFrac * 2.5));
+      const minStageTotal = Math.max(minStageRegular, Math.round(12 + stageFrac * 5));
       const baseFresh = chromIntro ? 18
         : !stage.harmony && !stage.chromatic
           ? Math.min(Math.max(stage.minNew, 10), Math.max(10, stage.skills.length * 2))
@@ -11372,7 +11372,8 @@
           this.fits[i] = .96 * this.fits[i] + this.scan[i] / this.used;
           if (this.fits[i] < this.fits[best]) best = i;
         }
-        if (this.rounds < 8 || this.fits[best] > .92 * this.fits[-this.first]) return false;
+        // A small error needs more proof than a large one.
+        if (this.rounds < 8 || this.fits[best] > (this.rounds < 30 ? .92 : .975) * this.fits[-this.first]) return false;
         // The true delay lies between the steps.
         const left = this.fits[Math.max(0, best - 1)], right = this.fits[Math.min(this.count - 1, best + 1)], bend = left - 2 * this.fits[best] + right;
         const between = best > 0 && best < this.count - 1 && bend > 1e-9 ? .5 * (left - right) / bend : 0;
@@ -11445,6 +11446,119 @@
     const PARTIAL_STEPS = [0, 12, 19, 24, 28, 31];
     const ASKED_WEIGHTS = [0, 1, .8, .6, .4, .3, .3];
     const RELATED_LINES = [[1 / 2, .3], [3 / 2, .3], [1 / 3, .7], [2 / 3, .7], [4 / 3, .7], [5 / 3, .5], [5 / 2, .5], [3 / 4, .5], [5 / 4, .5]];
+
+    // Some phones turn their microphone down by up to 20 dB after a loud sound and open it
+    // again a second later, even with autoGainControl off (ThinkPhone in Chrome, 2026-12-28).
+    // The pad then swells like a new note. The room noise above all partials shows this level,
+    // because it changes together with the pad. A player only adds to the noise.
+    class MicLevel {
+      constructor(sampleRate) {
+        this.sampleRate = sampleRate;
+        this.block = Math.round(.016 * sampleRate);
+        this.out = new Float32Array(CAPTURE_SIZE);
+        // Butterworth high-pass of sixth order.
+        const w = 2 * Math.PI * .35, cos = Math.cos(w), sin = Math.sin(w);
+        this.stages = [.5176, .7071, 1.9319].map(q => {
+          const alpha = sin / (2 * q), a0 = 1 + alpha;
+          return { b: (1 + cos) / 2 / a0, a1: -2 * cos / a0, a2: (1 - alpha) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };
+        });
+        this.levels = new Float64Array(Math.ceil(CAPTURE_SIZE / this.block) + 5);
+        this.measured = new Float64Array(this.levels.length);
+        this.noises = new Uint8Array(256); // The last four seconds in steps of .5 dB
+        this.counts = new Uint16Array(256);
+        this.pads = new Float64Array(8);
+        this.last3 = new Float64Array(3);
+        this.reset();
+      }
+
+      reset() {
+        this.levels.fill(1);
+        this.measured.fill(0);
+        this.counts.fill(0);
+        this.pads.fill(0);
+        this.last3.fill(1);
+        this.blocks = this.filled = this.noise = this.sound = this.sent = 0;
+        this.end = null;
+        this.level = 1;
+        this.usual = 0;
+        this.together = 0;
+        this.seenAt = -Infinity;
+        this.restart();
+      }
+
+      restart() {
+        for (const s of this.stages) s.x1 = s.x2 = s.y1 = s.y2 = 0;
+        this.filled = this.noise = this.sound = this.sent = 0;
+      }
+
+      // One block is complete: how far is the microphone turned down?
+      close(time) {
+        const { noises, counts, pads, last3, levels, block } = this, n = this.blocks++;
+        const exact = 20 * Math.log10(Math.sqrt(this.noise / block) + 1e-6) + 120, step = clamp(Math.round(2 * exact), 0, 255);
+        if (n >= 256) counts[noises[n % 256]]--;
+        noises[n % 256] = step;
+        counts[step]++;
+        let usual = 0;
+        for (let sum = 0, goal = .6 * Math.min(256, n + 1); usual < 255 && (sum += counts[usual]) < goal;) usual++;
+        last3[n % 3] = 10 ** ((exact - usual / 2) / 20);
+        const [a, b, c] = last3, middle = Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+        // It closes at once and opens slowly. A keystroke is much faster.
+        this.level = n < 30 ? 1 : Math.min(1, middle, this.level * 1.16);
+
+        // Does the pad follow? Without that the noise alone has changed.
+        pads[n % 8] = this.sent > 4e-6 * block ? Math.log(this.sound / this.sent + 1e-12) / 2 : NaN;
+        let pad = 0;
+        for (const value of pads) pad += value / 8;
+        if (Number.isNaN(pad) || n < 40) this.together = 0;
+        else if (this.level > .8) { this.usual += (this.usual ? .03 : 1) * (pad - this.usual); this.together = 0; }
+        else if (this.level < .5 && this.usual && pad - this.usual < Math.min(-.6, .4 * Math.log(this.level))) {
+          if (++this.together >= 6) this.seenAt = time;
+        } else this.together = 0;
+        // Later blocks refine the earlier ones: the median above lags by one block.
+        const { measured } = this, size = levels.length, trusted = time - this.seenAt < 30;
+        measured[n % size] = Math.log(Math.max(.04, this.level));
+        for (let b = Math.max(0, n - 3); b <= n; b++) {
+          let sum = 0, count = 0;
+          for (let i = Math.max(0, b - 1); i <= Math.min(n, b + 3); i++, count++) sum += measured[i % size];
+          const level = Math.exp(sum / count);
+          levels[b % size] = trusted && level < .8 ? level / .8 : 1;
+        }
+        this.filled = this.noise = this.sound = this.sent = 0;
+      }
+
+      // The input as it would sound with a steady microphone.
+      steady(input, reference, time) {
+        if (input.length !== this.out.length || !(reference?.length >= input.length)) return input;
+        const { stages, block, out, levels } = this, end = Math.round(time * this.sampleRate);
+        let fresh = this.end === null ? 0 : end - this.end;
+        this.end = end;
+        if (fresh < 0 || fresh > input.length) { this.restart(); fresh = 0; }
+        for (let i = input.length - fresh, r = reference.length - input.length; i < input.length; i++) {
+          const x = input[i];
+          let y = x;
+          for (const s of stages) {
+            const v = s.b * (y - 2 * s.x1 + s.x2) - s.a1 * s.y1 - s.a2 * s.y2;
+            s.x2 = s.x1; s.x1 = y; s.y2 = s.y1; s.y1 = v;
+            y = v;
+          }
+          this.noise += y * y;
+          this.sound += x * x;
+          this.sent += reference[i + r] ** 2;
+          if (++this.filled === block) this.close(time);
+        }
+        let low = 1;
+        for (const level of levels) low = Math.min(low, level);
+        if (low === 1) return input;
+        const newest = this.blocks - 1, size = levels.length;
+        for (let i = 0; i < input.length; i++) {
+          // Blocks before the newest one, counted from the middle of each.
+          const back = Math.max(0, (input.length - 1 - i - this.filled) / block - .5), j = Math.floor(back), f = back - j;
+          const a = levels[(newest - j + 2 * size) % size], b = levels[(newest - j - 1 + 2 * size) % size];
+          out[i] = input[i] / (a + (b - a) * f);
+        }
+        return out;
+      }
+    }
 
     // Listens for a player while the app's own chord pad and cue are sounding.
     // The render reference tells which lines the loudspeaker may produce. Level changes,
@@ -11569,6 +11683,7 @@
         this.lastTime = -Infinity;
         this.release();
         this.commitTime = -Infinity;
+        this.late = false;
         this.ringing.fill(0);
         this.rough = 0;
       }
@@ -11943,6 +12058,19 @@
         return asked;
       }
 
+      // Weaker evidence for the asked note, enough beside the piano model. Its fundamental has
+      // to rise, and nothing may rise where a lower note would have its partials.
+      backs(midi, least) {
+        const { asked, askedMidi, askedSum } = this;
+        if (!asked || Math.abs(askedMidi - midi) > .6 || asked.score < least) return false;
+        if (asked.parts[1] < Math.max(3, .25 * asked.parts[2])) return false;
+        const start = (this.frames - 11) % this.ring, f0 = midiToHz(askedMidi) / this.binHz, most = .4 * asked.score;
+        this.gainsFrom(start);
+        askedSum.fill(0);
+        return this.riseAt(f0 / 2, start, askedSum, 1) <= most && this.riseAt(f0 / 3, start, askedSum, 1) <= most &&
+          .7 * this.riseAt(2 * f0 / 3, start, askedSum, 1) <= most && .7 * this.riseAt(1.5 * f0, start, askedSum, 1) <= most;
+      }
+
       // The pad itself may lie on the asked note. If it is stronger there than what is new, and
       // the microphone hardly gets louder, the prediction may be wrong: ask for more evidence.
       // Without any rise only the phase has changed, as after a jump of the output latency.
@@ -12107,7 +12235,9 @@
       commit(midi, time) {
         this.commitTime = time;
         this.commitMidi = midi;
-        this.commitFrame = this.frames;
+        // Slow evidence confirms a note ten frames after its strike. The next one may already be there.
+        this.late = this.asked?.score >= 8 && Math.abs(this.askedMidi - midi) < .6;
+        this.commitFrame = this.frames - (this.late ? 5 : 0);
         this.askedAt = Infinity;
         this.release();
         this.ringing.fill(0);
@@ -12385,6 +12515,7 @@
         this.spectrum = new Spectrum(FRAME_SIZE);
         this.canceller = new CleanEchoCanceller(sampleRate);
         this.chords = new ChordListener(sampleRate, this.canceller.refRingSize);
+        this.micLevel = new MicLevel(sampleRate);
         this.otherNoteAt = -Infinity;
         // The note that would be right now. The application keeps it up to date.
         this.expects = undefined;
@@ -13733,6 +13864,7 @@
       // The room filter cannot be trusted here: phones change level and distort, and
       // the remainder of the cue would then count as the right answer.
       processOverPad(input, time, reference, trace) {
+        input = this.micLevel.steady(input, reference, time);
         const pair = this.prompt?.secondBase ? this.prompt : null;
         const echoState = this.advancePromptTone(pair, time, this.echoWindowState(time));
         const rawFrame = input.subarray(input.length - FRAME_SIZE);
@@ -13783,7 +13915,8 @@
         const { asked, askedMidi, follows } = this.chords, last = this.lastPlayed;
         // The first note of a task rings on beside the next one. It is not another answer.
         const old = follows && note && (Math.abs(note.midi - last) < 1.1 || !this.chords.apart(note.midi - last));
-        if (note && Math.abs(note.midi - askedMidi) > .6 && !old) this.otherNoteAt = time;
+        // The swelling pad and the thump of a key last for one or two frames only.
+        if (note && note.stableFor > .03 && Math.abs(note.midi - askedMidi) > .6 && !old) this.otherNoteAt = time;
         if (!asked?.alone) return false;
         const soon = asked.onsetAt < this.prompt.end + .45;
         if (follows) {
@@ -13797,9 +13930,24 @@
         return asked.score >= 20 + asked.doubt + (soon ? 8 : 0);
       }
 
+      overPad(time) {
+        return Boolean(this.pad && this.padSounds(time));
+      }
+
+      // The piano model hears the pad as well: it reports pad notes that swell, and the octave of
+      // a wrong note. Over the pad its note counts only for a strike after the cue or the last
+      // answer, if the listener has heard no other note since and finds the same one by itself.
+      answersOverPad(midi, onset, time) {
+        const { chords, prompt } = this, next = prompt && this.lastCommitTime > prompt.start;
+        if (!prompt || onset < (next ? this.lastCommitTime - (chords.late ? .16 : .05) : prompt.end)) return false;
+        if (next && !chords.apart(midi - this.lastPlayed) || this.otherNoteAt > onset + .085) return false;
+        return chords.backs(midi, next ? 10 : 18);
+      }
+
       // Between an answer and the next cue nothing can be answered. The listener still
       // needs these frames: they show the pad alone, without the cue that follows.
       overhear(input, time, reference) {
+        input = this.micLevel.steady(input, reference, time);
         if (time <= this.chords.lastTime || this.canceller.sources.length || !this.padSounds(time) || this.missesOwnPad(reference, time)) return;
         const room = this.canceller.room;
         this.chords.ask(null, Infinity);

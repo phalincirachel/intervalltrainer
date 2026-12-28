@@ -40,16 +40,22 @@ export class PianoJudge {
       this.hit = null;
     } else if (this.start === Infinity) this.start = time;
   }
-  block(end, notes) {
+  // Over the chord pad the model also reports pad notes. Only there it is given the asked
+  // note, and the tracker must have seen that note rise by itself.
+  block(end, notes, asked = null) {
     this.through = end;
-    if (notes.length) this.hit = notes.length === 1 && end-ONSET >= this.start
+    if (asked !== null) {
+      if (notes.includes(asked)) this.hit = {end, onset:end-ONSET, midi:asked, pad:true};
+    } else if (notes.length) this.hit = notes.length === 1 && end-ONSET >= this.start
       ? {end, onset:end-ONSET, midi:notes[0]} : null;
   }
   // Shared by real-time control and offline replay. The model may only
   // recover a single onset, supported by independent microphone evidence.
   verdict(now, tracker, options, matches, allowRepeat) {
     const p = this.pending, hit = this.hit;
-    if (hit && (!p || hit.onset >= p.first-.10 && hit.onset <= p.first+.035)) {
+    if (hit?.pad) {
+      if (matches && now-hit.end <= ONSET && tracker.answersOverPad(hit.midi,hit.onset,now)) return 'supported';
+    } else if (hit && (!p || hit.onset >= p.first-.10 && hit.onset <= p.first+.035)) {
       if (p && Math.round(p.ob.midi) === hit.midi) return 'original';
       if (matches && this.evidence(tracker,options,now)) {
         if (!p) return 'supported';
