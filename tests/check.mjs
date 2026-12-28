@@ -65,6 +65,33 @@ test('guided test covers every kind of strike evenly and counts only finished st
   assert.equal(codeStamp(['foo', 'bar']), 'bf9cf968');
 });
 
+test('the two-note test covers every way of playing at every loudness and tells what was missed', () => {
+  const { pairSteps, guideSummary } = runInContext('({ pairSteps, guideSummary })', context);
+  const plan = pairSteps(), of = (key, value) => plan.filter(s => s[key] === value).length;
+  assert.equal(plan.length, 30);
+  assert.deepEqual(['calm', 'fast', 'held', 'soft', 'early', 'other', 'rest', 'keys'].map(way => of('way', way)), [5, 7, 4, 4, 3, 3, 3, 1]);
+  for (const level of ['own', 'loud', 'low']) assert.equal(of('level', level), 10);
+  for (const step of plan) {
+    assert.ok([...step.notes, ...step.play].every(m => m >= 59 && m <= 72) && step.notes[0] !== step.notes[1]);
+    assert.equal(step.midi, step.notes[0]);
+    assert.equal(step.play[1] !== step.notes[1], step.way === 'other');
+  }
+  const answer = (step, ...parts) => Object.assign(step, { done: true, parts: parts.map(answer => ({ answer, via: 'microphone' })), answer: parts.at(-1) ?? null, heardMidi: 61 });
+  for (const step of plan) step.rest ? answer(step) : step.way === 'other' ? answer(step, 'correct', 'wrong') : answer(step, 'correct', 'correct');
+  assert.deepEqual(JSON.parse(JSON.stringify(guideSummary(plan).second)), { heard: 23, total: 23 });
+  answer(plan[0], 'correct').answer = null;
+  answer(plan[1], 'repeat');
+  answer(plan[2], 'correct', 'wrong');
+  answer(plan.find(s => s.way === 'other'), 'correct', 'correct');
+  answer(plan.find(s => s.way === 'keys'), 'correct').answer = null;
+  plan.at(-1).done = false;
+  const summary = JSON.parse(JSON.stringify(guideSummary(plan)));
+  assert.deepEqual([summary.heard, summary.total, summary.first, summary.second], [19, 22, { heard: 21, total: 22 }, { heard: 19, total: 21 }]);
+  assert.deepEqual([summary.ways.calm, summary.levels.own], [{ heard: 4, total: 5 }, { heard: 5, total: 8 }]);
+  assert.deepEqual([summary.missed.length, summary.wrong, summary.others, summary.rests],
+    [2, [{ play: [64, 65], way: 'held', heardMidi: 61 }], { taken: 1, total: 3 }, { answered: 1, total: 4 }]);
+});
+
 test('refactor DSP changes prompt tones only after acoustic arrival', () => {
   const tr = new PitchTracker(12000);
   const q = tr.cue({
@@ -4614,7 +4641,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     }
     return out;
   };
-  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [], stepBack = false }) => {
+  const runPadCase = ({ room, calRoom = true, cancelCue = calRoom, preset = 'juno', padVoices, cueMidis, playerNotes = [], stepBack = false, asks = false }) => {
     const tracker = new PitchTracker(rate);
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: calRoom, speakerGuard: true, pilotSignal: false });
     if (calRoom) {
@@ -4685,6 +4712,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     });
     const commits = [];
     let partIdx = 0;
+    if (asks) tracker.expects = cueMidis[0];
     for (let i = CAPTURE_SIZE; i <= totalN; i += hop) {
       const t = tOrigin + i / rate;
       const refStart = Math.max(0, i - tracker.canceller.refRingSize);
@@ -4703,6 +4731,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
         commits.push({ midi: Math.round(ob.midi), dec });
         tracker.commit(ob.midi);
         if (dec === 'correct') partIdx++;
+        if (asks) tracker.expects = cueMidis[partIdx] ?? null;
       }
     }
     return commits;
@@ -4753,6 +4782,20 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     const steps = runPadCase({ ...livePad, cueMidis: [62, 64, 65],
       playerNotes: [{ midi: 62, start: 6.1, hold: .35 }, { midi: 64, start: 6.6, hold: .35 }, { midi: 65, start: 7.1, hold: .45 }] });
     assert.deepEqual(steps, [62, 64, 65].map(midi => ({ midi, dec: 'correct' })), `${rName} seconds over C: ${JSON.stringify(steps)}`);
+  }
+  // The first note rings on and hides the fundamental of a soft second one a semitone above.
+  // The app tells the tracker which note it asks for, and only that note may be found this way.
+  for (const [rName, room, calRoom] of roomCases.filter(([name]) => name.startsWith('laptop'))) {
+    const next = (midi, after) => runPadCase({ room, calRoom, cancelCue: false, stepBack: true, asks: true,
+      padVoices: [48, 55, 60, 64], cueMidis: [59, 60],
+      playerNotes: [{ midi: 59, start: 5.9, hold: 1.4 }, { midi, start: 5.9 + after, hold: .6, level: .03 }] });
+    for (const after of [.2, .45]) {
+      const heard = next(60, after);
+      assert.deepEqual(heard, [{ midi: 59, dec: 'correct' }, { midi: 60, dec: 'correct' }],
+        `${rName}: soft second note ${after} s after a ringing one: ${JSON.stringify(heard)}`);
+    }
+    const other = next(62, .32);
+    assert.equal(other.filter(c => c.dec === 'correct').length, 1, `${rName}: another second note was accepted: ${JSON.stringify(other)}`);
   }
 });
 

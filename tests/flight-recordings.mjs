@@ -62,7 +62,7 @@ function commitOf(code) {
 export function scoreGuide({ mic, ref, meta, micWindows, refWindows }, engine = loadTrainer(trainerHtml)) {
   const { micWindowSize, refWindowSize, analysisRate } = meta.audio;
   const tracker = new engine.PitchTracker(analysisRate);
-  const steps = meta.guide.steps.map(step => ({ ...step, answer: null, heardMidi: undefined, after: undefined }));
+  const steps = meta.guide.steps.map(step => ({ ...step, answer: null, heardMidi: undefined, after: undefined, ...(step.notes && { parts: [] }) }));
   let eventIndex = 0, lastTime = -Infinity, prefs, step = null;
   for (const frame of meta.frames) {
     for (; eventIndex < frame.eventIndex; eventIndex++) {
@@ -72,6 +72,8 @@ export function scoreGuide({ mic, ref, meta, micWindows, refWindows }, engine = 
       if (event.type === 'cue') {
         step = steps.find(s => s.start === event.start) ?? null;
         tracker.expects = step?.midi;
+        // A step that was taken again starts from scratch.
+        if (step?.notes) step.parts = [];
       }
     }
     const { end, time } = frame;
@@ -86,11 +88,18 @@ export function scoreGuide({ mic, ref, meta, micWindows, refWindows }, engine = 
     }
     lastTime = time;
     const { midi, stableFor, strongAttack } = tracker.process(input, time, reference, { sources: [] }, frame.pilot);
+    const part = step?.parts?.length ?? 0, target = step?.notes?.[part] ?? step?.midi;
+    if (step && !step.answer) tracker.expects = target; // As in the app: it names the asked note after each frame.
     if (!step || step.answer || time > step.until || !tracker.prompt?.gateOpen || midi === undefined) continue;
-    const answer = engine.responseDecision(step.midi, midi, stableFor, strongAttack, prefs);
+    if (step.notes && tracker.pairOverlap(time, target, midi, prefs)) continue;
+    let answer = engine.responseDecision(target, midi, stableFor, strongAttack, prefs);
     if (answer !== 'correct' && answer !== 'wrong') continue;
     tracker.commit(midi);
-    Object.assign(step, { answer, heardMidi: Math.round(midi), via: 'microphone', after: time - step.end });
+    const next = step.notes?.[part + 1];
+    if (next && answer === 'wrong' && engine.checkAnswer(next, midi, prefs?.tuningToleranceCents, prefs) === 'correct') answer = 'repeat';
+    const heard = { answer, heardMidi: Math.round(midi), via: 'microphone', after: time - step.end };
+    step.parts?.push(heard);
+    if (!next || answer !== 'correct') Object.assign(step, heard);
   }
   return steps;
 }
@@ -312,7 +321,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           : ' (Commit ' + (commitOf(code) ?? 'unbekannt') + ', jetzt ' + current + ')') +
           ' | ' + (setup?.instrument || 'Instrument unbekannt') + ', ' + (setup?.distanceCm ?? '?') + ' cm');
       }
-      if (guide) {
+      if (guide?.steps[0].notes) {
+        const show = (label, s) => {
+          const of = ({ heard, total }) => heard + '/' + total, list = groups => Object.entries(groups).map(([name, g]) => name + ' ' + of(g)).join(', ');
+          console.log('  ' + label + ': Tonpaare ' + of(s) + ' | erster Ton ' + of(s.first) + ', zweiter danach ' + of(s.second) + ' | ' + list(s.ways) +
+            ' | ' + list(s.levels) + ' | falsch ' + s.wrong.length + ' | anderer Ton angenommen ' + s.others.taken + '/' + s.others.total +
+            ' | Pausen ' + s.rests.answered + '/' + s.rests.total);
+        };
+        const steps = scoreGuide(recording, engine);
+        show('Live', guide.summary);
+        show('Replay', loadTrainer(trainerHtml).guideSummary(steps));
+        for (const [i, step] of steps.entries()) {
+          const say = s => s.parts.map(p => p.answer + ' ' + p.heardMidi + ' +' + p.after.toFixed(2)).join(', ') || 'nichts';
+          const expected = step.rest ? !step.parts.length : step.way === 'other' ? step.answer !== 'correct' : step.answer === 'correct';
+          if (step.done && (!expected || showTrace)) {
+            console.log('    ' + step.end.toFixed(2) + ' s: ' + step.play.join('-') + ' ' + step.way + ' ' + step.level + ' (gefragt ' + step.notes.join('-') +
+              ') -> ' + say(step) + ' | live ' + say(guide.steps[i]));
+          }
+        }
+        if (code !== current) continue;
+      } else if (guide) {
         const show = (label, { heard, total, pad, clear, wrong, rests }) => console.log('  ' + label + ': ' + heard + '/' + total +
           ' | Ton klingt im Pad mit: leise ' + pad.soft.heard + '/' + pad.soft.total + ', kräftig ' + pad.loud.heard + '/' + pad.loud.total +
           ' | klingt nicht mit: leise ' + clear.soft.heard + '/' + clear.soft.total + ', kräftig ' + clear.loud.heard + '/' + clear.loud.total +

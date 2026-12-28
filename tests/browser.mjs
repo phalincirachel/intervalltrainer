@@ -379,7 +379,7 @@ try {
         get(id).value = value;
         get(id).dispatchEvent(new Event('input'));
       }`);
-      await click('#flight-guided');
+      await click(guided === 'pairs' ? '#flight-pairs' : '#flight-guided');
       await click('#flight-guide-start');
     } else if (!welcomeStart) await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
@@ -1501,6 +1501,55 @@ try {
         console.log('PASS ' + capturePath + ' | guided test: answer key, retake, pause, result and untouched progress');
       } catch (error) {
         console.error('FAIL ' + capturePath + ' | guided test\n' + error.stack);
+        process.exitCode = 1;
+      }
+    }
+
+    for (capturePath of ['AudioWorklet', 'AnalyserNode']) {
+      try {
+        await boot({ diagnostic: true, guided: 'pairs', echoDelay: .024 });
+        const progress = () => page.evaluate('JSON.stringify([profile.points, profile.attempts, profile.harmony, profile.preferences.volume])');
+        const saved = await progress();
+        // Both notes, the second alone, the first alone, a rest, another second note, both with a loud app.
+        await page.evaluate('for (const [i, step] of [0, 1, 2, 7, 9, 15].map(i => guide.steps[i]).entries()) guide.steps[i] = step; guide.steps.length = 6');
+        const step = index => eventually(() => page.evaluate('guide?.index === ' + index + ' && audio.context.currentTime >= cue.end + .35'),
+          'Two-note step ' + index + ' did not start', 8000);
+        const play = async (...notes) => {
+          for (const [i, midi] of notes.entries()) {
+            if (i) await delay(420);
+            await page.evaluate('smoke.play(' + midi + ')');
+          }
+        };
+        await step(0);
+        assert.deepEqual(await page.evaluate(`['flight-action', 'flight-note', 'flight-how', 'flight-next', 'flight-position'].map(id => get(id).textContent)`),
+          ['Play', 'C4 – D4', 'calmly in a row', 'Next: E4 – D4 quickly in a row', '1 / 6']);
+        await play(60, 62);
+        await step(1);
+        await play(62);
+        await step(2);
+        await play(64);
+        await step(3);
+        assert.equal(await page.evaluate(`get('flight-action').textContent + get('flight-note').textContent`), 'Do not play–');
+        await step(4);
+        await play(65, 67);
+        const recording = await readDownload(async () => {
+          await step(5);
+          assert.equal(await page.evaluate('audio.outputLevel'), 1);
+          await play(69, 67);
+        }, 12000);
+        const { summary, steps } = recording.meta.guide;
+        const answers = list => list.map(s => [s.answer, s.parts.map(p => p.answer).join(' ')].join(':'));
+        assert.deepEqual(answers(steps), ['correct:correct correct', 'repeat:repeat', ':correct', ':', 'wrong:correct wrong', 'correct:correct correct']);
+        assert.deepEqual([summary.heard, summary.total, summary.first, summary.second, summary.others, summary.rests],
+          [2, 4, { heard: 3, total: 4 }, { heard: 2, total: 3 }, { taken: 0, total: 1 }, { answered: 0, total: 1 }]);
+        assert.match(await page.evaluate('flight.filename'), /-guided-pairs-Test-Piano-soft-30cm\.wav$/);
+        assert.match(await page.evaluate(`get('flight-result').textContent`), /^2 of 4 pairs fully detected \(50%\)/);
+        assert.equal(await progress(), saved, 'The two-note test must not touch progress or volume');
+        replayFlight(recording);
+        assert.deepEqual(answers(scoreGuide(recording)), answers(steps));
+        console.log('PASS ' + capturePath + ' | guided two-note test: both notes, order, own volume, result and untouched progress');
+      } catch (error) {
+        console.error('FAIL ' + capturePath + ' | guided two-note test\n' + error.stack);
         process.exitCode = 1;
       }
     }
