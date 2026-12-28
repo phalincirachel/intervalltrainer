@@ -20160,8 +20160,11 @@
         tilt: new Float32Array(2),
         lagVec: V3(),
         lagAng: 0,
-        slosh: 0, hitWaveAge: 99, ready: false,
+        slosh: 0, hitWaves: new Float32Array([99, 99, 99, 99]), ready: false,
       };
+      const WAVES_OFF = new Float32Array([99, 99, 99, 99]);
+      const ringWaves = new Float32Array([99, 99, 99, 99]);
+      const ringOrigins = new Float32Array(4);
 
       // Maps progress p in [0, 1] to the normalized vertical horizon y in [-1, 1] where the
       // outer circular sphere face below y covers exactly p of its area:
@@ -20193,6 +20196,9 @@
         driftBlend: 1,
         brakeRelease: 0,
         idleSinceRest: 0,
+        outerReturn: 0,
+        midReturn: 0,
+        straightenMid: false,
         suppressClickUntil: 0,
       };
       const drag = {
@@ -20520,28 +20526,75 @@
       // Independent packets let quick phrases overlap without restarting the
       // previous note's journey. Contacts stay attached even during a drag.
       const packets = Array.from({ length: 10 }, () => ({
-        age: Infinity, power: 1, contact: -1, u: 0, score: 0, waveFired: false,
+        age: Infinity, power: 1, contact: -1, u: 0, score: 0, waveFired: false, completes: false,
       }));
-      let packetIndex = 0, pointCount = 0;
+      // Independent completion-flash & shockwave slots so rapid answers overlap smoothly.
+      const flashes = Array.from({ length: 6 }, () => ({ age: Infinity, power: 1 }));
+      let packetIndex = 0, flashIndex = 0, pointCount = 0;
       const trail = new Float32Array(packets.length * 12 * 4);
       const touchTime = .32, arrivalTime = .63;
       function afterglow(age) {
         return age < 0 ? 0 : smooth(Math.min(1, age/.075)) * Math.exp(-5.4*age);
       }
+      function spawnFlash(power = 1) {
+        let best = flashIndex, maxAge = -1;
+        for (let i = 0; i < flashes.length; i++) {
+          if (flashes[i].age >= 0.85) { best = i; break; }
+          if (flashes[i].age > maxAge) { maxAge = flashes[i].age; best = i; }
+        }
+        flashes[best].age = 0;
+        flashes[best].power = power;
+        flashIndex = (best + 1) % flashes.length;
+      }
+      function spawnHitWave() {
+        let best = 0, maxAge = -1;
+        for (let i = 0; i < 4; i++) {
+          if (fluid.hitWaves[i] >= 2.0) { best = i; break; }
+          if (fluid.hitWaves[i] > maxAge) { maxAge = fluid.hitWaves[i]; best = i; }
+        }
+        fluid.hitWaves[best] = 0;
+      }
+      function spawnRingWave(origin) {
+        let best = 0, maxAge = -1;
+        for (let i = 0; i < 4; i++) {
+          if (ringWaves[i] >= 1.6) { best = i; break; }
+          if (ringWaves[i] > maxAge) { maxAge = ringWaves[i]; best = i; }
+        }
+        ringWaves[best] = 0;
+        ringOrigins[best] = origin;
+      }
+      function advanceFlashes(dt) {
+        let accum = 0;
+        for (let i = 0; i < flashes.length; i++) {
+          const f = flashes[i];
+          if (f.age >= 0.85) continue;
+          f.age += dt;
+          if (f.age >= 0.85) continue;
+          const h = f.age / 0.78;
+          const e = Math.pow(Math.min(1, h / 0.14), 0.7) * Math.exp(-3.6 * Math.max(0, h - 0.14)) * f.power;
+          accum = accum + e * (1 - 0.55 * Math.min(1, accum));
+        }
+        // Simultaneous core + middle-body flash on spark emission, 35% softer intensity.
+        hitEnv = accum * 0.65;
+        middleLight = hitEnv * 0.78;
+      }
       function advancePackets(dt) {
-        middleLight = ringLight = 0;
+        ringLight = 0;
         for (let i = 0; i < packets.length; i++) {
           const p = packets[i];
           if (p.age > 1.6) continue;
           const prevAge = p.age;
           p.age += dt;
           if (p.age < 0) continue;
-          if (!p.waveFired && p.age >= arrivalTime - .02 && prevAge < arrivalTime + .15) {
+          if (!p.waveFired && p.completes && p.age >= arrivalTime - .02 && prevAge < arrivalTime + .15) {
             p.waveFired = true;
-            if (state.halo > .01) fluid.hitWaveAge = 0;
+            if (state.halo > .01) spawnHitWave();
+            if (state.halo < .99) spawnRingWave(state.progress);
           }
-          middleLight = Math.max(middleLight, p.power * afterglow(p.age-touchTime+.026));
-          ringLight = Math.max(ringLight, p.power * afterglow(p.age-arrivalTime+.026));
+          if (p.completes) {
+            const e = p.power * afterglow(p.age-arrivalTime+.026);
+            ringLight = ringLight + e * (1 - 0.5 * Math.min(1, ringLight));
+          }
         }
       }
       const contact = new Float32Array(3), tip = new Float32Array(3), poleTarget = new Float32Array(3);
@@ -20624,24 +20677,16 @@
         const t = state.t;
         const calm = reducedMotion();
 
-        // Hit harmonic breath envelope (smooth luminous rise + calm decay)
-        if (state.hit > 0) {
-          const h = state.hit;
-          hitEnv = Math.pow(Math.min(1, h / 0.14), 0.7) * Math.exp(-3.6 * Math.max(0, h - 0.14)) * state.hitIntensity;
-        } else {
-          hitEnv = 0;
-        }
-
-        // Miss inward contraction + damped mechanical vibration envelope (restrained 50% intensity)
+        // Miss inward contraction + damped mechanical vibration envelope (restrained -40% intensity)
         let vibX = 0, vibY = 0, vibTilt = 0;
         if (state.miss > 0) {
           const m = state.miss;
-          missContract = 0.5 * Math.sin(Math.min(1, m / 0.14) * Math.PI * 0.5) * Math.exp(-3.8 * Math.max(0, m - 0.12));
+          missContract = 0.30 * Math.sin(Math.min(1, m / 0.14) * Math.PI * 0.5) * Math.exp(-3.8 * Math.max(0, m - 0.12));
           const vibAmp = calm ? 0.82 : 1.0;
           const vibEnv = Math.exp(-5.2 * m) * (1 - m) * vibAmp;
-          vibX = Math.sin(m * 38.0) * 0.026 * vibEnv;
-          vibY = Math.cos(m * 31.0) * 0.011 * vibEnv;
-          vibTilt = Math.sin(m * 38.0) * 0.0475 * vibEnv;
+          vibX = Math.sin(m * 38.0) * 0.0156 * vibEnv;
+          vibY = Math.cos(m * 31.0) * 0.0066 * vibEnv;
+          vibTilt = Math.sin(m * 38.0) * 0.0285 * vibEnv;
         } else {
           missContract = 0;
         }
@@ -20661,7 +20706,7 @@
         const oRy = .16 + .10 * Math.cos(t * .16) + state.impulse * .08;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
         matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
-        scaleMat3(mOuter, (1 + .009 * ringLight - .072 * missContract + .065 * haloSmooth) * mScale);
+        scaleMat3(mOuter, (1 + .00585 * ringLight - .072 * missContract + .065 * haloSmooth) * mScale);
 
         shapeCage();
         const prec = state.midSpin - .43;
@@ -20671,7 +20716,7 @@
         matMul(mTmp3, mTmp, mTmp2);
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[1].q));
         matMul(mMid, mBaseSpin, mTmp3);
-        const midScale = (1 + .012 * middleLight - .092 * missContract) * mScale * (1 - .088 * haloSmooth);
+        const midScale = (1 + .010 * middleLight - .092 * missContract) * mScale * (1 - .088 * haloSmooth);
         scaleMat3(mMid, midScale);
         const spread = state.split * Math.PI / 6;
         const axis = state.fan * Math.PI / 2;
@@ -20715,7 +20760,7 @@
           lr[c * 3 + 2] = mLiquid[8] * fx0 + mLiquid[9] * fy0 + mLiquid[10] * fz0;
         }
         mField[12] = vibX; mField[13] = vibY;
-        const fieldScale = (1 + .012 * ringLight - .072 * missContract) * mScale * lerp(.90, 1.0, haloSmooth);
+        const fieldScale = (1 + .0078 * ringLight - .072 * missContract) * mScale * lerp(.90, 1.0, haloSmooth);
         scaleMat3(mField, fieldScale);
 
         fluid.up[0] = mLiquid[4]; fluid.up[1] = mLiquid[5]; fluid.up[2] = mLiquid[6];
@@ -20741,7 +20786,7 @@
 
         qToMat4(mAura, fluid.liqQ);
         mAura[12] = vibX; mAura[13] = vibY;
-        scaleMat3(mAura, (1 + .016 * ringLight - .065 * missContract) * mScale * lerp(.90, 1.0, haloSmooth));
+        scaleMat3(mAura, (1 + .0104 * ringLight - .065 * missContract) * mScale * lerp(.90, 1.0, haloSmooth));
 
         const orbDist = cage.points[0][1];
         mount(mNorth, mMid, 0, orbDist, 0);
@@ -20857,6 +20902,25 @@
             return exp(-x * x) * stageWave.y;
           }
         `;
+        // Concurrent bidirectional ring shockwaves radiating around the outer bezel from each spark arrival.
+        const RING_WAVE_GLSL = `
+          void addRingWave(float age, float origin, float angle, inout float rip, inout float imp) {
+            if (age >= 1.6) return;
+            float dist = abs(angle - origin);
+            dist = min(dist, 1.0 - dist);
+            float front = age * 0.42;
+            float dSigned = dist - front;
+            float w = mix(0.024, 0.048, clamp(age / 1.1, 0.0, 1.0));
+            float wSide = dSigned > 0.0 ? w : w * 2.0;
+            float dN = dSigned / wSide;
+            float env = smoothstep(0.0, 0.035, age) * exp(-age * 1.65) * smoothstep(1.6, 1.12, age);
+            float r = exp(-dN * dN) * env * 0.76;
+            float dOrig = dist / 0.055;
+            float im = exp(-dOrig * dOrig) * smoothstep(0.0, 0.025, age) * exp(-age * 5.2) * 0.76;
+            rip = rip + r * (1.0 - 0.55 * rip);
+            imp = imp + im * (1.0 - 0.55 * imp);
+          }
+        `;
         // Shared 3D slosh-wave & C2-continuous quintic fade used identically by the 3D progress shell, marbling, and bloom!
         const LIQ_WAVE_GLSL = `
           float smootherstep(float e0, float e1, float x) {
@@ -20950,8 +21014,11 @@
           uniform float uMorphFlash;
           uniform float uStageGlow;
           uniform vec2 uStageWave;
+          uniform vec4 uRingWaves;
+          uniform vec4 uRingOrigins;
           uniform float uAlpha;
           ${STAGE_WAVE_GLSL}
+          ${RING_WAVE_GLSL}
 
           // Kubrick 2001 architectural studio environment reflection
           vec3 sampleStudioEnv(vec3 R) {
@@ -21077,10 +21144,15 @@
 
               float arcDiff = max(dot(N, uArcLightDir), 0.0);
               metalCol += uGlow * arcDiff * 0.10 * uArcLightPower;
-              // Each layer receives its own delayed pulse.
-              vec3 delta = vWorldPos - uContact;
-              float bloom = exp(-dot(delta,delta)*6.);
-              metalCol += (uGlow * (.33 + .29*fresnel + .67*bloom) + glowCore * .35*bloom) * uHit;
+              // Middle body flashes cleanly on spark emission; outer ring receives concurrent shockwaves.
+              float ringRip = 0.0;
+              float ringImp = 0.0;
+              addRingWave(uRingWaves.x, uRingOrigins.x, vAngle, ringRip, ringImp);
+              addRingWave(uRingWaves.y, uRingOrigins.y, vAngle, ringRip, ringImp);
+              addRingWave(uRingWaves.z, uRingOrigins.z, vAngle, ringRip, ringImp);
+              addRingWave(uRingWaves.w, uRingOrigins.w, vAngle, ringRip, ringImp);
+              metalCol += uGlow * (.38 + .32*fresnel) * uHit;
+              metalCol += (uGlow * (.44 + .34*fresnel) + glowCore * .24) * (ringRip * .68 + ringImp * .52);
               metalCol += (uAccent * .22 + uGlow * (.48 + .58*fresnel) + glowCore * (.24 + .38*spec1)) * sw
                         + (uAccent * .06 + uGlow * .08) * uStageGlow;
               // Subtle dissonant metallic rim glint on miss
@@ -21094,10 +21166,7 @@
                 vec3 darkRecess = baseMetal * 0.085 + envCol * 0.028;
                 vec3 glassOff = baseMetal * 0.125 + envCol * 0.075 + vec3(0.95, 0.97, 0.98) * spec1 * 0.18;
                 vec3 darkChannel = mix(darkRecess, glassOff, tubeMask);
-                float delta = abs(vAngle-uProgress);
-                delta = min(delta, 1.0-delta);
-                float arrival = uHit * exp(-delta*delta*390.0);
-                float hitFil = .26*uHit + .09*uStatsHover + .42*uMorphFlash + .40*arrival + .82*sw + .16*uStageGlow;
+                float hitFil = .52*ringRip + .42*ringImp + .09*uStatsHover + .42*uMorphFlash + .82*sw + .16*uStageGlow;
                 float activeLvl = clamp((lit + .65*sweepPulse) * (1.0 - .26*uWrong) + hitFil, 0.0, 1.32);
                 // The mineral colour shows through at the edges of a warm pool of light.
                 vec3 ember = uGlow * uGlow * vec3(1.08, 1.0, .94);
@@ -21107,7 +21176,7 @@
                 col = darkChannel + light * activeLvl;
               } else if (vTag > 1.3 && vTag < 1.75) {
                 float wallFalloff = 1.0 - smoothstep(.045, .064, abs(vLocalPos.z));
-                float lipHit = 0.20 * uHit + 0.08 * uStatsHover + 0.30 * uMorphFlash + 0.62 * sw + 0.12 * uStageGlow;
+                float lipHit = 0.46 * ringRip + 0.36 * ringImp + 0.08 * uStatsHover + 0.30 * uMorphFlash + 0.62 * sw + 0.12 * uStageGlow;
                 col = metalCol + uGlow * (.64 * lit + .42 * sweepPulse + lipHit) * wallFalloff;
               } else if (vTag > 2.8 && vTag < 3.25) {
                 float glint = pow(.5+.5*cos(6.283*vAngle - 4.0*uTime), 6.0);
@@ -21164,7 +21233,10 @@
           uniform float uMorphFlash;
           uniform float uStageGlow;
           uniform vec2 uStageWave;
+          uniform vec4 uRingWaves;
+          uniform vec4 uRingOrigins;
           ${STAGE_WAVE_GLSL}
+          ${RING_WAVE_GLSL}
 
           void main() {
             vec3 V = normalize(uLocalCam - vLocalPos);
@@ -21198,11 +21270,18 @@
               if (dSw < 0.28) sweepPulse = exp(-dSw * dSw * 90.0) * sin(clamp(uSweep, 0.0, 1.0) * 3.14159265);
             }
             float sw = evalStageWave(vWorldPos, uStageWave);
+            float ringRip = 0.0;
+            float ringImp = 0.0;
+            addRingWave(uRingWaves.x, uRingOrigins.x, vAngle, ringRip, ringImp);
+            addRingWave(uRingWaves.y, uRingOrigins.y, vAngle, ringRip, ringImp);
+            addRingWave(uRingWaves.z, uRingOrigins.z, vAngle, ringRip, ringImp);
+            addRingWave(uRingWaves.w, uRingOrigins.w, vAngle, ringRip, ringImp);
 
-            float flashHit = uHit + 0.85 * uMorphFlash + 0.68 * sw + 0.24 * uStageGlow;
-            float litGain = 1.0 + 0.22 * uHit + 0.10 * uStatsHover;
+            float flashHit = 0.85 * uMorphFlash + 0.68 * sw + 0.24 * uStageGlow;
+            float litGain = 1.0 + 0.10 * uStatsHover;
             float energy = (0.68 * lit * litGain
                           + 0.48 * sweepPulse
+                          + 0.55 * ringRip + 0.35 * ringImp
                           + 0.28 * flashHit
                           + 0.10 * uStatsHover) * (0.94 + 0.10 * uActive);
             float density = radial * faceVis * rimVis * energy;
@@ -21285,7 +21364,7 @@
           uniform float uChrom;
           uniform float uHalo;
           uniform float uHit;
-          uniform float uHitAge;
+          uniform vec4 uHitWaves;
           uniform float uSlosh;
           uniform float uWrong;
           uniform float uStageGlow;
@@ -21343,6 +21422,21 @@
             return vec3(sqrt(md), sqrt(md2) - sqrt(md), id);
           }
 
+          void addSphereWave(float age, float poleAng, inout float rip, inout float imp) {
+            if (age >= 2.0) return;
+            float front = age * 2.65;
+            float dSigned = poleAng - front;
+            float ringW = mix(0.094, 0.184, clamp(age / 1.3, 0.0, 1.0));
+            float wSide = dSigned > 0.0 ? ringW : ringW * 2.1;
+            float dAng = dSigned / wSide;
+            float envR = smoothstep(0.0, 0.04, age) * exp(-age * 1.48) * smoothstep(2.0, 1.40, age);
+            float r = exp(-dAng * dAng) * envR * 0.76;
+            float dPole = poleAng / 0.26;
+            float im = exp(-dPole * dPole) * smoothstep(0.0, 0.025, age) * exp(-age * 5.2) * 0.76;
+            rip = rip + r * (1.0 - 0.55 * rip);
+            imp = imp + im * (1.0 - 0.55 * imp);
+          }
+
           void main() {
             vec3 N = normalize(vNorm);
             if (!gl_FrontFacing) N = -N;
@@ -21362,21 +21456,14 @@
             float fresnel = oneMinusNV > 0.0 ? pow(oneMinusNV, 2.75) : 0.0;
             float meniscus = smoothstep(0.32, 0.03, NdotV);
 
-            // True geodesic shockwave radiating from the exact south-pole impact center (0, -1, 0)
+            // Concurrent geodesic shockwaves radiating from the exact south-pole impact center (0, -1, 0)
             float poleAng = acos(clamp(-pU.y, -1.0, 1.0));
             float pRipple = 0.0;
             float pImpact = 0.0;
-            if (uHitAge < 2.0) {
-              float front = uHitAge * 2.65;
-              float dSigned = poleAng - front;
-              float ringW = mix(0.094, 0.184, clamp(uHitAge / 1.3, 0.0, 1.0));
-              float wSide = dSigned > 0.0 ? ringW : ringW * 2.1;
-              float dAng = dSigned / wSide;
-              float envR = smoothstep(0.0, 0.04, uHitAge) * exp(-uHitAge * 1.48) * smoothstep(2.0, 1.40, uHitAge);
-              pRipple = exp(-dAng * dAng) * envR * 0.76;
-              float dPole = poleAng / 0.26;
-              pImpact = exp(-dPole * dPole) * smoothstep(0.0, 0.025, uHitAge) * exp(-uHitAge * 5.2) * 0.76;
-            }
+            addSphereWave(uHitWaves.x, poleAng, pRipple, pImpact);
+            addSphereWave(uHitWaves.y, poleAng, pRipple, pImpact);
+            addSphereWave(uHitWaves.z, poleAng, pRipple, pImpact);
+            addSphereWave(uHitWaves.w, poleAng, pRipple, pImpact);
             float sw = evalStageWave(vWorldPos, uStageWave);
 
             // 1. Diatonic Raumzeit-Linse (gravitational Einstein photon-ring + curved optical caustics)
@@ -21764,6 +21851,8 @@
           mflash: gl.getUniformLocation(mainProg, 'uMorphFlash'),
           sglow: gl.getUniformLocation(mainProg, 'uStageGlow'),
           swave: gl.getUniformLocation(mainProg, 'uStageWave'),
+          rwaves: gl.getUniformLocation(mainProg, 'uRingWaves'),
+          rorigins: gl.getUniformLocation(mainProg, 'uRingOrigins'),
           alpha: gl.getUniformLocation(mainProg, 'uAlpha'),
         };
         const vloc = {
@@ -21784,7 +21873,7 @@
           chrom: gl.getUniformLocation(vfxProg, 'uChrom'),
           halo: gl.getUniformLocation(vfxProg, 'uHalo'),
           hit: gl.getUniformLocation(vfxProg, 'uHit'),
-          hitAge: gl.getUniformLocation(vfxProg, 'uHitAge'),
+          hitWaves: gl.getUniformLocation(vfxProg, 'uHitWaves'),
           slosh: gl.getUniformLocation(vfxProg, 'uSlosh'),
           wrg: gl.getUniformLocation(vfxProg, 'uWrong'),
           sglow: gl.getUniformLocation(vfxProg, 'uStageGlow'),
@@ -21851,6 +21940,8 @@
           mflash: gl.getUniformLocation(glowProg, 'uMorphFlash'),
           sglow: gl.getUniformLocation(glowProg, 'uStageGlow'),
           swave: gl.getUniformLocation(glowProg, 'uStageWave'),
+          rwaves: gl.getUniformLocation(glowProg, 'uRingWaves'),
+          rorigins: gl.getUniformLocation(glowProg, 'uRingOrigins'),
         };
 
         const drawSolid = (mesh, modelMat, metalRgb) => {
@@ -21889,6 +21980,8 @@
           gl.uniform1f(loc.clarity, 0.5);
           gl.uniform1f(loc.mflash, 0.5);
           gl.uniform2f(loc.swave, 0, 0);
+          gl.uniform4fv(loc.rwaves, WAVES_OFF);
+          gl.uniform4f(loc.rorigins, 0, 0, 0, 0);
           gl.uniform1f(loc.alpha, 1.0);
           mTmp.fill(0); mTmp[0] = mTmp[5] = mTmp[10] = mTmp[15] = 1;
           drawSolid(meshCore, mTmp, state.metalA);
@@ -21908,6 +22001,7 @@
           gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
           gl.uniform2f(vloc.tilt, 0, 0); gl.uniform1f(vloc.prog, 0.5); gl.uniform1f(vloc.fillY, 0.0); gl.uniform2f(vloc.swave, 0, 0);
+          gl.uniform4fv(vloc.hitWaves, WAVES_OFF);
           gl.uniform1f(vloc.front, 1.0); gl.uniform1f(vloc.chrom, 1.0); gl.uniform1f(vloc.halo, 1.0);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshVfxSphere.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshVfxSphere.ib);
@@ -21957,6 +22051,8 @@
           gl.uniform1f(gloc.prog, 0.5);
           gl.uniform1f(gloc.mflash, 0.5);
           gl.uniform2f(gloc.swave, 0, 0);
+          gl.uniform4fv(gloc.rwaves, WAVES_OFF);
+          gl.uniform4f(gloc.rorigins, 0, 0, 0, 0);
           gl.enableVertexAttribArray(gloc.pos);
           gl.enableVertexAttribArray(gloc.norm);
           gl.enableVertexAttribArray(gloc.ang);
@@ -21994,8 +22090,8 @@
           gl.uniform1f(vloc.front, front ? 1.0 : 0.0);
           gl.uniform1f(vloc.chrom, state.facets);
           gl.uniform1f(vloc.halo, haloVis);
-          gl.uniform1f(vloc.hit, Math.max(hitEnv, ringLight));
-          gl.uniform1f(vloc.hitAge, fluid.hitWaveAge);
+          gl.uniform1f(vloc.hit, 0.0);
+          gl.uniform4fv(vloc.hitWaves, fluid.hitWaves);
           gl.uniform1f(vloc.slosh, fluid.slosh);
           gl.uniform1f(vloc.wrg, state.wrongFlash);
           gl.uniform1f(vloc.sglow, stageGlowEnv);
@@ -22029,7 +22125,7 @@
           gl.uniform1f(lloc.chrom, state.facets);
           gl.uniform1f(lloc.halo, haloVis);
           gl.uniform1f(lloc.front, front ? 1.0 : 0.0);
-          gl.uniform1f(lloc.hit, Math.max(ringLight, hitEnv * .7));
+          gl.uniform1f(lloc.hit, 0.0);
           gl.uniform1f(lloc.sglow, stageGlowEnv);
           gl.uniform2f(lloc.swave, stageWavePos, stageWaveEnv);
           gl.uniform1f(lloc.wrg, state.wrongFlash);
@@ -22106,6 +22202,8 @@
           gl.uniform1f(loc.mflash, state.morphFlash);
           gl.uniform1f(loc.sglow, stageGlowEnv);
           gl.uniform2f(loc.swave, stageWavePos, stageWaveEnv);
+          gl.uniform4fv(loc.rwaves, WAVES_OFF);
+          gl.uniform4f(loc.rorigins, 0, 0, 0, 0);
           gl.uniform1f(loc.alpha, 1.0);
 
           drawSolid(meshCore, mSphere, state.metalA);
@@ -22135,7 +22233,9 @@
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           if (bezelVis > .005) {
             gl.uniform3fv(loc.contact, tip);
-            gl.uniform1f(loc.hit, ringLight);
+            gl.uniform1f(loc.hit, 0.0);
+            gl.uniform4fv(loc.rwaves, ringWaves);
+            gl.uniform4fv(loc.rorigins, ringOrigins);
             gl.uniform3fv(loc.glow, state.arcColor);
             if (bezelVis < .995) {
               // Two-pass depth-sorted fade prevents self-overdraw flickering on the beveled bezel.
@@ -22165,7 +22265,8 @@
           gl.disableVertexAttribArray(loc.tag);
 
           // Outer bezel progress corona (modes 1-3; fades out cleanly when entering Harmony sphere).
-          if (bezelVis > .01 && (state.progress > .001 || sweepEased > .001 || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008 || stageWaveEnv > .004 || stageGlowEnv > .005)) {
+          const hasRingWave = ringWaves[0] < 1.6 || ringWaves[1] < 1.6 || ringWaves[2] < 1.6 || ringWaves[3] < 1.6;
+          if (bezelVis > .01 && (state.progress > .001 || sweepEased > .001 || hasRingWave || state.statsHover > .01 || state.morphFlash > .008 || stageWaveEnv > .004 || stageGlowEnv > .005)) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
@@ -22188,11 +22289,13 @@
             gl.uniform1f(gloc.prog, state.progress * bezelVis);
             gl.uniform1f(gloc.swp, sweepEased);
             gl.uniform1f(gloc.act, state.active);
-            gl.uniform1f(gloc.hit, ringLight * bezelVis);
+            gl.uniform1f(gloc.hit, 0.0);
             gl.uniform1f(gloc.shov, state.statsHover * bezelVis);
             gl.uniform1f(gloc.mflash, state.morphFlash * bezelVis);
             gl.uniform1f(gloc.sglow, stageGlowEnv * bezelVis);
             gl.uniform2f(gloc.swave, stageWavePos, stageWaveEnv * bezelVis);
+            gl.uniform4fv(gloc.rwaves, ringWaves);
+            gl.uniform4fv(gloc.rorigins, ringOrigins);
 
             const coronaMesh = meshCoronaCircle;
             gl.bindBuffer(gl.ARRAY_BUFFER, coronaMesh.vb);
@@ -22222,7 +22325,7 @@
             }
             drawVfxSphere(true, haloVis, fillY);
 
-            if (hasLiquid || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008) {
+            if (hasLiquid || state.statsHover > .01 || state.morphFlash > .008) {
               gl.useProgram(auraProg);
               matMul(mvp, vp, mAura);
               gl.uniformMatrix4fv(aloc.mvp, false, mvp);
@@ -22236,7 +22339,7 @@
               gl.uniform1f(aloc.fillY, fillY);
               gl.uniform1f(aloc.swp, sweepEased);
               gl.uniform1f(aloc.halo, haloVis);
-              gl.uniform1f(aloc.hit, Math.max(ringLight, hitEnv * .7));
+              gl.uniform1f(aloc.hit, 0.0);
               gl.uniform1f(aloc.shov, state.statsHover);
               gl.uniform1f(aloc.mflash, state.morphFlash);
               gl.uniform1f(aloc.sglow, stageGlowEnv);
@@ -22395,7 +22498,7 @@
             ctx2d.beginPath(); ctx2d.arc(rx, ry, rr, 0, Math.PI * 2); ctx2d.fill();
           } else {
             ctx2d.lineCap = 'round';
-            const shade = clamp(.68 + s.z*.25 + (s.rgb === state.metalA ? ringLight : middleLight)*.57, .35, 1.4);
+            const shade = clamp(.68 + s.z*.25 + (s.rgb === state.metalA ? 0 : middleLight)*.57, .35, 1.4);
             const litRgb = stageWaveEnv > .01
               ? s.rgb.map((c, i) => Math.min(1, lerp(c * shade, state.glow[i] * 1.08, stageWaveEnv * .36)))
               : s.rgb.map(c => Math.min(1, c * shade));
@@ -22415,6 +22518,30 @@
           g.addColorStop(1, toCss(state.glow,0));
           ctx2d.fillStyle = g;
           ctx2d.fillRect(x-r,y-r,2*r,2*r);
+        }
+        if (state.halo < .95) {
+          const bezelA = 1 - state.halo;
+          for (let wi = 0; wi < 4; wi++) {
+            const age = ringWaves[wi];
+            if (age >= 1.6) continue;
+            const env = Math.min(1, age / .035) * Math.exp(-age * 1.65) * clamp((1.6 - age) / .48, 0, 1) * .76 * bezelA;
+            if (env < .01) continue;
+            const front = age * 0.42;
+            for (const dir of [-1, 1]) {
+              const a = (ringOrigins[wi] + dir * front) * Math.PI * 2;
+              const x0 = .99 * Math.sin(a), y0 = .99 * Math.cos(a);
+              const wx = mOuter[0]*x0 + mOuter[4]*y0 + mOuter[12];
+              const wy = mOuter[1]*x0 + mOuter[5]*y0 + mOuter[13];
+              const wz = mOuter[2]*x0 + mOuter[6]*y0 + mOuter[14];
+              const p = CAM_Z / (CAM_Z - wz);
+              const px = cx + wx * p * scale, py = cy - wy * p * scale, r = scale * .09 * p;
+              const gw = ctx2d.createRadialGradient(px, py, 0, px, py, r);
+              gw.addColorStop(0, toCss(state.glow, .62 * env));
+              gw.addColorStop(1, toCss(state.glow, 0));
+              ctx2d.fillStyle = gw;
+              ctx2d.fillRect(px - r, py - r, 2 * r, 2 * r);
+            }
+          }
         }
         if (state.halo > .02) {
           // Soft translucent optical sphere & rising aura along fluid.up in 2D fallback
@@ -22441,6 +22568,17 @@
             gFill.addColorStop(1, toCss(state.accent, .56 * hA));
             ctx2d.fillStyle = gFill;
             ctx2d.fillRect(-rOrb*1.1, yCut - rOrb*.10, rOrb*2.2, rOrb*2.6);
+          }
+          ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb, 0, Math.PI*2); ctx2d.clip();
+          for (let wi = 0; wi < 4; wi++) {
+            const age = fluid.hitWaves[wi];
+            if (age >= 2.0) continue;
+            const env = Math.min(1, age / .04) * Math.exp(-age * 1.48) * clamp((2.0 - age) / .6, 0, 1) * .76 * hA;
+            if (env < .01) continue;
+            const wr = rOrb * Math.min(2.1, age * 0.92);
+            ctx2d.strokeStyle = toCss(state.glow, .42 * env);
+            ctx2d.lineWidth = Math.max(2, rOrb * .06);
+            ctx2d.beginPath(); ctx2d.arc(0, rOrb, wr, 0, Math.PI * 2); ctx2d.stroke();
           }
           ctx2d.restore();
         }
@@ -22556,7 +22694,7 @@
 
       function syncAura(m, calm) {
         if (auraEl) {
-          const hitAo = Math.min(.42, .08*hitEnv + .16*middleLight + .26*ringLight + .14*state.breakthrough);
+          const hitAo = Math.min(.28, .16*hitEnv + .14*ringLight + .10*state.breakthrough);
           const flowAo = state.active * state.flow * (calm ? .035 : .10);
           const morphAo = m.active ? m.auraBoost : state.morphFlash * 0.28;
           const stageAo = 0.24 * stageWaveEnv;
@@ -22591,8 +22729,11 @@
         if (drag.down && drag.dragging) {
           // Smooth inertia-coupled dragging: zero startup jump, zero release discontinuity
           maxSpinSpeed = stepDragCoupling(dt, now);
-        } else if (drag.down && !drag.dragging) {
-          // Resting finger/cursor on spinning rings: tactile magnetic-palm brake
+          spin.outerReturn = 0;
+          spin.midReturn = 0;
+          spin.straightenMid = false;
+        } else if (drag.down && !drag.dragging && !drag.startedOnControl) {
+          // Resting finger/cursor on spinning rings (outside Play/Replay buttons): tactile magnetic-palm brake
           const brake = Math.exp(-dt * 24);
           for (const b of spin.bodies) {
             b.w[0] *= brake; b.w[1] *= brake; b.w[2] *= brake;
@@ -22604,8 +22745,8 @@
               if (sp > maxSpinSpeed) maxSpinSpeed = sp;
             }
           }
-          spin.idleSinceRest = 0;
-        } else if (!drag.down) {
+          if (drag.brakedStats) spin.idleSinceRest = 0;
+        } else {
           // Inertial coast: realistic viscous bearing drag + subtle dry friction settle
           const extraBrake = spin.brakeRelease > 0 ? Math.exp(-dt * 22) : 1;
           if (spin.brakeRelease > 0) spin.brakeRelease = Math.max(0, spin.brakeRelease - dt);
@@ -22625,23 +22766,40 @@
           }
           if (maxSpinSpeed > 0.08) {
             spin.idleSinceRest = 0;
+            spin.outerReturn = 0;
+            spin.midReturn = 0;
+            spin.straightenMid = false;
           } else {
             spin.idleSinceRest += dt;
-            const waitSec = state.targetActive > 0.5 ? 0.35 : 2.6;
-            if (spin.idleSinceRest > waitSec) {
-              // Keep the progress scale readable. Only straighten the cage
-              // when the replay control would otherwise stay behind the core.
-              const rate = state.targetActive > 0.5 ? 1.35 : 0.45;
-              const alpha = 1 - Math.exp(-dt * rate);
-              spin.bodies[0].bias = 0;
-              qSlerpToIdentity(spin.bodies[0].q, alpha);
-              if (orbScreenVis < .99 && !state.morph.active) qSlerpToIdentity(spin.bodies[1].q, alpha);
+            const waitSec = state.targetActive > 0.5 ? 0.55 : 2.6;
+            const outerErr = 1 - Math.abs(spin.bodies[0].q[3]);
+            const midErr = 1 - Math.abs(spin.bodies[1].q[3]);
+            const wantOuter = spin.idleSinceRest > waitSec && outerErr > 1e-5;
+            // Hysteresis latch avoids binary ratcheting on orbScreenVis < 0.99 while keeping
+            // the replay orb smoothly unobstructed behind the core.
+            if (state.morph.active || midErr < 1e-5) {
+              spin.straightenMid = false;
+            } else if (spin.idleSinceRest > waitSec && orbScreenVis < 0.96 && midErr > 1e-4) {
+              spin.straightenMid = true;
+            }
+            const ramp = 1 - Math.exp(-dt * 2.4);
+            spin.outerReturn = lerp(spin.outerReturn, wantOuter ? 1 : 0, ramp);
+            spin.midReturn = lerp(spin.midReturn, spin.straightenMid ? 1 : 0, ramp);
+            if (spin.outerReturn > 0.002 && outerErr > 1e-6) {
+              const rate = (state.targetActive > 0.5 ? 0.78 : 0.42) * spin.outerReturn;
+              spin.bodies[0].bias *= Math.exp(-dt * 2.5);
+              qSlerpToIdentity(spin.bodies[0].q, 1 - Math.exp(-dt * rate));
+            }
+            if (spin.midReturn > 0.002 && midErr > 1e-6) {
+              const rate = (state.targetActive > 0.5 ? 0.72 : 0.42) * spin.midReturn;
+              spin.bodies[1].bias *= Math.exp(-dt * 2.5);
+              qSlerpToIdentity(spin.bodies[1].q, 1 - Math.exp(-dt * rate));
             }
           }
         }
 
-        // Pause autonomous ambient drift while user holds/spins, then softly breathe back in
-        const targetDrift = (drag.down || maxSpinSpeed > 0.35 || spin.brakeRelease > 0) ? 0 : 1;
+        // Pause autonomous ambient drift ONLY while actively dragging or catching a spin (never on Play/Replay clicks!)
+        const targetDrift = (drag.dragging || (drag.down && drag.brakedStats) || maxSpinSpeed > 0.35 || spin.brakeRelease > 0) ? 0 : 1;
         spin.driftBlend = lerp(spin.driftBlend, targetDrift, Math.min(1, dt * (targetDrift === 0 ? 12 : 2.5)));
         const speedMul = (calm ? 0.275 : (0.45 + 0.11 * state.active + 0.08 * state.flow)) * spin.driftBlend;
         state.t += dt * speedMul;
@@ -22670,17 +22828,14 @@
         state.replayHover = lerp(state.replayHover, state.targetReplayHover, Math.min(1, dt * 10));
         state.statsHover = lerp(state.statsHover, state.targetStatsHover, Math.min(1, dt * 8));
         state.hover = lerp(state.hover, state.targetHover, k);
-        const goalPx = drag.down ? 0 : state.tpx;
-        const goalPy = drag.down ? 0 : state.tpy;
+        const goalPx = drag.dragging ? 0 : state.tpx;
+        const goalPy = drag.dragging ? 0 : state.tpy;
         state.px = calm ? 0 : lerp(state.px, goalPx, Math.min(1, dt * 4));
         state.py = calm ? 0 : lerp(state.py, goalPy, Math.min(1, dt * 4));
         state.wrongFlash *= Math.exp(-dt * 4.4);
         state.impulse *= Math.exp(-dt * 2.4);
+        advanceFlashes(dt);
         advancePackets(Math.min(.08,dtRaw));
-        if (state.hit > 0) {
-          state.hit += dt / 0.78;
-          if (state.hit >= 1) state.hit = 0;
-        }
         if (state.stageWave > 0) {
           const waveDur = calm ? 1.15 : 1.95;
           state.stageWave += dt / waveDur;
@@ -22726,7 +22881,10 @@
         // Use the inner sphere or dodecahedron's pigment and rim light, even mid-transition.
         for (let i = 0; i < 3; i++) state.arcColor[i] = lerp(state.accent[i], state.glow[i], .48);
 
-        if (fluid.hitWaveAge < 4.0) fluid.hitWaveAge += dt;
+        for (let i = 0; i < 4; i++) {
+          if (fluid.hitWaves[i] < 4.0) fluid.hitWaves[i] += dt;
+          if (ringWaves[i] < 4.0) ringWaves[i] += dt;
+        }
         computeTransforms(dt);
         tracePackets();
         syncReplayOverlay();
@@ -22810,7 +22968,6 @@
           // Any brand-new pointer press immediately clears stale click suppression from prior gestures
           spin.suppressClickUntil = 0;
           spin.brakeRelease = 0;
-          for (const b of spin.bodies) b.bias = 0;
           const targetBtn = e.target?.closest?.('button');
           const startedOnControl = Boolean(targetBtn && (targetBtn === sb || targetBtn === replayBtn));
           const maxSp = currentMaxSpin();
@@ -22825,6 +22982,7 @@
           drag.startY = e.clientY;
           drag.startedOnControl = startedOnControl;
           drag.brakedStats = !startedOnControl && maxSp > 0.40;
+          if (drag.brakedStats) for (const b of spin.bodies) b.bias = 0;
           drag.lastMoveMs = now;
           drag.lastStepMs = now;
           drag.samples.length = 0;
@@ -22846,6 +23004,7 @@
             const thresh = drag.pointerType === 'touch' ? 6 : 5;
             if (dist < thresh) return;
             drag.dragging = true;
+            for (const b of spin.bodies) b.bias = 0;
             dialEl.dataset.dragging = 'true';
             state.targetHover = 0; state.targetReplayHover = 0; state.targetStatsHover = 0;
             // Re-anchor at the threshold edge so crossing threshold NEVER causes a startup jump
@@ -23003,8 +23162,7 @@
           state.morph.onDone = onDone;
           if (celebration) {
             state.stageWave = 0.001;
-            state.hit = 0.001;
-            state.hitIntensity = 1.12;
+            spawnFlash(1.12);
           }
           kick();
         },
@@ -23040,17 +23198,19 @@
         },
         setEnergy(e) { state.targetEnergy = clamp(e, 0, 1); },
         setFlow(level) { state.targetFlow = clamp(level, 0, 1); kick(); },
-        pulseHit(isRoundEnd = false) {
+        pulseHit(isRoundEnd = false, { partial = false } = {}) {
           const flowScale = 1 + 0.14 * state.flow;
           const p = packets[packetIndex];
           packetIndex = (packetIndex+1) % packets.length;
           p.age = 0;
           p.contact = -1;
           p.waveFired = false;
-          p.power = (isRoundEnd ? 1.2 : 1) * flowScale;
-          state.hit = .001;
-          state.hitIntensity = (isRoundEnd ? 1.32 : 1.0) * flowScale;
-          state.impulse = Math.max(state.impulse, (isRoundEnd ? 0.21 : 0.09) * flowScale);
+          p.completes = !partial;
+          p.power = partial ? 0.85 : (isRoundEnd ? 1.2 : 1) * flowScale;
+          if (!partial) {
+            spawnFlash((isRoundEnd ? 1.25 : 1.0) * flowScale);
+            state.impulse = Math.max(state.impulse, (isRoundEnd ? 0.21 : 0.09) * flowScale);
+          }
           kick();
         },
         pulseBreakthrough() {
@@ -23061,19 +23221,18 @@
             p.age = i === 0 ? 0 : -0.11;
             p.contact = -1;
             p.waveFired = false;
+            p.completes = true;
             p.power = i === 0 ? 1.28 : 1.05;
           }
           state.breakthrough = 1;
-          state.hit = .001;
-          state.hitIntensity = Math.max(state.hitIntensity, 1.36);
+          spawnFlash(1.28);
           state.impulse = Math.max(state.impulse, 0.36);
           if (state.sweep === 0) state.sweep = 0.01;
           kick();
         },
         pulseCleanRound(streak = 1) {
           const s = Math.min(streak, 4);
-          state.hit = .001;
-          state.hitIntensity = Math.max(state.hitIntensity, 1.34 + s * 0.045);
+          spawnFlash(1.20 + s * 0.04);
           state.impulse = Math.max(state.impulse, 0.24 + s * 0.05);
           if (streak >= 2 && state.sweep === 0) state.sweep = 0.01;
           kick();
@@ -23136,6 +23295,18 @@
             quats: spin.bodies.map((b) => Array.from(b.q)),
             fluidLagDeg: fluid.lagAng * (180 / Math.PI),
             fluidSlosh: fluid.slosh,
+          };
+        },
+        getVfxState() {
+          return {
+            hitEnv,
+            middleLight,
+            ringLight,
+            missContract,
+            pointCount,
+            hitWaves: Array.from(fluid.hitWaves),
+            ringWaves: Array.from(ringWaves),
+            ringOrigins: Array.from(ringOrigins),
           };
         },
       };
@@ -24251,7 +24422,7 @@
         cue.suspect = null;
         if (time < cue.end) audio.silenceCue?.();
         if (training.harmony) audio?.touchPad(profile.preferences.padLevel);
-        sphere3d?.pulseHit();
+        sphere3d?.pulseHit(false, { partial: true });
         clearTimeout(listenTimer);
         cue.partAt = time;
         const { notes, index } = training.current;
