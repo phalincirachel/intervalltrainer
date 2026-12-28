@@ -325,7 +325,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const show = (label, s) => {
           const of = ({ heard, total }) => heard + '/' + total, list = groups => Object.entries(groups).map(([name, g]) => name + ' ' + of(g)).join(', ');
           console.log('  ' + label + ': Tonpaare ' + of(s) + ' | erster Ton ' + of(s.first) + ', zweiter danach ' + of(s.second) + ' | ' + list(s.ways) +
-            ' | ' + list(s.levels) + ' | falsch ' + s.wrong.length + ' | anderer Ton angenommen ' + s.others.taken + '/' + s.others.total +
+            ' | ' + list(s.levels) + ' | ' + list(s.heights ?? {}) + ' | falsch ' + s.wrong.length + ' | anderer Ton angenommen ' + s.others.taken + '/' + s.others.total +
             ' | Pausen ' + s.rests.answered + '/' + s.rests.total);
         };
         const steps = scoreGuide(recording, engine);

@@ -3235,25 +3235,25 @@
     // Rarer colours of each style get a small head start.
     const SEC_DOM = { A: 2.2, D: 2.0, E: 2.2, G7: 1.8, A7: 2.4, D7: 2.4, E7: 2.4, C7: 2.4, B7: 1.8, Fm: 1.8, Bb: 2.2 };
     const KLASSIK = { Cmaj7: 1.8, Dm7: 1.8, Em7: 1.6, Fmaj7: 1.8, Am7: 1.6, Bhdim7: 1.8, A: 1.6, D: 1.6, E: 1.6, C7: 2.0, D7: 2.0, E7: 2.0, A7: 2.0, B7: 1.8, Fm: 1.8, Bb: 1.8 };
-    const SCHUBERT = { Db: 3, Ger6: 3, It6: 3, Dm7b5: 3, Eb: 2, Ab: 2, E: 2, A: 2, D: 1, B: 1, Csdim7: 2, Fsdim7: 2 };
-    const EARLY_SCHOENBERG = { G9: 1.5, G7b9: 2, D9: 2, E7b9: 2, A7b9: 2, G7s5: 2, G7b5: 1, Trist: 3, Quart: 4, Quart2: 4, Db7: 3, Ger6: 3, Csm: 1, Gsm: 1, Fsm: 1, Eb: 2, Ebmaj7: 2, Cm7: 2, Csdim7: 2, Caug: 1.5, Gaug: 1.5, Faug: 1.5, Daug: 2 };
+    const SCHUBERT = { Db: 3, Ger6: 3, It6: 3, Fr6: 3, Dm7b5: 3, Eb: 2, Ab: 2, E: 2, A: 2, D: 1, B: 1, Csdim7: 2, Fsdim7: 2, Caug: 2 };
+    const EARLY_SCHOENBERG = { G9: 1.5, G7b9: 2, D9: 2, E7b9: 2, A7b9: 2, G7s5: 2, G7b5: 1, Trist: 3, Quart: 4, Quart2: 4, Db7: 3, Ger6: 3, Fr6: 2, Csm: 1, Gsm: 1, Fsm: 1, Eb: 2, Ebmaj7: 2, Cm7: 2, Csdim7: 2, Caug: 2, Gaug: 1.5, Faug: 1.5, Daug: 2 };
     const HARMONY_STAGE_SPECS = [
       // [titleDe, titleEn, pool, noteCount, steps, invLevel, winLow, winHigh, minNew, options]
       ['C-Dur-Dreiklang',                    'C major triad',                         'cOnly',         1, [[1, 2], [3, 4]],          0, 60, 72, 12, { open: true }],
       ['Hauptdreiklänge in Dur',             'Major primary triads',                  'majPrimary',    1, [[5], [7]],                0, 55, 72, 14],
       ['Hauptdreiklänge in Moll',            'Minor primary triads',                  'minPrimaryDia', 1, [[7], [8]],                0, 57, 76, 14, { home: 'Am' }],
-      ['Dorisch',                            'Dorian',                                null,            1, [[8], [9]],                1, 57, 77, 14, { mode: 'dorian' }],
-      ['Mixolydisch',                        'Mixolydian',                            null,            1, [[9], [10]],               1, 55, 79, 14, { mode: 'mixolydian' }],
-      ['Phrygisch',                          'Phrygian',                              null,            1, [[10], [11]],              1, 55, 77, 14, { mode: 'phrygian' }],
-      ['Lydisch',                            'Lydian',                                null,            1, [[6], [12]],               1, 53, 77, 14, { mode: 'lydian' }],
-      ['Chromatische Akkorde',               'Chromatic chords',                      'secDom',        1, [[5, 7]],                  2, 53, 79, 14, { accent: SEC_DOM }],
-      ['Zweitonfolgen · Diatonisch',         'Two-note motifs · diatonic',            'dom7Dia',       2, [[1, 2, 3, 4], [5]],       2, 55, 79, 12, { accent: { G7: 1.8, Bdim: 1.3 } }],
-      ['Zweitonfolgen · Zwischendominanten', 'Two-note motifs · secondary dominants', 'klassik',       2, [[7], [8, 9]],             2, 53, 81, 12, { accent: KLASSIK }],
-      ['Zweitonfolgen · Schubert',           'Two-note motifs · Schubert',            'schubert',      2, [[6, 10, 11]],             3, 53, 81, 12, { accent: SCHUBERT }],
-      ['Zweitonfolgen · Früher Schönberg',   'Two-note motifs · early Schönberg',     'schoenberg',    2, [[12], [13, 14]],          3, 53, 84, 12, { accent: EARLY_SCHOENBERG }],
-      ['Dreitonfolgen · Diatonisch',         'Three-note motifs · diatonic',          'dom7Dia',       3, [[1, 2, 3, 4], [5, 7]],    2, 53, 81, 12, { accent: { G7: 1.8, Bdim: 1.3 } }],
-      ['Dreitonfolgen · Schubert',           'Three-note motifs · Schubert',          'schubert',      3, [[6, 8, 9], [10, 11, 12]], 3, 53, 84, 12, { accent: SCHUBERT }],
-      ['Dreitonfolgen · Früher Schönberg',   'Three-note motifs · early Schönberg',   'schoenberg',    3, [[13, 14], [15, 16]],      3, 53, 84, 20, { accent: EARLY_SCHOENBERG }],
+      ['Dorisch',                            'Dorian',                                null,            1, [[8], [9]],                1, 57, 77, 15, { mode: 'dorian' }],
+      ['Mixolydisch',                        'Mixolydian',                            null,            1, [[9], [10]],               1, 55, 79, 15, { mode: 'mixolydian' }],
+      ['Phrygisch',                          'Phrygian',                              null,            1, [[10], [11]],              1, 55, 77, 16, { mode: 'phrygian' }],
+      ['Lydisch',                            'Lydian',                                null,            1, [[6], [12]],               1, 53, 77, 16, { mode: 'lydian' }],
+      ['Chromatische Akkorde',               'Chromatic chords',                      'secDom',        1, [[5, 7]],                  2, 53, 79, 18, { accent: SEC_DOM }],
+      ['Zweitonfolgen · Diatonisch',         'Two-note motifs · diatonic',            'dom7Dia',       2, [[1, 2, 3, 4], [5]],       2, 55, 79, 16, { accent: { G7: 1.8, Bdim: 1.3 } }],
+      ['Zweitonfolgen · Zwischendominanten', 'Two-note motifs · secondary dominants', 'klassik',       2, [[7], [8, 9]],             2, 53, 81, 18, { accent: KLASSIK }],
+      ['Zweitonfolgen · Schubert',           'Two-note motifs · Schubert',            'schubert',      2, [[6, 10, 11]],             3, 53, 81, 20, { accent: SCHUBERT }],
+      ['Zweitonfolgen · Früher Schönberg',   'Two-note motifs · early Schönberg',     'schoenberg',    2, [[12], [13, 14]],          3, 53, 84, 20, { accent: EARLY_SCHOENBERG }],
+      ['Dreitonfolgen · Diatonisch',         'Three-note motifs · diatonic',          'dom7Dia',       3, [[1, 2, 3, 4], [5, 7]],    2, 53, 81, 20, { accent: { G7: 1.8, Bdim: 1.3 } }],
+      ['Dreitonfolgen · Schubert',           'Three-note motifs · Schubert',          'schubert',      3, [[6, 8, 9], [10, 11, 12]], 3, 53, 84, 22, { accent: SCHUBERT }],
+      ['Dreitonfolgen · Früher Schönberg',   'Three-note motifs · early Schönberg',   'schoenberg',    3, [[13, 14], [15, 16]],      3, 53, 84, 24, { accent: EARLY_SCHOENBERG }],
     ];
 
     // Chromatic course: the same path with altered chords, then constant modulation
@@ -3263,18 +3263,18 @@
       ['C-Dur-Dreiklang',                  'C major triad',                     'cOnly',         1, [[1, 2], [3, 4]],          0, 60, 72, 12, { open: true }],
       ['Hauptdreiklänge in Dur',           'Major primary triads',              'majPrimaryChr', 1, [[5], [7]],                0, 55, 72, 14],
       ['Hauptdreiklänge in Moll',          'Minor primary triads',              'minPrimaryChr', 1, [[7], [8]],                0, 57, 76, 14, { home: 'Am' }],
-      ['Dorisch',                          'Dorian',                            null,            1, [[8], [9]],                1, 57, 77, 14, { mode: 'dorian' }],
-      ['Mixolydisch',                      'Mixolydian',                        null,            1, [[9], [10]],               1, 55, 79, 14, { mode: 'mixolydian' }],
-      ['Phrygisch',                        'Phrygian',                          null,            1, [[10], [11]],              1, 55, 77, 14, { mode: 'phrygian' }],
-      ['Lydisch',                          'Lydian',                            null,            1, [[6], [12]],               1, 53, 77, 14, { mode: 'lydian' }],
-      ['Zweitonfolgen · Dur, Moll, Modi',  'Two-note motifs · major, minor, modes', 'dom7Chr',   2, [[2, 3, 4], [5], [7]],     2, 55, 79, 16, { accent: { G7: 1.8, E7: 1.5, Bdim: 1.3 } }],
-      ['Zweitonfolgen · Schubert',         'Two-note motifs · Schubert',        'schubert',      2, [[1, 8, 9], [6], [10, 11]], 3, 53, 81, 16, { accent: SCHUBERT }],
-      ['Zweitonfolgen · Früher Schönberg', 'Two-note motifs · early Schönberg', 'schoenbergChr', 2, [[12], [13, 14]],          3, 53, 84, 16, { accent: EARLY_SCHOENBERG }],
-      ['Dreitonfolgen · Dur, Moll, Modi',  'Three-note motifs · major, minor, modes', 'dom7Chr', 3, [[2, 3, 4], [5], [7]],     2, 53, 81, 18, { accent: { G7: 1.8, E7: 1.5, Bdim: 1.3 } }],
-      ['Dreitonfolgen · Schubert',         'Three-note motifs · Schubert',      'schubert',      3, [[1, 8, 9], [6, 10, 11], [12]], 3, 53, 84, 18, { accent: SCHUBERT }],
+      ['Dorisch',                          'Dorian',                            null,            1, [[8], [9]],                1, 57, 77, 15, { mode: 'dorian' }],
+      ['Mixolydisch',                      'Mixolydian',                        null,            1, [[9], [10]],               1, 55, 79, 15, { mode: 'mixolydian' }],
+      ['Phrygisch',                        'Phrygian',                          null,            1, [[10], [11]],              1, 55, 77, 16, { mode: 'phrygian' }],
+      ['Lydisch',                          'Lydian',                            null,            1, [[6], [12]],               1, 53, 77, 16, { mode: 'lydian' }],
+      ['Zweitonfolgen · Dur, Moll, Modi',  'Two-note motifs · major, minor, modes', 'dom7Chr',   2, [[2, 3, 4], [5], [7]],     2, 55, 79, 18, { accent: { G7: 1.8, E7: 1.5, Bdim: 1.3 } }],
+      ['Zweitonfolgen · Schubert',         'Two-note motifs · Schubert',        'schubert',      2, [[1, 8, 9], [6], [10, 11]], 3, 53, 81, 20, { accent: SCHUBERT }],
+      ['Zweitonfolgen · Früher Schönberg', 'Two-note motifs · early Schönberg', 'schoenbergChr', 2, [[12], [13, 14]],          3, 53, 84, 20, { accent: EARLY_SCHOENBERG }],
+      ['Dreitonfolgen · Dur, Moll, Modi',  'Three-note motifs · major, minor, modes', 'dom7Chr', 3, [[2, 3, 4], [5], [7]],     2, 53, 81, 20, { accent: { G7: 1.8, E7: 1.5, Bdim: 1.3 } }],
+      ['Dreitonfolgen · Schubert',         'Three-note motifs · Schubert',      'schubert',      3, [[1, 8, 9], [6, 10, 11], [12]], 3, 53, 84, 22, { accent: SCHUBERT }],
       ['Dreitonfolgen · Früher Schönberg', 'Three-note motifs · early Schönberg', 'schoenbergChr', 3, [[13, 14], [15, 16]],    3, 53, 84, 24, { accent: EARLY_SCHOENBERG }],
-      ['Dreitonfolgen · Modulation',       'Three-note motifs · modulation',    'schoenbergChr', 3, [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14, 15, 16]], 3, 53, 84, 60, { modulating: true }],
-      ['Dreitonfolgen · Freie Töne',       'Three-note motifs · free notes',    'schoenbergChr', 3, [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14, 15, 16]], 3, 53, 84, 60, { modulating: true, open: true }],
+      ['Dreitonfolgen · Modulation',       'Three-note motifs · modulation',    'schoenbergChr', 3, [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14, 15, 16]], 3, 53, 84, 36, { modulating: true }],
+      ['Dreitonfolgen · Freie Töne',       'Three-note motifs · free notes',    'schoenbergChr', 3, [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12], [13, 14, 15, 16]], 3, 53, 84, 40, { modulating: true, open: true }],
     ];
 
     function hasVoiceParallels(v0, v1) {
@@ -3625,6 +3625,7 @@
         this.awaySteps = 0;
         this.sinceTonic = 0;
         this.recentChords = [];
+        this.recentRoles = [];
         this.plainRun = 0;
         this.heard = new Map();
         this.means = new Map();
@@ -3641,6 +3642,14 @@
         this.awaySteps = 0;
         this.sinceTonic = 0;
         this.recentChords = [];
+        this.recentRoles = [];
+      }
+
+      recordRole(chord, notes) {
+        if (!chord || !notes?.length) return;
+        const pc = mod(notes.at(-1).midi, 12);
+        this.recentRoles.push(chord.pcs.indexOf(pc));
+        if (this.recentRoles.length > 6) this.recentRoles.shift();
       }
 
       allowedChordIds(stage, comfortLevel = 0) {
@@ -3812,7 +3821,7 @@
 
         // A dissonance continues to a chord of its own function whenever the pool offers one.
         const bound = prev?.chord.unstable && entries.some(e => prev.chord.next.includes(e.chord.id));
-        const scoredEntries = [];
+        const byChord = new Map();
         for (const { chord, inv, obligated } of entries) {
           if (bound && !prev.chord.next.includes(chord.id)) continue;
           // Sevenths, ninths and diminished fifths must already have sounded.
@@ -3822,73 +3831,102 @@
             continue;
           }
           // Skip exact same chord back-to-back whenever another chord is available (unless obligated or uniquely needed)
-          const wants = wanted?.some(pc => stageTargetPcs(stage, chord).includes(pc));
           if (!obligated && lastId === chord.id && entries.some(e => e.chord.id !== chord.id) &&
               !wanted?.some(pc => entries.every(e => (e.chord === chord) === stageTargetPcs(stage, e.chord).includes(pc)))) continue;
+          let group = byChord.get(chord.id);
+          if (!group) {
+            group = { chord, obligated, invs: [] };
+            byChord.set(chord.id, group);
+          }
+          if (obligated) group.obligated = true;
+          if (!group.invs.includes(inv)) group.invs.push(inv);
+        }
+
+        // Score once per distinct chord so multi-inversion chords cannot crowd other legal chords out of the shortlist.
+        const scoredChords = [];
+        for (const group of byChord.values()) {
+          const { chord, obligated, invs } = group;
+          const tPcs = stageTargetPcs(stage, chord);
+          const wants = Boolean(wanted?.some(pc => tPcs.includes(pc)));
           let pre = 0;
           if (obligated) pre += 10;
-          if (prev?.chord.next?.includes(chord.id)) pre += 3.4;
+          const inNext = prev?.chord.next?.includes(chord.id);
+          if (inNext) pre += 2.4;
+          else if (comfortLevel === 0 && stage.mixed && prev) pre -= 2.2;
           // Prepared dissonances are rarer guests, so take them when they fit.
-          if (chord.prepared.length && comfortLevel === 0) pre += 1.4;
-          if (wanted?.length) pre += wants ? 5.5 : 0;
+          if (chord.prepared.length && comfortLevel === 0) pre += 1.2;
+          if (wanted?.length) pre += wants ? 3.8 : 0;
           else if (preferredPairs?.length) {
-            const tPcs = stageTargetPcs(stage, chord);
             let pairMatch = false, singleMatch = false;
             for (const [pa, pb, second] of preferredPairs) {
               const hasA = tPcs.includes(pa), hasB = tPcs.includes(pb);
               if (second ? hasA || hasB : hasA && hasB) { pairMatch = true; break; }
               if (hasB) singleMatch = true;
             }
-            if (pairMatch) pre += 5.5;
-            else if (singleMatch && stage.noteCount === 1) pre += 2.6;
+            if (pairMatch) pre += 3.8;
+            else if (singleMatch && stage.noteCount === 1) pre += 1.8;
           }
           if (modal) {
-            if (this.sinceTonic >= 2 && chord.id === modal.tonic) pre += 2.6;
+            if (this.sinceTonic >= 2 && chord.id === modal.tonic) pre += 1.6;
           } else {
             const homeId = stage.home;
-            if (this.sinceTonic >= 4 && chord.id === homeId) pre += 3.0;
-            else if (this.sinceTonic >= 3 && (chord.id === 'G7' || chord.id === 'G') && homeId === 'C') pre += 1.6;
-            if (this.awaySteps >= 1 && chord.tier <= 2) pre += 2.2;
+            if (this.sinceTonic >= 4 && chord.id === homeId) pre += 2.2;
+            else if (this.sinceTonic >= 3 && (chord.id === 'G7' || chord.id === 'G') && homeId === 'C') pre += 1.1;
+            if (this.awaySteps >= 1 && chord.tier <= 2) pre += 1.4;
           }
           if (comfortLevel === 0 && stage.mixed) {
-            const recentCount = this.recentChords.slice(-5).filter(id => id === chord.id).length;
-            pre -= recentCount * 1.4;
+            const recentCount = this.recentChords.slice(-6).filter(id => id === chord.id).length;
+            pre -= recentCount * 1.6;
             pre += stage.accent[chord.id] ?? 0;
-            pre += (prev?.chord.next.includes(chord.id) ? 0 : -3) + 5 * this.random() * this.novelty(chord);
-            if (stage.style && !chord.plain && this.plainRun) pre += 3;
-            if (difficulty > 0 && chord.tier >= 3) pre += difficulty * .45;
+            pre += (stage.style ? 4.6 : 3.0) * this.novelty(chord);
+            if (stage.style && !chord.plain && this.plainRun) pre += 2.4;
+            if (difficulty > 0 && chord.tier >= 3) pre += difficulty * .35;
           }
-          if (chord.id === 'Bdim') pre += inv === 1 ? 1.8 : -.8;
-          else if (chord.id === 'Db') pre += inv === 1 ? 1.4 : -.4;
-          else if (inv === 0) pre += (1 - targetInvRate) * 1.6;
-          else if (inv === 1) pre += targetInvRate * 1.5;
-          else pre += targetInvRate * 1.2;
-          scoredEntries.push({ chord, inv, obligated, pre: pre + this.random() * 1.35 });
+          // Broad per-chord randomization so all musically legal chords compete instead of locking into one sequence.
+          const chordJitter = this.random() * 3.0;
+          const rankedInvs = invs.map(inv => {
+            let invBonus = 0;
+            if (chord.id === 'Bdim') invBonus = inv === 1 ? 1.8 : -.8;
+            else if (chord.id === 'Db') invBonus = inv === 1 ? 1.4 : -.4;
+            else if (inv === 0) invBonus = (1 - targetInvRate) * 1.6;
+            else if (inv === 1) invBonus = targetInvRate * 1.5;
+            else invBonus = targetInvRate * 1.2;
+            return { inv, invBonus, rank: invBonus + this.random() * 1.4 };
+          }).sort((a, b) => b.rank - a.rank);
+          scoredChords.push({ chord, obligated, pre: pre + chordJitter, rankedInvs });
         }
-        scoredEntries.sort((a, b) => b.pre - a.pre);
-        const shortlisted = scoredEntries.slice(0, 10);
+        scoredChords.sort((a, b) => b.pre - a.pre);
+        const maxChords = scoredChords.length <= 6 ? scoredChords.length : 18;
+        const maxInvsPerChord = scoredChords.length <= 5 ? 2 : 1;
 
-        for (const { chord, inv, obligated, pre } of shortlisted) {
-          const solved = solveVoicing(prev, chord, inv, targetMidis);
-          if (!solved) continue;
-          // 1-step Schönberg lookahead: enter a dissonance, 6/4 or 4/2 only if its resolution can voice cleanly
-          const ob = this.nextObligation(chord, inv, stage);
-          const probe = { chord, inv, voices: solved.voices };
-          if (ob ? !this.canReach(probe, ob.allowedChords, ob.targetInvs)
-            : chord.unstable && !this.canReach(probe, chord.next.filter(id => poolSet.has(id)))) continue;
-          let score = pre - solved.cost * .14;
-          // Slight preference for smooth bass motion when using inversions
-          if (prev && inv > 0) {
-            const bassStep = Math.abs(solved.voices[0] - prev.voices[0]);
-            if (bassStep <= 2) score += 1.3;
-            else if (bassStep > 5) score -= 1.0;
+        for (const { chord, obligated, pre, rankedInvs } of scoredChords.slice(0, maxChords)) {
+          let added = 0;
+          for (const { inv, invBonus } of rankedInvs) {
+            const solved = solveVoicing(prev, chord, inv, targetMidis);
+            if (!solved) continue;
+            // 1-step Schönberg lookahead: enter a dissonance, 6/4 or 4/2 only if its resolution can voice cleanly
+            const ob = this.nextObligation(chord, inv, stage);
+            const probe = { chord, inv, voices: solved.voices };
+            if (ob ? !this.canReach(probe, ob.allowedChords, ob.targetInvs)
+              : chord.unstable && !this.canReach(probe, chord.next.filter(id => poolSet.has(id)))) continue;
+            let score = pre + invBonus * .65 - solved.cost * .14;
+            // Slight preference for smooth bass motion when using inversions
+            if (prev && inv > 0) {
+              const bassStep = Math.abs(solved.voices[0] - prev.voices[0]);
+              if (bassStep <= 2) score += 1.1;
+              else if (bassStep > 5) score -= .9;
+            }
+            results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score, obligated });
+            if (++added >= maxInvsPerChord) break;
           }
-          results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score, obligated });
         }
         if (!results.length) {
           // Nothing suitable in the reduced choice: any chord of the stage that keeps the rules.
           const last = prev?.chord.next ?? [];
-          const pool = [...stage.chordPool].sort((a, b) => last.includes(b) - last.includes(a));
+          const pool = [...stage.chordPool]
+            .map(id => ({ id, r: (last.includes(id) ? 2 : 0) + this.random() }))
+            .sort((a, b) => b.r - a.r)
+            .map(x => x.id);
           for (const id of pool) {
             const chord = HARMONY_CHORD_BY_ID.get(id);
             if (!chord || !chord.prepared.every(pc => prev?.chord.pcs.includes(pc))) continue;
@@ -3898,8 +3936,9 @@
               const probe = { chord, inv, voices: solved.voices };
               if (chord.unstable && !this.canReach(probe, chord.next.filter(next => poolSet.has(next)))) continue;
               results.push({ chord, inv, voices: solved.voices, cost: solved.cost, score: -solved.cost * .14, obligated: false });
+              break;
             }
-            if (results.length >= 6) break;
+            if (results.length >= 8) break;
           }
         }
         if (!results.length) {
@@ -5190,12 +5229,14 @@
         regular.push(a.value);
       }
       const stageVals = [];
+      let stageTotal = 0;
       for (let i = st.attempts.length - 1; i >= 0 && st.stageLog.length; i--) {
         const a = st.attempts[i];
         if (a.stage !== stage.number) {
           if (Array.isArray(st.masteredStages)) continue;
           break;
         }
+        if (a.role !== 'boost') stageTotal++;
         if (practiceRole(a.role) || a.repeat) continue;
         if (stageRegular < st.stageLog.length) {
           stageRegular++;
@@ -5217,27 +5258,39 @@
       const regOk = !regular.length || mean(regular) >= .9 || (regular.length >= 10 && mean(regular.slice(0, 10)) >= .9);
       const recOk = !recent.length || mean(recent) >= .9 || (recent.length >= 10 && mean(recent.slice(0, 10)) >= .9);
       if (!strongInStage && (!regOk || !recOk)) return null;
-      if (stage.paired && st.stageLog.length >= 6 && mean(st.stageLog) < .9) return null;
+      if (stage.paired && st.stageLog.length >= 6 && mean(st.stageLog) < .89) return null;
 
-      // Measure fluency & cross-mode transfer to trim redundant reps when mastery is unmistakable.
+      const stageList = course(profile, mode).stages;
+      const stageFrac = stageList.length > 2 ? clamp((stage.number - 1) / (stageList.length - 2), 0, 1) : 0;
+
+      // Measure fluency & cross-mode transfer for a modest clean-play trim (never skipping stages in 2 rounds).
       const stageClean = stageRegular >= 8 && stageHits === stageRegular && (!stage.paired || st.stageLog.every(v => v === 1));
       const transfer = crossModeStageTransfer(profile, stage, mode);
       const tModeKey = Object.keys(st.timing).at(-1) || timeMode(profile);
       const stageSkillTimes = stage.skills.flatMap(k => validTimes(profile, tModeKey, k, mode).slice(-4));
       const fluent = stageSkillTimes.length >= 4 && median(stageSkillTimes) <= .95;
       const turbo = stageClean && (fluent || transfer >= .6);
-      const cleanTrim = turbo ? .78 : stageClean ? .86 : 1;
+      const cleanTrim = turbo ? .90 : stageClean ? .95 : 1;
 
       if (stage.paired) {
-        const diaHarmony = stage.harmony && !stage.chromatic;
         const phrases = st.stageLog.length;
         const perSkillTarget = stage.skills.length <= 4 ? 2 : 1;
-        const minPhrases = diaHarmony
-          ? (stage.noteCount >= 3 ? (turbo ? 9 : 10) : (turbo ? 11 : 12))
-          : Math.max(15, turbo ? 15 : 16);
-        const minFresh = diaHarmony
-          ? Math.min(stage.minNew, stage.noteCount >= 3 ? (turbo ? 10 : 12) : (turbo ? 10 : 12))
-          : Math.max(stage.skills.length * perSkillTarget, Math.min(stage.minNew, turbo ? 14 : 16));
+        // Proportional stage length: early multi-note stages ~15-20 phrases (3-4 rounds),
+        // growing smoothly to ~25-30 phrases (5-6 rounds) in later stages and ~35 for modulating capstone.
+        // Keep minPhrases <= STAGE_WINDOW (30) because stageLog is capped at STAGE_WINDOW;
+        // modulating stages use st.stageNew (uncapped phrase count) to reach ~35 phrases cleanly.
+        const basePhrases = stage.modulating ? STAGE_WINDOW
+          : Math.min(STAGE_WINDOW, Math.round((stage.harmony ? 14 : 15) + stageFrac * 12));
+        const minPhrases = Math.max(15, Math.min(STAGE_WINDOW, Math.round(basePhrases * cleanTrim)));
+        const minStageNewPhrases = stage.modulating ? Math.round(35 * cleanTrim) : 0;
+        const testedSkillQuota = stage.harmony && stage.skills.length > 8
+          ? Math.ceil(stage.skills.length * .82)
+          : stage.skills.length;
+        const freshFloor = testedSkillQuota * perSkillTarget;
+        const baseFresh = stage.modulating
+          ? Math.min(stage.minNew, 34)
+          : Math.min(stage.minNew, Math.max(freshFloor, Math.round(basePhrases * .85)));
+        const minFresh = Math.max(freshFloor, Math.min(stage.minNew, Math.round(baseFresh * cleanTrim)));
         const minPairs = stage.chromatic
           ? Math.min(4, unique(stage.goals.map(e => e.from.pc)).length)
           : Math.min(3, stage.pairs.length);
@@ -5246,11 +5299,11 @@
           return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
             (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
         });
-        // Multi-note diatonic harmony stages with many skills (8–14) shouldn't force grinding every rare direction once a broad majority is proven cleanly.
-        const testedSkillQuota = diaHarmony && stage.skills.length > 7 ? 7 : stage.skills.length;
+        // Multi-note harmony stages with many skills (10–32) prove a broad majority (>= 82%) cleanly
+        // so one obscure interval inside a rare chord cannot trap a flawless learner for 50+ phrases.
         const provenSkills = stage.skills.length - allMissing.length;
         const missing = provenSkills >= testedSkillQuota ? [] : allMissing;
-        const ready = phrases >= minPhrases && freshHits >= minFresh &&
+        const ready = phrases >= minPhrases && st.stageNew >= minStageNewPhrases && freshHits >= minFresh &&
           pairs.size >= minPairs && !missing.length &&
           !st.focus.some(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
         const skillProg = testedSkillQuota
@@ -5258,6 +5311,7 @@
           : 1;
         const progress = Math.min(1,
           phrases / minPhrases,
+          minStageNewPhrases ? st.stageNew / minStageNewPhrases : 1,
           freshHits / minFresh,
           minPairs ? pairs.size / minPairs : 1,
           skillProg,
@@ -5269,12 +5323,25 @@
       const perSkillTarget = chromIntro ? (turbo ? 3 : 4)
         : stage.chromatic ? (stage.skills.length <= 6 ? 2 : 1)
         : (stage.skills.length <= 4 ? 2 : 1);
+      // Proportional single-note stage length:
+      // - Harmony & chromatic single-note: ~14-19 tasks early -> ~19-24 tasks later (4-5 rounds).
+      // - Diatonic single-note (which also plays unscored intro tasks): ~14-15 real tasks early -> ~19-20 later;
+      //   minStageTotal guarantees no stage ever finishes in 2 rounds (9-10 tasks).
+      const baseReg = chromIntro ? 19
+        : stage.harmony ? Math.round(14 + stageFrac * 11)
+        : stage.chromatic ? Math.round(15 + stageFrac * 9)
+        : Math.round(11 + stageFrac * 3);
+      const diaTrim = !stage.harmony && !stage.chromatic ? (turbo ? .78 : stageClean ? .86 : 1) : cleanTrim;
+      const minStageRegular = Math.max(stage.harmony || stage.chromatic ? 14 : 9, Math.min(STAGE_WINDOW, Math.round(baseReg * diaTrim)));
+      const minStageTotal = Math.max(minStageRegular, Math.round(12 + stageFrac * 2.5));
       const baseFresh = chromIntro ? 18
-        : stage.chromatic ? Math.min(Math.max(stage.minNew, 12), Math.max(12, stage.skills.length * 2))
-        : Math.min(Math.max(stage.minNew, 10), Math.max(10, stage.skills.length * 2));
-      const baseReg = chromIntro ? 18 : stage.chromatic ? 14 : 11;
-      const minFresh = cleanTrim < 1 ? Math.max(stage.skills.length * perSkillTarget, Math.round(baseFresh * cleanTrim)) : baseFresh;
-      const minStageRegular = cleanTrim < 1 ? Math.max(9, Math.round(baseReg * cleanTrim)) : baseReg;
+        : !stage.harmony && !stage.chromatic
+          ? Math.min(Math.max(stage.minNew, 10), Math.max(10, stage.skills.length * 2))
+        : Math.min(
+            Math.max(stage.minNew, stage.skills.length * perSkillTarget),
+            Math.max(stage.skills.length * perSkillTarget, Math.round(baseReg * .70)),
+          );
+      const minFresh = Math.max(stage.skills.length * perSkillTarget, Math.round(baseFresh * diaTrim));
       const minPairs = chromIntro
         ? Math.min(turbo ? 5 : 6, unique(stage.goals.map(e => e.from.pc)).length)
         : stage.chromatic ? Math.min(5, unique(stage.goals.map(e => e.from.pc)).length)
@@ -5285,7 +5352,7 @@
         return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
           (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
       });
-      const ready = (regular.length >= 10 || strongInStage) && stageRegular >= minStageRegular && freshHits >= minFresh &&
+      const ready = (regular.length >= 10 || strongInStage) && stageRegular >= minStageRegular && stageTotal >= minStageTotal && freshHits >= minFresh &&
         pairs.size >= minPairs && stageFrictionHits >= needFriction &&
         !missing.length && !st.focus.some(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
       const skillProg = stage.skills.length
@@ -5293,6 +5360,7 @@
         : 1;
       const progress = Math.min(1,
         stageRegular / minStageRegular,
+        stageTotal / minStageTotal,
         freshHits / minFresh,
         minPairs ? pairs.size / minPairs : 1,
         needFriction ? stageFrictionHits / needFriction : 1,
@@ -7826,12 +7894,14 @@
         const validPcs = stageTargetPcs(s, choice.chord);
         const len = this.harmonyPhraseLength(s, allNotes, choice.chord);
         if (len === 1) {
+          engine.recordRole(choice.chord, [startNote]);
           this.addTask(startNote, null, 'start');
           this.round.at(-1).chord = committed;
           return;
         }
         const m1 = (s.moves.get(startNote) || []).filter(e => harmonyPhraseFits(validPcs, this.chromatic, e));
         if (!m1.length) {
+          engine.recordRole(choice.chord, [startNote]);
           this.addTask(startNote, null, 'start');
           this.round.at(-1).chord = committed;
           return;
@@ -7844,6 +7914,7 @@
           const pool2 = alternatives.length ? alternatives : m2;
           if (pool2.length) phrase.push(pool2[Math.floor(this.random() * pool2.length)].to);
         }
+        engine.recordRole(choice.chord, phrase);
         this.pushPhrase(phrase, null, 'review');
         this.round.at(-1).chord = committed;
       }
@@ -7852,6 +7923,7 @@
         const refined = solveVoicing(engine.prev, picked.ch.chord, picked.ch.inv, picked.notes.map(n => n.midi));
         const finalChoice = refined ? { ...picked.ch, voices: refined.voices } : picked.ch;
         const committed = engine.commit(finalChoice, s);
+        engine.recordRole(finalChoice.chord, picked.notes);
         if (picked.notes.length === 1) {
           this.addTask(picked.notes[0], this.buildEdge(from, picked.notes[0], previous), picked.role);
           this.round.at(-1).chord = committed;
@@ -7886,16 +7958,24 @@
         const focusPos = focus && this.lastTask?.role !== 'correction' ? focus.pos : null;
         if (startNote) return this.addHarmonyAnchor(startNote, s, engine, allNotes);
 
-        // Precompute skill need ranks across current stage pool
+        // Precompute skill need ranks across current stage pool.
+        // Only current-stage goal skills get unpracticed deficit urgency so jumping into a later stage
+        // cannot let unpracticed earlier-stage skills drown out this stage's goals and stall part unlocking.
         const rank = new Map();
         const finalAccMean = s.final ? mean(s.pool.map(k => mean(skillResults(p, k, mode)))) : 1;
         for (const key of s.pool) {
           const results = skillResults(p, key, mode);
+          const isGoal = s.final || s.bySkill.has(key);
           const ready = !s.final && skillReady(p, key, mode);
           const acc = results.length ? mean(results) : 0;
           const weakness = s.final ? 1 - acc : 1 - skillReadiness(p, key, mode);
           const deficit = Math.max(0, (s.final ? FULL_ATTEMPTS : SKILL_READY.attempts) - results.length);
-          let need = (ready || s.final ? 0 : 2.4) + weakness * 4.6 + deficit * .45;
+          let need = 0;
+          if (isGoal) {
+            need = (ready || s.final ? 0 : 2.4) + weakness * 4.6 + deficit * .45;
+          } else if (results.length > 0 && acc < .85) {
+            need = (1 - acc) * 2.2;
+          }
           if (s.final) {
             if (deficit > 0) need += 3.5 + deficit * .7;
             else if (finalAccMean < FULL_ACCURACY - 1e-10 && acc < FULL_ACCURACY) need += 3.2 + (1 - acc) * 5.0;
@@ -7928,6 +8008,8 @@
         const edgeScores = s.noteCount > 1 ? new Map() : null;
         const prevNote = this.history.at(-2) ?? null;
         const prevPrevNote = this.history.at(-3) ?? null;
+        const unlockingPart = !s.final && s !== this.stage;
+        const needsExposure = !s.final && status && status.exposure < 1;
         const scoreEdge = (e, inComfort) => {
           if (edgeScores?.has(e)) return edgeScores.get(e) + this.random() * .55;
           const dirKey = e.keys.directions;
@@ -7935,7 +8017,7 @@
           const open = status?.missingPositions?.has(e.position) ? 5.2 : 0;
           const missKey = missingSkillSet.has(dirKey) ? 3.5 : 0;
           const missPair = status?.missingPairs?.includes(e.pair) ? 1.1 : 0;
-          const isNew = !s.final && s.isNew(e) ? 1.2 : 0;
+          const isNew = !s.final && s.isNew(e) ? (unlockingPart ? 4.4 : needsExposure ? 2.6 : 1.2) : 0;
           const focusHit = focusPos && e.position === focusPos ? 12.0 : 0;
           const previewHit = this.preview && e.keys.intervals === this.preview.key ? 14.0 : 0;
           const boostHit = !this.preview && activeBoosts.length && edgeMatchesBoost(e, st.boosts) ? 4.2 : 0;
@@ -7986,15 +8068,55 @@
 
         // Open leaps from the current note decide which chord comes next.
         const wanted = s.noteCount === 1 ? unique((s.moves.get(from) || [])
-          .filter(e => e.position === focusPos || status?.missingPositions?.has(e.position) || missingSkillSet.has(e.keys.directions))
+          .filter(e => e.position === focusPos || status?.missingPositions?.has(e.position) || missingSkillSet.has(e.keys.directions) || (needsExposure && s.isNew(e)))
           .map(e => mod(e.to.midi, 12))) : null;
         let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: this.difficulty, preferredPairs, wanted });
         if (!cands.length) cands = engine.candidates(s, { comfortLevel: 0, difficulty: 0, preferredPairs });
-        // Free notes leave the choice of chord to the harmony alone.
-        if (s.openPcs) cands = cands.sort((a, b) => b.score - a.score).slice(0, 1);
+        const sampleByScore = (items, getScore, temp) => {
+          if (items.length <= 1) return items[0];
+          const maxScore = Math.max(...items.map(getScore));
+          let totalW = 0;
+          const ws = items.map(item => {
+            const w = Math.exp((getScore(item) - maxScore) / temp);
+            totalW += w;
+            return w;
+          });
+          let r = this.random() * totalW;
+          for (let i = 0; i < items.length; i++) {
+            r -= ws[i];
+            if (r <= 0) return items[i];
+          }
+          return items[0];
+        };
+        // Free notes leave the choice of chord to the harmony alone, sampled across legal options.
+        if (s.openPcs && cands.length > 1) cands = [sampleByScore(cands, c => c.score, 1.8)];
+
+        // Chord-tone role balance prevents consecutive root-lock (e.g. asked note always matching chord root).
+        const recentRoles = engine.recentRoles;
+        let rootStreak = 0;
+        for (let i = recentRoles.length - 1; i >= 0 && recentRoles[i] === 0; i--) rootStreak++;
+        const recentRoots = recentRoles.slice(-4).filter(r => r === 0).length;
+        const lastRole = recentRoles.at(-1) ?? -1;
+        const roleAdjustment = (chord, notes) => {
+          const roleIdx = chord.pcs.indexOf(mod(notes.at(-1).midi, 12));
+          if (roleIdx < 0) return 0;
+          if (notes.length === 1) {
+            if (roleIdx === 0) {
+              let pen = 0;
+              if (rootStreak >= 1) pen -= 1.8 * rootStreak;
+              if (recentRoots >= 2) pen -= 1.1 * (recentRoots - 1);
+              return pen;
+            }
+            let adj = (rootStreak >= 1 || recentRoots >= 2) ? .8 : .25;
+            if (lastRole === roleIdx) adj -= .7;
+            return adj;
+          }
+          if (roleIdx === 0 && rootStreak >= 2) return -.9;
+          if (roleIdx > 0 && rootStreak >= 2) return .5;
+          return 0;
+        };
+
         const bestCombos = [];
-        // After a plain chord the style stages continue with one of their own colours.
-        const colourTurn = s.style && comfort === 0 && engine.plainRun > 0;
 
         for (const ch of cands) {
           const validPcs = stageTargetPcs(s, ch.chord);
@@ -8007,12 +8129,14 @@
               const independent = this.repeatStatus(e) === 'independent';
               // Modal stages allow all diatonic scale tones, with a soft musical preference for chord tones.
               const modalFit = chordPcs && chordPcs.includes(mod(e.to.midi, 12)) ? .75 : 0;
-              const total = eScore + modalFit + ch.score * .55 + this.random() * .35;
+              const pedScore = eScore + modalFit;
+              const harmScore = ch.score * .6 + roleAdjustment(ch.chord, [e.to]);
+              const total = pedScore + harmScore;
               const role = this.preview ? 'boost'
                 : (focusPos && e.position === focusPos) ? (focus.control ? 'control' : 'correction')
                 : (!this.preview && activeBoosts.length && edgeMatchesBoost(e, st.boosts)) ? 'boost'
                 : (!s.final && s.isNew(e)) ? 'new' : 'review';
-              bestCombos.push({ ch, notes: [e.to], edge: e, role, total, independent });
+              bestCombos.push({ ch, notes: [e.to], edge: e, role, pedScore, harmScore, total, independent });
             }
           } else {
             // A diatonic neighbour can start a motif. Keep the silent entry within reach.
@@ -8025,8 +8149,8 @@
               harmonyPhraseFits(validPcs, this.chromatic, e) || !this.chromatic && len === 3 &&
               s.moves.get(e.to).some(next => harmonyPhraseFits(validPcs, false, e, next))));
             if (!audible.length) continue;
-            // Rank top audible legs inside this chord so search stays O(1) fast
-            const ranked = audible.map(e => ({ e, s: scoreEdge(e, comfort) })).sort((a, b) => b.s - a.s).slice(0, 4);
+            // Rank top audible legs inside this chord so search stays O(1) fast while keeping rare targets reachable.
+            const ranked = audible.map(e => ({ e, s: scoreEdge(e, comfort) })).sort((a, b) => b.s - a.s).slice(0, 6);
             for (const { e: e1, s: s1 } of ranked) {
               const linkSpan = Math.abs(e1.from.midi - from.midi);
               if (linkSpan > s.linkReach) continue;
@@ -8035,11 +8159,13 @@
               if (len === 2) {
                 const notes = [e1.from, e1.to];
                 if (this.repeatsPhrase(notes)) continue;
+                const pedScore = s1 + linkBonus;
+                const harmScore = ch.score * .6 + roleAdjustment(ch.chord, notes);
                 const role = this.preview ? 'boost'
                   : (focusPos && e1.position === focusPos) ? (focus.control ? 'control' : 'correction')
                   : (!this.preview && activeBoosts.length && edgeMatchesBoost(e1, st.boosts)) ? 'boost'
                   : (!s.final && s.isNew(e1)) ? 'new' : 'review';
-                bestCombos.push({ ch, notes, edge: e1, role, total: s1 + linkBonus + ch.score * .55 + this.random() * .35, independent: ind1 });
+                bestCombos.push({ ch, notes, edge: e1, role, pedScore, harmScore, total: pedScore + harmScore, independent: ind1 });
               } else {
                 const continuations = (s.moves.get(e1.to) || []).filter(e2 => harmonyPhraseFits(validPcs, this.chromatic, e1, e2));
                 const alternatives = continuations.filter(e2 => e2.to !== e1.from);
@@ -8053,37 +8179,55 @@
                 const notes = [e1.from, e1.to, bestE2.to];
                 if (this.repeatsPhrase(notes)) continue;
                 const ind2 = this.repeatStatus(bestE2) === 'independent';
+                const pedScore = s1 + bestS2 * .55 + linkBonus;
+                const harmScore = ch.score * .6 + roleAdjustment(ch.chord, notes);
                 const role = this.preview ? 'boost'
                   : (focusPos && (e1.position === focusPos || bestE2.position === focusPos)) ? (focus.control ? 'control' : 'correction')
                   : (!this.preview && activeBoosts.length && (edgeMatchesBoost(e1, st.boosts) || edgeMatchesBoost(bestE2, st.boosts))) ? 'boost'
                   : (!s.final && (s.isNew(e1) || s.isNew(bestE2))) ? 'new' : 'review';
-                bestCombos.push({ ch, notes, edge: e1, role, total: s1 + bestS2 * .55 + linkBonus + ch.score * .55 + this.random() * .35, independent: ind1 && ind2 });
+                bestCombos.push({ ch, notes, edge: e1, role, pedScore, harmScore, total: pedScore + harmScore, independent: ind1 && ind2 });
               }
             }
           }
         }
 
         if (!bestCombos.length) {
-          // Safe fallback: pick best chord and its nearest chord tone
-          const ch = cands.sort((a, b) => b.score - a.score)[0];
+          // Safe fallback: pick chord across legal options and its nearest chord tone
+          const ch = sampleByScore(cands, c => c.score, 1.8);
           const validPcs = stageTargetPcs(s, ch.chord);
           const near = allNotes.filter(n => validPcs.includes(mod(n.midi, 12)))
             .sort((a, b) => Math.abs(a.midi - from.midi) - Math.abs(b.midi - from.midi));
           const to = near.find(n => n !== from) ?? near[0] ?? s.first;
           const committed = engine.commit(ch, s);
+          engine.recordRole(ch.chord, [to]);
           this.addTask(to, to !== from ? this.buildEdge(from, to, previous) : null, 'review');
           this.round.at(-1).chord = committed;
           return;
         }
 
-        if (s.mixed && comfort === 0) for (const c of bestCombos) {
-          if (!engine.prev?.chord.next.includes(c.ch.chord.id)) c.total -= 3;
-          else c.total += 4 * engine.novelty(c.ch.chord) + (colourTurn && !c.ch.chord.plain ? 4 : 0);
-        }
         const freshCombos = bestCombos.filter(c => c.independent || c.role === 'correction' || c.role === 'control' || c.role === 'boost');
         const poolCombos = freshCombos.length ? freshCombos : bestCombos;
-        poolCombos.sort((a, b) => b.total - a.total);
-        const picked = poolCombos[0];
+        // Keep combos near the best pedagogical target so missing skills, focus and exposure stay sharp,
+        // while letting unheard chromatic colour chords compete in 2n/3n style stages despite fewer white-key tones.
+        const bestPed = Math.max(...poolCombos.map(c => c.pedScore));
+        const pedBand = (focusPos || this.preview) ? 1.2 : s.noteCount === 1 ? 3.0 : 5.5;
+        const finalists = poolCombos.filter(c => c.pedScore >= bestPed - (
+          !focusPos && !this.preview && s.style && s.noteCount > 1 && !c.ch.chord.plain && engine.novelty(c.ch.chord) >= .5
+            ? 7.5 : pedBand
+        ));
+        const byChord = new Map();
+        for (const c of finalists) {
+          const id = c.ch.chord.id;
+          let list = byChord.get(id);
+          if (!list) { list = []; byChord.set(id, list); }
+          list.push(c);
+        }
+        const chordGroups = [...byChord.values()].map(list => {
+          list.sort((a, b) => b.total - a.total);
+          return { list, best: list[0].total };
+        });
+        const chosenGroup = sampleByScore(chordGroups, g => g.best, comfort >= 2 ? 1.0 : 2.4);
+        const picked = sampleByScore(chosenGroup.list.slice(0, 4), c => c.total, 1.2);
         // Re-solve voicing lightly aware of the final target MIDI register
         this.commitHarmonyTask(engine, s, picked, from, previous);
       }
@@ -16551,17 +16695,19 @@
     // comes with every loudness, and the app changes its own volume between the blocks.
     // ~ calm, > quick, _ first note held, - second note soft, ! at once, x stay quiet,
     // # rattle the keys only, * the player strikes another second note than the cue.
+    // The chord lessons ask up to C6, so every way and loudness also comes with notes from C5 on.
     const PAIR_ANSWER_SECONDS = 2.9;
     const PAIR_WAYS = { '~': 'calm', '>': 'fast', _: 'held', '-': 'soft', '!': 'early', x: 'rest', '#': 'keys', '*': 'other' };
     const PAIR_PLAYED = ['calm', 'fast', 'held', 'soft', 'early'];
     const PAIR_LEVELS = ['own', 'loud', 'low'];
+    const PAIR_HIGH = 72;
     const PAIR_BLOCKS = [
-      ['own', [48, 55, 60, 64], '60:62~ 64:62> 64:65_ 67:64- 60:64!'],
-      ['own', [41, 57, 60, 65], '65:64~ 60:62> 64:65x 69:67_ 65:67*64'],
-      ['loud', [43, 55, 59, 62], '59:62x 62:64~ 59:60> 62:67_ 64:62-'],
-      ['loud', [45, 52, 60, 69], '69:67> 60:59! 64:62*65 69:64~ 60:64#'],
-      ['low', [50, 53, 62, 69], '65:69x 62:65~ 69:67> 65:64_ 62:64-'],
-      ['low', [48, 55, 60, 64], '67:64> 60:67! 62:60*64 64:60- 72:71>'],
+      ['own', [48, 55, 60, 64], '60:62~ 76:74> 64:65_ 79:76- 60:64!'],
+      ['own', [41, 57, 60, 65], '77:76~ 60:62> 84:81x 69:67_ 65:67*64'],
+      ['loud', [43, 55, 59, 62], '59:62x 62:64~ 79:83> 74:76_ 64:62-'],
+      ['loud', [45, 52, 60, 69], '69:67> 81:84! 76:74*77 69:64~ 60:64#'],
+      ['low', [50, 53, 62, 69], '65:69x 81:79~ 65:64> 77:79_ 62:64-'],
+      ['low', [48, 55, 60, 64], '67:64> 60:67! 62:60*64 83:84- 84:79>'],
     ];
 
     function pairSteps() {
@@ -16585,6 +16731,7 @@
         assisted: played.filter(s => s.parts.some(p => p?.via && p.via !== 'microphone')).length,
         first: { heard: first.length, total: played.length }, second: count(first),
         ways: by('way', PAIR_PLAYED), levels: by('level', PAIR_LEVELS),
+        heights: { mid: count(played.filter(s => Math.min(...s.play) < PAIR_HIGH)), high: count(played.filter(s => Math.min(...s.play) >= PAIR_HIGH)) },
         missed: played.filter(s => !right(s) && s.answer !== 'wrong').map(({ play, way }) => ({ play, way })),
         wrong: played.filter(s => s.answer === 'wrong').map(({ play, way, heardMidi }) => ({ play, way, heardMidi })),
         others: { taken: others.filter(right).length, total: others.length },
@@ -16924,6 +17071,7 @@
           line('td', [say('resultSecond'), say('resultCount', summary.second)]);
           for (const [way, group] of Object.entries(summary.ways)) line('td', [wayName(way), say('resultCount', group)]);
           for (const [level, group] of Object.entries(summary.levels)) line('td', [say('level' + level), say('resultCount', group)]);
+          for (const [height, group] of Object.entries(summary.heights)) line('td', [say('height' + height, { note: this.noteName(PAIR_HIGH) }), say('resultCount', group)]);
         } else {
           line('th', ['', say('guideSoft'), say('guideLoud')]);
           for (const [key, group] of [['resultPad', summary.pad], ['resultClear', summary.clear]]) {
@@ -19080,6 +19228,8 @@
         'flight.levelown': 'App at your volume',
         'flight.levelloud': 'App loud',
         'flight.levellow': 'App soft',
+        'flight.heightmid': 'Notes below {note}',
+        'flight.heighthigh': 'High notes from {note}',
         'flight.resultOthers': 'Another second note taken as right: {taken} of {total}',
         'flight.instrument': 'Instrument and sound',
         'flight.instrumentHint': 'e.g. Roland, piano',
@@ -19370,6 +19520,8 @@
         'flight.levelown': 'App in deiner Lautstärke',
         'flight.levelloud': 'App laut',
         'flight.levellow': 'App leise',
+        'flight.heightmid': 'Töne unter {note}',
+        'flight.heighthigh': 'Hohe Töne ab {note}',
         'flight.resultOthers': 'Anderer zweiter Ton als richtig gewertet: {taken} von {total}',
         'flight.instrument': 'Instrument und Klang',
         'flight.instrumentHint': 'z. B. Roland, Klavier',

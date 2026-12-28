@@ -1522,10 +1522,10 @@ try {
         };
         await step(0);
         assert.deepEqual(await page.evaluate(`['flight-action', 'flight-note', 'flight-how', 'flight-next', 'flight-position'].map(id => get(id).textContent)`),
-          ['Play', 'C4 – D4', 'calmly in a row', 'Next: E4 – D4 quickly in a row', '1 / 6']);
+          ['Play', 'C4 – D4', 'calmly in a row', 'Next: E5 – D5 quickly in a row', '1 / 6']);
         await play(60, 62);
         await step(1);
-        await play(62);
+        await play(74);
         await step(2);
         await play(64);
         await step(3);

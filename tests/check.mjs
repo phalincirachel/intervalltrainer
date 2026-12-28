@@ -71,8 +71,12 @@ test('the two-note test covers every way of playing at every loudness and tells 
   assert.equal(plan.length, 30);
   assert.deepEqual(['calm', 'fast', 'held', 'soft', 'early', 'other', 'rest', 'keys'].map(way => of('way', way)), [5, 7, 4, 4, 3, 3, 3, 1]);
   for (const level of ['own', 'loud', 'low']) assert.equal(of('level', level), 10);
+  const high = plan.filter(s => Math.min(...s.play) >= 72), highOf = (key, value) => high.filter(s => s[key] === value).length;
+  for (const way of ['calm', 'fast', 'held', 'soft', 'early', 'other', 'rest']) assert.ok(highOf('way', way) && highOf('way', way) < of('way', way), way);
+  for (const level of ['own', 'loud', 'low']) assert.ok(highOf('level', level) >= 4);
+  assert.equal(Math.max(...plan.flatMap(s => s.notes)), Math.max(...HARMONY_STAGES.map(s => s.high)));
   for (const step of plan) {
-    assert.ok([...step.notes, ...step.play].every(m => m >= 59 && m <= 72) && step.notes[0] !== step.notes[1]);
+    assert.ok([...step.notes, ...step.play].every(m => m >= 59 && m <= 84) && step.notes[0] !== step.notes[1]);
     assert.equal(step.midi, step.notes[0]);
     assert.equal(step.play[1] !== step.notes[1], step.way === 'other');
   }
@@ -88,6 +92,7 @@ test('the two-note test covers every way of playing at every loudness and tells 
   const summary = JSON.parse(JSON.stringify(guideSummary(plan)));
   assert.deepEqual([summary.heard, summary.total, summary.first, summary.second], [19, 22, { heard: 21, total: 22 }, { heard: 19, total: 21 }]);
   assert.deepEqual([summary.ways.calm, summary.levels.own], [{ heard: 4, total: 5 }, { heard: 5, total: 8 }]);
+  assert.deepEqual(summary.heights, { mid: { heard: 11, total: 13 }, high: { heard: 8, total: 9 } });
   assert.deepEqual([summary.missed.length, summary.wrong, summary.others, summary.rests],
     [2, [{ play: [64, 65], way: 'held', heardMidi: 61 }], { taken: 1, total: 3 }, { answered: 1, total: 4 }]);
 });
@@ -576,8 +581,8 @@ test('refactor round and harmony reproduce task, grading and memory traces', () 
     chromaticPairs: ['b1cb766a0e09a287', '3499f539c07a2458', 'd1f9507a4c2d237e', 'f832fbd5d278663b', 'd4d9dca5f4d5f9ae', '87ba213a117108be', 'd70de1dbabbd7c9a', '050ccaf75a3c18ca', '8728ad5d3c58e169', '016668a97da113a6', 'e5d0937f1c10db60', '9667f318e5835c5c'],
     triples: ['c638c0316111530d', '16da448286fd545d', 'ad95942a82139f2b', 'cbc3d275f3ae2acd', 'd2dd08ec01d92d75', 'd9457ad11b8825b3', 'c77c61ba1ab670dc', '68e97867c344e377', 'a0c833ae40375345', 'ab56fe6be650c65f', 'b08a3ad85fee712c', 'ce7a83fee46ad54c', '6599d1e4e73570c4'],
     chromaticTriples: ['673421314253adb4', 'f74c05188b09ec02', 'af20bc0447713373', 'd921ea984fc783c8', 'ea7ded4679facf5c', 'fdd055455a60986c', '72bfb48d0235974e', '3fe30e207109a87b', 'd9be30a6b4035a77', 'ea3e9a1e1e44683e', '55364efb944dc060', '72da1d7657d11483'],
-    harmony: ['17aa90551d4d61bb', 'e7641d04a86dd3a1', '09d7b2596f21d24a', '2ed42b3610227f67', 'a9e8ba84a015f0db', '86a4329251da054e', '6db1fc060ea54bbc', '9837d60664523a0b', '83164301d28ea270', 'ee50e953f611b048', 'd3543f0e56293872', 'ca7f9628a4162067'],
-    chromaticHarmony: ['9e58ac9e6566071a', '9f8a60d2e3197c15', 'd1818236a673d2f5', '607a3e58770771b8', '22364dff5d71ef21', '0f297ca9ee0286d0', '836b7821bad8edd4', 'b3f998ec181cd0d8', '9376146f5c7c8cca', 'd134bf5d5690fff0', 'fd9d9f2b84b84296', '1d8a1e9f4954ad96'],
+    harmony: ['39f5ea05b0293331', 'd0202d89d3338667', 'ef3cad4e1a5fca74', 'd8caa60d12e24ac7', '44bc2b546a79b764', '03fa6d6c684b5c18', 'eaa1c068568201aa', 'a125e4627794b869', '7b2f45d6cd145e31', '91b480177297d821', 'a7801498055013ce', 'c573821fea2b40a2'],
+    chromaticHarmony: ['4b875edd910d10dd', 'f1228968313c4037', 'd9fae8a03b1cc0c7', 'be10664314943d86', '66030e48de04e85d', '4e492b514dc41951', '910b0550ebdc549c', '6182441237c9fb49', 'e5885b1fecb923e0', '846c1cccb45e6167', '74e66da3ad3e3b60', 'd666b78e94e22b7e'],
   };
   for (const args of lessonCases()) {
     const trace = lessonTrace(...args);
@@ -635,8 +640,8 @@ test('refactor round preserves eight opening sequences and RNG use', () => {
     chromaticPairs: ['60-61 61-63 65-64 64-62 62-60', 155, 195],
     triples: ['60-62-64 64-65-64 64-65-67 67-69-71 71-69-67', 155, 57],
     chromaticTriples: ['60-61-60 60-62-64 64-65-66 66-64-63 63-61-60', 155, 111],
-    harmony: ['60 62 60 62 64', 131, 17],
-    chromaticHarmony: ['60 61 63 62 60', 131, 31],
+    harmony: ['60 62 64 65 64', 131, 20],
+    chromaticHarmony: ['60 61 60 62 64', 131, 24],
   };
   for (const [mode, expected] of Object.entries(cases)) {
     assert.deepEqual(firstRoundTrace(mode), expected, mode);
@@ -4570,14 +4575,24 @@ test('harmony and chromaticHarmony graduate all stages under Schönberg voice le
   const gEase = new Training(pEase, randomSource(71));
   // Solve anchor
   for (const n of (gEase.current.notes || [gEase.current.note])) gEase.submitKey(n.midi, .25);
-  // Miss two tasks in the same round -> comfortLevel = 3 -> must return to C major root!
+  // Miss two tasks in the same round -> comfortLevel = 3 -> anchors to C major root (or leaves C if already on C, then returns)
+  let prevMissChord = null;
   for (let m = 0; m < 2; m++) {
     const t = gEase.current;
+    prevMissChord = t.chord;
     const notes = t.notes || [t.note];
     gEase.submitKey(notes[0].midi + 2, .3);
     for (const n of notes) gEase.submitKey(n.midi, .3);
   }
   assert.equal(gEase.harmonyComfortLevel(), 3);
+  if (prevMissChord.id === 'C') {
+    assert.equal(prevMissChord.inv, 0, 'Earlier easing onto C major should use root position');
+    assert.notEqual(gEase.current.chord.id, 'C', 'Consecutive recovery task must change away from C major');
+    const tAway = gEase.current, nAway = tAway.notes || [tAway.note];
+    gEase.submitKey(nAway[0].midi + 2, .3);
+    for (const n of nAway) gEase.submitKey(n.midi, .3);
+    if (gEase.review) gEase.nextRound();
+  }
   assert.equal(gEase.current.chord.id, 'C', 'Severe struggle in harmony mode should anchor back to C major');
   assert.equal(gEase.current.chord.inv, 0, 'Severe struggle should use root position');
   // Next severe-struggle task must leave C major instead of repeating C back-to-back
@@ -4586,6 +4601,66 @@ test('harmony and chromaticHarmony graduate all stages under Schönberg voice le
   for (const n of nC) gEase.submitKey(n.midi, .3);
   if (gEase.review) gEase.nextRound();
   assert.notEqual(gEase.current.chord.id, 'C', 'Consecutive recovery task must change away from C major');
+});
+
+test('harmony chord randomization avoids root-lock and stages scale proportionally without 2-round skips', () => {
+  let rootHits = 0, totalNotes = 0;
+  const seenChords = new Set();
+  const seqs = [];
+  for (const seed of [137, 274, 411, 548, 685]) {
+    const p = createProfile();
+    p.mode = 'harmony';
+    jumpToStage(p, 8, 'harmony');
+    const g = new Training(p, randomSource(seed));
+    let scored = 0;
+    const seq = [];
+    for (let i = 0; i < 60 && g.stage.number === 8; i++) {
+      const t = g.current;
+      const ch = HARMONY_CHORD_BY_ID.get(t.chord.id);
+      if (t.role !== 'start') {
+        scored++;
+        seq.push(ch.id);
+        seenChords.add(ch.id);
+        totalNotes++;
+        if (mod(t.note.midi, 12) === ch.root) rootHits++;
+      }
+      g.submitKey(t.note.midi, .4);
+      if (g.review) g.nextRound();
+    }
+    assert.ok(scored >= 14, `harmony stage 8 finished too quickly in ${scored} tasks`);
+    assert.equal(g.stage.number, 9);
+    seqs.push(seq);
+  }
+  assert.ok(rootHits / totalNotes < .42, `harmony stage 8 root-lock too high: ${rootHits}/${totalNotes}`);
+  assert.ok(seenChords.size >= 14, `harmony stage 8 chord variety too narrow: ${seenChords.size}/18`);
+  let same = 0, pairs = 0;
+  for (let a = 0; a < seqs.length; a++) for (let b = a + 1; b < seqs.length; b++) {
+    for (let k = 0; k < 8; k++) { pairs++; if (seqs[a][k] === seqs[b][k]) same++; }
+  }
+  assert.ok(same / pairs < .25, `harmony stage 8 chord progression too deterministic: ${same}/${pairs}`);
+
+  // Later harmony & chromaticHarmony stages never complete in <= 10 phrases and never stall in part 1.
+  for (const [mode, stageNum, minTasks, maxTasks] of [
+    ['harmony', 13, 18, 30],
+    ['harmony', 14, 20, 35],
+    ['chromaticHarmony', 9, 18, 40],
+    ['chromaticHarmony', 10, 18, 40],
+    ['chromaticHarmony', 14, 30, 50],
+  ]) {
+    const p = createProfile();
+    p.mode = mode;
+    jumpToStage(p, stageNum, mode);
+    const g = new Training(p, randomSource(313 + stageNum * 29));
+    let tasks = 0;
+    for (let i = 0; i < 80 && g.stage.number === stageNum; i++) {
+      const t = g.current;
+      if (t.role !== 'start') tasks++;
+      for (const n of t.notes ?? [t.note]) g.submitKey(n.midi, .4);
+      if (g.review) g.nextRound();
+    }
+    assert.ok(tasks >= minTasks && tasks <= maxTasks,
+      `${mode} stage ${stageNum}: expected ${minTasks}..${maxTasks} tasks, got ${tasks}`);
+  }
 });
 
 test('80s chord pad renders warm low-passed audio and preserves pitch detection across speaker rooms', () => {
