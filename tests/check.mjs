@@ -4571,7 +4571,7 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     );
     // PracticeAudio takes the pad back to 40 % and then 20 % while it listens.
     const asked = tCue - padStart + cueSamples.length / rate - .045;
-    const back = t => !stepBack || t < asked ? 1 : t < asked + .3 ? 1 - (t - asked) * 2 : Math.max(.2, .4 - (t - asked - .3) * .1);
+    const back = t => !stepBack || t < asked ? 1 : t < asked + .3 ? 1 - (t - asked) * 4 / 3 : .6;
     const ref = new Float32Array(totalN);
     const co = Math.round((tCue - tOrigin) * rate), po = Math.round((padStart - tOrigin) * rate);
     for (let i = 0; i < cueSamples.length && co + i < totalN; i++) ref[co + i] += cueSamples[i];
@@ -4668,8 +4668,9 @@ test('80s chord pad renders warm low-passed audio and preserves pitch detection 
     const livePad = { room, calRoom, cancelCue: false, stepBack: true, padVoices: [48, 55, 60, 64] };
     if (room.saturation) {
       assert.deepEqual(runPadCase({ ...livePad, cueMidis: [64] }), [], `${rName}: distorted pad answered itself`);
-      const softE = runPadCase({ ...livePad, cueMidis: [64], playerNotes: [{ midi: 64, start: 5.7, level: .028 }] });
-      assert.deepEqual(softE, [{ midi: 64, dec: 'correct' }], `${rName}: soft E over distorted pad`);
+      // A normal stroke. In the worst of these rooms a much softer one drowns in the audible pad.
+      const playedE = runPadCase({ ...livePad, cueMidis: [64], playerNotes: [{ midi: 64, start: 5.7, level: .06 }] });
+      assert.deepEqual(playedE, [{ midi: 64, dec: 'correct' }], `${rName}: E over distorted pad`);
     }
     // D and F are outside C major's triad. E is the only chord tone.
     const steps = runPadCase({ ...livePad, cueMidis: [62, 64, 65],
@@ -4711,11 +4712,11 @@ test('chord cues never trust the room filter and the pad steps back while listen
   pad.listenAt = listenAt;
   const end = a.schedulePadMaster(1, .2, preset, false);
   assert.equal(level(1.45), .2);
-  assert.ok(Math.abs(level(listenAt + .3) - .08) < 1e-9);
-  assert.ok(Math.abs(level(listenAt + 2.5) - .04) < 1e-9);
+  // Quieter while listening, but it must stay audible until the answer.
+  for (const wait of [.3, 1, 2.5, 4]) assert.ok(Math.abs(level(listenAt + wait) - .12) < 1e-9, `${wait} s after the question`);
   assert.ok(end > listenAt + preset.hold && level(end) === 0);
   a.schedulePadMaster(4, .2, preset, true);
-  assert.ok(Math.abs(level(4.5) - .08) < 1e-9, 'a touch while listening must not bring the full pad back');
+  assert.ok(Math.abs(level(4.5) - .12) < 1e-9, 'a touch while listening must not bring the full pad back');
   pad.listenAt = 6;
   a.schedulePadMaster(5, .2, preset, true);
   assert.ok(Math.abs(level(5.5) - .2) < 1e-9, 'the next question brings the pad back');
@@ -4820,7 +4821,7 @@ test('the chord listener keeps hearing the pad between an answer and the next cu
 test('a phone never answers its own chord question, whatever the sound check or the pad did before', () => {
   // On a phone the asked note itself comes back through the microphone, distorted
   // and louder than the player. These are the four states real sessions run into.
-  const hop = Math.round(ANALYSIS_INTERVAL * rate), voices = [48, 55, 60, 64], targets = [64, 60, 67], every = 3.4, origin = 9;
+  const hop = Math.round(ANALYSIS_INTERVAL * rate), targets = [64, 60, 67], every = 3.4, origin = 9;
   const delay = .16;
   const phone = (input, dirt, gain = 1, shift = 0) => {
     const out = new Float32Array(input.length);
@@ -4848,7 +4849,8 @@ test('a phone never answers its own chord question, whatever the sound check or 
     }
   };
   let room = null, profile = null;
-  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1, wait = 1.4, level = .08, thump = 0 }) => {
+  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1, wait = 1.4, level = .08, thump = 0,
+    voices = [48, 55, 60, 64], tone = [[1, .7], [2, .4], [3, .25], [4, .14], [5, .08]] }) => {
     const tracker = new PitchTracker(rate), ring = tracker.canceller.refRingSize;
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: false, pilotSignal: false });
     if (!room) {
@@ -4881,8 +4883,8 @@ test('a phone never answers its own chord question, whatever the sound check or 
     const cueAt = i => origin + .9 + i * every;
     const sounds = targets.map(midi => renderReference(midiToHz(midi), SOUND.pure, rate, .2, .045));
     const pad = renderPadChord(voices, 'juno', rate, 3.4);
-    // The app takes the pad back to 40 % and then 20 % once the question is over.
-    const stepBack = t => t < .28 ? 1 : t < .58 ? 1 - (t - .28) * 2 : Math.max(.2, .4 - (t - .58) * .1);
+    // The app takes the pad back to 60 % once the question is over.
+    const stepBack = t => t < .28 ? 1 : t < .58 ? 1 - (t - .28) * 4 / 3 : .6;
     targets.forEach((_, i) => {
       if (i < padUntil) put(pad, cueAt(i) - .05, t => padGain(65) * stepBack(t));
       put(sounds[i], cueAt(i), () => 1);
@@ -4896,7 +4898,7 @@ test('a phone never answers its own chord question, whatever the sound check or 
       const age = i / rate - (cueAt(2) + wait - origin);
       if (played && age > 0 && age < .7) {
         const env = level * Math.min(1, age / .006, (.7 - age) / .02) * Math.exp(-1.6 * age);
-        for (const [h, w] of [[1, .7], [2, .4], [3, .25], [4, .14], [5, .08]]) mic[i] += env * w * Math.sin(2 * Math.PI * h * midiToHz(played) * age);
+        for (const [h, w] of tone) mic[i] += env * w * Math.sin(2 * Math.PI * h * midiToHz(played) * age);
         // A phone lying on the keyboard also picks up the blow of the key.
         for (const [hz, w] of [[71, 1], [113, .8], [167, .5]]) mic[i] += thump * w * Math.exp(-14 * age) * Math.sin(2 * Math.PI * hz * age);
       }
@@ -4944,6 +4946,13 @@ test('a phone never answers its own chord question, whatever the sound check or 
   assert.deepEqual(session({ played: 67, level: .03, wait: .45 }), ['3: 67 correct'], 'right after the cue');
   assert.deepEqual(session({ played: 67, level: .02, thump: .4 }), ['3: 67 correct'], 'under the blow of the key');
   assert.deepEqual(session({ played: 69, level: .02, thump: .4 }), ['3: 69 wrong'], 'wrong note under the blow of the key');
+  // The asked G4 also lies in the pad, whose voices beat against each other. Played softly
+  // on a loud phone, mostly its upper partials stand clear of the pad.
+  const covered = { voices: [52, 55, 59, 67], volume: 1.6 }, tone = [[1, .35], [2, .3], [3, .12], [4, .3], [5, .28], [6, .2], [7, .12]];
+  assert.deepEqual(session(covered), [], 'the pad alone, with the asked note in it');
+  for (const wait of [.7, 1, 1.8]) {
+    assert.deepEqual(session({ ...covered, played: 67, level: .01, wait, tone }), ['3: 67 correct'], `G4 over a pad with G4, ${wait} s`);
+  }
 });
 
 test('diatonic harmony keeps stage and displayed progress monotonic under misses while tracking honest stats', () => {

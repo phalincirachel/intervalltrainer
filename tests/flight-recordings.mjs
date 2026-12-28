@@ -59,6 +59,8 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       }
       if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
       if (event.type === 'pad') tracker.setPad?.(event);
+      // The piano model answered instead of the tracker. The app then commits its note.
+      if (event.type === 'piano-assist' && event.kind === 'supported') tracker.commit(event.modelMidi);
       if (event.type !== 'cue') continue;
       replayCue(engine, tracker, event);
       target = event.midi;

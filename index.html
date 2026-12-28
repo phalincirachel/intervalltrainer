@@ -11059,9 +11059,9 @@
         this.peakBins = new Uint16Array(200);
         this.pick = new Int16Array(12);
         this.tonal = new Uint8Array(FRAME_SIZE / 2 + 1);
-        const note = () => ({ midi: 0, score: 0, share: 0, seen: 0, first: 0, low: 0, upper: 0, strongest: 0, clear: 0, rose: false });
+        const note = () => ({ midi: 0, score: 0, share: 0, seen: 0, first: 0, low: 0, upper: 0, strongest: 0, clear: 0, hidden: 0, high: 0, oddHigh: false, rose: false });
         this.found = note();
-        this.best = { ...note(), quiet: 0, proven: false };
+        this.best = { ...note(), quiet: 0, proven: false, lowerHidden: false };
         // Short-term complex transfer of every line, estimated from frames that end
         // before the analysis window. What it cannot predict is the evidence.
         this.sentRe = line();
@@ -11070,6 +11070,8 @@
         this.numRe = line();
         this.numIm = line();
         this.den = line();
+        this.slip = line();
+        this.trust = line();
         this.error = line();
         this.heard = line();
         this.expected = line();
@@ -11096,10 +11098,11 @@
         this.pastGain.fill(1);
         this.driven.fill(0);
         this.expected.fill(0);
-        for (const key of ['numRe', 'numIm', 'den']) this[key].fill(0);
+        for (const key of ['numRe', 'numIm', 'den', 'slip']) this[key].fill(0);
         for (const c of this.cross) { c.re.fill(0); c.im.fill(0); c.power.fill(0); }
         this.gainBefore = 1;
         this.frames = 0;
+        this.unsteadyAt = this.shiftedAt = -Infinity;
         this.lastTime = -Infinity;
         this.release();
         this.commitTime = -Infinity;
@@ -11248,6 +11251,7 @@
         let before = 0;
         for (let j = 1; j <= 13; j++) before = Math.max(before, this.pastPeak[(this.frames + 14 - j) % 14]);
         this.pastPeak[this.frames % 14] = this.peak;
+        if (before > 3 * this.peak) this.unsteadyAt = this.frames;
         const heldDown = before > this.peak && this.peak > 1e-5 ? Math.min(6, before / this.peak) : 1;
         const loud = clamp(Math.round(20 + 20 * Math.log10(before + 1e-7) / 3), 0, 19);
         this.returning = 1 + (heldDown - 1) * (this.clips ? 1 : clamp(dirt[loud] * 3, 0, 1));
@@ -11255,24 +11259,38 @@
 
       // How far is each line from what the lying pad alone should sound like?
       predict(slot, frozen) {
-        const { bins, sentRe, sentIm, numRe, numIm, den, error, expected, cross } = this;
+        const { bins, sentRe, sentIm, numRe, numIm, den, slip, trust, error, expected, cross } = this;
         const { real, imaginary, magnitudes } = this.mic;
-        const old = cross[(slot + 14 - 5) % 14], now = cross[slot];
+        const old = cross[(slot + 14 - 5) % 14], now = cross[slot], missed = this.past[(slot + 14 - 5) % 14];
         for (let k = 1; k <= bins; k++) {
           if (!frozen) {
             numRe[k] = .80 * numRe[k] + old.re[k];
             numIm[k] = .80 * numIm[k] + old.im[k];
             den[k] = .80 * den[k] + old.power[k];
+            slip[k] = .80 * slip[k] + missed[k] ** 2;
           }
           const x = sentRe[k], y = sentIm[k], power = x * x + y * y, m = magnitudes[k];
           now.re[k] = real[k] * x + imaginary[k] * y;
           now.im[k] = imaginary[k] * x - real[k] * y;
           now.power[k] = power;
-          if (den[k] < 1e-9) { error[k] = m; expected[k] = 0; continue; }
+          if (den[k] < 1e-9) { error[k] = m; expected[k] = 0; trust[k] = Infinity; continue; }
           const a = numRe[k] / den[k], b = numIm[k] / den[k];
           expected[k] = Math.sqrt(power * (a * a + b * b));
+          // How far off may this prediction be? Its recent error tells. A line that has
+          // just become much louder, such as a new cue, has not proven itself yet.
+          trust[k] = power < den[k] ? Math.max(6 * Math.sqrt(power * slip[k] / den[k]), .35 * expected[k]) : Infinity;
           error[k] = Math.min(m, Math.hypot(real[k] - a * x + b * y, imaginary[k] - a * y - b * x));
         }
+        // A jump of the output latency turns the phase of the whole pad and leaves its level.
+        let top = 0, lines = 0, turned = 0;
+        for (let k = 4; k <= bins; k++) top = Math.max(top, expected[k]);
+        for (let k = 4; k <= bins; k++) {
+          const e = expected[k];
+          if (e < .16 * top || e < expected[k - 1] || e < expected[k + 1]) continue;
+          lines++;
+          if (error[k] > .3 * e && Math.abs(magnitudes[k] - e) < .5 * error[k]) turned++;
+        }
+        if (lines && turned >= .4 * lines) this.shiftedAt = this.frames;
         return error;
       }
 
@@ -11360,6 +11378,7 @@
         for (let j = 5; j <= 11; j++) then = Math.min(then, this.pastPeak[(slot + 14 - j) % 14]);
         const rough = this.rough * (this.peak > 1.25 * then ? .02 : .006);
         const louder = clamp(this.gain / this.gainBefore, 1, 2);
+        const steady = this.frames - this.unsteadyAt > 8 && this.frames - this.shiftedAt > 14;
         for (let k = 1; k <= bins; k++) {
           const speaker = Math.max(bound[k], .7 * bound[k - 1], .7 * bound[k + 1]);
           // A steady render is predictable: the recent prediction error is the yardstick.
@@ -11367,7 +11386,10 @@
           const growth = louder * this.returning * Math.max(1, drive[k] / (driven[k] + 1e-9));
           const heard = Math.max(this.heard[k], Math.min(this.expected[k], magnitudes[k]));
           const rising = growth > 1.25 ? Math.min(2.0 * speaker, 1.6 * growth * heard) : 0;
-          limit[k] = Math.max(2.0 * before[k], speaker > .2 * heard ? .60 * heard : 0, rising, 2.8 * quiet[k], floor, rough);
+          // The voices of the pad beat against each other and rise and fall all the time.
+          // Where the prediction follows them, that must not hide the player.
+          const own = Math.min(Math.max(speaker > .2 * heard ? .60 * heard : 0, rising), steady ? this.trust[k] : Infinity);
+          limit[k] = Math.max(2.0 * before[k], own, 2.8 * quiet[k], floor, rough);
         }
         this.pastHeard[slot].set(this.mic.magnitudes);
         past[slot].set(residual);
@@ -11400,7 +11422,7 @@
         if (!this.proven) return null;
         return {
           midi: this.pitch, stableFor: Math.min(time - this.runAt, this.run * ANALYSIS_INTERVAL),
-          onsetAt: this.onsetAt,
+          onsetAt: this.onsetAt, lowerHidden: best.lowerHidden,
         };
       }
 
@@ -11439,7 +11461,7 @@
           let found = this.compare(midi, .6);
           if (found.score <= best.score) continue;
           found = this.compare(found.midi, .4);
-          if (found.score > best.score) Object.assign(best, found);
+          if (found.score > best.score && this.plausible(found)) Object.assign(best, found);
         }
         // A jump of the output latency changes only the phase of the pad, not its level.
         // And nobody plays far below the level of the loudspeaker.
@@ -11450,21 +11472,34 @@
         let sure = 0;
         if (period && period.clarity > .80 && period.midi > 44.5 && period.midi < 90.5) {
           const midi = period.midi, found = this.compare(midi, .5);
-          if (found.score > .5 * best.score) {
+          if (found.score > .5 * best.score && this.plausible(found)) {
             Object.assign(best, found);
             best.midi = midi;
             sure = clamp((period.clarity - .8) / .15, 0, 1);
           }
         }
         if (best.score < .6 - .3 * sure || best.share < .35) return null;
-        // Lines of the pad that beat against each other leave one weak peak or a few high
-        // ones. A played note shows its low partials. Only a strong one may stand alone.
-        if (best.low < .7 || best.upper < .4 && best.first < 1.35) return null;
         // What a device invents by itself is weaker than its playback. The quieter a note
         // is, the better its partials have to fit. Two of them far above the limit do.
         best.quiet = best.clear > 9 ? 0 : clamp((.7 - best.strongest / this.rough) / .3, 0, 1);
         best.proven = best.score > 1.2 + 1.8 * best.quiet;
+        // If the pad covers the odd partials of the lower octave, the octave stays open.
+        best.lowerHidden = true;
+        for (let h = .5; h < 2; h++) {
+          const k = Math.round(h * midiToHz(best.midi) / this.binHz);
+          if (k < 5 || k > this.bins - 2 || this.limit[k] < .3 * best.strongest) best.lowerHidden = false;
+        }
         return best;
+      }
+
+      // Lines of the pad that beat against each other leave one weak peak or a few high
+      // ones. A played note shows its low partials. Only a strong one may stand alone.
+      // Where the pad covers low partials, a clean run of higher ones proves the note: the
+      // asked note often lies in the chord. Even ones alone would belong to the octave above,
+      // and a major chord looks like the upper partials of a deep root.
+      plausible(note) {
+        const covered = note.midi > 59.5 && note.hidden && note.hidden + note.low > .9 && note.high >= 3 && note.oddHigh;
+        return (note.low >= .7 || covered) && (note.upper >= .4 || note.first >= 1.35);
       }
 
       // How well does one note explain the peaks above the limit?
@@ -11484,7 +11519,7 @@
           if (nearest >= 0) strongest = Math.max(strongest, peakSize[nearest]);
         }
         let score = 0, seen = 0, first = 0, low = 0, upper = 0, explained = 0, miss = 0, most = 0, clear = 0, rose = false;
-        let odd = 0, even = 0, third = 0, others = 0, trust = 0, shift = 0;
+        let odd = 0, even = 0, third = 0, others = 0, trust = 0, shift = 0, hidden = 0, high = 0, oddHigh = false;
         for (let h = 1; h < top; h++) {
           const i = pick[h], w = i < 0 ? 0 : peakWeight[i];
           if (i >= 0) {
@@ -11495,13 +11530,14 @@
             if (h % 2) odd += part; else even += part;
             if (h % 3) others += part; else third += part;
             if (h === 1) first = w; else upper += w;
-            if (h <= 3) low += w;
+            if (h <= 3) low += w; else if (h <= 8 && w > .3) { high++; if (h % 2) oddHigh = true; }
             const excess = peakSize[i] / limit[k];
             if (excess > most) { clear = most; most = excess; } else if (excess > clear) clear = excess;
             if (this.mic.magnitudes[k] > 1.3 * this.heard[k]) rose = true;
             trust += w * Math.sqrt(h);
             shift += w * Math.sqrt(h) * (peakAt[i] - midi - 12 * Math.log2(h));
           }
+          if (h <= 3 && w < .35 && limit[Math.round(h * f0 / binHz)] > .7 * strongest) hidden++;
           // A visible place in the series that stays empty speaks against this note.
           if (h <= 5 && w < .25) {
             const expect = strongest * .10;
@@ -11520,6 +11556,9 @@
         found.upper = upper;
         found.strongest = strongest;
         found.clear = clear;
+        found.hidden = hidden;
+        found.high = high;
+        found.oddHigh = oddHigh;
         found.rose = rose;
         return found;
       }
@@ -12930,7 +12969,8 @@
           return { level, floor };
         }
         this.reattacked = true;
-        return { level, floor, midi: note.midi, stableFor: note.stableFor, strongAttack: false,
+        const open = note.lowerHidden && this.cueNotes().some(asked => Math.abs(asked - note.midi + 12) < .6);
+        return { level, floor, midi: open ? note.midi - 12 : note.midi, stableFor: note.stableFor, strongAttack: false,
           playerAt: echoState.direct ? null : note.onsetAt };
       }
 
@@ -14120,11 +14160,10 @@
       },
     };
 
-    // The pad blooms with the question and steps back while the app listens.
-    const PAD_LISTEN_GAIN = .40;
-    const PAD_WAIT_GAIN = .20;
+    // The pad blooms with the question and steps back a little while the app listens.
+    // It stays there: a pad that fades away makes people turn up the phone, and the cue with it.
+    const PAD_LISTEN_GAIN = .60;
     const PAD_STEP_BACK_SEC = .30;
-    const PAD_RECEDE_SEC = 2;
 
     function padGain(percent) {
       const p = clamp(percent ?? 65, 0, 100) / 100;
@@ -15396,9 +15435,8 @@
           const from = Math.max(stepBack, segments.length ? .27 : 0);
           const near = from + PAD_STEP_BACK_SEC, low = gainVal * PAD_LISTEN_GAIN;
           segments.push([from, gainVal], [from + PAD_STEP_BACK_SEC * .5, (gainVal + low) * .45], [near, low]);
-          gainVal *= PAD_WAIT_GAIN;
-          segments.push([near + PAD_RECEDE_SEC, gainVal]);
-          holdFrom = near + Math.max(preset.hold, PAD_RECEDE_SEC);
+          gainVal = low;
+          holdFrom = near + preset.hold;
         }
         const f = preset.fade;
         segments.push(
