@@ -69,7 +69,10 @@ export function scoreGuide({ mic, ref, meta, micWindows, refWindows }, engine = 
       const event = meta.events[eventIndex];
       if (event.type === 'preferences') prefs = event.prefs;
       replayEvent(engine, tracker, event);
-      if (event.type === 'cue') step = steps.find(s => s.start === event.start) ?? null;
+      if (event.type === 'cue') {
+        step = steps.find(s => s.start === event.start) ?? null;
+        tracker.expects = step?.midi;
+      }
     }
     const { end, time } = frame;
     if (time <= lastTime) continue;
@@ -168,6 +171,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
     lastTime = time;
     const trace = { sources: [] };
     const observation = tracker.process(input, time, reference, trace,frame.pilot);
+    tracker.expects = target; // As in the app: it names the asked note after each frame.
     assertClose(observation.level, frame.observation.level, label + ': level');
     assertClose(observation.midi, frame.observation.midi, label + ': MIDI');
     assertClose(observation.stableFor, frame.observation.stableFor, label + ': stable duration');
@@ -265,6 +269,7 @@ export function replayCapturedAudio(recording, {
       ref = refWindows.subarray(start, start + refWindowSize);
     }
     const obs = tracker.process(input, frame.time, ref);
+    tracker.expects = target;
     if (target === null || frame.time < tracker.prompt?.responseAt || obs.midi === undefined) continue;
     if (tracker.prompt.secondBase && tracker.pairOverlap(frame.time, target, obs.midi, {})) continue;
     const answer = engine.responseDecision(target, obs.midi, obs.stableFor, obs.strongAttack);
@@ -309,8 +314,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       if (guide) {
         const show = (label, { heard, total, pad, clear, wrong, rests }) => console.log('  ' + label + ': ' + heard + '/' + total +
-          ' | im Pad leise ' + pad.soft.heard + '/' + pad.soft.total + ', kräftig ' + pad.loud.heard + '/' + pad.loud.total +
-          ' | nicht im Pad leise ' + clear.soft.heard + '/' + clear.soft.total + ', kräftig ' + clear.loud.heard + '/' + clear.loud.total +
+          ' | Ton klingt im Pad mit: leise ' + pad.soft.heard + '/' + pad.soft.total + ', kräftig ' + pad.loud.heard + '/' + pad.loud.total +
+          ' | klingt nicht mit: leise ' + clear.soft.heard + '/' + clear.soft.total + ', kräftig ' + clear.loud.heard + '/' + clear.loud.total +
           ' | falsch ' + wrong.length + ' | Pausen ' + rests.answered + '/' + rests.total);
         const summary = engine.guideSummary ?? loadTrainer(trainerHtml).guideSummary;
         const steps = scoreGuide(recording, engine);

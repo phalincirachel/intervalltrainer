@@ -4881,7 +4881,7 @@ test('a phone never answers its own chord question, whatever the sound check or 
     }
   };
   let room = null, profile = null;
-  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1, wait = 1.4, level = .08, thump = 0,
+  const session = ({ headphones = false, padUntil = Infinity, reference = true, played = null, volume = 1, wait = 1.4, level = .08, thump = 0, moved = .003,
     voices = [48, 55, 60, 64], tone = [[1, .7], [2, .4], [3, .25], [4, .14], [5, .08]] }) => {
     const tracker = new PitchTracker(rate), ring = tracker.canceller.refRingSize;
     tracker.configure({ ...DEFAULT_PREFERENCES, echoCanceller: false, pilotSignal: false });
@@ -4922,7 +4922,7 @@ test('a phone never answers its own chord question, whatever the sound check or 
       put(sounds[i], cueAt(i), () => 1);
     });
     // Since the sound check the output has moved by 3 ms, which is ordinary on Android.
-    const mic = phone(ref, .9, volume, .003);
+    const mic = phone(ref, .9, volume, moved);
     let seed = 11;
     for (let i = 0; i < length; i++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -4984,6 +4984,15 @@ test('a phone never answers its own chord question, whatever the sound check or 
   assert.deepEqual(session(covered), [], 'the pad alone, with the asked note in it');
   for (const wait of [.7, 1, 1.8]) {
     assert.deepEqual(session({ ...covered, played: 67, level: .01, wait, tone }), ['3: 67 correct'], `G4 over a pad with G4, ${wait} s`);
+  }
+  // A softly struck piano sounds almost without overtones. Browsers also move their output
+  // by up to 50 ms after the sound check. The listener has to notice and still hear it.
+  const soft = { level: .03, moved: .045, tone: [[1, .7], [2, .12]] };
+  assert.deepEqual(session({ moved: .045 }), [], 'the pad alone, 45 ms later than measured');
+  assert.deepEqual(session({ ...soft, played: 67 }), ['3: 67 correct'], 'softly, 45 ms later than measured');
+  // Looking for G4 must not turn its octaves into G4.
+  for (const played of [55, 79]) {
+    assert.deepEqual(session({ ...soft, played }).filter(answer => answer.includes('correct')), [], `${played} instead of 67`);
   }
 });
 

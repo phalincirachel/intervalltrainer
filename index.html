@@ -11064,6 +11064,125 @@
       }
     }
 
+    // How late does the loudspeaker really reach the microphone? The sound check measures
+    // it once, but a browser may change its output latency afterwards. A wrong delay makes
+    // every prediction of the pad wrong. A snapshot of the last frames is compared with the
+    // render at many delays: at the right one, each line of the pad follows its render.
+    class PadDelay {
+      constructor(sampleRate, referenceSize) {
+        this.sampleRate = sampleRate;
+        this.hop = Math.round(ANALYSIS_INTERVAL * sampleRate);
+        this.step = Math.round(.005 * sampleRate);
+        this.first = -8;
+        this.count = 29;
+        this.fits = new Float64Array(this.count);
+        this.scan = new Float64Array(this.count);
+        this.lines = new Uint16Array(10);
+        this.micRe = new Float64Array(100);
+        this.micIm = new Float64Array(100);
+        this.reference = new Float32Array(referenceSize);
+        // Running sums of the render at a line and at both its neighbours.
+        this.sums = Array.from({ length: 6 }, () => new Float64Array(referenceSize + 1));
+        this.wave = Float64Array.from({ length: FRAME_SIZE }, (_, i) => Math.cos(2 * Math.PI * i / FRAME_SIZE));
+        this.reset();
+      }
+
+      reset() {
+        this.lag = 0;
+        this.restart();
+      }
+
+      restart() {
+        this.fits.fill(0);
+        this.rounds = 0;
+        this.next = -1;
+      }
+
+      // One line per frame. Returns true when the delay has just been corrected.
+      follow(listener, reference, delay) {
+        if (this.next < 0) { this.take(listener, reference, delay); return false; }
+        this.compare(this.next);
+        if (++this.next < this.used) return false;
+        this.next = -1;
+        this.rounds++;
+        let best = 0;
+        for (let i = 0; i < this.count; i++) {
+          this.fits[i] = .96 * this.fits[i] + this.scan[i] / this.used;
+          if (this.fits[i] < this.fits[best]) best = i;
+        }
+        if (this.rounds < 8 || this.fits[best] > .92 * this.fits[-this.first]) return false;
+        // The true delay lies between the steps.
+        const left = this.fits[Math.max(0, best - 1)], right = this.fits[Math.min(this.count - 1, best + 1)], bend = left - 2 * this.fits[best] + right;
+        const between = best > 0 && best < this.count - 1 && bend > 1e-9 ? .5 * (left - right) / bend : 0;
+        this.lag += (this.first + best + between) * this.step / this.sampleRate;
+        this.restart();
+        return true;
+      }
+
+      take(listener, reference, delay) {
+        const { lines, micRe, micIm } = this;
+        const { ring, ringBins, ringRe, ringIm, lineBins, lineCount, streak } = listener;
+        if (lineCount < 4 || streak < 20 || reference.length > this.reference.length) return;
+        this.used = Math.min(lines.length, lineCount);
+        for (let i = 0; i < this.used; i++) lines[i] = lineBins[i];
+        for (let j = 0; j < 10; j++) {
+          const at = (listener.frames + ring - 1 - 2 * j) % ring * ringBins;
+          for (let i = 0; i < this.used; i++) {
+            micRe[j * 10 + i] = ringRe[at + lines[i]];
+            micIm[j * 10 + i] = ringIm[at + lines[i]];
+          }
+        }
+        this.reference.set(reference);
+        this.length = reference.length;
+        this.delay = Math.round(delay * this.sampleRate);
+        this.scan.fill(0);
+        this.next = 0;
+      }
+
+      // Adds, for every delay, the share of one microphone line that the render does not explain.
+      compare(i) {
+        const { reference, length, sums, wave, scan, micRe, micIm, count } = this, mask = FRAME_SIZE - 1, turn = FRAME_SIZE * 3 / 4;
+        const bin = this.lines[i];
+        for (let side = 0; side < 3; side++) {
+          const k = bin + side - 1, re = sums[2 * side], im = sums[2 * side + 1];
+          let x = 0, y = 0;
+          for (let n = 0, p = 0; n < length; n++, p = (p + k) & mask) {
+            x += reference[n] * wave[p];
+            y -= reference[n] * wave[(p + turn) & mask];
+            re[n + 1] = x;
+            im[n + 1] = y;
+          }
+        }
+        for (let c = 0; c < count; c++) {
+          let re = 0, im = 0, sent = 0, heard = 1e-12;
+          for (let j = 0; j < 10; j++) {
+            const start = length - this.delay - (this.first + c) * this.step - 2 * j * this.hop - FRAME_SIZE;
+            if (start < 0 || start + FRAME_SIZE > length) continue;
+            let x = 0, y = 0;
+            for (let side = 0; side < 3; side++) {
+              const part = side === 1 ? .5 : -.25, p = (bin + side - 1) * start & mask, cos = wave[p], sin = wave[(p + turn) & mask];
+              const a = sums[2 * side][start + FRAME_SIZE] - sums[2 * side][start], b = sums[2 * side + 1][start + FRAME_SIZE] - sums[2 * side + 1][start];
+              x += part * (a * cos - b * sin);
+              y += part * (a * sin + b * cos);
+            }
+            const a = micRe[j * 10 + i], b = micIm[j * 10 + i];
+            re += a * x + b * y;
+            im += b * x - a * y;
+            sent += x * x + y * y;
+            heard += a * a + b * b;
+          }
+          scan[c] += 1 - (re * re + im * im) / (sent * heard + 1e-18);
+        }
+      }
+    }
+
+    // Math.hypot guards against overflow and is slow. These numbers are small.
+    const norm2 = (x, y) => Math.sqrt(x * x + y * y);
+
+    // Partials of the asked note, and lines that only a related note would have.
+    const ASKED_WEIGHTS = [0, 1, .8, .6, .4, .3, .3];
+    const RELATED_LINES = [[1 / 2, .3], [3 / 2, .3], [1 / 3, .7], [2 / 3, .7], [4 / 3, .7], [5 / 3, .5], [5 / 2, .5], [3 / 4, .5], [5 / 4, .5]];
+
     // Listens for a player while the app's own chord pad and cue are sounding.
     // The render reference tells which lines the loudspeaker may produce. Level changes,
     // distortion and reverberation of the device go into an upper bound per frequency.
@@ -11071,7 +11190,7 @@
     // Keep this path when restructuring: without it a phone marks its own cue as the
     // right answer. The test 'a phone never answers its own chord question' shows it.
     class ChordListener {
-      constructor(sampleRate) {
+      constructor(sampleRate, referenceSize) {
         this.sampleRate = sampleRate;
         this.binHz = sampleRate / FRAME_SIZE;
         this.bins = Math.min(FRAME_SIZE / 2 - 2, Math.floor(3850 / this.binHz));
@@ -11119,6 +11238,32 @@
         this.numRe = line();
         this.numIm = line();
         this.den = line();
+        // Two memories: a phone that keeps changing its loudness needs the short one.
+        this.pathRe = [line(), line()];
+        this.pathIm = [line(), line()];
+        this.power = [line(), line()];
+        // The last frames, for the delay and for the asked note.
+        this.ring = 24;
+        this.ringBins = Math.min(FRAME_SIZE / 2 + 1, 340);
+        const history = () => new Float64Array(this.ring * this.ringBins);
+        this.ringRe = history();
+        this.ringIm = history();
+        this.ringSentRe = history();
+        this.ringSentIm = history();
+        this.ringOpen = history();
+        this.ringRest = history();
+        this.ringPathRe = [history(), history()];
+        this.ringPathIm = [history(), history()];
+        this.ringWay = new Uint8Array(this.ring);
+        this.lineBins = new Uint16Array(10);
+        this.few = new Float64Array(10);
+        this.fit4 = new Float64Array(4);
+        this.gain4 = new Float64Array(4);
+        this.askedDb = new Float64Array(16);
+        this.ringGain = new Float64Array(10).fill(1);
+        this.askedSum = new Float64Array(16);
+        this.askedFound = { score: 0, alone: false, doubt: 0, onsetAt: 0, parts: new Float64Array(7) };
+        this.delay = new PadDelay(sampleRate, referenceSize);
         this.slip = line();
         this.trust = line();
         this.error = line();
@@ -11148,6 +11293,12 @@
         this.driven.fill(0);
         this.expected.fill(0);
         for (const key of ['numRe', 'numIm', 'den', 'slip']) this[key].fill(0);
+        for (const key of ['pathRe', 'pathIm', 'power']) for (const list of this[key]) list.fill(0);
+        this.lineCount = 0;
+        this.streak = 0;
+        this.fit4.fill(0);
+        this.delay.restart();
+        this.ask(null, Infinity);
         for (const c of this.cross) { c.re.fill(0); c.im.fill(0); c.power.fill(0); }
         this.gainBefore = 1;
         this.frames = 0;
@@ -11169,6 +11320,7 @@
       // Magnitude response of the calibrated speaker path, widened by one bin.
       learnRoom(room) {
         this.room = room;
+        this.delay.reset();
         // The sound check already shows whether this speaker clips.
         this.clips = Boolean(room?.compressionObserved);
         this.dirt.fill(this.clips ? 1 : 0);
@@ -11306,6 +11458,90 @@
         this.returning = 1 + (heldDown - 1) * (this.clips ? 1 : clamp(dirt[loud] * 3, 0, 1));
       }
 
+      // The strongest lines of the pad, taken from its render.
+      findLines() {
+        const { lineBins } = this, den = this.power[1], last = Math.min(200, this.bins - 1);
+        let count = 0;
+        for (let k = 8; k < last; k++) {
+          const p = den[k];
+          if (p < 1e-9 || p <= den[k - 1] || p < den[k + 1]) continue;
+          if (count === lineBins.length && p <= den[lineBins[count - 1]]) continue;
+          let i = count < lineBins.length ? count++ : count - 1;
+          for (; i > 0 && den[lineBins[i - 1]] < p; i--) lineBins[i] = lineBins[i - 1];
+          lineBins[i] = k;
+        }
+        this.lineCount = count;
+      }
+
+      // Middle of a few numbers, without allocating.
+      middle(count) {
+        const list = this.few;
+        for (let i = 1; i < count; i++) {
+          const v = list[i];
+          let j = i;
+          for (; j > 0 && list[j - 1] > v; j--) list[j] = list[j - 1];
+          list[j] = v;
+        }
+        return count & 1 ? list[count >> 1] : .5 * (list[count >> 1] + list[(count >> 1) - 1]);
+      }
+
+      // The phone's loudness control moves all lines of the pad together. Whether taking
+      // that out helps, and which memory fits, shows in the recent error of the pad lines.
+      choosePrediction(real, imaginary) {
+        const { lineBins, lineCount, few, sentRe, sentIm, fit4, gain4 } = this;
+        if (lineCount < 3) return 2;
+        let best = 2;
+        for (let way = 0; way < 4; way++) {
+          const memory = way >> 1, re = this.pathRe[memory], im = this.pathIm[memory], power = this.power[memory];
+          let gain = 1;
+          if (way & 1) {
+            for (let i = 0; i < lineCount; i++) {
+              const k = lineBins[i];
+              few[i] = norm2(real[k], imaginary[k]) * power[k] / (norm2(re[k], im[k]) * norm2(sentRe[k], sentIm[k]) + 1e-12);
+            }
+            gain = clamp(this.middle(lineCount), .3, 3);
+          }
+          gain4[way] = gain;
+          for (let i = 0; i < lineCount; i++) {
+            const k = lineBins[i], a = gain * re[k] / (power[k] + 1e-12), b = gain * im[k] / (power[k] + 1e-12), x = sentRe[k], y = sentIm[k];
+            few[i] = Math.log(norm2(real[k] - a * x + b * y, imaginary[k] - a * y - b * x) + 1e-3);
+          }
+          fit4[way] += .12 * (this.middle(lineCount) - fit4[way]);
+          if (fit4[way] < fit4[best]) best = way;
+        }
+        return best;
+      }
+
+      // The same question for the asked note. Knowing the pad exactly matters more here,
+      // so this prediction follows the phone's loudness control.
+      watch() {
+        const { sentRe, sentIm, cross, ringBins, power } = this;
+        const { real, imaginary, magnitudes } = this.mic;
+        const old = cross[(this.frames + 13 - 5) % 14], at = (this.frames - 1) % this.ring, row = at * ringBins;
+        for (let memory = 0; memory < 2; memory++) {
+          const re = this.pathRe[memory], im = this.pathIm[memory], sum = power[memory], keep = memory ? .80 : .50;
+          const outRe = this.ringPathRe[memory], outIm = this.ringPathIm[memory];
+          for (let k = 1; k < ringBins; k++) {
+            re[k] = keep * re[k] + old.re[k];
+            im[k] = keep * im[k] + old.im[k];
+            const d = sum[k] = keep * sum[k] + old.power[k];
+            outRe[row + k] = d < 1e-9 ? 0 : re[k] / d;
+            outIm[row + k] = d < 1e-9 ? 0 : im[k] / d;
+          }
+        }
+        this.findLines();
+        const way = this.ringWay[at] = this.choosePrediction(real, imaginary), gain = this.gain4[way] || 1;
+        const pathRe = this.ringPathRe[way >> 1], pathIm = this.ringPathIm[way >> 1];
+        for (let k = 1; k < ringBins; k++) {
+          const x = sentRe[k], y = sentIm[k], a = gain * pathRe[row + k], b = gain * pathIm[row + k];
+          this.ringRe[row + k] = real[k];
+          this.ringIm[row + k] = imaginary[k];
+          this.ringSentRe[row + k] = x;
+          this.ringSentIm[row + k] = y;
+          this.ringOpen[row + k] = Math.min(magnitudes[k], norm2(real[k] - a * x + b * y, imaginary[k] - a * y - b * x));
+        }
+      }
+
       // How far is each line from what the lying pad alone should sound like?
       predict(slot, frozen) {
         const { bins, sentRe, sentIm, numRe, numIm, den, slip, trust, error, expected, cross } = this;
@@ -11341,6 +11577,200 @@
         }
         if (lines && turned >= .4 * lines) this.shiftedAt = this.frames;
         return error;
+      }
+
+      // The one note that would be right. Knowing it allows to hear it at a much lower
+      // level than an unknown note: the listener looks at its partials only.
+      ask(midi, from) {
+        if (midi === null || midi !== this.askedMidi || Math.abs(from - this.askedFrom) > .3) this.askedAt = Infinity;
+        this.askedMidi = midi;
+        this.askedFrom = from;
+      }
+
+      learnRest(time) {
+        const { ringBins, ring, ringOpen, ringRest } = this;
+        const at = (this.frames - 1) % ring, row = at * ringBins, last = (at + ring - 1) % ring * ringBins;
+        const known = time > this.askedFrom;
+        if (known && this.askedAt === Infinity) this.askedAt = this.frames;
+        for (let k = 1; k < ringBins; k++) {
+          const e = ringOpen[row + k];
+          ringRest[row + k] = known ? Math.max(.92 * ringRest[last + k], e) : e;
+        }
+      }
+
+      // Rise of one line over its rest level, for ten frames after a possible strike.
+      // The prediction and the rest level from before the strike stay in force.
+      riseAt(place, start, sum, weight) {
+        const { ring, ringBins, ringRe, ringIm, ringSentRe, ringSentIm, ringRest, askedDb, ringGain } = this;
+        const middle = Math.round(place), from = start * ringBins, before = (start + ring - 1) % ring * ringBins;
+        const way = this.ringWay[(start + ring - 1) % ring], pathRe = this.ringPathRe[way >> 1], pathIm = this.ringPathIm[way >> 1];
+        const wide = Math.max(.6, place * .02633) + .15;
+        let total = 0;
+        if (middle < 3 || middle + 2 >= ringBins) return 0;
+        for (let j = 0; j < 10; j++) {
+          const row = (start + 1 + j) % ring * ringBins, gain = ringGain[j];
+          let left = 0, here = 0, right = 0, best = 0;
+          for (let k = middle - 2; k <= middle + 2; k++) {
+            const a = gain * pathRe[from + k], b = gain * pathIm[from + k], x = ringSentRe[row + k], y = ringSentIm[row + k], re = ringRe[row + k], im = ringIm[row + k];
+            left = here;
+            here = right;
+            // The loudness correction fits the pad as a whole, not every line. A new note
+            // stands out with and without it.
+            const p = pathRe[from + k], q = pathIm[from + k];
+            right = Math.min(norm2(re, im), norm2(re - a * x + b * y, im - a * y - b * x), norm2(re - p * x + q * y, im - p * y - q * x));
+            const c = k - 1;
+            if (k < middle || here < left || here <= right) continue;
+            const l0 = Math.log(left + 1e-9), l1 = Math.log(here + 1e-9), l2 = Math.log(right + 1e-9), bend = l0 - 2 * l1 + l2;
+            const off = Math.abs(bend) > 1e-9 ? .5 * (l0 - l2) / bend : 0;
+            if (Math.abs(c + off - place) > wide) continue;
+            const sent = gain * norm2(pathRe[from + c], pathIm[from + c]) * norm2(ringSentRe[row + c], ringSentIm[row + c]);
+            best = Math.max(best, 20 * Math.log10(here / Math.max(ringRest[before + c], .05 * sent, .02)));
+          }
+          best = Math.min(30, best);
+          askedDb[j] = best;
+          sum[j] += weight * best;
+          total += best;
+        }
+        return total / 10;
+      }
+
+      // Has the asked note been struck about .2 s ago and does it still sound?
+      findAsked(time) {
+        const { ring, ringBins, ringOpen, ringRest, askedSum, binHz } = this;
+        const now = this.frames - 1, first = now - 10;
+        if (this.askedMidi === null || first < this.askedAt + 1 || this.streak < 12) return null;
+        const start = first % ring, before = (first + ring - 1) % ring * ringBins, f0 = midiToHz(this.askedMidi) / binHz;
+        let up = false;
+        for (let h = 1; h <= 3 && !up; h++) {
+          const k = Math.round(h * f0);
+          if (k + 1 >= ringBins) break;
+          const rest = Math.min(ringRest[before + k - 1], ringRest[before + k], ringRest[before + k + 1]) + 1e-3;
+          for (let j = 3; j <= 4 && !up; j++) {
+            const row = (start + j) % ring * ringBins;
+            up = Math.max(ringOpen[row + k - 1], ringOpen[row + k], ringOpen[row + k + 1]) > 1.4 * rest;
+          }
+        }
+        if (!up) return null;
+        this.gainsFrom(start);
+        askedSum.fill(0);
+        const asked = this.askedFound, { parts } = asked;
+        for (let h = 1; h <= 6; h++) parts[h] = this.riseAt(h * f0, start, askedSum, ASKED_WEIGHTS[h]);
+        // Two weak frames of ten may be the beating of the pad.
+        for (let i = 0; i < 3; i++) {
+          let low = i;
+          for (let j = i + 1; j < 10; j++) if (askedSum[j] < askedSum[low]) low = j;
+          const v = askedSum[low];
+          askedSum[low] = askedSum[i];
+          askedSum[i] = v;
+        }
+        asked.score = askedSum[2];
+        asked.onsetAt = time - 10 * ANALYSIS_INTERVAL;
+        asked.alone = asked.score >= 15 && this.belongs(f0, start, parts) && this.othersMoved(f0, start) < .4;
+        asked.doubt = asked.alone ? this.doubt(f0, start) : 0;
+        return asked;
+      }
+
+      // The pad itself may lie on the asked note. If it is stronger there than what is new, and
+      // the microphone hardly gets louder, the prediction may be wrong: ask for more evidence.
+      // Without any rise only the phase has changed, as after a jump of the output latency.
+      doubt(f0, start) {
+        const { ring, ringBins, askedDb, askedSum, few } = this;
+        const middle = Math.round(f0), before = (start + ring - 1) % ring, memory = this.ringWay[before] >> 1, from = start * ringBins + middle;
+        const path = norm2(this.ringPathRe[memory][from], this.ringPathIm[memory][from]);
+        askedSum.fill(0);
+        this.riseAt(f0, start, askedSum, 1);
+        for (let j = 0; j < 10; j++) few[j] = askedDb[j];
+        const fresh = this.ringRest[before * ringBins + middle] * 10 ** (this.middle(10) / 20);
+        for (let j = 0; j < 10; j++) {
+          const at = (start + 1 + j) % ring * ringBins + middle;
+          few[j] = path * norm2(this.ringSentRe[at], this.ringSentIm[at]);
+        }
+        if (this.middle(10) < .7 * fresh) return 0;
+        let rise = 0;
+        for (let h = 1; h <= 3; h++) {
+          const k = Math.round(h * f0);
+          if (k >= ringBins) break;
+          let most = 1e-6;
+          for (let j = 1; j <= 12; j++) {
+            const at = (start + ring - j) % ring * ringBins + k;
+            most = Math.max(most, norm2(this.ringRe[at], this.ringIm[at]));
+          }
+          for (let j = 0; j < 10; j++) {
+            const at = (start + 1 + j) % ring * ringBins + k;
+            few[j] = norm2(this.ringRe[at], this.ringIm[at]);
+          }
+          rise = Math.max(rise, this.middle(10) / most);
+        }
+        return (rise < 1.26 ? 17 : rise < 4.5 ? 5 : 0) + (this.distorts(f0, start) ? 8 : 0);
+      }
+
+      // An overloaded loudspeaker adds the octave of the pad voice itself, and that line sways.
+      // It shows where the rest level is above everything the pad sends on that line.
+      distorts(f0, start) {
+        const { ring, ringBins } = this;
+        const before = (start + ring - 1) % ring, memory = this.ringWay[before] >> 1;
+        const pathRe = this.ringPathRe[memory], pathIm = this.ringPathIm[memory];
+        let rest = 0, first = 0, second = 0;
+        for (let h = 1; h <= 2; h++) {
+          for (let k = Math.round(h * f0) - 1, i = 0; i < 3 && k < ringBins; i++, k++) {
+            const path = norm2(pathRe[start * ringBins + k], pathIm[start * ringBins + k]);
+            let sent = 0;
+            for (let j = 1; j <= 10; j++) {
+              const at = (start + j) % ring * ringBins + k;
+              sent = Math.max(sent, path * norm2(this.ringSentRe[at], this.ringSentIm[at]));
+            }
+            if (h === 1) first = Math.max(first, sent);
+            else {
+              second = Math.max(second, sent);
+              rest = Math.max(rest, this.ringRest[before * ringBins + k]);
+            }
+          }
+        }
+        return rest > 1.3 * second && rest > .06 * first;
+      }
+
+      // A jump of the output latency or of the loudness moves all lines of the pad at once.
+      // A played note moves only its own.
+      othersMoved(f0, start) {
+        const { lineBins, lineCount } = this;
+        let others = 0, moved = 0;
+        for (let i = 0; i < lineCount; i++) {
+          const k = lineBins[i], h = Math.round(k / f0);
+          if (h > 0 && h < 9 && Math.abs(k - h * f0) < 2.5) continue;
+          others++;
+          this.askedSum.fill(0);
+          if (this.riseAt(k, start, this.askedSum, 1) > 6) moved++;
+        }
+        return others ? moved / others : 0;
+      }
+
+      // The same lines may come from a related note, such as the octave or the fifth. That
+      // note would also show lines between those of the asked one, or lack every other one.
+      belongs(f0, start, parts) {
+        const [, one, two, three, four, , six] = parts, sum = (one + two + three) / 1.5;
+        if (one < .45 * two || one + three < .5 * (two + four) || one + two < .5 * (three + six)) return false;
+        for (const [place, share] of RELATED_LINES) {
+          this.askedSum.fill(0);
+          if (this.riseAt(place * f0, start, this.askedSum, 1) > share * sum) return false;
+        }
+        return true;
+      }
+
+      // Loudness changes of the phone during the ten frames, seen by the lines of the pad.
+      gainsFrom(start) {
+        const { ring, ringBins, ringRe, ringIm, ringSentRe, ringSentIm, lineBins, lineCount, few } = this;
+        const way = this.ringWay[(start + ring - 1) % ring], pathRe = this.ringPathRe[way >> 1], pathIm = this.ringPathIm[way >> 1], from = start * ringBins;
+        for (let j = 0; j < 10; j++) {
+          this.ringGain[j] = 1;
+          if (!(way & 1) || lineCount < 3) continue;
+          const row = (start + 1 + j) % ring * ringBins;
+          for (let i = 0; i < lineCount; i++) {
+            const k = lineBins[i];
+            few[i] = norm2(ringRe[row + k], ringIm[row + k]) /
+              (norm2(pathRe[from + k], pathIm[from + k]) * norm2(ringSentRe[row + k], ringSentIm[row + k]) + 1e-9);
+          }
+          this.ringGain[j] = clamp(this.middle(lineCount), .3, 3);
+        }
       }
 
       // What was there before a possible strike: only frames older than the analysis
@@ -11385,6 +11815,7 @@
       // The accepted note may ring on into the next question.
       commit(midi, time) {
         this.commitTime = time;
+        this.askedAt = Infinity;
         this.release();
         this.ringing.fill(0);
         for (let h = 1; h <= 6; h++) {
@@ -11396,16 +11827,22 @@
       process(input, time, reference, delay, room, yin, trace = null) {
         if (time - this.lastTime > .25) this.reset();
         if (this.room !== room) this.learnRoom(room);
+        this.streak = time - this.lastTime < 1.5 * ANALYSIS_INTERVAL ? this.streak + 1 : 0;
         this.lastTime = time;
         const { bins, before, bound, limit, quiet, past, pastDrive, driven, drive, response, trim } = this;
         this.mic.read(input.subarray(input.length - FRAME_SIZE));
         const magnitudes = this.mic.magnitudes;
+        delay += this.delay.lag;
         this.readRender(reference, delay);
         const frozen = this.onsetAt !== null;
         this.learnClipping(magnitudes, frozen);
         const slot = this.frames++ % past.length;
         this.followGain(magnitudes, pastDrive[(slot + 11) % 14]);
         const residual = this.predict(slot, frozen);
+        this.watch();
+        if (this.delay.follow(this, reference, delay)) this.relearn();
+        this.learnRest(time);
+        this.asked = this.findAsked(time);
         if (!frozen) {
           this.gainBefore = Infinity;
           for (let j = 4; j <= 8; j++) this.gainBefore = Math.min(this.gainBefore, this.pastGain[(slot + 14 - j) % 14]);
@@ -11453,7 +11890,12 @@
             trim[k] = clamp(trim[k] * (ratio > trim[k] ? 1.05 : .985), .4, 4);
           }
         }
-        if (trace) { trace.chordGain = this.gain; trace.chordScore = best?.score ?? 0; trace.chordMidi = best?.midi; trace.chordShare = best?.share; }
+        if (trace) {
+          trace.chordGain = this.gain; trace.chordScore = best?.score ?? 0; trace.chordMidi = best?.midi; trace.chordShare = best?.share;
+          trace.padLag = this.delay.lag;
+          trace.asked = this.askedMidi;
+          if (this.asked) { trace.askedScore = this.asked.score; trace.askedAlone = this.asked.alone; trace.askedDoubt = this.asked.doubt; }
+        }
         if (!best) {
           if (frozen && (this.expired(time) || ++this.misses > 1)) this.release();
           return null;
@@ -11473,6 +11915,16 @@
           midi: this.pitch, stableFor: Math.min(time - this.runAt, this.run * ANALYSIS_INTERVAL),
           onsetAt: this.onsetAt, lowerHidden: best.lowerHidden,
         };
+      }
+
+      // After a correction of the delay all phases are new.
+      relearn() {
+        for (const c of this.cross) { c.re.fill(0); c.im.fill(0); c.power.fill(0); }
+        for (const key of ['numRe', 'numIm', 'den', 'slip']) this[key].fill(0);
+        for (const key of ['pathRe', 'pathIm', 'power']) for (const list of this[key]) list.fill(0);
+        this.shiftedAt = this.frames;
+        this.askedAt = this.frames + 8;
+        this.release();
       }
 
       expired(time) {
@@ -11639,7 +12091,10 @@
         this.yin = new Yin(sampleRate);
         this.spectrum = new Spectrum(FRAME_SIZE);
         this.canceller = new CleanEchoCanceller(sampleRate);
-        this.chords = new ChordListener(sampleRate);
+        this.chords = new ChordListener(sampleRate, this.canceller.refRingSize);
+        this.otherNoteAt = -Infinity;
+        // The note that would be right now. The application keeps it up to date.
+        this.expects = undefined;
         this.background = new Float64Array(FRAME_SIZE / 2 + 1);
         this.previousSpectrum = new Float64Array(this.background.length);
         this.preCueSpectrum = new Float64Array(this.background.length);
@@ -13006,9 +13461,16 @@
         }
         const room = this.canceller.room;
         const delay = this.padDelay(room);
-        const note = this.chords.process(input, time, reference, delay, room, this.yin, trace);
+        if (started) this.chords.ask(this.expects ?? hzToMidi(this.prompt.base), this.prompt.end + delay + .10);
+        else this.chords.ask(null, Infinity);
+        const note = this.chords.process(input, time, reference, this.soundCheckDelay(room), room, this.yin, trace);
         this.previousSpectrum.set(this.chords.mic.magnitudes);
         if (trace) trace.pitchReason = note ? 'over-pad' : 'pad-only';
+        if (started && this.hearsAsked(time, note)) {
+          this.reattacked = true;
+          return { level, floor, midi: this.chords.askedMidi, stableFor: 10 * ANALYSIS_INTERVAL, strongAttack: false,
+            playerAt: echoState.direct ? null : this.chords.asked.onsetAt };
+        }
         if (!note) return { level, floor };
         // A note that was there before the question could be heard does not answer it.
         const early = started && note.onsetAt < Math.min(this.prompt.end, this.prompt.start + .25) + delay;
@@ -13023,16 +13485,29 @@
           playerAt: echoState.direct ? null : note.onsetAt };
       }
 
+      // Shortly after the cue its tail still disturbs the comparison with the rest level.
+      hearsAsked(time, note) {
+        const { asked, askedMidi } = this.chords;
+        if (note && Math.abs(note.midi - askedMidi) > .6) this.otherNoteAt = time;
+        if (!asked?.alone || time - this.otherNoteAt < .3 || time - this.lastCommitTime < this.settings.commitCooldown) return false;
+        return asked.score >= 20 + asked.doubt + (asked.onsetAt < this.prompt.end + .45 ? 8 : 0);
+      }
+
       // Between an answer and the next cue nothing can be answered. The listener still
       // needs these frames: they show the pad alone, without the cue that follows.
       overhear(input, time, reference) {
         if (time <= this.chords.lastTime || this.canceller.sources.length || !this.padSounds(time) || this.missesOwnPad(reference, time)) return;
         const room = this.canceller.room;
-        this.chords.process(input, time, reference, this.padDelay(room), room, this.yin);
+        this.chords.ask(null, Infinity);
+        this.chords.process(input, time, reference, this.soundCheckDelay(room), room, this.yin);
         this.chords.release();
       }
 
       padDelay(room) {
+        return this.soundCheckDelay(room) + this.chords.delay.lag;
+      }
+
+      soundCheckDelay(room) {
         return room.delay !== undefined ? room.delay / this.yin.sampleRate
           : this.speakerProfile.mode === 'speaker' ? this.speakerProfile.delay : clamp(this.prompt?.latency || .055, .01, .35);
       }
@@ -18240,8 +18715,8 @@
         'flight.guideResume': 'Continue',
         'flight.guideStop': 'Stop and save',
         'flight.resultHeard': '{heard} of {total} notes detected ({percent}%)',
-        'flight.resultPad': 'Note is in the pad',
-        'flight.resultClear': 'Note is not in the pad',
+        'flight.resultPad': 'The pad plays this note too',
+        'flight.resultClear': 'The pad does not play this note',
         'flight.resultCount': '{heard} of {total}',
         'flight.resultMissed': 'Missed: {notes}',
         'flight.resultWrong': 'Heard wrong: {notes}',
@@ -18513,8 +18988,8 @@
         'flight.guideResume': 'Weiter',
         'flight.guideStop': 'Beenden und speichern',
         'flight.resultHeard': '{heard} von {total} Tönen erkannt ({percent} %)',
-        'flight.resultPad': 'Ton liegt im Pad',
-        'flight.resultClear': 'Ton liegt nicht im Pad',
+        'flight.resultPad': 'Ton klingt im Pad schon mit',
+        'flight.resultClear': 'Ton klingt im Pad nicht mit',
         'flight.resultCount': '{heard} von {total}',
         'flight.resultMissed': 'Überhört: {notes}',
         'flight.resultWrong': 'Falsch gehört: {notes}',
@@ -23284,6 +23759,8 @@
 
     function handleFrame(observation, time, trace) {
       if (trace) annotateFrameTrace(observation, trace);
+      // Over the pad the listener looks for this very note. In a task with several notes it changes.
+      if (audio) audio.tracker.expects = training.current?.note.midi;
       if (phase === 'opening' || !cue || cue.taskId!==training.current?.id || time<cue.start || audio?.tracker.prompt!==cue) {
         if (trace) trace.decision = 'no-cue';
         updateDiagnostics(observation, time);
