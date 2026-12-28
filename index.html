@@ -3188,6 +3188,12 @@
       minPrimaryChr: ['Am', 'Dm', 'Em', 'E'],
       diatonic: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim'],
       dom7Dia: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7'],
+      // Secondary dominants (major triads & dominant sevenths) and gentle modal mixture for single-note diatonic practice.
+      secDom: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'A', 'D', 'E', 'C7', 'D7', 'E7', 'A7', 'B7', 'Fm', 'Bb'],
+      // Classical & early-Romantic bridge: diatonic triads, diatonic sevenths, secondary dominants and gentle mixture.
+      klassik: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7',
+        'Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'Am7', 'Bhdim7',
+        'A', 'D', 'E', 'C7', 'D7', 'E7', 'A7', 'B7', 'Fm', 'Bb'],
       // Everything the chromatic single-note stages have introduced.
       dom7Chr: ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'G7', 'E7', 'Fm', 'E', 'A', 'D', 'Bb'],
       // Schubert: mixture, secondary dominants, diminished sevenths, augmented sixths, mediants and augmented triads.
@@ -3220,28 +3226,32 @@
       lydian:     { tonic: 'F',  pool: ['F', 'G', 'Em', 'Bb'] },
     };
 
-    // Diatonic course: seven single-note stages, then the same three chord worlds with two and three notes.
+    // Diatonic course: 8 single-note stages, 4 two-note stages and 3 three-note stages (15 stages total).
     // steps lists the asked intervals in semitones. Each group joins after its share of the stage.
     // Single notes stop at the octave, pairs at the ninth and three-note motifs at the tenth.
-    // open: every scale tone may sound over the chord. Otherwise asked notes are chord tones.
+    // open: every scale tone may sound over the chord. Modal stages also allow all diatonic scale tones with a gentle chord-tone preference.
     // Rarer colours of each style get a small head start.
+    const SEC_DOM = { A: 2.2, D: 2.0, E: 2.2, G7: 1.8, A7: 2.4, D7: 2.4, E7: 2.4, C7: 2.4, B7: 1.8, Fm: 1.8, Bb: 2.2 };
+    const KLASSIK = { Cmaj7: 1.8, Dm7: 1.8, Em7: 1.6, Fmaj7: 1.8, Am7: 1.6, Bhdim7: 1.8, A: 1.6, D: 1.6, E: 1.6, C7: 2.0, D7: 2.0, E7: 2.0, A7: 2.0, B7: 1.8, Fm: 1.8, Bb: 1.8 };
     const SCHUBERT = { Db: 3, Ger6: 3, It6: 3, Dm7b5: 3, Eb: 2, Ab: 2, E: 2, A: 2, D: 1, B: 1, Csdim7: 2, Fsdim7: 2 };
     const EARLY_SCHOENBERG = { G9: 1.5, G7b9: 2, D9: 2, E7b9: 2, A7b9: 2, G7s5: 2, G7b5: 1, Trist: 3, Quart: 4, Quart2: 4, Db7: 3, Ger6: 3, Csm: 1, Gsm: 1, Fsm: 1, Eb: 2, Ebmaj7: 2, Cm7: 2, Csdim7: 2, Caug: 1.5, Gaug: 1.5, Faug: 1.5, Daug: 2 };
     const HARMONY_STAGE_SPECS = [
       // [titleDe, titleEn, pool, noteCount, steps, invLevel, winLow, winHigh, minNew, options]
-      ['C-Dur-Dreiklang',                  'C major triad',                     'cOnly',         1, [[1, 2], [3, 4]],          0, 60, 72, 12, { open: true }],
-      ['Hauptdreiklänge in Dur',           'Major primary triads',              'majPrimary',    1, [[5], [7]],                0, 55, 72, 14],
-      ['Hauptdreiklänge in Moll',          'Minor primary triads',              'minPrimaryDia', 1, [[7], [8]],                0, 57, 76, 14, { home: 'Am' }],
-      ['Dorisch',                          'Dorian',                            null,            1, [[8], [9]],                1, 57, 77, 14, { mode: 'dorian' }],
-      ['Mixolydisch',                      'Mixolydian',                        null,            1, [[9], [10]],               1, 55, 79, 14, { mode: 'mixolydian' }],
-      ['Phrygisch',                        'Phrygian',                          null,            1, [[10], [11]],              1, 55, 77, 14, { mode: 'phrygian' }],
-      ['Lydisch',                          'Lydian',                            null,            1, [[6], [12]],               1, 53, 77, 14, { mode: 'lydian' }],
-      ['Zweitonfolgen · Diatonisch',       'Two-note motifs · diatonic',        'dom7Dia',       2, [[1, 2, 3, 4], [5], [7]],  2, 55, 79, 16, { accent: { G7: 1.8, Bdim: 1.3 } }],
-      ['Zweitonfolgen · Schubert',         'Two-note motifs · Schubert',        'schubert',      2, [[8, 9], [6], [10, 11]],   3, 53, 81, 16, { accent: SCHUBERT }],
-      ['Zweitonfolgen · Früher Schönberg', 'Two-note motifs · early Schönberg', 'schoenberg',    2, [[12], [13, 14]],          3, 53, 84, 16, { accent: EARLY_SCHOENBERG }],
-      ['Dreitonfolgen · Diatonisch',       'Three-note motifs · diatonic',      'dom7Dia',       3, [[1, 2, 3, 4], [5], [7]],  2, 53, 81, 18, { accent: { G7: 1.8, Bdim: 1.3 } }],
-      ['Dreitonfolgen · Schubert',         'Three-note motifs · Schubert',      'schubert',      3, [[8, 9], [6, 10, 11], [12]], 3, 53, 84, 18, { accent: SCHUBERT }],
-      ['Dreitonfolgen · Früher Schönberg', 'Three-note motifs · early Schönberg', 'schoenberg',  3, [[13, 14], [15, 16]],      3, 53, 84, 24, { accent: EARLY_SCHOENBERG }],
+      ['C-Dur-Dreiklang',                    'C major triad',                         'cOnly',         1, [[1, 2], [3, 4]],          0, 60, 72, 12, { open: true }],
+      ['Hauptdreiklänge in Dur',             'Major primary triads',                  'majPrimary',    1, [[5], [7]],                0, 55, 72, 14],
+      ['Hauptdreiklänge in Moll',            'Minor primary triads',                  'minPrimaryDia', 1, [[7], [8]],                0, 57, 76, 14, { home: 'Am' }],
+      ['Dorisch',                            'Dorian',                                null,            1, [[8], [9]],                1, 57, 77, 14, { mode: 'dorian' }],
+      ['Mixolydisch',                        'Mixolydian',                            null,            1, [[9], [10]],               1, 55, 79, 14, { mode: 'mixolydian' }],
+      ['Phrygisch',                          'Phrygian',                              null,            1, [[10], [11]],              1, 55, 77, 14, { mode: 'phrygian' }],
+      ['Lydisch',                            'Lydian',                                null,            1, [[6], [12]],               1, 53, 77, 14, { mode: 'lydian' }],
+      ['Chromatische Akkorde',               'Chromatic chords',                      'secDom',        1, [[5, 7]],                  2, 53, 79, 14, { accent: SEC_DOM }],
+      ['Zweitonfolgen · Diatonisch',         'Two-note motifs · diatonic',            'dom7Dia',       2, [[1, 2, 3, 4], [5]],       2, 55, 79, 12, { accent: { G7: 1.8, Bdim: 1.3 } }],
+      ['Zweitonfolgen · Zwischendominanten', 'Two-note motifs · secondary dominants', 'klassik',       2, [[7], [8, 9]],             2, 53, 81, 12, { accent: KLASSIK }],
+      ['Zweitonfolgen · Schubert',           'Two-note motifs · Schubert',            'schubert',      2, [[6, 10, 11]],             3, 53, 81, 12, { accent: SCHUBERT }],
+      ['Zweitonfolgen · Früher Schönberg',   'Two-note motifs · early Schönberg',     'schoenberg',    2, [[12], [13, 14]],          3, 53, 84, 12, { accent: EARLY_SCHOENBERG }],
+      ['Dreitonfolgen · Diatonisch',         'Three-note motifs · diatonic',          'dom7Dia',       3, [[1, 2, 3, 4], [5, 7]],    2, 53, 81, 12, { accent: { G7: 1.8, Bdim: 1.3 } }],
+      ['Dreitonfolgen · Schubert',           'Three-note motifs · Schubert',          'schubert',      3, [[6, 8, 9], [10, 11, 12]], 3, 53, 84, 12, { accent: SCHUBERT }],
+      ['Dreitonfolgen · Früher Schönberg',   'Three-note motifs · early Schönberg',   'schoenberg',    3, [[13, 14], [15, 16]],      3, 53, 84, 20, { accent: EARLY_SCHOENBERG }],
     ];
 
     // Chromatic course: the same path with altered chords, then constant modulation
@@ -3295,47 +3305,69 @@
       const required = isSeventh && inv === 0 && (chord.q === 'dom7' || chord.q === 'maj7') && relaxed
         ? [pcs[0], pcs[1], pcs[3]] // Schönberg allows omitting the 5th in root-pos V7/Imaj7 when needed
         : pcs;
+      let pcsMask = 0, reqMask = 0;
+      for (let i = 0; i < pcs.length; i++) pcsMask |= 1 << pcs[i];
+      for (let i = 0; i < required.length; i++) reqMask |= 1 << required[i];
+      const badSevMask = (chord.lt !== null ? 1 << chord.lt : 0)
+        | (chord.sev !== null ? 1 << chord.sev : 0)
+        | (chord.alt5 !== null ? 1 << chord.alt5 : 0);
+      const tList = [], aList = [], sList = [];
+      for (let n = tenMin; n <= tenMax; n++) if (pcsMask & (1 << (n % 12))) tList.push(n);
+      for (let n = altMin; n <= altMax; n++) if (pcsMask & (1 << (n % 12))) aList.push(n);
+      for (let n = sopMin; n <= sopMax; n++) if (pcsMask & (1 << (n % 12))) sList.push(n);
+      const stack = chord.stack, lt = chord.lt, alt5 = chord.alt5, up5 = chord.up5, q = chord.q, root = chord.root, thirdPc = pcs[1];
+      const bassMask = 1 << bassPc;
       const out = [];
       for (let b = bassMin; b <= bassMax; b++) {
-        if (mod(b, 12) !== bassPc) continue;
-        for (let t = Math.max(tenMin, b + 3); t <= Math.min(tenMax, b + 16); t++) {
-          const tPc = mod(t, 12);
-          if (!pcs.includes(tPc)) continue;
-          for (let a = Math.max(altMin, t + 2); a <= Math.min(altMax, t + 12); a++) {
-            const aPc = mod(a, 12);
-            if (!pcs.includes(aPc)) continue;
-            for (let s = Math.max(sopMin, a + 2); s <= Math.min(sopMax, a + 12); s++) {
-              const sPc = mod(s, 12);
-              if (!pcs.includes(sPc)) continue;
-              const used = [bassPc, tPc, aPc, sPc];
-              if (!required.every(p => used.includes(p))) continue;
-              if (chord.stack && (t - b !== chord.stack || a - t !== chord.stack || s - a !== chord.stack)) continue;
-              // Schönberg doubling rules:
+        if (b % 12 !== bassPc) continue;
+        const tLo = b + 3, tHi = b + 16;
+        for (let ti = 0; ti < tList.length; ti++) {
+          const t = tList[ti];
+          if (t < tLo) continue;
+          if (t > tHi) break;
+          if (stack && t - b !== stack) continue;
+          const tPc = t % 12, btMask = bassMask | (1 << tPc);
+          const aLo = t + 2, aHi = t + 12;
+          for (let ai = 0; ai < aList.length; ai++) {
+            const a = aList[ai];
+            if (a < aLo) continue;
+            if (a > aHi) break;
+            if (stack && a - t !== stack) continue;
+            const aPc = a % 12, btaMask = btMask | (1 << aPc);
+            const sLo = a + 2, sHi = a + 12;
+            for (let si = 0; si < sList.length; si++) {
+              const s = sList[si];
+              if (s < sLo) continue;
+              if (s > sHi) break;
+              if (stack && s - a !== stack) continue;
+              const sPc = s % 12;
+              if (((btaMask | (1 << sPc)) & reqMask) !== reqMask) continue;
+              // Schönberg doubling rules (zero-allocation):
               let badDouble = false;
               let doublePen = 0;
               if (!isSeventh) {
-                const counts = new Map();
-                for (const p of used) counts.set(p, (counts.get(p) || 0) + 1);
-                const doubled = [...counts.entries()].find(([, n]) => n > 1)?.[0];
-                if (doubled !== undefined) {
-                  if (doubled === chord.lt) badDouble = true;
-                  if (chord.alt5 !== null && doubled === chord.alt5 && chord.q !== 'dim') badDouble = true;
-                  if (doubled === chord.up5) badDouble = true;
+                const doubled = (bassPc === tPc || bassPc === aPc || bassPc === sPc) ? bassPc
+                  : (tPc === aPc || tPc === sPc) ? tPc
+                  : (aPc === sPc) ? aPc : -1;
+                if (doubled !== -1) {
+                  if (doubled === lt) badDouble = true;
+                  if (alt5 !== null && doubled === alt5 && q !== 'dim') badDouble = true;
+                  if (doubled === up5) badDouble = true;
                   if (inv === 2 && doubled !== bassPc) badDouble = true; // 6/4 chord MUST double the bass (5th)!
-                  if (inv === 1 && chord.q === 'maj' && doubled === bassPc) {
+                  if (inv === 1 && q === 'maj' && doubled === bassPc) {
                     if (!relaxed) badDouble = true; else doublePen += 18;
                   }
-                  if (inv === 0 && doubled === pcs[1] && chord.q === 'maj') doublePen += 12;
-                  if (inv === 0 && doubled === chord.root) doublePen -= 4;
-                  if (inv === 1 && chord.q === 'min' && doubled === bassPc) doublePen -= 2; // Schönberg approves doubling minor 3rd in ii6/vi6/iii6
-                  if (chord.q === 'dim' && doubled === chord.root) badDouble = true;
+                  if (inv === 0 && doubled === thirdPc && q === 'maj') doublePen += 12;
+                  if (inv === 0 && doubled === root) doublePen -= 4;
+                  if (inv === 1 && q === 'min' && doubled === bassPc) doublePen -= 2; // Schönberg approves doubling minor 3rd in ii6/vi6/iii6
+                  if (q === 'dim' && doubled === root) badDouble = true;
                 }
               } else {
-                const counts = new Map();
-                for (const p of used) counts.set(p, (counts.get(p) || 0) + 1);
-                for (const [p, n] of counts) {
-                  if (n > 1 && (p === chord.lt || p === chord.sev || p === chord.alt5)) badDouble = true;
-                }
+                const dupMask =
+                  ((bassPc === tPc || bassPc === aPc || bassPc === sPc) ? (1 << bassPc) : 0) |
+                  ((tPc === aPc || tPc === sPc) ? (1 << tPc) : 0) |
+                  (aPc === sPc ? (1 << aPc) : 0);
+                if (dupMask & badSevMask) badDouble = true;
               }
               if (badDouble) continue;
               // Warm tessitura centering (keep pad velvet and mid-low, avoiding screech or mud)
@@ -3456,6 +3488,19 @@
         if (pc0 === prevChord.up5 && d === 1) cost -= 8;
       }
       return cost;
+    }
+
+    function hasLegalVoicing(prevState, chord, inv) {
+      if (prevState && prevState.chord.id === chord.id && prevState.inv === inv) return true;
+      for (const relaxed of [false, true]) {
+        const cands = chordVoicings(chord, inv, relaxed);
+        for (let i = 0; i < cands.length; i++) {
+          const v1 = cands[i].voices;
+          if (!followsRules(prevState, chord, v1)) continue;
+          if (!prevState || !hasVoiceParallels(prevState.voices, v1)) return true;
+        }
+      }
+      return false;
     }
 
     function solveVoicing(prevState, chord, inv, targetMidis = null) {
@@ -3600,10 +3645,17 @@
         const full = stage.chordPool;
         const { modal } = stage;
         if (comfortLevel >= 3) {
-          // Severe struggle: return directly to C major (or Am in minor primary stage / modal tonic)
-          if (full.includes('C') && stage.home !== 'Am') return ['C'];
-          if (modal) return [modal.tonic];
-          return [full[0]];
+          // Severe struggle: return to the tonic once to re-anchor, then alternate cleanly with
+          // primary triads instead of freezing the pad on repeated C major across consecutive questions.
+          const homeId = modal ? modal.tonic : (full.includes('C') && stage.home !== 'Am' ? 'C' : full[0]);
+          if (this.prev?.chord.id !== homeId) return [homeId];
+          if (stage.home === 'Am') {
+            const prim = full.filter(id => ['Am', 'Dm', 'Em'].includes(id));
+            return prim.length ? prim : full;
+          }
+          if (modal) return full;
+          const prim = full.filter(id => ['C', 'F', 'G', 'Am'].includes(id));
+          return prim.length > 1 ? prim : full;
         }
         if (comfortLevel === 2) {
           // Moderate help: primary triads (C, F, G — or Am, Dm, Em in minor)
@@ -3716,7 +3768,7 @@
           if (!chord || !chord.prepared.every(pc => state.chord.pcs.includes(pc))) continue;
           for (const inv of chord.invs) {
             if (invs ? !invs.includes(inv) : inv === 3 || inv === 2 && chord.pcs.length === 3) continue;
-            if (solveVoicing(state, chord, inv)) return true;
+            if (hasLegalVoicing(state, chord, inv)) return true;
           }
         }
         return false;
@@ -3767,9 +3819,9 @@
           if (!obligated && comfortLevel === 0 && this.awaySteps >= 2 && chord.tier >= 4 && stage.chordPool.some(id => HARMONY_CHORD_BY_ID.get(id).tier <= 2)) {
             continue;
           }
-          // Skip exact same chord back-to-back unless pool has only 1 chord, obligated or a wanted leap lies inside it
+          // Skip exact same chord back-to-back whenever another chord is available (unless obligated or uniquely needed)
           const wants = wanted?.some(pc => stageTargetPcs(stage, chord).includes(pc));
-          if (!obligated && lastId === chord.id && entries.length > 2 && comfortLevel < 3 &&
+          if (!obligated && lastId === chord.id && entries.some(e => e.chord.id !== chord.id) &&
               !wanted?.some(pc => entries.every(e => (e.chord === chord) === stageTargetPcs(stage, e.chord).includes(pc)))) continue;
           let pre = 0;
           if (obligated) pre += 10;
@@ -4047,9 +4099,9 @@
     }
 
     // Scale tones without a chord of their own, such as C in Mixolydian, may sound over any chord.
-    // Open stages allow the whole scale.
+    // Open stages and diatonic church-mode stages allow the whole diatonic scale (modal stages still softly prefer chord tones).
     function stageTargetPcs(stage, chord) {
-      return stage.openPcs ?? stage.targetPcs?.get(chord.id) ?? chordTargetPcs(chord, stage.chromatic);
+      return stage.openPcs ?? stage.modalPcs ?? stage.targetPcs?.get(chord.id) ?? chordTargetPcs(chord, stage.chromatic);
     }
 
     // In the fourth mode a second within a motif may lean on any chord tone.
@@ -4084,12 +4136,13 @@
         const chordPool = modal?.pool ?? HARMONY_POOLS[poolName];
         const chords = chordPool.map(id => HARMONY_CHORD_BY_ID.get(id));
         const openPcs = options.open ? unique(baseScale.map(n => mod(n.midi, 12))) : null;
+        const modalPcs = options.mode && !chromatic ? [...NATURAL_PCS] : null;
         const stagePcs = new Set(options.modulating ? unique(baseScale.map(n => mod(n.midi, 12)))
-          : openPcs ?? chords.flatMap(c => chordTargetPcs(c, chromatic)));
-        const free = options.mode ? [...NATURAL_PCS].filter(pc => !stagePcs.has(pc)) : [];
+          : openPcs ?? modalPcs ?? chords.flatMap(c => chordTargetPcs(c, chromatic)));
+        const free = options.mode && !modalPcs ? [...NATURAL_PCS].filter(pc => !stagePcs.has(pc)) : [];
         const targetPcs = free.length ? new Map(chords.map(c => [c.id, [...chordTargetPcs(c, chromatic), ...free]])) : null;
         for (const pc of free) stagePcs.add(pc);
-        const targets = c => targetPcs?.get(c.id) ?? chordTargetPcs(c, chromatic);
+        const targets = c => modalPcs ?? targetPcs?.get(c.id) ?? chordTargetPcs(c, chromatic);
         const subsetAll = win(winLow, winHigh);
         const neighbours = !chromatic && noteCount > 1;
         const reachable = n => stagePcs.has(mod(n.midi, 12)) || neighbours &&
@@ -4140,7 +4193,7 @@
         const high = subsetAll.at(-1)?.midi ?? range.high;
         const stage = {
           harmony: true, chromatic, paired: noteCount >= 2, triple: noteCount === 3,
-          noteCount, chordPool, invLevel, modal, home, targetPcs, openPcs, linkReach,
+          noteCount, chordPool, invLevel, modal, home, targetPcs, openPcs, modalPcs, linkReach,
           modulating: Boolean(options.modulating),
           mixed: !modal && i >= 5, accent: options.accent ?? {},
           style: Object.keys(options.accent ?? {}).length > 3,
@@ -4312,29 +4365,63 @@
     }
 
     // Both chord courses had sixteen stages before they were split by mode and style.
+    // Plan 3 expands diatonic harmony to 15 stages (adding stage 8 Chromatic chords and stage 10 Two-note secondary dominants).
     const HARMONY_PLAN = 2;
+    const HARMONY_DIATONIC_PLAN = 3;
     const HARMONY_STAGE_MOVES = [1, 2, 3, 4, 6, 7, 7, 8, 9, 9, 9, 10, 11, 12, 12, 13];
-    function migrateHarmony(d, stageCount) {
-      if (!d || typeof d !== 'object' || d.plan === HARMONY_PLAN) return d;
-      const moved = n => HARMONY_STAGE_MOVES[n - 1] ?? n;
-      const { stagePeak, peakProgress, stageBackups, masteredStages, ...kept } = d;
-      const next = {
-        ...kept, plan: HARMONY_PLAN, stage: moved(d.stage), stageNew: 0, stageLog: [], newLog: [],
-        evidence: d.evidence?.all ? { all: d.evidence.all } : {},
-      };
-      const last = HARMONY_STAGE_MOVES.at(-1);
-      if (d.completed === true && stageCount === last) next.peakProgress = 1;
-      if (Array.isArray(d.attempts)) next.attempts = d.attempts.map(a => ({ ...a, stage: moved(a?.stage) }));
-      if (Array.isArray(masteredStages)) {
-        const open = new Set(HARMONY_STAGE_MOVES.filter((_, i) => !masteredStages.includes(i + 1)));
-        if (open.has(4)) open.add(5);
-        next.masteredStages = unique([...HARMONY_STAGE_MOVES, 5]).filter(n => !open.has(n));
+    const HARMONY_DIA_P2_TO_P3 = [1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 13, 14, 15];
+    function migrateHarmony(d, stageCount, chromatic = false) {
+      const targetPlan = chromatic ? HARMONY_PLAN : HARMONY_DIATONIC_PLAN;
+      if (!d || typeof d !== 'object' || d.plan === targetPlan) return d;
+      let next = d;
+      if (d.plan !== HARMONY_PLAN) {
+        const moved = n => HARMONY_STAGE_MOVES[n - 1] ?? n;
+        const { stagePeak, peakProgress, stageBackups, masteredStages, ...kept } = d;
+        next = {
+          ...kept, plan: HARMONY_PLAN, stage: moved(d.stage), stageNew: 0, stageLog: [], newLog: [],
+          evidence: d.evidence?.all ? { all: d.evidence.all } : {},
+        };
+        const last = HARMONY_STAGE_MOVES.at(-1);
+        if (d.completed === true && (!chromatic || stageCount === last)) next.peakProgress = 1;
+        if (Array.isArray(d.attempts)) next.attempts = d.attempts.map(a => ({ ...a, stage: moved(a?.stage) }));
+        if (Array.isArray(masteredStages)) {
+          const open = new Set(HARMONY_STAGE_MOVES.filter((_, i) => !masteredStages.includes(i + 1)));
+          if (open.has(4)) open.add(5);
+          next.masteredStages = unique([...HARMONY_STAGE_MOVES, 5]).filter(n => !open.has(n));
+        }
+        // The chromatic course goes on: whoever had finished it continues with the first added stage.
+        if (d.completed === true && chromatic && stageCount > last) {
+          next.masteredStages ??= Array.from({ length: last }, (_, i) => i + 1);
+          next.completed = false;
+          next.stage = last + 1;
+        }
       }
-      // The chromatic course goes on: whoever had finished it continues with the first added stage.
-      if (d.completed === true && stageCount > last) {
-        next.masteredStages ??= Array.from({ length: last }, (_, i) => i + 1);
-        next.completed = false;
-        next.stage = last + 1;
+      if (!chromatic && next.plan === HARMONY_PLAN) {
+        const shift = n => (Number.isInteger(n) ? (HARMONY_DIA_P2_TO_P3[n - 1] ?? n) : n);
+        const shiftedEvidence = {};
+        if (next.evidence && typeof next.evidence === 'object') {
+          for (const [k, v] of Object.entries(next.evidence)) {
+            const num = Number(k);
+            shiftedEvidence[Number.isInteger(num) && num >= 1 ? String(shift(num)) : k] = v;
+          }
+        }
+        const shiftedBackups = next.stageBackups && typeof next.stageBackups === 'object' ? {} : undefined;
+        if (shiftedBackups) {
+          for (const [k, v] of Object.entries(next.stageBackups)) {
+            const num = Number(k);
+            shiftedBackups[Number.isInteger(num) && num >= 1 ? String(shift(num)) : k] = v;
+          }
+        }
+        next = {
+          ...next,
+          plan: HARMONY_DIATONIC_PLAN,
+          stage: shift(next.stage),
+          evidence: shiftedEvidence,
+          ...(shiftedBackups ? { stageBackups: shiftedBackups } : {}),
+        };
+        if (Array.isArray(next.attempts)) next.attempts = next.attempts.map(a => ({ ...a, stage: shift(a?.stage) }));
+        if (Array.isArray(next.masteredStages)) next.masteredStages = unique(next.masteredStages.map(shift));
+        if (next.completed === true) next.peakProgress = 1;
       }
       return next;
     }
@@ -4350,7 +4437,7 @@
         chromaticPairs: createChromaticState(),
         triples: createDiatonicState(),
         chromaticTriples: createChromaticState(),
-        harmony: { ...createDiatonicState(), plan: HARMONY_PLAN },
+        harmony: { ...createDiatonicState(), plan: HARMONY_DIATONIC_PLAN },
         chromaticHarmony: { ...createChromaticState(), plan: HARMONY_PLAN },
       };
     }
@@ -4391,8 +4478,8 @@
 
     function readVersion5Modes(source, profile) {
       const data = {
-        ...source, harmony: migrateHarmony(source.harmony, HARMONY_STAGES.length),
-        chromaticHarmony: migrateHarmony(source.chromaticHarmony, CHROMATIC_HARMONY_STAGES.length),
+        ...source, harmony: migrateHarmony(source.harmony, HARMONY_STAGES.length, false),
+        chromaticHarmony: migrateHarmony(source.chromaticHarmony, CHROMATIC_HARMONY_STAGES.length, true),
       };
       if (!TRAINING_MODES.includes(data.mode)) throw new Error('Ungültiger Modus');
       if (typeof data.chromaticUnlocked !== 'boolean') throw new Error('Ungültiger Freischaltstatus');
@@ -4985,12 +5072,14 @@
       const state = stage.harmony ? profile.harmony : stage.triple ? profile.triples : stage.paired ? profile.pairs : profile;
       const known = state.evidence[stage.final ? 'all' : stage.number] || {};
       const pairs = new Set(), missingPositions = new Set(), missingKeys = [];
+      const compactHarmony = stage.harmony && !stage.chromatic && stage.paired && !stage.final;
+      const perSkill = compactHarmony ? (stage.skills.length > 6 ? 1 : 2) : 3;
       const satisfied = e => known[e.position]?.some(m => m === null || stage.moves.has(DIATONIC_BY_MIDI.get(m)) &&
         (stage.paired || stage.number !== 10 || stage.isNew({...e, previous: DIATONIC_BY_MIDI.get(m)})));
       for (const [key, edges] of stage.bySkill) {
         const solved = edges.filter(satisfied);
         solved.forEach(e => pairs.add(e.pair));
-        if (solved.length < Math.min(3, edges.length)) {
+        if (solved.length < Math.min(perSkill, edges.length)) {
           missingKeys.push(key);
           for (const e of edges) if (!satisfied(e)) missingPositions.add(e.position);
         } else if (!stage.paired && edges.length < 3) {
@@ -5003,11 +5092,13 @@
           }
         }
       }
-      const missingPairs = stage.pairs.filter(pair => !pairs.has(pair));
-      for (const e of stage.goals) if (!pairs.has(e.pair)) missingPositions.add(e.position);
+      const pairsNeeded = compactHarmony ? Math.min(stage.pairs.length, 8) : stage.pairs.length;
+      const missingPairs = pairs.size >= pairsNeeded ? [] : stage.pairs.filter(pair => !pairs.has(pair));
+      for (const e of stage.goals) if (pairs.size < pairsNeeded && !pairs.has(e.pair)) missingPositions.add(e.position);
       const pending = state.focus.filter(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
-      const total = stage.skills.length + stage.pairs.length;
-      const fraction = total ? Math.max(0, 1 - (missingKeys.length + missingPairs.length + pending.length) / total) : 0;
+      const pairDeficit = Math.max(0, pairsNeeded - pairs.size);
+      const total = stage.skills.length + pairsNeeded;
+      const fraction = total ? Math.max(0, 1 - (missingKeys.length + pairDeficit + pending.length) / total) : 0;
       return { missingPairs, missingPositions, missingKeys, pending, fraction, missingRegimeSpans: [] };
     }
 
@@ -5136,30 +5227,39 @@
       const cleanTrim = turbo ? .78 : stageClean ? .86 : 1;
 
       if (stage.paired) {
+        const diaHarmony = stage.harmony && !stage.chromatic;
         const phrases = st.stageLog.length;
         const perSkillTarget = stage.skills.length <= 4 ? 2 : 1;
-        const minPhrases = Math.max(15, turbo ? 15 : 16);
-        const minFresh = Math.max(stage.skills.length * perSkillTarget, Math.min(stage.minNew, turbo ? 14 : 16));
+        const minPhrases = diaHarmony
+          ? (stage.noteCount >= 3 ? (turbo ? 9 : 10) : (turbo ? 11 : 12))
+          : Math.max(15, turbo ? 15 : 16);
+        const minFresh = diaHarmony
+          ? Math.min(stage.minNew, stage.noteCount >= 3 ? (turbo ? 10 : 12) : (turbo ? 10 : 12))
+          : Math.max(stage.skills.length * perSkillTarget, Math.min(stage.minNew, turbo ? 14 : 16));
         const minPairs = stage.chromatic
           ? Math.min(4, unique(stage.goals.map(e => e.from.pc)).length)
           : Math.min(3, stage.pairs.length);
-        const missing = stage.skills.filter(key => {
+        const allMissing = stage.skills.filter(key => {
           const last = skillResults(profile, key, mode).slice(-5);
           return (testedCounts.get(key) || 0) < perSkillTarget || last.at(-1) !== 1 ||
             (last.filter(v => v !== 1).length >= 2 && last.at(-2) !== 1);
         });
+        // Multi-note diatonic harmony stages with many skills (8–14) shouldn't force grinding every rare direction once a broad majority is proven cleanly.
+        const testedSkillQuota = diaHarmony && stage.skills.length > 7 ? 7 : stage.skills.length;
+        const provenSkills = stage.skills.length - allMissing.length;
+        const missing = provenSkills >= testedSkillQuota ? [] : allMissing;
         const ready = phrases >= minPhrases && freshHits >= minFresh &&
           pairs.size >= minPairs && !missing.length &&
           !st.focus.some(f => f.misses >= 2 && stage.goalPositions.has(f.pos));
-        const skillProg = stage.skills.length
-          ? mean(stage.skills.map(k => Math.min(1, (testedCounts.get(k) || 0) / perSkillTarget)))
+        const skillProg = testedSkillQuota
+          ? Math.min(1, mean(stage.skills.map(k => Math.min(1, (testedCounts.get(k) || 0) / perSkillTarget))) * (stage.skills.length / testedSkillQuota))
           : 1;
         const progress = Math.min(1,
           phrases / minPhrases,
           freshHits / minFresh,
           minPairs ? pairs.size / minPairs : 1,
           skillProg,
-          1 - missing.length / Math.max(1, stage.skills.length));
+          Math.min(1, provenSkills / Math.max(1, testedSkillQuota)));
         return { missing, ready, progress, turbo };
       }
 
@@ -7620,7 +7720,7 @@
         const secondCombos = [];
 
         for (const ch of cands) {
-          const validPcs = stageTargetPcs(s, ch.chord);
+          const validPcs = s.modalPcs ? chordTargetPcs(ch.chord, this.chromatic) : stageTargetPcs(s, ch.chord);
           if (targetLen === 1) {
             const outEdges = (allFrom.get(from) || []).filter(e => inWin(e.to) && s.allowed(e));
             for (const e of outEdges) {
@@ -7802,8 +7902,15 @@
         }
         const missingRegimeSet = new Set(status?.missingRegimeSpans || []);
 
-        const missingSkillSet = new Set(status?.missing || []);
+        const missingSkillSet = new Set([
+          ...(status?.missing || []),
+          ...(status?.challenge?.missing || []),
+        ]);
         const missingStarts = new Set();
+        if (focusPos) {
+          const fe = edgeByPosition(focusPos, mode);
+          if (fe && s.allowed(fe)) missingStarts.add(fe.from);
+        }
         if (status?.missingPositions?.size) {
           for (const pos of status.missingPositions) {
             const me = edgeByPosition(pos, mode);
@@ -7817,6 +7924,8 @@
         }
 
         const edgeScores = s.noteCount > 1 ? new Map() : null;
+        const prevNote = this.history.at(-2) ?? null;
+        const prevPrevNote = this.history.at(-3) ?? null;
         const scoreEdge = (e, inComfort) => {
           if (edgeScores?.has(e)) return edgeScores.get(e) + this.random() * .55;
           const dirKey = e.keys.directions;
@@ -7834,11 +7943,15 @@
           const comfortBonus = inComfort > 0 ? inComfort * .9 * pSuccess - (e.span > 5 ? 1.5 : 0) : 0;
           const rep = this.repeatStatus(e);
           const repPen = focusHit ? 0 : rep === 'post-error-pos' ? 14.0 : rep === 'post-error-dir' ? 10.0 : rep === 'recent-repeat' ? 9.0 : 0;
+          // Prevent endless A->B->A->B ping-pong on 2-edge large intervals (like Phrygian major 7th),
+          // while still permitting a single natural return A->B->A.
+          const pingPongPen = !focusHit && s.noteCount === 1 && e.span >= 5 && prevNote === e.to
+            ? (prevPrevNote === e.from ? 8.5 : 1.4) : 0;
           const routeLead = !open && !missKey && missingStarts.has(e.to) ? 2.4 : 0;
           const recentTo = this.history.slice(-4).filter(n => n === e.to).length;
           let regBonus = 0;
           if (this.chromatic && missingRegimeSet.has(String(e.span))) regBonus += 2.2;
-          const score = 1 + need + open + missKey + missPair + isNew + focusHit + previewHit + boostHit + wave + comfortBonus + regBonus + routeLead - repPen - .45 * recentTo;
+          const score = 1 + need + open + missKey + missPair + isNew + focusHit + previewHit + boostHit + wave + comfortBonus + regBonus + routeLead - repPen - pingPongPen - .45 * recentTo;
           edgeScores?.set(e, score);
           return score + this.random() * .55;
         };
@@ -7861,8 +7974,8 @@
             if (preferredPairs.length >= 12) break;
           }
         }
-        if (status?.missing?.length && preferredPairs.length < 12) {
-          for (const dk of status.missing) {
+        if (missingSkillSet.size && preferredPairs.length < 12) {
+          for (const dk of missingSkillSet) {
             const me = s.bySkill.get(dk)?.find(e => s.allowed(e));
             if (me) prefer(me);
             if (preferredPairs.length >= 12) break;
@@ -7871,7 +7984,7 @@
 
         // Open leaps from the current note decide which chord comes next.
         const wanted = s.noteCount === 1 ? unique((s.moves.get(from) || [])
-          .filter(e => status?.missingPositions?.has(e.position) || missingSkillSet.has(e.keys.directions))
+          .filter(e => e.position === focusPos || status?.missingPositions?.has(e.position) || missingSkillSet.has(e.keys.directions))
           .map(e => mod(e.to.midi, 12))) : null;
         let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: this.difficulty, preferredPairs, wanted });
         if (!cands.length) cands = engine.candidates(s, { comfortLevel: 0, difficulty: 0, preferredPairs });
@@ -7886,10 +7999,13 @@
           const len = this.harmonyPhraseLength(s, allNotes, ch.chord);
           if (len === 1) {
             const directMoves = (s.moves.get(from) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
+            const chordPcs = s.modalPcs ? ch.chord.diatonicPcs : null;
             for (const e of directMoves) {
               const eScore = scoreEdge(e, comfort);
               const independent = this.repeatStatus(e) === 'independent';
-              const total = eScore + ch.score * .55 + this.random() * .35;
+              // Modal stages allow all diatonic scale tones, with a soft musical preference for chord tones.
+              const modalFit = chordPcs && chordPcs.includes(mod(e.to.midi, 12)) ? .75 : 0;
+              const total = eScore + modalFit + ch.score * .55 + this.random() * .35;
               const role = this.preview ? 'boost'
                 : (focusPos && e.position === focusPos) ? (focus.control ? 'control' : 'correction')
                 : (!this.preview && activeBoosts.length && edgeMatchesBoost(e, st.boosts)) ? 'boost'
@@ -14891,6 +15007,7 @@
     function mixStruckSynthLeg(samples, freq, activeSound, sampleRate, startSec, legDurationSec, attackTime, releaseTime) {
       const startIdx = Math.max(0, Math.round(startSec * sampleRate));
       const legSamples = Math.min(samples.length - startIdx, Math.ceil(legDurationSec * sampleRate));
+      if (legSamples <= 0) return;
       const lowness = clamp((340 - freq) / 190, 0, 1);
       const pitchBoost = 1 + .10 * clamp((440 - freq) / 260, 0, 1);
       const hasH2 = activeSound.partials.some(([multiple]) => multiple === 2);
@@ -14899,24 +15016,62 @@
       const aSec = Math.min(attackTime, legDurationSec * .25);
       const rSec = Math.min(releaseTime, Math.max(.005, legDurationSec - aSec));
       const nyquist = sampleRate * .47;
+      const invSr = 1 / sampleRate;
+      const twoPi = 2 * Math.PI;
+      const pCountMax = activeSound.partials.length + (extraH2 > 0 ? 1 : 0);
+      const pAmp = new Float64Array(pCountMax);
+      const pFloor = new Float64Array(pCountMax);
+      const pSpan = new Float64Array(pCountMax);
+      const pStep = new Float64Array(pCountMax);
+      const pEnv = new Float64Array(pCountMax);
+      const pCos = new Float64Array(pCountMax);
+      const pSin = new Float64Array(pCountMax);
+      const pRe = new Float64Array(pCountMax);
+      const pIm = new Float64Array(pCountMax);
+      let pCount = 0;
+      for (const partial of activeSound.partials) {
+        const multiple = partial[0], amplitude = partial[1], decay = partial[2], floor = partial[3] ?? .60;
+        const stretch = B ? multiple * Math.sqrt(1 + B * multiple * multiple) : multiple;
+        const f = freq * stretch;
+        if (f >= nyquist) continue;
+        const w = twoPi * f * invSr;
+        pAmp[pCount] = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
+        pFloor[pCount] = floor; pSpan[pCount] = 1 - floor;
+        pStep[pCount] = Math.exp(-invSr * 1.2 / decay); pEnv[pCount] = 1;
+        pCos[pCount] = Math.cos(w); pSin[pCount] = Math.sin(w);
+        pRe[pCount] = 1; pIm[pCount] = 0;
+        pCount++;
+      }
+      if (extraH2 > 0 && freq * 2 < nyquist) {
+        const w = twoPi * freq * 2 * invSr;
+        pAmp[pCount] = extraH2; pFloor[pCount] = .60; pSpan[pCount] = .40;
+        pStep[pCount] = Math.exp(-invSr * 1.4); pEnv[pCount] = 1;
+        pCos[pCount] = Math.cos(w); pSin[pCount] = Math.sin(w);
+        pRe[pCount] = 1; pIm[pCount] = 0;
+        pCount++;
+      }
+      const invA = aSec > 0 ? Math.PI / aSec : 0;
+      const invR = rSec > 0 ? Math.PI / rSec : 0;
       for (let j = 0; j < legSamples; j++) {
-        const age = j / sampleRate;
-        const att = aSec > 0 && age < aSec ? .5 - .5 * Math.cos(Math.PI * age / aSec) : 1;
+        const age = j * invSr;
+        const att = aSec > 0 && age < aSec ? .5 - .5 * Math.cos(age * invA) : 1;
         const rem = legDurationSec - age;
-        const rel = rSec > 0 && rem < rSec ? .5 - .5 * Math.cos(Math.PI * clamp(rem / rSec, 0, 1)) : 1;
+        const rel = rSec > 0 && rem < rSec ? .5 - .5 * Math.cos(Math.max(0, rem) * invR) : 1;
         let value = 0;
-        for (const partial of activeSound.partials) {
-          const multiple = partial[0], amplitude = partial[1], decay = partial[2], floor = partial[3] ?? .60;
-          const stretch = B ? multiple * Math.sqrt(1 + B * multiple * multiple) : multiple;
-          const f = freq * stretch;
-          if (f >= nyquist) continue;
-          const boost = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
-          value += boost * Math.sin(2 * Math.PI * f * age) * (floor + (1 - floor) * Math.exp(-age * 1.2 / decay));
-        }
-        if (extraH2 > 0 && freq * 2 < nyquist) {
-          value += extraH2 * Math.sin(2 * Math.PI * freq * 2 * age) * (.60 + .40 * Math.exp(-age * 1.4));
+        for (let k = 0; k < pCount; k++) {
+          value += pAmp[k] * pIm[k] * (pFloor[k] + pSpan[k] * pEnv[k]);
+          const re = pRe[k], im = pIm[k];
+          pRe[k] = re * pCos[k] - im * pSin[k];
+          pIm[k] = im * pCos[k] + re * pSin[k];
+          pEnv[k] *= pStep[k];
         }
         samples[startIdx + j] += value * pitchBoost * att * rel;
+        if ((j & 2047) === 2047) {
+          for (let k = 0; k < pCount; k++) {
+            const norm = 1 / Math.hypot(pRe[k], pIm[k]);
+            pRe[k] *= norm; pIm[k] *= norm;
+          }
+        }
       }
     }
 
@@ -14974,54 +15129,165 @@
       }
 
       const glide = Math.min(.028, noteDuration * .24);
+      const glideHalf = glide * .5;
+      const invGlide = 1 / glide;
+      const invSr = 1 / sampleRate;
+      const twoPi = 2 * Math.PI;
       let cycles = 0;
       const attackTime = Math.min(activeSound.attack, duration * .28);
       const fullReleaseTime = Math.min(releaseSec ?? Math.min(CUE_RELEASE, duration * .35), Math.max(.005, duration - attackTime));
+      const invAtt = attackTime > 0 ? Math.PI / attackTime : 0;
+      const invRel = fullReleaseTime > 0 ? Math.PI / fullReleaseTime : 0;
       const lowness = clamp((340 - base) / 190, 0, 1);
       const pitchBoost = 1 + .10 * clamp((440 - base) / 260, 0, 1);
       const hasH2 = activeSound.partials.some(([multiple]) => multiple === 2);
       const extraH2 = !hasH2 && activeSound.lowH2 ? activeSound.lowH2 * lowness : 0;
+      const pCount = activeSound.partials.length + (extraH2 > 0 ? 1 : 0);
+      const pMul = new Float64Array(pCount);
+      const pAmp = new Float64Array(pCount);
+      const pFloor = new Float64Array(pCount);
+      const pSpan = new Float64Array(pCount);
+      const pRate = new Float64Array(pCount);
+      const pStep = new Float64Array(pCount);
+      const pEnv = new Float64Array(pCount);
+      let allInt = true, maxIntMul = 0;
+      for (let k = 0; k < activeSound.partials.length; k++) {
+        const partial = activeSound.partials[k];
+        const multiple = partial[0], amplitude = partial[1], decay = partial[2], floor = partial[3] ?? .60;
+        pMul[k] = multiple;
+        pAmp[k] = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
+        pFloor[k] = floor; pSpan[k] = 1 - floor;
+        pRate[k] = 1.2 / decay;
+        pStep[k] = Math.exp(-invSr * pRate[k]);
+        pEnv[k] = 1;
+        if (!Number.isInteger(multiple) || multiple < 1 || multiple > 12) allInt = false;
+        else if (multiple > maxIntMul) maxIntMul = multiple;
+      }
+      if (extraH2 > 0) {
+        const k = activeSound.partials.length;
+        pMul[k] = 2; pAmp[k] = extraH2; pFloor[k] = .60; pSpan[k] = .40;
+        pRate[k] = 1.4; pStep[k] = Math.exp(-invSr * 1.4); pEnv[k] = 1;
+        if (2 > maxIntMul) maxIntMul = 2;
+      }
+      const harSin = allInt ? new Float64Array(maxIntMul + 1) : null;
+      const logRatio1 = secondBase ? Math.log(secondBase / base) : 0;
+      const logRatio2 = thirdBase ? Math.log(thirdBase / secondBase) : 0;
+      const splitLeg = firstDuration * 1.5;
+      const invPilotFade = pilotFade > 0 ? Math.PI / pilotFade : 0;
+      const pilotW = usePilot ? twoPi * pilot.freq * invSr : 0;
+      const pilotCos = usePilot ? Math.cos(pilotW) : 1;
+      const pilotSin = usePilot ? Math.sin(pilotW) : 0;
+      let pilotRe = 1, pilotIm = 0;
+      let envDirty = false;
+      // Steady-frequency phasor eliminates ~97% of per-sample Math.sin/Math.cos calls.
+      let oscFreq = -1, oscCos = 1, oscSin = 0, oscRe = 1, oscIm = 0;
       // Soft-attack, overtone-poor cue tone — clearly audible yet distinct from piano upper partials.
       let peak = 0;
       for (let i = 0; i < samples.length; i++) {
-        const age = i / sampleRate;
-        const attackLinear = attackTime > 0 ? clamp(age / attackTime, 0, 1) : 1;
-        const attack = .5 - .5 * Math.cos(Math.PI * attackLinear);
-        const releaseLinear = fullReleaseTime > 0 ? clamp((duration - age) / fullReleaseTime, 0, 1) : 1;
-        const release = .5 - .5 * Math.cos(Math.PI * releaseLinear);
+        const age = i * invSr;
+        const attack = attackTime > 0 && age < attackTime ? .5 - .5 * Math.cos(age * invAtt) : 1;
+        const rem = duration - age;
+        const release = fullReleaseTime > 0 && rem < fullReleaseTime ? .5 - .5 * Math.cos(Math.max(0, rem) * invRel) : 1;
         // A single continuous phase, with a small articulation at the join.
         // Only the middle 28 ms glide. The rest of each note is pitch-stable.
-        let articulation = 1, toneAge = age;
+        let articulation = 1, toneAge = age, inGlide = false, steadyFreq = base;
         if (secondBase) {
-          const lastLeg = thirdBase && age >= firstDuration * 1.5;
+          const lastLeg = thirdBase && age >= splitLeg;
           const from = lastLeg ? secondBase : base, to = lastLeg ? thirdBase : secondBase;
           const localAge = lastLeg ? age - firstDuration : age;
-          const x = clamp((localAge - firstDuration) / glide + .5, 0, 1);
-          const bend = x * x * (3 - 2 * x);
-          cycles += from * (to / from) ** bend / sampleRate;
-          articulation -= .13 * Math.max(0, 1 - Math.abs(localAge - firstDuration) / .028) ** 2;
-          toneAge = localAge - firstDuration * bend;
+          const dJoin = localAge - firstDuration;
+          const absJoin = dJoin < 0 ? -dJoin : dJoin;
+          if (absJoin < .028) {
+            const a = 1 - absJoin / .028;
+            articulation = 1 - .13 * a * a;
+          }
+          if (dJoin <= -glideHalf) {
+            steadyFreq = from;
+            cycles += from * invSr;
+            toneAge = localAge;
+            if (envDirty) {
+              for (let k = 0; k < pCount; k++) pEnv[k] = Math.exp(-toneAge * pRate[k]);
+              envDirty = false;
+            }
+          } else if (dJoin >= glideHalf) {
+            steadyFreq = to;
+            cycles += to * invSr;
+            toneAge = dJoin;
+            if (envDirty) {
+              for (let k = 0; k < pCount; k++) pEnv[k] = Math.exp(-toneAge * pRate[k]);
+              envDirty = false;
+            }
+          } else {
+            inGlide = true;
+            envDirty = true;
+            oscFreq = -1;
+            const x = dJoin * invGlide + .5;
+            const bend = x * x * (3 - 2 * x);
+            cycles += from * Math.exp((lastLeg ? logRatio2 : logRatio1) * bend) * invSr;
+            toneAge = localAge - firstDuration * bend;
+          }
         }
-        const phase = secondBase ? cycles : base * age;
         let value = 0;
-        for (const partial of activeSound.partials) {
-          const multiple = partial[0], amplitude = partial[1], decay = partial[2], floor = partial[3] ?? .60;
-          const boost = multiple === 2 && activeSound.lowH2 ? Math.max(amplitude, activeSound.lowH2 * lowness) : amplitude;
-          value += boost * Math.sin(2 * Math.PI * phase * multiple) *
-            (floor + (1 - floor) * Math.exp(-toneAge * 1.2 / decay));
-        }
-        if (extraH2 > 0) {
-          value += extraH2 * Math.sin(2 * Math.PI * phase * 2) * (.60 + .40 * Math.exp(-toneAge * 1.4));
+        if (allInt) {
+          let s1, c1;
+          if (inGlide) {
+            const theta = twoPi * cycles;
+            s1 = Math.sin(theta); c1 = Math.cos(theta);
+          } else {
+            if (oscFreq !== steadyFreq) {
+              const theta = twoPi * (secondBase ? cycles : base * age);
+              oscFreq = steadyFreq;
+              const w = twoPi * steadyFreq * invSr;
+              oscCos = Math.cos(w); oscSin = Math.sin(w);
+              c1 = oscRe = Math.cos(theta);
+              s1 = oscIm = Math.sin(theta);
+            } else {
+              c1 = oscRe * oscCos - oscIm * oscSin;
+              s1 = oscIm * oscCos + oscRe * oscSin;
+              oscRe = c1; oscIm = s1;
+              if ((i & 2047) === 2047) {
+                const oNorm = 1 / Math.hypot(oscRe, oscIm);
+                oscRe *= oNorm; oscIm *= oNorm;
+                c1 = oscRe; s1 = oscIm;
+              }
+            }
+          }
+          harSin[1] = s1;
+          if (maxIntMul >= 2) harSin[2] = 2 * s1 * c1;
+          for (let m = 3; m <= maxIntMul; m++) harSin[m] = 2 * c1 * harSin[m - 1] - harSin[m - 2];
+          if (inGlide) {
+            for (let k = 0; k < pCount; k++) {
+              value += pAmp[k] * harSin[pMul[k]] * (pFloor[k] + pSpan[k] * Math.exp(-toneAge * pRate[k]));
+            }
+          } else {
+            for (let k = 0; k < pCount; k++) {
+              value += pAmp[k] * harSin[pMul[k]] * (pFloor[k] + pSpan[k] * pEnv[k]);
+              pEnv[k] *= pStep[k];
+            }
+          }
+        } else {
+          const theta = twoPi * (secondBase ? cycles : base * age);
+          for (let k = 0; k < pCount; k++) {
+            const env = inGlide ? Math.exp(-toneAge * pRate[k]) : pEnv[k];
+            value += pAmp[k] * Math.sin(theta * pMul[k]) * (pFloor[k] + pSpan[k] * env);
+            if (!inGlide) pEnv[k] *= pStep[k];
+          }
         }
         let sample = value * pitchBoost * attack * release * articulation;
         if (usePilot) {
-          const pIn = pilotFade > 0 ? clamp(age / pilotFade, 0, 1) : 1;
-          const pOut = pilotFade > 0 ? clamp((duration - age) / pilotFade, 0, 1) : 1;
-          const pEnv = (.5 - .5 * Math.cos(Math.PI * pIn)) * (.5 - .5 * Math.cos(Math.PI * pOut));
-          sample += pilot.amp * pEnv * Math.sin(2 * Math.PI * pilot.freq * age);
+          const pIn = pilotFade > 0 && age < pilotFade ? .5 - .5 * Math.cos(age * invPilotFade) : 1;
+          const pOut = pilotFade > 0 && rem < pilotFade ? .5 - .5 * Math.cos(Math.max(0, rem) * invPilotFade) : 1;
+          sample += pilot.amp * pIn * pOut * pilotIm;
+          const nextRe = pilotRe * pilotCos - pilotIm * pilotSin;
+          pilotIm = pilotIm * pilotCos + pilotRe * pilotSin;
+          pilotRe = nextRe;
+          if ((i & 2047) === 2047) {
+            const pNorm = 1 / Math.hypot(pilotRe, pilotIm);
+            pilotRe *= pNorm; pilotIm *= pNorm;
+          }
         }
         samples[i] = sample;
-        const abs = Math.abs(sample);
+        const abs = sample < 0 ? -sample : sample;
         if (abs > peak) peak = abs;
       }
       if (peak > .96) {
@@ -15737,7 +16003,7 @@
         const sampleMode = sound.sampled && PianoSound.bank.length ? 's' : 'f';
         const key = `${timbre}/${sampleMode}/${midi}/${opts.secondMidi ?? ''}/${opts.thirdMidi ?? ''}/${Math.round(durationSec * 1000)}/${Math.round(releaseSec * 1000)}/${pilot?.freq || 0}`;
         if (!this.cueBuffers.has(key)) {
-          if (this.cueBuffers.size > 64) this.cueBuffers.clear();
+          if (this.cueBuffers.size >= 128) this.cueBuffers.delete(this.cueBuffers.keys().next().value);
           const samples = renderReference(base, sound, context.sampleRate, durationSec, releaseSec, pilot, secondBase, PAIR_EXTRA_SEC, thirdBase);
           const buffer = context.createBuffer(1, samples.length, context.sampleRate);
           buffer.copyToChannel(samples, 0);
@@ -19888,13 +20154,30 @@
       const fluid = {
         q: Q(), w: V3(),
         liqQ: Q(), liqW: V3(),
-        qTarget: Q(),
+        qTarget: Q(), liqTarget: Q(),
+        liqRel: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
         up: new Float32Array([0, 1, 0]),
         tilt: new Float32Array(2),
         lagVec: V3(),
         lagAng: 0,
         slosh: 0, hitWaveAge: 99, ready: false,
       };
+
+      // Maps progress p in [0, 1] to the normalized vertical horizon y in [-1, 1] where the
+      // outer circular sphere face below y covers exactly p of its area:
+      // A(y) = 0.5 + (y*sqrt(1 - y^2) + asin(y)) / pi = p  <=>  phi + sin(phi) = pi*(2*p - 1), y = sin(phi/2).
+      function progressSurfaceY(p) {
+        if (p <= 0) return -1;
+        if (p >= 1) return 1;
+        const target = Math.PI * (2 * p - 1);
+        let lo = -Math.PI, hi = Math.PI;
+        for (let i = 0; i < 24; i++) {
+          const mid = 0.5 * (lo + hi);
+          if (mid + Math.sin(mid) < target) lo = mid;
+          else hi = mid;
+        }
+        return Math.sin(0.25 * (lo + hi));
+      }
 
       // Interactive 3D rotational physics: v = ω·R gives natural differential angular velocity
       // across the bezel, the common polar axis and the core.
@@ -20398,13 +20681,15 @@
         matMul(mThirdMid, mMid, matEuler(mTmp, 0, axis+spread, 0));
         scaleMat3(mThirdMid, .984);
 
-        // Couple the outer optical sphere & inner 3D progress volume to the body's rotation
-        // via true 3-axis quaternion spring-dampers for tactile inertia, visible lag, and slosh!
+        // Couple the outer optical sphere to mMid and the 3D progress liquid horizon to mBaseSpin
+        // (level at rest with zero artificial ring tilt, yet full 3D inertia & slosh when dragged!).
         const invMidS = 1 / (Math.hypot(mMid[0], mMid[1], mMid[2]) || 1);
         matToQuat(fluid.qTarget, mMid, invMidS);
+        const invBaseS = 1 / (Math.hypot(mBaseSpin[0], mBaseSpin[1], mBaseSpin[2]) || 1);
+        matToQuat(fluid.liqTarget, mBaseSpin, invBaseS);
         if (!fluid.ready || dt <= 0) {
           fluid.q.set(fluid.qTarget);
-          fluid.liqQ.set(fluid.qTarget);
+          fluid.liqQ.set(fluid.liqTarget);
           fluid.w[0] = fluid.w[1] = fluid.w[2] = 0;
           fluid.liqW[0] = fluid.liqW[1] = fluid.liqW[2] = 0;
           fluid.lagVec[0] = fluid.lagVec[1] = fluid.lagVec[2] = 0;
@@ -20416,14 +20701,23 @@
           // Interactive rotational inertia & fluid slosh work identically under reduced motion
           // (just like ring dragging), while staying calm (<1 deg lag) during gentle idle drift.
           stepQuatSpring(fluid.q, fluid.w, fluid.qTarget, 10.5, 3.2, dt, null);
-          fluid.lagAng = stepQuatSpring(fluid.liqQ, fluid.liqW, fluid.qTarget, 4.6, 1.15, dt, fluid.lagVec);
+          fluid.lagAng = stepQuatSpring(fluid.liqQ, fluid.liqW, fluid.liqTarget, 4.6, 1.15, dt, fluid.lagVec);
         }
         qToMat4(mField, fluid.q);
+        qToMat4(mLiquid, fluid.liqQ);
+        // Compute liqRel = transpose(R_liquid) * R_field (column-major mat3) so vfxProg shares mLiquid's exact horizon!
+        const lr = fluid.liqRel;
+        for (let c = 0; c < 3; c++) {
+          const fc = c * 4;
+          const fx0 = mField[fc], fy0 = mField[fc + 1], fz0 = mField[fc + 2];
+          lr[c * 3]     = mLiquid[0] * fx0 + mLiquid[1] * fy0 + mLiquid[2] * fz0;
+          lr[c * 3 + 1] = mLiquid[4] * fx0 + mLiquid[5] * fy0 + mLiquid[6] * fz0;
+          lr[c * 3 + 2] = mLiquid[8] * fx0 + mLiquid[9] * fy0 + mLiquid[10] * fz0;
+        }
         mField[12] = vibX; mField[13] = vibY;
         const fieldScale = (1 + .012 * ringLight - .072 * missContract) * mScale * lerp(.90, 1.0, haloSmooth);
         scaleMat3(mField, fieldScale);
 
-        qToMat4(mLiquid, fluid.liqQ);
         fluid.up[0] = mLiquid[4]; fluid.up[1] = mLiquid[5]; fluid.up[2] = mLiquid[6];
         // Project world lag & angular velocity into mLiquid's local XZ plane for physical wave tilt.
         const lx = mLiquid[0], ly = mLiquid[1], lz = mLiquid[2];
@@ -20577,14 +20871,14 @@
             float slope = dot(xz, tilt) * 0.16;
             return (calm + dyn + slope) * env;
           }
-          // Wide, Mach-band-free fade-out into pure transparent glass while keeping the filled cap at full rich opacity!
+          // Symmetric, Mach-band-free meniscus centered on dH = 0 so the visible filled area matches uProgress!
           float liqFillMask(float dH, float prog) {
             if (prog >= 0.996) return 1.0;
             if (prog <= 0.002) return 0.0;
-            float gate = smootherstep(0.0, 0.035, prog);
-            float fullBlend = smootherstep(0.90, 0.996, prog);
-            float tFade = clamp(1.0 - smootherstep(-0.06, 0.34, dH), 0.0, 1.0);
-            float softFill = tFade * sqrt(sqrt(tFade));
+            float gate = smootherstep(0.0, 0.025, prog);
+            float fullBlend = smootherstep(0.975, 0.996, prog);
+            float band = mix(0.032, 0.095, smoothstep(0.0, 0.12, prog) * smoothstep(1.0, 0.88, prog));
+            float softFill = clamp(1.0 - smootherstep(-band, band, dH), 0.0, 1.0);
             return mix(softFill * gate, 1.0, fullBlend);
           }
         `;
@@ -20956,13 +21250,16 @@
           attribute vec3 aNorm;
           uniform mat4 uMVP;
           uniform mat4 uModel;
+          uniform mat3 uLiqRel;
           varying vec3 vWorldPos;
           varying vec3 vLocalPos;
+          varying vec3 vLiqPos;
           varying vec3 vNorm;
           void main() {
             vec4 wp = uModel * vec4(aPos, 1.0);
             vWorldPos = wp.xyz;
             vLocalPos = aPos;
+            vLiqPos = uLiqRel * normalize(aPos);
             vNorm = normalize((uModel * vec4(aNorm, 0.0)).xyz);
             gl_Position = uMVP * vec4(aPos, 1.0);
           }
@@ -20974,6 +21271,7 @@
           #endif
           varying vec3 vWorldPos;
           varying vec3 vLocalPos;
+          varying vec3 vLiqPos;
           varying vec3 vNorm;
           uniform vec3 uCamPos;
           uniform vec3 uAccent;
@@ -20981,6 +21279,7 @@
           uniform vec3 uMetalB;
           uniform vec2 uTilt;
           uniform float uProgress;
+          uniform float uFillY;
           uniform float uTime;
           uniform float uFront;
           uniform float uChrom;
@@ -21013,6 +21312,9 @@
             float n011 = hash31(i + vec3(0.,1.,1.)), n111 = hash31(i + vec3(1.,1.,1.));
             return mix(mix(mix(n000,n100,f.x), mix(n010,n110,f.x), f.y),
                        mix(mix(n001,n101,f.x), mix(n011,n111,f.x), f.y), f.z);
+          }
+          float fbm2(vec3 p) {
+            return 0.65 * noise3(p) + 0.35 * noise3(p * 2.03 + vec3(17.1, 31.7, 11.3));
           }
           float fbm3(vec3 p) {
             float v = 0.0, a = 0.5;
@@ -21067,13 +21369,13 @@
             if (uHitAge < 2.0) {
               float front = uHitAge * 2.65;
               float dSigned = poleAng - front;
-              float ringW = mix(0.085, 0.17, clamp(uHitAge / 1.3, 0.0, 1.0));
+              float ringW = mix(0.094, 0.184, clamp(uHitAge / 1.3, 0.0, 1.0));
               float wSide = dSigned > 0.0 ? ringW : ringW * 2.1;
               float dAng = dSigned / wSide;
-              float envR = smoothstep(0.0, 0.04, uHitAge) * exp(-uHitAge * 1.45) * smoothstep(2.0, 1.40, uHitAge);
-              pRipple = exp(-dAng * dAng) * envR;
+              float envR = smoothstep(0.0, 0.04, uHitAge) * exp(-uHitAge * 1.48) * smoothstep(2.0, 1.40, uHitAge);
+              pRipple = exp(-dAng * dAng) * envR * 0.76;
               float dPole = poleAng / 0.26;
-              pImpact = exp(-dPole * dPole) * smoothstep(0.0, 0.025, uHitAge) * exp(-uHitAge * 5.2);
+              pImpact = exp(-dPole * dPole) * smoothstep(0.0, 0.025, uHitAge) * exp(-uHitAge * 5.2) * 0.76;
             }
             float sw = evalStageWave(vWorldPos, uStageWave);
 
@@ -21082,7 +21384,7 @@
             float aLens = 0.0;
             if (uChrom < 0.995) {
               vec3 cP = pU * 3.8;
-              float nW = fbm3(cP * 0.85 + vec3(uTime * 0.15, -uTime * 0.12, uTime * 0.10));
+              float nW = fbm2(cP * 0.85 + vec3(uTime * 0.15, -uTime * 0.12, uTime * 0.10));
               float wA = sin(cP.x * 2.6 + cP.y * 2.1 + uTime * 0.48 + 3.2 * nW);
               float wB = sin(cP.z * 2.8 - cP.y * 2.3 - uTime * 0.40 + 3.2 * nW);
               float c1 = clamp(1.0 - min(abs(wA), abs(wB)), 0.0, 1.0);
@@ -21104,7 +21406,7 @@
                 vec3 shadowTint = mix(vec3(0.03, 0.045, 0.05), uAccent * 0.32, 0.60);
                 vec3 photonCol = mix(uGlow, vec3(1.0, 0.94, 0.74), 0.65) * (0.75 + 0.85 * doppler);
                 vec3 causticCol = mix(uAccent * 0.52, vec3(1.0, 0.98, 0.92), 0.55 + 0.45 * caustic);
-                vec3 shockCol = mix(uGlow * 1.15, vec3(1.0, 0.98, 0.90), 0.52);
+                vec3 shockCol = mix(uGlow * 1.12, vec3(1.0, 0.98, 0.90), 0.45);
                 vec3 waveCol = mix(uGlow * 1.08, vec3(1.0, 0.97, 0.88), 0.44);
                 cLens = shadowTint * outerShadow * 1.35
                       + photonCol * photonRing * (1.05 + 0.48 * uHit + 0.62 * sw + 0.14 * uStageGlow)
@@ -21139,10 +21441,10 @@
               float cellTone = clamp(0.26 + 0.46 * cellId + 0.36 * (cloud - 0.5) - 0.12 * (1.0 - veinMargin), 0.08, 1.0);
 
               // Exact same 3D sloshing progress horizon so stage pigment organically dyes the marble!
+              vec3 pL = normalize(vLiqPos);
               float envF = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-              float y0F = mix(-0.98, 0.86, uProgress);
-              float surfYF = clamp(y0F + liqWave(pU.xz * 0.962, uTime, uSlosh, uTilt, envF), -0.985, 0.985);
-              float fill = liqFillMask(pU.y - surfYF, uProgress);
+              float surfYF = clamp(uFillY + liqWave(pL.xz * 0.962, uTime, uSlosh, uTilt, envF), -0.995, 0.995);
+              float fill = liqFillMask(pL.y - surfYF, uProgress);
 
               // Gentle travelling luster enhances the always-visible marble network without ever hiding it
               float sweepPos = sin(uTime * 0.36) * 0.88;
@@ -21182,7 +21484,7 @@
                 float veinMask = cellEdge * (0.26 + 0.42 * reveal + 0.24 * fill) * (0.76 + 0.34 * fresnel);
                 float rimDepth = (0.20 * fresnel + 0.18 * meniscus) * (0.65 + 0.52 * fill);
                 vec3 rimCol = mix(glassCell * 0.70, mix(uAccent * 0.40, uGlow * 0.86, 0.42), fill);
-                vec3 shockCol = mix(uGlow * 1.15, vec3(1.0, 0.98, 0.90), 0.52);
+                vec3 shockCol = mix(uGlow * 1.12, vec3(1.0, 0.98, 0.90), 0.45);
                 vec3 waveTint = mix(uGlow * 1.08, vec3(1.0, 0.97, 0.88), 0.42);
 
                 vec3 accum = rimCol * rimDepth
@@ -21244,6 +21546,7 @@
           uniform vec2 uTilt;
           uniform float uSlosh;
           uniform float uProgress;
+          uniform float uFillY;
           uniform float uSweep;
           uniform float uChrom;
           uniform float uHalo;
@@ -21267,8 +21570,8 @@
             float rim = smoothstep(0.36, 0.04, NdotV);
 
             float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-            float y0 = mix(-0.98, 0.86, uProgress) * R;
-            float surfY = clamp(y0 + liqWave(vLocalPos.xz, uTime, uSlosh, uTilt, env) * R, -R * 0.985, R * 0.985);
+            float y0 = uFillY * R;
+            float surfY = clamp(y0 + liqWave(vLocalPos.xz, uTime, uSlosh, uTilt, env) * R, -R * 0.995, R * 0.995);
             float dH = (vLocalPos.y - surfY) / R;
             float fill = liqFillMask(dH, uProgress);
 
@@ -21345,6 +21648,7 @@
           uniform vec2 uTilt;
           uniform float uSlosh;
           uniform float uProgress;
+          uniform float uFillY;
           uniform float uSweep;
           uniform float uHalo;
           uniform float uHit;
@@ -21370,8 +21674,7 @@
 
             vec3 pN = normalize(vLocalPos);
             float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-            float y0 = mix(-0.98, 0.86, uProgress);
-            float surfY = clamp(y0 + liqWave(pN.xz * 0.962, uTime, uSlosh, uTilt, env), -0.985, 0.985);
+            float surfY = clamp(uFillY + liqWave(pN.xz * 0.962, uTime, uSlosh, uTilt, env), -0.995, 0.995);
             float dH = pN.y - surfY;
             float mask = liqFillMask(dH, uProgress);
 
@@ -21468,12 +21771,14 @@
           norm: gl.getAttribLocation(vfxProg, 'aNorm'),
           mvp: gl.getUniformLocation(vfxProg, 'uMVP'),
           model: gl.getUniformLocation(vfxProg, 'uModel'),
+          liqRel: gl.getUniformLocation(vfxProg, 'uLiqRel'),
           cam: gl.getUniformLocation(vfxProg, 'uCamPos'),
           accent: gl.getUniformLocation(vfxProg, 'uAccent'),
           glow: gl.getUniformLocation(vfxProg, 'uGlow'),
           metalB: gl.getUniformLocation(vfxProg, 'uMetalB'),
           tilt: gl.getUniformLocation(vfxProg, 'uTilt'),
           prog: gl.getUniformLocation(vfxProg, 'uProgress'),
+          fillY: gl.getUniformLocation(vfxProg, 'uFillY'),
           time: gl.getUniformLocation(vfxProg, 'uTime'),
           front: gl.getUniformLocation(vfxProg, 'uFront'),
           chrom: gl.getUniformLocation(vfxProg, 'uChrom'),
@@ -21496,6 +21801,7 @@
           tilt: gl.getUniformLocation(liquidProg, 'uTilt'),
           slosh: gl.getUniformLocation(liquidProg, 'uSlosh'),
           prog: gl.getUniformLocation(liquidProg, 'uProgress'),
+          fillY: gl.getUniformLocation(liquidProg, 'uFillY'),
           swp: gl.getUniformLocation(liquidProg, 'uSweep'),
           chrom: gl.getUniformLocation(liquidProg, 'uChrom'),
           halo: gl.getUniformLocation(liquidProg, 'uHalo'),
@@ -21517,6 +21823,7 @@
           tilt: gl.getUniformLocation(auraProg, 'uTilt'),
           slosh: gl.getUniformLocation(auraProg, 'uSlosh'),
           prog: gl.getUniformLocation(auraProg, 'uProgress'),
+          fillY: gl.getUniformLocation(auraProg, 'uFillY'),
           swp: gl.getUniformLocation(auraProg, 'uSweep'),
           halo: gl.getUniformLocation(auraProg, 'uHalo'),
           hit: gl.getUniformLocation(auraProg, 'uHit'),
@@ -21595,11 +21902,12 @@
           gl.useProgram(vfxProg);
           gl.uniformMatrix4fv(vloc.mvp, false, vp);
           gl.uniformMatrix4fv(vloc.model, false, mTmp);
+          gl.uniformMatrix3fv(vloc.liqRel, false, fluid.liqRel);
           gl.uniform3f(vloc.cam, 0, 0, CAM_Z);
           gl.uniform3f(vloc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
-          gl.uniform2f(vloc.tilt, 0, 0); gl.uniform1f(vloc.prog, 0.5); gl.uniform2f(vloc.swave, 0, 0);
+          gl.uniform2f(vloc.tilt, 0, 0); gl.uniform1f(vloc.prog, 0.5); gl.uniform1f(vloc.fillY, 0.0); gl.uniform2f(vloc.swave, 0, 0);
           gl.uniform1f(vloc.front, 1.0); gl.uniform1f(vloc.chrom, 1.0); gl.uniform1f(vloc.halo, 1.0);
           gl.bindBuffer(gl.ARRAY_BUFFER, meshVfxSphere.vb);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshVfxSphere.ib);
@@ -21669,17 +21977,19 @@
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         })();
 
-        const drawVfxSphere = (front, haloVis) => {
+        const drawVfxSphere = (front, haloVis, fillY) => {
           gl.useProgram(vfxProg);
           matMul(mvp, vp, mField);
           gl.uniformMatrix4fv(vloc.mvp, false, mvp);
           gl.uniformMatrix4fv(vloc.model, false, mField);
+          gl.uniformMatrix3fv(vloc.liqRel, false, fluid.liqRel);
           gl.uniform3f(vloc.cam, 0, 0, CAM_Z);
           gl.uniform3f(vloc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(vloc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3f(vloc.metalB, state.metalB[0], state.metalB[1], state.metalB[2]);
           gl.uniform2f(vloc.tilt, fluid.tilt[0], fluid.tilt[1]);
           gl.uniform1f(vloc.prog, state.progress);
+          gl.uniform1f(vloc.fillY, fillY);
           gl.uniform1f(vloc.time, state.t);
           gl.uniform1f(vloc.front, front ? 1.0 : 0.0);
           gl.uniform1f(vloc.chrom, state.facets);
@@ -21703,7 +22013,7 @@
           gl.cullFace(gl.BACK); gl.depthMask(true); gl.disable(gl.BLEND);
         };
 
-        const drawLiquidShell = (front, haloVis) => {
+        const drawLiquidShell = (front, haloVis, fillY) => {
           gl.useProgram(liquidProg);
           matMul(mvp, vp, mLiquid);
           gl.uniformMatrix4fv(lloc.mvp, false, mvp);
@@ -21714,6 +22024,7 @@
           gl.uniform2f(lloc.tilt, fluid.tilt[0], fluid.tilt[1]);
           gl.uniform1f(lloc.slosh, fluid.slosh);
           gl.uniform1f(lloc.prog, state.progress);
+          gl.uniform1f(lloc.fillY, fillY);
           gl.uniform1f(lloc.swp, sweepEased);
           gl.uniform1f(lloc.chrom, state.facets);
           gl.uniform1f(lloc.halo, haloVis);
@@ -21743,11 +22054,12 @@
           const haloVis = smooth(state.halo);
           const bezelVis = 1 - haloVis;
           const hasLiquid = state.progress > .003 || sweepEased > .002 || stageWaveEnv > .004 || stageGlowEnv > .005;
+          const fillY = haloVis > .005 ? progressSurfaceY(state.progress) : -1;
 
           // Back hemisphere of outer optical sphere & back bowl of 3D progress volume (drawn behind inner solid bodies!)
           if (haloVis > .005) {
-            drawVfxSphere(false, haloVis);
-            if (hasLiquid) drawLiquidShell(false, haloVis);
+            drawVfxSphere(false, haloVis, fillY);
+            if (hasLiquid) drawLiquidShell(false, haloVis, fillY);
           }
 
           const midA = Math.min(state.progress, 1) * Math.PI;
@@ -21906,9 +22218,9 @@
           // Front 3D progress shell, front optical sphere (Raumzeit-Linse / Chromatic Marbling), and soft exterior bloom!
           if (haloVis > .005) {
             if (hasLiquid) {
-              drawLiquidShell(true, haloVis);
+              drawLiquidShell(true, haloVis, fillY);
             }
-            drawVfxSphere(true, haloVis);
+            drawVfxSphere(true, haloVis, fillY);
 
             if (hasLiquid || ringLight > .005 || state.statsHover > .01 || state.morphFlash > .008) {
               gl.useProgram(auraProg);
@@ -21921,6 +22233,7 @@
               gl.uniform2f(aloc.tilt, fluid.tilt[0], fluid.tilt[1]);
               gl.uniform1f(aloc.slosh, fluid.slosh);
               gl.uniform1f(aloc.prog, state.progress);
+              gl.uniform1f(aloc.fillY, fillY);
               gl.uniform1f(aloc.swp, sweepEased);
               gl.uniform1f(aloc.halo, haloVis);
               gl.uniform1f(aloc.hit, Math.max(ringLight, hitEnv * .7));
@@ -22119,15 +22432,15 @@
           ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb*1.03, 0, Math.PI*2); ctx2d.fill();
           if (state.progress > .005) {
             ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb, 0, Math.PI*2); ctx2d.clip();
-            const yNorm = lerp(-0.98, 0.86, state.progress);
+            const yNorm = progressSurfaceY(state.progress);
             const xyLen = Math.hypot(fluid.up[0], fluid.up[1]);
             const yCut = -rOrb * yNorm * Math.max(0.18, xyLen);
-            const gFill = ctx2d.createLinearGradient(0, yCut - rOrb*.34, 0, yCut + rOrb*.08);
+            const gFill = ctx2d.createLinearGradient(0, yCut - rOrb*.09, 0, yCut + rOrb*.09);
             gFill.addColorStop(0, toCss(state.glow, 0));
-            gFill.addColorStop(.55, toCss(state.accent, .34 * hA));
+            gFill.addColorStop(.50, toCss(state.accent, .34 * hA));
             gFill.addColorStop(1, toCss(state.accent, .56 * hA));
             ctx2d.fillStyle = gFill;
-            ctx2d.fillRect(-rOrb*1.1, yCut - rOrb*.36, rOrb*2.2, rOrb*2.6);
+            ctx2d.fillRect(-rOrb*1.1, yCut - rOrb*.10, rOrb*2.2, rOrb*2.6);
           }
           ctx2d.restore();
         }
