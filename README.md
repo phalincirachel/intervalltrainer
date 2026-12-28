@@ -6,7 +6,7 @@ Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. D
 
 ## Training
 
-Beim Öffnen der App kannst du direkt loslegen oder die Kalibrierung starten. Das Mikrofon wird schon beim Laden angefordert, damit die App sich vor deiner Auswahl einmessen kann. Das Training beginnt erst, wenn du „Los“ wählst. Das Zahnrad öffnet Tonraum, Klang, Kalibrierung und Lernprofil. Ein Klick in die Mitte pausiert das Spiel. Der Kreispfeil spielt den Zielton erneut vor. Über den äußeren Ring gelangst du zur Statistik. Beim Öffnen der Einstellungen oder der Statistik pausiert das Training.
+Beim Öffnen der App kannst du direkt loslegen. Das Mikrofon wird schon beim Laden angefordert, damit die App sich vor deiner Auswahl einmessen kann. Das Training beginnt erst, wenn du „Los“ wählst. Das Zahnrad öffnet Tonraum, Klang und Lernprofil. Ein Klick in die Mitte pausiert das Spiel. Der Kreispfeil spielt den Zielton erneut vor. Über den äußeren Ring gelangst du zur Statistik. Beim Öffnen der Einstellungen oder der Statistik pausiert das Training.
 
 Spiele den gehörten Ton in derselben Oktave nach. Die App akzeptiert standardmäßig eine Abweichung von bis zu 36 Cent. Du kannst schon während der Vorgabe einsetzen. Wenn das Mikrofon viel Lautsprecherton aufnimmt, probiere „Erst nach Vorgabe zuhören“ oder Kopfhörer. Die kurze Einmessung beim Start des Trainings gehört zum Lautsprecherschutz und läuft auch ohne ausführliche Kalibrierung.
 
@@ -32,18 +32,6 @@ Nach einem Fehler bleibt die Aufgabe offen, bis du den Ton triffst. Später kehr
 
 Unter „Profil“ kannst du den Lernstand als JSON sichern und wieder einlesen. Version 4 speichert die Ergebnisse lokal einschließlich Tonraum, geübter Lagen und Zeiten. Das Profil enthält keine Tonaufnahmen. Profile der Version 3 behalten den bisherigen Tonraum A bis e″. Über „Standard“ kannst du zu f bis c‴ wechseln. Beim Wechsel des Tonraums beginnt die laufende Stufenwertung neu. Erreichte Stufen und bereits geübte Lagen bleiben gespeichert.
 
-## Kalibrierung
-
-Wähle beim ersten Besuch „Messung auswählen“ oder später die Kalibrierung im Zahnradmenü. Die Aufnahme bleibt im Browser. Eine WAV-Datei wird nur auf Wunsch exportiert.
-
-| Messung | Ablauf | Ergebnis |
-| --- | --- | --- |
-| Freie Töne | Kurz still sein, dann fünf bis acht einzelne Töne mit Pausen spielen. Mindestens vier verschiedene Töne wählen und jeweils zwei kurz und zwei länger spielen. | Zeigt, was das Mikrofon erfasst hat. |
-| Kurzprüfung | Vier Töne gebunden spielen, anschließend die umgekehrte Folge kurz absetzen. Im Standardbereich sind das c′, e′, f′, g′ und zurück. | Prüft die erkannten Töne und mögliche Verwechslungen. Unklare Abschnitte lassen sich einzeln wiederholen. |
-| Vollständige Kalibrierung | Testtöne abwarten, dann c′ bis c″ und zurück spielen, einmal gebunden und einmal abgesetzt. | Kann nach Gegenproben eine Änderung der Audioeinstellungen vorschlagen. |
-
-Nur die vollständige Messung bietet eine Übernahme an. Lass dafür Lautstärke und Mikrofonverarbeitung so eingestellt wie beim Üben. Die Analyse lässt sich abbrechen. Eine Empfehlung wird erst auf deinen Klick übernommen. Solange die Seite geöffnet ist, kannst du die vorherigen Einstellungen wiederherstellen. Der ausführliche Parametervergleich ist optional.
-
 ## Lokal starten und prüfen
 
 Im Projektordner einen lokalen Webserver starten und `http://localhost:8000` im Browser öffnen.
@@ -57,7 +45,6 @@ Die Tests für Intervallbewertung und adaptive Aufgabenauswahl sowie die Simulat
 ```sh
 node tests/check.mjs
 node tests/audio-matrix.mjs
-node tests/testsuite.mjs
 ```
 
 Die Tests prüfen Lerndaten, Aufgabenwahl und Kalibrierung. Die Audiomatrix simuliert 240 Fälle mit unterschiedlichen Tonhöhen, Eingangspegeln und Lautsprecherverzerrungen. Für einen Vergleich am eigenen Instrument sind zusätzliche reale Aufnahmen nötig.
@@ -94,7 +81,6 @@ Der Browsertest verwendet Chrome, Chromium oder Edge und Node.js ab Version 22. 
 
 ```sh
 node tests/browser.mjs
-node tests/testsuite-browser.mjs
 ```
 
 ## Live-Diagnose

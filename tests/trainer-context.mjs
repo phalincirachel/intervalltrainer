@@ -3,7 +3,7 @@ import { Script, createContext } from 'node:vm';
 
 const expectedIds = [
   'training-model', 'pitch-analysis', 'browser-audio',
-  'flight-recorder', 'testsuite-engine', 'application',
+  'flight-recorder', 'application',
 ];
 
 export function createTrainerContext(html, { compileApplication = false } = {}) {

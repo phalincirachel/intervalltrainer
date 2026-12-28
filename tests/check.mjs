@@ -693,7 +693,7 @@ test('refactor progress preserves mode peaks and rejects corrupt snapshots', () 
 });
 
 test('refactor loader enforces script order, isolates runs and never executes application', () => {
-  const ids = ['training-model', 'pitch-analysis', 'browser-audio', 'flight-recorder', 'testsuite-engine', 'application'];
+  const ids = ['training-model', 'pitch-analysis', 'browser-audio', 'flight-recorder', 'application'];
   const blocks = ids.map(id => '<script id="' + id + '">' +
     (id === 'application' ? 'document.body;' : '') + '</script>');
   const source = blocks.join('');
@@ -1651,14 +1651,10 @@ test('Changing the range filters known positions without losing their history',(
 });
 
 test('English audio check labels use scientific pitch notation, including accidentals and octave boundaries', () => {
-  const { englishNote, segmentRecordedScale } = runInContext('({englishNote,segmentRecordedScale})', context);
+  const { englishNote } = runInContext('({englishNote})', context);
   const sequence = [53, 58, 59, 60, 61, 84];
   const expected = ['F3', 'Bb3', 'B3', 'C4', 'C#4', 'C6'];
   assert.deepEqual(sequence.map(englishNote), expected);
-  const mic = new Float32Array(24000);
-  const segment = formatter => segmentRecordedScale(mic, 12000, 0, mic.length, 'legato', undefined, sequence, formatter);
-  assert.deepEqual(Array.from(segment(englishNote).notes, n => n.label), expected);
-  assert.deepEqual(Array.from(segment(germanNote).notes, n => n.label), sequence.map(midi => germanNote(midi)));
 });
 
 test('German ranges, restricted practice and v3 migration preserve the usable course',()=>{
@@ -4918,6 +4914,59 @@ test('a phone that turns its own microphone down after every cue does not make t
   assert.equal(run(false, false).touched, 0, 'A steady microphone stays untouched');
   assert.equal(run(false, true).touched, 0, 'A noise that stops on its own says nothing about the microphone');
   assert.equal(run(true, false).touched, 0, 'A pad that fades on its own is no level control');
+});
+
+test('the trained listener hears a quiet strike over the pad, but neither the pad nor a neighbouring note', () => {
+  const NoteEar = runInContext('NoteEar', context), sure = runInContext('EAR_SURE', context), rate = 12000;
+  const hop = Math.round(ANALYSIS_INTERVAL * rate), refSize = 9600, delay = .06, n = 7 * rate;
+  const strikes = [[67, 2.5], [74, 4], [62, 5.5]], ref = new Float32Array(n), mic = new Float32Array(n);
+  let rng = 4711;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    for (const midi of [48, 55, 60, 64]) for (let h = 1; h <= 4; h++) ref[i] += .02 / h ** 2 * Math.sin(2 * Math.PI * h * midiToHz(midi) * t);
+    rng = (rng * 1664525 + 1013904223) >>> 0;
+    mic[i] = ((rng / 4294967296) - .5) * .001;
+    const from = i - Math.round(delay * rate);
+    if (from >= 0) mic[i] += .5 * ref[from];
+    for (const [midi, on] of strikes) if (t > on) for (let h = 1; h <= 5; h++) {
+      mic[i] += .02 / h ** 1.3 * Math.min(1, (t - on) / .004) * Math.exp(-(t - on) * (2 + h)) * Math.sin(2 * Math.PI * h * midiToHz(midi) * (t - on));
+    }
+  }
+  const ear = new NoteEar(rate), best = strikes.map(() => ({ own: -Infinity, near: -Infinity }));
+  let alone = -Infinity;
+  for (let end = refSize; end < n; end += hop) {
+    const time = end / rate;
+    ear.hear(mic.subarray(end - CAPTURE_SIZE, end), ref.subarray(end - refSize, end), delay, time);
+    if (!ear.ready) continue;
+    const at = strikes.findLastIndex(([, on]) => time > on), since = at < 0 ? Infinity : time - strikes[at][1];
+    if (since < .25) {
+      const midi = strikes[at][0];
+      best[at].own = Math.max(best[at].own, ear.steady(midi));
+      for (const step of [-2, -1, 1, 2]) best[at].near = Math.max(best[at].near, ear.steady(midi + step));
+    } else if (since > .6) for (let midi = 53; midi <= 84; midi++) alone = Math.max(alone, ear.steady(midi));
+  }
+  for (const { own, near } of best) assert.ok(own > sure && own > near + 2, JSON.stringify(best));
+  assert.ok(alone < 0, `The pad alone must never sound like a strike: ${alone}`);
+  // After a gap the time before is unknown.
+  ear.hear(mic.subarray(0, CAPTURE_SIZE), ref.subarray(0, refSize), delay, 9);
+  assert.equal(ear.ready, false);
+});
+
+test('over the pad a wrong answer counts only if it was struck or lasts', () => {
+  const tracker = new PitchTracker(rate);
+  let odds = -6;
+  tracker.ear = { ready: true, frames: 100, odds: () => odds };
+  tracker.expects = 76;
+  const doubts = (midi, stableFor) => tracker.doubts(midi, { midi, stableFor, onsetAt: 3 });
+  assert.equal(doubts(48.1, .1), true, 'a remainder of the pad');
+  assert.equal(doubts(48.1, .6), false, 'a lasting note, such as a sung one');
+  assert.equal(doubts(76.2, .1), false, 'the asked note is never doubted');
+  odds = 6;
+  assert.equal(doubts(67, .1), false, 'a struck wrong note');
+  odds = -6;
+  assert.equal(doubts(67, .2), false, 'its strike stays known while it rings');
+  tracker.expects = undefined;
+  assert.equal(doubts(48.1, .1), false, 'without a question there is no wrong answer');
 });
 
 test('chord cues never trust the room filter and the pad steps back while listening', (t) => {

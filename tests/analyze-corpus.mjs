@@ -18,6 +18,7 @@ export function loadEngine() {
   for (const [, id, source] of html.matchAll(/<script id="([^"]+)">([\s\S]*?)<\/script>/g)) {
     if (id !== 'application') new vm.Script(source, { filename: `index.html (${id})` }).runInContext(ctx);
   }
+  vm.runInContext(fs.readFileSync(path.join(import.meta.dirname, 'recorded-scale.js'), 'utf8'), ctx);
   return vm.runInContext(`({
     PitchTracker, Yin, peakBin, DEFAULT_PREFERENCES, DEFAULT_DSP, SOUND,
     FRAME_SIZE, CAPTURE_SIZE, ANALYSIS_INTERVAL, MIN_SIGNAL,

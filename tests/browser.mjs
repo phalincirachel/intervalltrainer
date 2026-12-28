@@ -340,9 +340,10 @@ try {
         assert.equal(await page.evaluate('welcome.open && !smoke.cues.length'), true);
         await page.evaluate('allowMic()');
       } else {
-        await click('#welcome-suite');
-        assert.equal(await page.evaluate('!get("suite-modal").hidden && !audio'), true);
-        await click('#suite-close');
+        assert.equal(await page.evaluate('document.getElementById("welcome-suite") === null'), true);
+        // Chrome keeps the audio clock of a page stopped until the first gesture.
+        await click('#welcome-lead');
+        await page.evaluate('dismissWelcome(); showWelcome()');
         await eventually(() => page.evaluate('welcomeReady'), 'Startup calibration did not finish');
         assert.equal(await page.evaluate('welcome.open && !smoke.cues.length && !!audio.tracker'), true);
         await click('#direct');
@@ -663,7 +664,7 @@ try {
       await boot({ welcomeStart: 'early' });
       assert.equal(await page.evaluate('!welcome.open && smoke.cues.length === 1'), true);
     }],
-    ['welcome offers audio check and starts with a prepared session', async () => {
+    ['welcome starts with a prepared session', async () => {
       await boot({ welcomeStart: true });
     }],
     ['silence never scores during the 200 ms default cue', async () => {
@@ -1042,12 +1043,6 @@ try {
     assert.equal(await page.evaluate('get("settings-panel").open'), true);
     await touch({ x: 2, y: 2 });
     await eventually(() => page.evaluate('get("settings-panel").hidden'), 'Settings backdrop did not dismiss');
-    await click('#settings-toggle');
-    await click('#testsuite-open');
-    assert.equal(await page.evaluate('get("suite-modal").hidden'), false);
-    await touch({ x: 2, y: 2 });
-    await eventually(() => page.evaluate('get("suite-modal").hidden && !document.querySelector(".shell").inert'),
-      'Audio check backdrop did not dismiss');
     console.log('PASS | later interval focus, restored range, reduced labels and outside dismissal');
 
     if (html.includes('id="mode-pairs"')) {
