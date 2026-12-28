@@ -916,6 +916,8 @@ try {
     {
       assert.deepEqual(await page.evaluate('smoke.played'), [62, 60, 62].map(midi => ({ midi, delay: 0 })));
       assert.deepEqual(await page.evaluate('smoke.durations'), [.6, .6, .6]);
+      assert.equal(await page.evaluate(`renderReference(midiToHz(60), SOUND.piano, 48000, .2, .045)
+        .some(v => Math.abs(v) > .04)`), true, 'Playing C detached the samples for the next piano cue');
     }
     await eventually(() => page.evaluate('!!answerableKeyTask()'), 'Graded microphone cue missing');
     const letter = await page.evaluate('englishNote(training.current.note.midi)[0]');
@@ -965,8 +967,24 @@ try {
     assert.equal((await snapshot()).points, 20);
     assert.equal(await page.evaluate('smoke.played.at(-1).midi'), 61);
     await click('#session');
-    await send('Emulation.setDeviceMetricsOverride', { width: 667, height: 375, deviceScaleFactor: 1, mobile: true });
-    await delay(500);
+    const geometry = () => page.evaluate(`(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const dial = rect('#dial'), piano = rect('.piano-case'), slots = rect('.round-slots');
+      return { w: piano.width, h: piano.height, below: piano.top >= dial.bottom,
+        beside: Math.max(dial.right, slots.right, rect('.stage-heading').right) <= piano.left &&
+          piano.top < dial.bottom && piano.bottom > dial.top && piano.right > innerWidth * .95,
+        fits: piano.right <= innerWidth && Math.max(slots.bottom, piano.bottom) <= innerHeight };
+    })()`);
+    const portrait = await geometry();
+    assert.ok(portrait.below && portrait.fits);
+    for (const [width, height] of [[480, 300], [844, 390], [667, 375]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+      await delay(500);
+      const box = await geometry();
+      assert.ok(box.beside && box.fits, JSON.stringify({ width, height, box }));
+      if (width >= 667) assert.ok(box.w > portrait.w && box.h > portrait.h);
+      assert.ok(Math.abs((box.w / box.h) / (portrait.w / portrait.h) - 1) < .2);
+    }
     await page.evaluate('smoke.played.length = 0');
     await tap(60, .4, -.20);
     await tap(61, .5, -.28);
@@ -975,7 +993,8 @@ try {
     assert.equal(await page.evaluate('smoke.durations.at(-1)'), 1.3);
     await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
     await delay(500);
-    console.log('PASS | portrait white and black key tolerance, landscape strip and piano sustain');
+    assert.deepEqual(await geometry(), portrait);
+    console.log('PASS | portrait key tolerance, right-hand landscape piano, touch strip and sample reuse');
 
     await page.evaluate('get("stats-open").click()');
     assert.equal(await page.evaluate('document.querySelector("#statistics .stats-stage-tag").textContent'), 'Stage 1 · Chromatic steps');

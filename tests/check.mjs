@@ -4969,10 +4969,55 @@ test('over the pad a wrong answer counts only if it was struck or lasts', () => 
   assert.equal(doubts(48.1, .1), false, 'without a question there is no wrong answer');
 });
 
+test('fast answers fade playing cues ahead of the audio thread and cancel pending cues', (t) => {
+  const Practice = runInContext('PracticeAudio', context);
+  const a = new Practice(() => {}, () => {});
+  const timers = [];
+  context.setTimeout = fn => timers.push(fn);
+  t.after(() => { delete context.setTimeout; });
+  const node = () => ({
+    context: a.context,
+    gain: { cancelScheduledValues() {}, setTargetAtTime(...args) { this.fade = args; } },
+    connect(next) { return next; }, disconnect() {}, start() {}, stop(at = 0) { this.stopped = at; },
+  });
+  a.context = {
+    currentTime: 1, state: 'running', sampleRate: 48000, createGain: node, createBufferSource: node,
+    createBuffer: (_, length, rate) => ({ duration: length / rate, copyToChannel() {} }),
+  };
+  a.output = node();
+  a.cue(60, 'pure', 'start');
+  const playing = a.voice;
+  a.context.currentTime = 1.08;
+  a.cue(62, 'pure', 'retry', { startDelayMs: 500 });
+  a.context.currentTime += .035; // A slow grading task ends and the clock catches up.
+  timers.shift()();
+  const [target, at, tail] = playing.gain.fade;
+  assert.equal(target, 0);
+  assert.ok(at >= 1.130 && at < 1.155);
+  assert.ok(playing.source.stopped >= at + 7 * tail && playing.source.stopped < playing.end);
+  const pending = a.voice;
+  playing.source.onended();
+  assert.equal(a.voice, pending);
+  a.silenceCue();
+  assert.ok(pending.source.stopped < pending.start);
+  assert.equal(a.voice, null);
+});
+
+test('the output curve leaves ordinary signals intact and rounds peaks symmetrically', () => {
+  const curve = runInContext('OUTPUT_CURVE', context);
+  const last = curve.length - 1;
+  for (let i = 0; i <= last; i++) {
+    const x = 2 * i / last - 1;
+    if (Math.abs(x) <= .875) assert.equal(curve[i], x);
+    assert.ok(curve[i] === -curve[last - i] && Math.abs(curve[i]) < 1);
+    if (i) assert.ok(curve[i] > curve[i - 1] && curve[i] - curve[i - 1] <= 2 / last);
+  }
+});
+
 test('chord cues never trust the room filter and the pad steps back while listening', (t) => {
   const Practice = runInContext('PracticeAudio', context);
   const param = () => ({ cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
-  const node = () => ({ gain: param(), connect(next) { return next; }, disconnect() {}, start() {} });
+  const node = () => ({ context: a.context, gain: param(), connect(next) { return next; }, disconnect() {}, start() {}, stop() {} });
   const a = new Practice(() => {}, () => {});
   a.context = {
     currentTime: 1, state: 'running', sampleRate: 48000, createGain: node, createBufferSource: node,

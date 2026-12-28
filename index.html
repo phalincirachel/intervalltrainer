@@ -1592,7 +1592,7 @@
     @media (max-aspect-ratio: 3/5) and (max-height: 609px) {
       .training-stage { --dial-scale: .79; }
     }
-    @media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) {
+    @media (orientation: landscape) and (max-height: 540px) {
       .shell { padding: 0 12px 6px; }
       .topbar { height: 46px; }
       .layout { padding: 0; }
@@ -1614,12 +1614,38 @@
       .round-slots { right: 0; --slot-size: clamp(22px, 3.8vw, 32px); gap: 1.4vw; margin: 0; }
       .round-slots::before { left: 14%; right: 14%; }
       .dial #session { font-size: .56rem; letter-spacing: .12em; row-gap: 0; }
-      .piano { --case-height: clamp(74px, 54dvh - 105px, 150px); --case-gap: 28px; }
       .piano-start-pointer { bottom: calc(100% + 4px); }
       .piano-start-arrows { width: 52px; }
       .start-note-hint { height: 22px; margin-top: 10px; }
       .meter { margin-top: 6px; }
       .mode-banner { top: 0; bottom: auto; }
+    }
+
+    /* A taller key bed beside the dial on phones and landscape touch screens. */
+    @media (orientation: landscape) and (max-height: 540px), (orientation: landscape) and (pointer: coarse) {
+      .layout:has(.piano-open) { max-width: none; }
+      .training:has(.piano-open) {
+        position: relative; --left-width: max(150px, 30%);
+      }
+      .training:has(.piano-open) .stage-title {
+        position: static; transform: none; width: var(--left-width); gap: 0;
+      }
+      .training:has(.piano-open) .stage-heading { justify-content: center; }
+      .training:has(.piano-open) .achievement-feed { position: absolute; top: 0; right: 0; }
+      .training:has(.piano-open) .achievement { position: absolute; inset: 0 0 auto auto; width: max-content; }
+      .piano-open {
+        --dial-side: clamp(126px, min(28vw, 46dvh), 306px); --dial-scale: 1;
+        grid-template-columns: var(--left-width) minmax(0, 1fr);
+        gap: clamp(8px, 3dvh, 18px) 2.5vw;
+      }
+      .piano-open .round-slots {
+        position: relative; inset: auto; transform: none;
+        grid-column: 1; width: fit-content; gap: 1vw;
+      }
+      .piano-open .piano {
+        grid-column: 2; grid-row: 1 / 3; place-self: center end;
+        --case-height: clamp(104px, min(22vw, 49dvh), 240px); --case-gap: 28px;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -15865,6 +15891,38 @@
       `;
     }
 
+    // Firefox can render several blocks ahead of the main thread's audio clock.
+    const AUDIO_LEAD_SEC = .020;
+
+    function releaseVoice(voice, tail) {
+      const { source, gain, start, end } = voice;
+      const context = source.context;
+      if (context.state === 'closed') return;
+      if (start >= context.currentTime + AUDIO_LEAD_SEC) {
+        source.stop();
+        return;
+      }
+      // Grading or a stage change can occupy the rest of this task. Read the
+      // refreshed clock on the next turn so a late fade never starts mid-decay.
+      setTimeout(() => {
+        if (context.state === 'closed') return;
+        const fadeAt = context.currentTime + AUDIO_LEAD_SEC;
+        if (end <= fadeAt) return;
+        gain.cancelScheduledValues(fadeAt);
+        gain.setTargetAtTime(0, fadeAt, tail);
+        const stopAt = fadeAt + tail * 9;
+        if (stopAt < end) source.stop(stopAt);
+      }, 0);
+    }
+
+    // A key, cue and chord can peak together. Round only the top eighth of the mix
+    // before the device clips it, with no delay on the direct keyboard path.
+    const OUTPUT_CURVE = Float32Array.from({ length: 257 }, (_, i) => {
+      const x = (i - 128) / 128;
+      const excess = Math.max(0, Math.abs(x) - .875);
+      return x - Math.sign(x) * 4 * excess * excess;
+    });
+
     class PianoSound {
       static bank = [];
 
@@ -15901,7 +15959,8 @@
           }
           wave.set(samples.subarray(i + join + fade - extra, i + length), join + fade);
           this.notes.push(note);
-          decodedBank.push({ data: wave, sampleRate: note.sampleRate });
+          // Starting a key can detach the channel view. Cue synthesis needs its own copy.
+          decodedBank.push({ data: wave.slice(), sampleRate: note.sampleRate });
         }
         PianoSound.bank = decodedBank;
       }
@@ -15909,11 +15968,7 @@
       damp(tail = .006) {
         const voice = this.voice;
         this.voice = null;
-        if (!voice || voice.source.context.state === 'closed') return;
-        const now = voice.source.context.currentTime;
-        voice.gain.cancelScheduledValues(now);
-        voice.gain.setTargetAtTime(0, now, tail);
-        voice.source.stop(now + tail * 7);
+        if (voice) releaseVoice(voice, tail);
       }
 
       strike(output, midi, level, duration) {
@@ -15944,7 +15999,7 @@
         const release = Math.min(.25, (duration - .1) * .60);
         envelope.gain.value = level;
         envelope.gain.setTargetAtTime(0, now + duration - release, release / 7);
-        this.voice = { source, gain: envelope.gain };
+        this.voice = { source, gain: envelope.gain, start: now, end: now + duration };
         source.start();
         source.stop(now + duration);
       }
@@ -16144,7 +16199,9 @@
         try {
           this.output = context.createGain();
           this.output.gain.value = 0;
-          this.output.connect(context.destination);
+          const mix = context.createWaveShaper();
+          mix.curve = OUTPUT_CURVE;
+          this.output.connect(mix).connect(context.destination);
           await audioRouting.open(this, browserProcessing, options.playbackOnly);
           if (this.closed || options.playbackOnly) return;
           const tracks = this.stream.getAudioTracks();
@@ -16155,7 +16212,7 @@
           const microphone = context.createMediaStreamSource(this.stream);
           this.microphone = microphone;
           const lowpass = connectCaptureBand(context, microphone);
-          const refLowpass = connectCaptureBand(context, this.output);
+          const refLowpass = connectCaptureBand(context, mix);
           const stride = captureStride(context.sampleRate);
           this.analysisRate = context.sampleRate / stride;
           this.tracker = new PitchTracker(this.analysisRate);
@@ -16282,10 +16339,10 @@
         const gain = this.output.gain;
         const level = volumeGain(percent);
         const time = this.context.currentTime;
-        if (this.voice) gain.setTargetAtTime(level, time, .024);
+        const smooth = this.outputLevel !== undefined;
+        if (smooth) gain.setTargetAtTime(level, time, .024);
         else gain.setValueAtTime(level, time);
         this.outputLevel = level;
-        const smooth = Boolean(this.voice);
         this.tracker?.canceller.setVolume(time, level, smooth);
         if (this.recorder?.active) this.recorder.event('volume', time, { percent, level, smooth });
       }
@@ -16425,26 +16482,25 @@
           this.cueBuffers.set(key, { buffer, samples });
         }
         const { buffer, samples } = this.cueBuffers.get(key);
-        const previous = this.voice;
-        const voice = context.createGain();
-        voice.connect(this.output);
-        this.voice = voice;
-        const oscillator = context.createBufferSource();
-        oscillator.buffer = buffer;
-        oscillator.connect(voice);
-        oscillator.onended = () => { oscillator.disconnect(); voice.disconnect(); };
+        this.silenceCue();
+        const envelope = context.createGain();
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(envelope).connect(this.output);
+        source.onended = () => {
+          if (this.voice?.source === source) this.voice = null;
+          source.disconnect();
+          envelope.disconnect();
+        };
         const now = context.currentTime;
-        if (previous) {
-          previous.gain.cancelScheduledValues(now);
-          previous.gain.setTargetAtTime(0, now, .007);
-        }
-        const start = now + .012 + startDelay;
-        oscillator.start(start);
+        const start = now + AUDIO_LEAD_SEC + startDelay;
         const end = start + buffer.duration;
+        this.voice = { source, gain: envelope.gain, start, end };
+        source.start(start);
         const padInfo = opts.pad?.voices?.length && (opts.padLevel ?? 65) > 0 && !this.tracker?.padUnheard ? opts.pad : null;
         const latency = clamp((context.baseLatency || 0) + (context.outputLatency || 0) + this.inputLatency, 0, .5);
         if (padInfo) {
-          const padStart = Math.max(now + .008, start - Math.min(.080, startDelay * .55));
+          const padStart = Math.max(now + AUDIO_LEAD_SEC, start - Math.min(.080, startDelay * .55));
           this.padState.listenAt = this.tracker ? end - releaseSec : Infinity;
           this.playPad(padInfo.voices, opts.padTimbre || 'juno', opts.padLevel ?? 65, padStart, latency);
         } else if (this.padState.notes.size) {
@@ -16826,11 +16882,8 @@
 
       silenceCue() {
         const previous = this.voice;
-        if (!previous || !this.context) return;
-        const now = this.context.currentTime;
-        previous.gain.cancelScheduledValues(now);
-        previous.gain.setTargetAtTime(0, now, .007);
         this.voice = null;
+        if (previous) releaseVoice(previous, .007);
       }
 
       isMicHealthy() {
@@ -24132,10 +24185,9 @@
       if (!voice) return;
       try {
         if (voice.ctx.state === 'running') {
-          const now = voice.ctx.currentTime;
-          voice.gain.gain.cancelScheduledValues(now);
-          voice.gain.gain.setTargetAtTime(0, now, .012);
-          voice.src.stop(now + .07);
+          const fadeAt = voice.ctx.currentTime + AUDIO_LEAD_SEC;
+          voice.gain.gain.setTargetAtTime(0, fadeAt, .012);
+          voice.src.stop(fadeAt + .09);
         } else {
           voice.src.stop();
           voice.src.disconnect();
