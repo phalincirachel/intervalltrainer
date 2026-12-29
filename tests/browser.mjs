@@ -1537,7 +1537,7 @@ try {
         const progress = () => page.evaluate('JSON.stringify([profile.points, profile.attempts, profile.harmony, profile.preferences.volume])');
         const saved = await progress();
         // Both notes, the second alone, the first alone, a rest, another second note, both with a loud app.
-        await page.evaluate('for (const [i, step] of [0, 1, 2, 7, 9, 15].map(i => guide.steps[i]).entries()) guide.steps[i] = step; guide.steps.length = 6');
+        await page.evaluate('for (const [i, step] of [0, 1, 2, 7, 9, 25].map(i => guide.steps[i]).entries()) guide.steps[i] = step; guide.steps.length = 6');
         const step = index => eventually(() => page.evaluate('guide?.index === ' + index + ' && audio.context.currentTime >= cue.end + .35'),
           'Two-note step ' + index + ' did not start', 8000);
         const play = async (...notes) => {

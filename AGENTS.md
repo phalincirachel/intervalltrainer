@@ -4,7 +4,7 @@ Zero-build, single-file web app (`index.html`, WebGL 1.0 + Web Audio, no npm dep
 
 ## Context & Token Discipline
 - **Never read large files wholesale.** Search by symbol (`Select-String`, first 20 matches by default). Read only the needed window of `index.html` (typically 50–200 lines).
-- **Never print embedded audio or Base64** (`<script id="piano-samples">`, `EAR_FOREST`), including in search results and diffs. Skip payloads before display. Cap other output lines at 500 characters.
+- **Never print embedded audio or Base64** (`<script id="piano-samples">`, `EAR_NETWORK`), including in search results and diffs. Skip payloads before display. Cap other output lines at 500 characters.
 - **Ignore unless explicitly asked:** `*.wav`, `tests/corpus/`, `intervalltrainer-testsuite-*.json`, `debug.html`, `corpus.html`.
 - **Docs on demand only (progressive disclosure):** Only open `README.md`, `UMSETZUNGSPLAN.md`, `SPHAERENHARMONIE.md`, or `PRUEFPROTOKOLL.md` if the task specifically references them.
 - Reuse current excerpts. Skip broad scans and repeated output. After edits, prefer `git diff --stat` followed by targeted diffs. Keep updates brief.

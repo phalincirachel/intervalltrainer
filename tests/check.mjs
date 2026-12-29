@@ -70,10 +70,11 @@ test('the two-note test covers every way of playing at every loudness and tells 
   const plan = pairSteps(), of = (key, value) => plan.filter(s => s[key] === value).length;
   assert.equal(plan.length, 30);
   assert.deepEqual(['calm', 'fast', 'held', 'soft', 'early', 'other', 'rest', 'keys'].map(way => of('way', way)), [5, 7, 4, 4, 3, 3, 3, 1]);
-  for (const level of ['own', 'loud', 'low']) assert.equal(of('level', level), 10);
+  assert.deepEqual([of('level', 'own'), of('level', 'loud')], [20, 10]);
+  assert.equal(plan.findIndex(s => s.level === 'loud'), 20, 'the volume never drops during the test');
   const high = plan.filter(s => Math.min(...s.play) >= 72), highOf = (key, value) => high.filter(s => s[key] === value).length;
   for (const way of ['calm', 'fast', 'held', 'soft', 'early', 'other', 'rest']) assert.ok(highOf('way', way) && highOf('way', way) < of('way', way), way);
-  for (const level of ['own', 'loud', 'low']) assert.ok(highOf('level', level) >= 4);
+  for (const level of ['own', 'loud']) assert.ok(highOf('level', level) >= 4);
   assert.equal(Math.max(...plan.flatMap(s => s.notes)), Math.max(...HARMONY_STAGES.map(s => s.high)));
   for (const step of plan) {
     assert.ok([...step.notes, ...step.play].every(m => m >= 59 && m <= 84) && step.notes[0] !== step.notes[1]);
@@ -88,10 +89,10 @@ test('the two-note test covers every way of playing at every loudness and tells 
   answer(plan[2], 'correct', 'wrong');
   answer(plan.find(s => s.way === 'other'), 'correct', 'correct');
   answer(plan.find(s => s.way === 'keys'), 'correct').answer = null;
-  plan.at(-1).done = false;
+  plan.find(s => s.play.join() === '84,79').done = false;
   const summary = JSON.parse(JSON.stringify(guideSummary(plan)));
   assert.deepEqual([summary.heard, summary.total, summary.first, summary.second], [19, 22, { heard: 21, total: 22 }, { heard: 19, total: 21 }]);
-  assert.deepEqual([summary.ways.calm, summary.levels.own], [{ heard: 4, total: 5 }, { heard: 5, total: 8 }]);
+  assert.deepEqual([summary.ways.calm, summary.levels.own], [{ heard: 4, total: 5 }, { heard: 12, total: 15 }]);
   assert.deepEqual(summary.heights, { mid: { heard: 11, total: 13 }, high: { heard: 8, total: 9 } });
   assert.deepEqual([summary.missed.length, summary.wrong, summary.others, summary.rests],
     [2, [{ play: [64, 65], way: 'held', heardMidi: 61 }], { taken: 1, total: 3 }, { answered: 1, total: 4 }]);
@@ -4981,13 +4982,65 @@ test('the trained listener hears a quiet strike over the pad, but neither the pa
       const midi = strikes[at][0];
       best[at].own = Math.max(best[at].own, ear.steady(midi));
       for (const step of [-2, -1, 1, 2]) best[at].near = Math.max(best[at].near, ear.steady(midi + step));
-    } else if (since > .6) for (let midi = 53; midi <= 84; midi++) alone = Math.max(alone, ear.steady(midi));
+    } else if (since > .6) for (let midi = 53; midi <= 84; midi++) {
+      // The struck note itself may ring on for a while.
+      if (since > 1.2 || midi !== strikes[at][0]) alone = Math.max(alone, ear.steady(midi));
+    }
   }
   for (const { own, near } of best) assert.ok(own > sure && own > near + 2, JSON.stringify(best));
   assert.ok(alone < 0, `The pad alone must never sound like a strike: ${alone}`);
   // After a gap the time before is unknown.
   ear.hear(mic.subarray(0, CAPTURE_SIZE), ref.subarray(0, refSize), delay, 9);
   assert.equal(ear.ready, false);
+});
+
+test('over the pad a weak first note counts once the second one is clear, and a clear other note is wrong', () => {
+  const tracker = new PitchTracker(rate), row = Object.create(null);
+  // The listener's odds by note, for every frame of the last half second
+  const quiet = -8, hear = levels => { for (const midi in row) delete row[midi]; Object.assign(row, levels); };
+  tracker.ear = { ready: true, frames: 100, steady: (midi, back = 0) => { const x = row[Math.round(midi)]; return Array.isArray(x) ? x[back] ?? quiet : x ?? quiet; } };
+  const early = value => Array.from({ length: 30 }, (_, back) => back > 6 && back < 12 ? value : quiet);
+  tracker.prompt = { start: 0, end: 1, base: midiToHz(83), secondBase: midiToHz(83) };
+  tracker.lastCommitTime = -Infinity;
+  tracker.expects = tracker.chords.askedMidi = 79;
+  const heard = time => tracker.earHearsAsked(time, .05), other = time => tracker.earHearsOther(time, .05);
+  hear({ 79: early(.4), 83: 3 });
+  assert.equal(heard(2), true, 'both were played');
+  hear({ 79: early(-2), 83: 3 });
+  assert.equal(heard(2), false, 'only the second one was played');
+  assert.equal(other(2), null, 'the second note alone is no wrong first one');
+  hear({ 79: early(.4), 83: .2 });
+  assert.equal(heard(2), false, 'the second one is not clear yet');
+  hear({ 79: early(.4), 83: 3 });
+  assert.equal(heard(1.2), false, 'what the question left does not count');
+  hear({ 79: 2 });
+  assert.deepEqual([heard(1.2), heard(2)], [false, true], 'just after the question a note has to be clearer');
+  hear({ 79: 2, 64: 1.5 });
+  assert.equal(heard(2), false, 'another note is as likely');
+  // The second note: less evidence is enough, and the first one may still be ahead of it.
+  tracker.lastCommitTime = 2;
+  tracker.lastPlayed = 79;
+  tracker.expects = tracker.chords.askedMidi = 83;
+  hear({ 79: 3.5, 83: .8 });
+  assert.equal(heard(2.1), true);
+  hear({ 79: 7, 83: .8 });
+  assert.equal(heard(2.1), false, 'so far only the first note was struck');
+  hear({ 79: 1, 81: 4 });
+  assert.equal(other(2.3), 81, 'a wrong second note');
+  hear({ 79: 1, 81: 2 });
+  assert.equal(other(2.3), null, 'not clear enough');
+  hear({ 81: 4, 80: 3.5 });
+  assert.equal(other(2.3), null, 'two notes are as likely');
+  hear({ 79: 9 });
+  assert.equal(other(2.3), null, 'the accepted first note rings on');
+  hear({ 71: 5 });
+  assert.equal(other(2.3), 71, 'the wrong octave');
+  tracker.expects = tracker.chords.askedMidi = 74;
+  hear({ 86: 5 });
+  assert.equal(other(2.3), null, 'an octave above can be an overtone of the asked note');
+  tracker.expects = undefined;
+  hear({ 81: 4 });
+  assert.equal(other(2.3), null, 'without a question there is no wrong answer');
 });
 
 test('over the pad a wrong answer counts only if it was struck or lasts', () => {
@@ -5003,6 +5056,21 @@ test('over the pad a wrong answer counts only if it was struck or lasts', () => 
   assert.equal(doubts(67, .1), false, 'a struck wrong note');
   odds = -6;
   assert.equal(doubts(67, .2), false, 'its strike stays known while it rings');
+  odds = 3;
+  tracker.prompt = { base: 659.26 };
+  tracker.pad = { voices: [48, 55, 60, 64] };
+  const soon = midi => tracker.doubts(midi, { midi, stableFor: .1, onsetAt: 4 }, .2);
+  assert.equal(soon(48.1), true, 'the echo of the pad');
+  assert.equal(soon(67), true, 'an overtone of the pad');
+  assert.equal(soon(70), false, 'no echo sounds like a note of its own');
+  // The right answer just after the question needs a strike, too.
+  const echoes = (since, stableFor = .02, midi = 76.1) => tracker.echoes(midi, { stableFor }, since);
+  assert.deepEqual([.2, .6, 2].map(since => echoes(since)), [true, false, false]);
+  odds = 0;
+  assert.deepEqual([.02, .15].map(stableFor => echoes(.3, stableFor)), [true, false], 'a note that stays');
+  odds = -6;
+  assert.deepEqual([.2, .6, 2].map(since => echoes(since, .3)), [true, true, false]);
+  assert.equal(echoes(.2, .02, 67), false, 'only the asked note');
   tracker.expects = undefined;
   assert.equal(doubts(48.1, .1), false, 'without a question there is no wrong answer');
 });
