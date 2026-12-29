@@ -613,6 +613,7 @@ function lessonCases() {
 
 test('refactor round and harmony reproduce task, grading and memory traces', () => {
   // Traces from bd6d22f, except both chord courses with prepared dissonances, tonic anti-freeze and the 15-stage diatonic plan.
+  // The multi-note chord stages were retraced when their leaps got a smooth ramp and three notes stayed three.
   const expected = {
     diatonic: ['4821b162aaced430', '6159f52fbef3efc2', '42cd7b87357affb2', '6159f52fbef3efc2', '2801b2dcc82cebd5', '1127d7889669f574', '812a2aa3c8b4f476', 'b688ca44a1f9330b', '812a2aa3c8b4f476', '700d20202b087bfd', '444df4b095b981d5', '700d20202b087bfd', 'f4f7f261ef664b69'],
     chromatic: ['cb418a888638f2d3', '79cd3ab202e7da57', 'ca92b728a1e428a2', '5f55572cbf06b8a4', 'e138f05d6f96fd8b', '1988c37a79e2aecf', '3e8c9c8e301b3b75', 'f896f7d8df441812', '911e6468db184aee', '2e4685fd4ddc2cb3', '21cb6879814e84ec', '3d8badce63ade6cd'],
@@ -620,8 +621,8 @@ test('refactor round and harmony reproduce task, grading and memory traces', () 
     chromaticPairs: ['b1cb766a0e09a287', '3499f539c07a2458', 'd1f9507a4c2d237e', 'f832fbd5d278663b', 'd4d9dca5f4d5f9ae', '87ba213a117108be', 'd70de1dbabbd7c9a', '050ccaf75a3c18ca', '8728ad5d3c58e169', '016668a97da113a6', 'e5d0937f1c10db60', '9667f318e5835c5c'],
     triples: ['c638c0316111530d', '16da448286fd545d', 'ad95942a82139f2b', 'cbc3d275f3ae2acd', 'd2dd08ec01d92d75', 'd9457ad11b8825b3', 'c77c61ba1ab670dc', '68e97867c344e377', 'a0c833ae40375345', 'ab56fe6be650c65f', 'b08a3ad85fee712c', 'ce7a83fee46ad54c', '6599d1e4e73570c4'],
     chromaticTriples: ['673421314253adb4', 'f74c05188b09ec02', 'af20bc0447713373', 'd921ea984fc783c8', 'ea7ded4679facf5c', 'fdd055455a60986c', '72bfb48d0235974e', '3fe30e207109a87b', 'd9be30a6b4035a77', 'ea3e9a1e1e44683e', '55364efb944dc060', '72da1d7657d11483'],
-    harmony: ['39f5ea05b0293331', 'd0202d89d3338667', 'ef3cad4e1a5fca74', 'd8caa60d12e24ac7', '44bc2b546a79b764', '03fa6d6c684b5c18', 'eaa1c068568201aa', 'a125e4627794b869', '7b2f45d6cd145e31', '91b480177297d821', 'a7801498055013ce', 'c573821fea2b40a2'],
-    chromaticHarmony: ['4b875edd910d10dd', 'f1228968313c4037', 'd9fae8a03b1cc0c7', 'be10664314943d86', '66030e48de04e85d', '4e492b514dc41951', '910b0550ebdc549c', '6182441237c9fb49', 'e5885b1fecb923e0', '846c1cccb45e6167', '74e66da3ad3e3b60', 'd666b78e94e22b7e'],
+    harmony: ['39f5ea05b0293331', 'd0202d89d3338667', 'ef3cad4e1a5fca74', 'd8caa60d12e24ac7', '44bc2b546a79b764', '03fa6d6c684b5c18', 'aed184f384e24fe5', 'f50665292c1498ac', '2095cc359c603086', '94e09c6ce9bede8b', 'b9c449a0b596f77e', 'cc736b34514524d1'],
+    chromaticHarmony: ['4b875edd910d10dd', 'f1228968313c4037', 'd9fae8a03b1cc0c7', 'be10664314943d86', '0ded3a881689afc6', '00cabd01acad1bb6', '5baee6f17986eb09', '6f29a0633fa5da82', 'd82cd2049f64dbfa', '177dfc14efeea56d', '80707ee75f689b97', 'fda9907f6fc4163e'],
   };
   for (const args of lessonCases()) {
     const trace = lessonTrace(...args);
@@ -642,12 +643,10 @@ test('refactor round key mapping, flow cap and final harmony length boundaries',
   assert.equal(roundBonus(0, 0, true, 5), 0);
   const g = new Training(createProfile(), randomSource(3));
   const chord = { diatonicPcs: [0, 4, 7] }, stage = { noteCount: 3, final: true };
-  const draws = [.249, .25];
-  g.random = () => draws.shift();
+  g.random = () => assert.fail('The number of asked notes must not be a matter of chance');
   assert.equal(g.harmonyPhraseLength(stage, [note(60)], chord), 1);
-  assert.equal(g.harmonyPhraseLength(stage, [60, 64, 67].map(note), chord), 2);
+  assert.equal(g.harmonyPhraseLength(stage, [60, 64].map(note), chord), 2);
   assert.equal(g.harmonyPhraseLength(stage, [60, 64, 67].map(note), chord), 3);
-  assert.equal(draws.length, 0);
 });
 
 function firstRoundTrace(mode) {
@@ -4640,6 +4639,133 @@ test('harmony and chromaticHarmony graduate all stages under Schönberg voice le
   assert.notEqual(gEase.current.chord.id, 'C', 'Consecutive recovery task must change away from C major');
 });
 
+// Plays one task. A mistake first plays a wrong key at the given note, then the whole motif again.
+function playMotif(g, wrongAt = -1) {
+  const task = g.current, midis = (task.notes ?? [task.note]).map(n => n.midi);
+  if (wrongAt >= 0) {
+    for (const midi of midis.slice(0, wrongAt)) g.submitKey(midi, .6);
+    const target = midis[wrongAt];
+    g.submitKey(target + 2 === midis[wrongAt - 1] ? target - 2 : target + 2, .6);
+  }
+  for (const midi of midis) g.submitKey(midi, .6);
+  assert.notEqual(g.current, task, `motif ${midis} was not finished`);
+  if (g.review) g.nextRound();
+  return midis;
+}
+
+test('every three-note chord stage always asks for exactly three notes', () => {
+  for (const [mode, stages] of [['harmony', HARMONY_STAGES], ['chromaticHarmony', CHROMATIC_HARMONY_STAGES]]) {
+    const three = stages.filter(s => s.noteCount === 3).map(s => s.number);
+    assert.ok(three.length >= 3);
+    for (const stage of three) {
+      const later = (mode === 'harmony' ? ['3:5', '4:7', '5:9', '7:12', '9:16'] : ['5', '7', '9', '12', '16']);
+      let p = createProfile();
+      p.mode = mode;
+      // Arrive from the last two-note stage in the middle of a course.
+      jumpToStage(p, three[0] - 1, mode);
+      let g = new Training(p, randomSource(stage * 7));
+      for (let i = 0; i < 7; i++) assert.equal(playMotif(g).length, 2);
+      jumpToStage(p, stage, mode);
+      g = new Training(p, randomSource(stage * 11));
+      const chance = randomSource(stage * 13);
+      const ask = when => {
+        const midis = (g.current.notes ?? [g.current.note]).map(n => n.midi);
+        const label = `${mode} stage ${stage} ${when} (${g.current.role}): ${midis}`;
+        assert.equal(midis.length, 3, label);
+        assert.ok(midis[0] !== midis[1] && midis[1] !== midis[2], label);
+        assert.equal(g.playableStage.noteCount, 3, label);
+        playMotif(g, chance() < .35 ? Math.floor(chance() * 3) : -1);
+      };
+      for (let i = 0; i < 18; i++) ask('with mistakes');
+      for (const key of later) {
+        if (!toggleIntervalBoost(p, key, mode)) continue;
+        g.syncBoosts();
+        for (let i = 0; i < 6; i++) ask(`in focus ${key}`);
+        clearIntervalBoosts(p, mode);
+        g.syncBoosts();
+      }
+      p = parseProfile(JSON.stringify(p));
+      g = new Training(p, randomSource(stage * 17));
+      for (let i = 0; i < 6; i++) ask('after reloading');
+      p.mode = 'diatonic';
+      playMotif(new Training(p, randomSource(3)));
+      p.mode = mode;
+      g = new Training(p, randomSource(stage * 19));
+      for (let i = 0; i < 6; i++) ask('after a mode switch');
+    }
+    // The regular step from two notes to three happens between two rounds.
+    const p = createProfile();
+    p.mode = mode;
+    jumpToStage(p, three[0] - 1, mode);
+    const g = new Training(p, randomSource(5));
+    while (g.round.length < 5) playMotif(g);
+    for (const note of g.current.notes) g.submitKey(note.midi, .6);
+    assert.ok(g.review);
+    g.changeStage(three[0], 'advance');
+    g.nextRound();
+    assert.equal(g.current.notes.length, 3, `${mode}: first motif after the advance`);
+  }
+});
+
+test('three-note stage 13 grows smoothly from close motifs to single fourths and fifths', () => {
+  // A learner who arrives with proven skills from the two-note stages must get the same gentle start.
+  const carried = createProfile();
+  carried.mode = 'harmony';
+  jumpToStage(carried, 9, 'harmony');
+  const before = new Training(carried, randomSource(77));
+  for (let i = 0; i < 200 && before.stage.number < 13; i++) playMotif(before);
+  assert.equal(before.stage.number, 13);
+  const saved = JSON.stringify(carried);
+  for (const arrival of ['fresh', 'carried']) {
+    const quarters = [[], [], [], []];
+    for (let seed = 1; seed <= 14; seed++) {
+      const p = arrival === 'fresh' ? createProfile() : parseProfile(saved);
+      p.mode = 'harmony';
+      jumpToStage(p, 13, 'harmony');
+      const g = new Training(p, randomSource(seed * 911));
+      const spans = [];
+      while (g.stage.number === 13 && spans.length < 40) {
+        const m = playMotif(g);
+        spans.push([Math.abs(m[1] - m[0]), Math.abs(m[2] - m[1])]);
+      }
+      assert.ok(spans.length >= 18 && spans.length <= 30, `${arrival} ${seed}: ${spans.length} tasks`);
+      spans.forEach((legs, i) => quarters[Math.floor(4 * i / spans.length)].push(legs));
+    }
+    const largest = quarters.map(list => list.map(legs => Math.max(...legs)).sort((a, b) => a - b));
+    const average = largest.map(list => list.reduce((sum, v) => sum + v, 0) / list.length);
+    const share = largest.map(list => list.filter(v => v >= 5).length / list.length);
+    const fifths = largest.map(list => list.filter(v => v >= 7).length / list.length);
+    const info = `${arrival}: mean ${average.map(v => v.toFixed(2))}, fourths ${share.map(v => v.toFixed(2))}, fifths ${fifths.map(v => v.toFixed(2))}`;
+    assert.equal(share[0], 0, info);
+    assert.equal(fifths[1], 0, info);
+    assert.ok(share[1] > 0 && share[1] < .35 && share[2] < .6 && share[3] > .4, info);
+    assert.ok(fifths[2] < .3 && fifths[3] > .1 && fifths[3] < .55, info);
+    for (let q = 1; q < 4; q++) assert.ok(average[q] - average[q - 1] > -.3 && average[q] - average[q - 1] < 1.5, info);
+    const doubles = quarters.flat().filter(legs => Math.min(...legs) >= 5).length;
+    assert.ok(doubles <= quarters.flat().length * .02, `${arrival}: ${doubles} motifs with two leaps`);
+  }
+  // An uneven player still meets the fourths and fifths and leaves the stage. Corrections must not hold them back.
+  const lengths = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const p = parseProfile(saved), slip = randomSource(seed * 53);
+    const g = new Training(p, randomSource(seed * 37));
+    let tasks = 0;
+    for (; g.stage.number === 13 && tasks < 150; tasks++) playMotif(g, slip() < .12 ? Math.floor(slip() * 3) : -1);
+    lengths.push(tasks);
+  }
+  lengths.sort((a, b) => a - b);
+  assert.ok(lengths[6] <= 75 && lengths[9] < 150, `tasks with 12 % mistakes: ${lengths}`);
+  // Mistakes turn the clock back a little.
+  const p = createProfile();
+  p.mode = 'harmony';
+  jumpToStage(p, 13, 'harmony');
+  const g = new Training(p, randomSource(4));
+  for (let i = 0; i < 15; i++) playMotif(g);
+  const share = g.motifShare;
+  playMotif(g, 1);
+  assert.ok(share > .4 && g.motifShare < share && g.motifShare > share - .25, `${share} -> ${g.motifShare}`);
+});
+
 test('harmony chord randomization avoids root-lock and stages scale proportionally without 2-round skips', () => {
   let rootHits = 0, totalNotes = 0;
   const seenChords = new Set();
@@ -4992,6 +5118,62 @@ test('the trained listener hears a quiet strike over the pad, but neither the pa
   // After a gap the time before is unknown.
   ear.hear(mic.subarray(0, CAPTURE_SIZE), ref.subarray(0, refSize), delay, 9);
   assert.equal(ear.ready, false);
+});
+
+test('the listener takes the pad out of the microphone, also when its level or the delay changes', () => {
+  const NoteEar = runInContext('NoteEar', context), rate = 12000, hop = Math.round(ANALYSIS_INTERVAL * rate), refSize = 9600, n = 8 * rate;
+  const pad = [48, 55, 60, 64, 67, 71], ref = new Float32Array(n), mic = new Float32Array(n), way = .06;
+  // The microphone hears the pad 60 ms later, turned by the room for every pitch, twice as loud
+  // from the 4th second on, and from the 6th second on somebody strikes a note of the pad.
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, gain = t < 4 ? .3 : .6;
+    for (const [k, midi] of pad.entries()) for (let h = 1; h <= 3; h++) {
+      const w = 2 * Math.PI * h * midiToHz(midi), swell = 1 + .3 * Math.sin(1.7 * t + k);
+      ref[i] += .02 / h ** 2 * swell * Math.sin(w * t);
+      if (t > way) mic[i] += gain * .02 / h ** 2 * swell * Math.sin(w * (t - way) + midi + Math.round(12 * Math.log2(h)));
+    }
+    if (t > 6) for (let h = 1; h <= 4; h++) mic[i] += .004 / h ** 1.3 * Math.min(1, (t - 6) / .004) * Math.exp(-(t - 6) * (2 + h)) * Math.sin(2 * Math.PI * h * midiToHz(64) * (t - 6));
+  }
+  const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+  const run = shift => {
+    const ear = new NoteEar(rate), at = midi => midi - ear.low;
+    const taken = { steady: [], louder: [] }, strike = { mic: [], rest: [] }, before = { mic: [], rest: [] };
+    for (let end = refSize; end < n; end += hop) {
+      const time = end / rate, delay = time < 3 ? way : shift;
+      ear.hear(mic.subarray(end - CAPTURE_SIZE, end), ref.subarray(end - refSize, end), delay, time);
+      const row = time > 3.2 && time < 4 ? taken.steady : time > 4.27 && time < 4.4 ? taken.louder : null;
+      if (row) for (const midi of pad) row.push(ear.mic[at(midi)] - ear.rest[at(midi)]);
+      const part = time > 5.5 && time < 6 ? before : time > 6.12 && time < 6.25 ? strike : null;
+      if (part) for (const key of ['mic', 'rest']) part[key].push(ear[key][at(64)]);
+    }
+    return { steady: middle(taken.steady), louder: middle(taken.louder), mic: middle(strike.mic) - middle(before.mic), rest: middle(strike.rest) - middle(before.rest) };
+  };
+  for (const shift of [way, way + .004]) {
+    const result = run(shift), text = JSON.stringify(result);
+    assert.ok(result.steady > 25, `The pad has to get quieter by 25 dB: ${text}`);
+    assert.ok(result.louder > 20, `Also right after the microphone was turned up: ${text}`);
+    assert.ok(result.rest > result.mic + 8, `A strike on a note of the pad has to stand out more: ${text}`);
+  }
+  // A pad that never changes: the estimate of the microphone's level must not run away.
+  const still = new Float32Array(3 * rate), heard = new Float32Array(3 * rate);
+  let rng = 5;
+  for (let i = 0; i < still.length; i++) {
+    const t = i / rate;
+    for (const midi of [44, 51, 58, 62]) for (let h = 1; h <= 4; h++) {
+      const w = 2 * Math.PI * h * midiToHz(midi);
+      still[i] += .02 / h ** 2 * Math.sin(w * t);
+      heard[i] += .9 * .02 / h ** 2 * Math.sin(w * (t - way) + midi + Math.round(12 * Math.log2(h)));
+    }
+    rng = (rng * 1664525 + 1013904223) >>> 0;
+    heard[i] += (rng / 4294967296 - .5) * .0006;
+  }
+  const ear = new NoteEar(rate);
+  let level = [Infinity, 0];
+  for (let end = refSize; end < still.length; end += hop) {
+    ear.hear(heard.subarray(end - CAPTURE_SIZE, end), still.subarray(end - refSize, end), way, end / rate);
+    if (end / rate > 1.2) level = [Math.min(level[0], ear.loudness), Math.max(level[1], ear.loudness)];
+  }
+  assert.ok(level[0] > .8 && level[1] < 1.25, `A steady pad is always equally loud: ${level}`);
 });
 
 test('over the pad a weak first note counts once the second one is clear, and a clear other note is wrong', () => {
@@ -5475,8 +5657,11 @@ test('harmony post-miss cushioning uses only triad thirds and chord-anchored sec
         const chDef = HARMONY_CHORD_BY_ID.get(ch.id);
         const validPcs = isChrom ? chDef.pcs : chDef.diatonicPcs;
         const recNotes = rec.notes || [rec.note];
-        if (stageNum >= 11) {
-          assert.ok(recNotes.length <= 2, `${mode} stage ${stageNum}: expected <=2-note recovery right after miss, got ${recNotes.length}`);
+        const { noteCount } = tr.stage;
+        assert.equal(recNotes.length, noteCount, `${mode} stage ${stageNum}: recovery must keep ${noteCount} notes`);
+        if (noteCount === 3) {
+          const midis = recNotes.map(n => n.midi);
+          assert.ok(Math.max(...midis) - Math.min(...midis) <= 7, `${mode} stage ${stageNum}: recovery motif too wide (${midis})`);
         }
         if (rec.link) {
           assert.ok(rec.link.span <= 4, `${mode} stage ${stageNum}: silent link too wide during recovery (${rec.link.span} st)`);
