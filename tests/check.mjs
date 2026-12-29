@@ -205,6 +205,44 @@ test('refactor DSP keeps capture rates and filter order', () => {
   }
 });
 
+test('a question over the pad is quieter, evenly loud and spared by the pad overtones', () => {
+  const Practice = runInContext('PracticeAudio', context), sent = [], events = [];
+  const node = () => ({ gain: {}, connect(next) { return next; }, disconnect() {}, start() {}, stop() {} });
+  const a = new Practice(() => {}, () => {});
+  a.context = { currentTime: 1, state: 'running', sampleRate: rate, createGain: node, createBufferSource: node,
+    createBuffer: (_, length, sampleRate) => ({ duration: length / sampleRate, copyToChannel() {} }) };
+  a.output = node();
+  a.outputLevel = .6;
+  a.silenceCue = () => {};
+  a.playPad = () => {};
+  a.recorder = { active: true, event: (type, time, info) => events.push(info), beginQuiet() {} };
+  a.tracker = { settings: {}, canceller: { room: {} }, cue: info => { sent.push(info); return {}; } };
+  const options = { secondMidi: 84, pad: { voices: [48, 55, 60, 64] }, padLevel: 65, cueDurationMs: 200, cueReleaseMs: 45 };
+  a.cue(60, 'pure', 'start', { ...options, padLevel: 0 });
+  a.cue(60, 'pure', 'start', options);
+  const db = (from, to) => {
+    const power = info => info.reference.slice(from * rate, to * rate).reduce((sum, x) => sum + x * x, 0);
+    return 10 * Math.log10(power(sent[1]) / power(sent[0]));
+  };
+  assert.ok(Math.abs(db(.05, .25) + 8) < .1, `C4 ${db(.05, .25)} dB`);
+  assert.ok(Math.abs(db(.32, .44) + 16) < .1, `C6 ${db(.32, .44)} dB`);
+  assert.equal(events[0].levels, null);
+  assert.equal(events[1].levels.length, 2);
+  assert.deepEqual([...a.padState.asked], [60, 84]);
+
+  const param = () => ({ cancelScheduledValues() {}, setValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; } });
+  a.padState.gaps = [0, 1, 2].map(() => ({ filter: { gain: param(), frequency: param() }, midi: null }));
+  a.spareAskedNotes([48, 55, 60, 64], 2);
+  const [own, high, none] = a.padState.gaps;
+  assert.equal(own.midi, null, 'a voice of the chord stays');
+  assert.equal(high.filter.frequency.value, midiToHz(84));
+  assert.equal(high.filter.gain.value, -24);
+  assert.equal(none.midi, null);
+  a.padState.asked = [62];
+  a.spareAskedNotes([48, 55, 60, 64], 4);
+  assert.ok(a.padState.gaps.every(gap => gap.midi === null && !gap.filter.gain.value), 'next to a voice nothing is taken away');
+});
+
 test('refactor pad keeps common voices on a repeated chord', () => {
   const Practice = runInContext('PracticeAudio', context);
   const session = new Practice(() => {}, () => {});

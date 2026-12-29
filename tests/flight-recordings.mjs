@@ -19,6 +19,7 @@ function replayCue(engine, tracker, event) {
   const { base, timbre, referenceRate, pairExtraSec = 0 } = event;
   const reference = engine.renderReference(base, engine.SOUND[timbre], referenceRate,
     event.cueDurationMs / 1000, event.releaseSec, event.pilot, event.secondBase, pairExtraSec, event.thirdBase);
+  if (event.levels) engine.levelCue(reference, referenceRate, event.levels, event.cueDurationMs / 1000 + pairExtraSec);
   tracker.cue({ ...event, pairExtraSec, reference });
 }
 

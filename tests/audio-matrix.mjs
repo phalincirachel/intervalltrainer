@@ -14,6 +14,7 @@ export function loadTrainer(path = process.argv[2] ?? process.env.TRAINER_HTML ?
   return runInContext(`({
     PitchTracker, Training, createProfile, SCALE, SOUND, FRAME_SIZE, CAPTURE_SIZE,
     midiToHz, renderReference, checkAnswer, ANALYSIS_INTERVAL,
+    levelCue: typeof levelCue === 'function' ? levelCue : null,
     echoEngine: typeof ECHO_ENGINE === 'string' ? ECHO_ENGINE : null,
     renderCalibration: typeof renderCalibration === 'function' ? renderCalibration : null,
     responseDecision: typeof responseDecision === 'function' ? responseDecision : null,
