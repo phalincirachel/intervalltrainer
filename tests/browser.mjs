@@ -970,21 +970,33 @@ try {
     const geometry = () => page.evaluate(`(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const dial = rect('#dial'), piano = rect('.piano-case'), slots = rect('.round-slots');
+      const title = rect('.stage-heading'), open = !get('piano').inert;
+      const center = r => r.left + r.width / 2;
       return { w: piano.width, h: piano.height, below: piano.top >= dial.bottom,
-        beside: Math.max(dial.right, slots.right, rect('.stage-heading').right) <= piano.left &&
-          piano.top < dial.bottom && piano.bottom > dial.top && piano.right > innerWidth * .95,
-        fits: piano.right <= innerWidth && Math.max(slots.bottom, piano.bottom) <= innerHeight };
+        grouped: dial.right <= innerWidth / 2 && title.left >= innerWidth / 2 &&
+          Math.abs(center(title) - center(slots)) < 1 && title.bottom < slots.top,
+        beside: piano.left >= innerWidth / 2 && piano.right >= innerWidth * .9 &&
+          piano.top > title.bottom && piano.bottom < slots.top && Math.abs(center(piano) - center(slots)) < 1,
+        fits: (!open || piano.right <= innerWidth && piano.bottom <= innerHeight) &&
+          Math.max(slots.bottom, dial.bottom) <= innerHeight };
     })()`);
     const portrait = await geometry();
     assert.ok(portrait.below && portrait.fits);
-    for (const [width, height] of [[480, 300], [844, 390], [667, 375]]) {
+    for (const [width, height] of [[480, 300], [844, 390], [932, 350], [1024, 768], [667, 375]]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
       await delay(500);
       const box = await geometry();
-      assert.ok(box.beside && box.fits, JSON.stringify({ width, height, box }));
-      if (width >= 667) assert.ok(box.w > portrait.w && box.h > portrait.h);
+      assert.ok(box.grouped && box.beside && box.fits, JSON.stringify({ width, height, box }));
+      assert.ok(box.w <= width * .46 && box.w <= 410, 'Keyboard exceeds one-handed reach');
+      if (width === 844) assert.ok(box.w > portrait.w && box.h > portrait.h);
       assert.ok(Math.abs((box.w / box.h) / (portrait.w / portrait.h) - 1) < .2);
     }
+    await click('#piano-toggle');
+    await delay(550);
+    const closed = await geometry();
+    assert.ok(closed.grouped && closed.fits, JSON.stringify(closed));
+    await click('#piano-toggle');
+    await delay(550);
     await page.evaluate('smoke.played.length = 0');
     await tap(60, .4, -.20);
     await tap(61, .5, -.28);
