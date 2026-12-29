@@ -7317,6 +7317,22 @@
           index: 0, times: [], note: first, interval: link, role, status: 'open', replays: 0 });
       }
 
+      // After a wrong answer: the first note, and the one that was wrong if those before it were right.
+      get secondChance() {
+        const { note, notes, slip } = this.current;
+        return slip && notes[slip].midi !== note.midi ? [note.midi, notes[slip].midi] : [note.midi];
+      }
+
+      // The player puts the wrong note right and goes on from there.
+      resumePair(midi) {
+        const task = this.current;
+        if (task.index || midi === task.note.midi || !this.secondChance.includes(midi)) return;
+        task.index = task.slip;
+        task.note = task.notes[task.index];
+        task.interval = task.intervals[task.index];
+        this.lastPlayedMidi = task.notes[task.index - 1].midi;
+      }
+
       resetPair() {
         const task = this.current;
         if (!task?.notes || !task.index) return;
@@ -7444,6 +7460,7 @@
           if (!missed) this.recordPair(task, 0, null, midi);
           task.status = 'miss';
           task.timeInvalid = true;
+          task.slip = task.index;
           this.resetPair();
           return 'wrong';
         }
@@ -10178,6 +10195,14 @@
         this.calibration = null;
       }
 
+      // The rest of the cue is not played.
+      cut(time) {
+        this.sources = this.sources.filter(source => source.start < time);
+        this.history = this.history.filter(cue => cue.start < time);
+        for (const cue of [...this.sources, ...this.history]) cue.cancelledAt = Math.min(cue.cancelledAt, time);
+        for (const source of this.sources) source.frozen = true;
+      }
+
       begin(start, end, frequencies, latency, base, reference = null, referenceRate = null, referenceGain = 1, continuation = false) {
         if (!frequencies?.length) return;
         if (!continuation) for (const old of this.sources) {
@@ -12873,7 +12898,7 @@
 
       cue({ start, end = start, frequencies = [], latency = 0, base = frequencies[0], reference = null, referenceRate = null,
         referenceGain = 1, strictEcho = false, listenGapMs = null, echoCanceller = this.settings.echoCanceller, pureCue = false,
-        secondBase = null, thirdBase = null, pairExtraSec = PAIR_EXTRA_SEC }) {
+        secondBase = null, thirdBase = null, pairExtraSec = PAIR_EXTRA_SEC, again = null }) {
         // A fast follow-up replaces the prompt before the microphone has
         // finished hearing the preceding cue. Keep its acoustic end time.
         const previous = this.prompt;
@@ -12894,6 +12919,8 @@
           // Only a cue handed to the room filter can be removed by it. In the
           // chord modes the filter knows the pad at most, never the asked note.
           filtered: Boolean(echoCanceller),
+          // The notes that count while the app repeats the question after a wrong answer.
+          again, faded: false,
         };
         if (secondBase) {
           prompt.firstBase = base;
@@ -13062,6 +13089,78 @@
       }
 
       process(input, time, reference = null, trace = null, pilot = null) {
+        const heard = this.listen(input, time, reference, trace, pilot);
+        return this.prompt?.again ? this.heardAgain(heard, time, trace) : heard;
+      }
+
+      // After a wrong answer the app plays the question once more. Whoever knows the right note by
+      // then need not wait: the first note and the one that was wrong count at once, before and
+      // while the question sounds. Until it is over, nothing else counts.
+      heardAgain(heard, time, trace) {
+        const { prompt } = this;
+        let midi = null;
+        if (this.overPad(time)) midi = this.strikesAgain(time);
+        else if (heard.midi !== undefined && time < prompt.end + this.speakerProfile.delay + .5) {
+          midi = prompt.again.find(note => Math.abs(note - heard.midi) < .6) ?? null;
+          if (prompt.gateOpen && midi === prompt.again[0]) midi = null; // An ordinary answer
+          // One more wrong note. It may ring on, but must not count once the question is over.
+          else if (midi === null && time < prompt.start && heard.stableFor >= .085) this.commit(heard.midi);
+        }
+        if (midi === null) return prompt.gateOpen || heard.midi === undefined && !heard.unresolved ? heard : { level: heard.level, floor: heard.floor };
+        if (trace) trace.pitchReason = 'again';
+        return this.overPad(time) ? { level: heard.level, floor: heard.floor, midi, again: midi, stableFor: 10 * ANALYSIS_INTERVAL, strongAttack: false, playerAt: null }
+          : { ...heard, again: midi, playerAt: null };
+      }
+
+      // The same over the pad. The app's own note sounds like a strike too. The same note, or one
+      // that shares its partials, counts only before the app plays it and once it has faded.
+      strikesAgain(time) {
+        const { prompt, ear } = this, { again, start, join = Infinity, lastJoin = Infinity, end } = prompt;
+        const since = time - this.padDelay(this.canceller.room), own = this.cueNotes();
+        if (!ear.ready || ear.time !== time || since > end + .55 || prompt.strictEcho && time > start) return null;
+        const starts = [start, join, lastJoin], ends = [Math.min(join, end), own.length > 2 ? lastJoin : end, end];
+        const caution = (note, from = 0) => {
+          let most = 0;
+          own.forEach((sound, i) => {
+            if (since < starts[i] - from || Math.abs(note - sound) >= 1.1 && this.chords.apart(note - sound)) return;
+            most = Math.max(most, since < ends[i] ? Infinity : this.echoCaution(since - ends[i]));
+          });
+          return most;
+        };
+        // A first note that was right still rings. It has to fade before it can be struck again.
+        if (ear.odds(again[0]) < -2) prompt.faded = true;
+        const sure = since > start - .03 && since < end + .1 ? EAR_OTHER : EAR_SURE;
+        let best = null, most = -Infinity;
+        for (let i = 0; i < again.length; i++) {
+          const midi = again[i], odds = ear.steady(midi), rang = !i && again.length > 1;
+          if (odds <= most || rang && !prompt.faded || odds < (rang ? EAR_OTHER : sure) + caution(midi, .03)) continue;
+          let clear = true;
+          for (let other = 50; clear && other <= 88; other++) {
+            clear = Math.abs(other - midi) < .6 || ear.steady(other) <= odds - 1 || caution(other) > 0;
+          }
+          if (clear) { best = midi; most = odds; }
+        }
+        return best;
+      }
+
+      // The player goes on before the question is over. The rest of it stays silent.
+      cutCue(time) {
+        const { prompt } = this;
+        if (!prompt || time >= prompt.end) return;
+        const unheard = time < prompt.start;
+        this.canceller.cut(time);
+        prompt.start = Math.min(prompt.start, time - 1.5);
+        prompt.end = unheard ? time - 1 : time;
+        prompt.responseAt = Math.min(prompt.responseAt, time);
+        prompt.again = null;
+        if (!prompt.secondBase) return;
+        prompt.join = Math.min(prompt.join, prompt.end);
+        prompt.lastJoin = Math.min(prompt.lastJoin, prompt.end);
+        prompt.base = prompt.lastBase;
+        prompt.onLast = true;
+      }
+
+      listen(input, time, reference, trace, pilot) {
         this.lastTime = time;
         if (this.anchorCalibration) {
           this.collectAnchorCalibration(input, time, pilot);
@@ -13100,11 +13199,14 @@
         const minSignal = this.settings.minSignal;
         const pilotGateOpen = !this.prompt?.strictEcho || !this.pilotState.active &&
           (this.prompt.pilotLastSeen === null || time >= this.prompt.pilotLastSeen + Math.min(this.prompt.gap, echoState.cal?.tailSec ?? .22));
-        const started = Boolean(this.prompt && time >= this.prompt.responseAt && pilotGateOpen &&
+        const open = Boolean(this.prompt && time >= this.prompt.responseAt && pilotGateOpen &&
           (!pair || pair.onLast));
+        // After a wrong answer also before the question comes back, and during its first note.
+        const started = open || Boolean(this.prompt?.again && (time < this.prompt.start ||
+          pair && !pair.strictEcho && !pair.filtered && time < pair.join + this.speakerProfile.delay));
         if (this.prompt) {
-          this.prompt.gateOpen = started;
-          if (started && this.prompt.openAt===undefined) {
+          this.prompt.gateOpen = open;
+          if (open && this.prompt.openAt===undefined) {
             this.prompt.openAt=time;
             if (this.prompt.strictEcho && tail>=Math.max(minSignal,this.noise*2)) this.prompt.hadEarlyPiano=true;
           }
@@ -16441,7 +16543,8 @@
           }
         }
         const trace = this.recorder?.capture(samples, reference, time, capture, this.context.currentTime);
-        if (time <= (this.lastAnalysisTime ?? -Infinity) || time < (this.tracker.prompt?.start ?? -Infinity)) {
+        const { prompt } = this.tracker;
+        if (time <= (this.lastAnalysisTime ?? -Infinity) || time < (prompt?.start ?? -Infinity) && !prompt.again) {
           const late = time <= (this.lastAnalysisTime ?? -Infinity);
           if (trace) trace.skipped = late ? 'out-of-order' : 'before-cue';
           if (!late) this.tracker.overhear(samples, time, reference);
@@ -16648,13 +16751,13 @@
         const effectiveEc = echoCanceller && !padInfo;
         const prompt = this.tracker.cue({
           start, end, frequencies, latency, base, reference: samples, referenceRate: context.sampleRate, referenceGain,
-          strictEcho, listenGapMs, echoCanceller: effectiveEc, pureCue, secondBase, thirdBase,
+          strictEcho, listenGapMs, echoCanceller: effectiveEc, pureCue, secondBase, thirdBase, again: opts.again,
         });
         prompt.release = releaseSec;
         if (this.recorder?.active && this.recorder.beginQuiet) {
           this.recorder.event('cue', now, {
             midi, secondMidi: opts.secondMidi, secondBase, timbre, reason, start, end, frequencies, latency, base, referenceRate: context.sampleRate, referenceGain,
-            thirdMidi: opts.thirdMidi, thirdBase, levels,
+            thirdMidi: opts.thirdMidi, thirdBase, levels, again: opts.again,
             pairExtraSec: secondBase ? PAIR_EXTRA_SEC : undefined,
             strictEcho, listenGapMs, cueDurationMs: Math.round(durationSec * 1000),releaseSec,pilot, pureCue, echoCanceller: effectiveEc, pilotFreq: pilot?.freq || 0,
           });
@@ -17036,6 +17139,13 @@
         }
         s.fadeEnd = now + f;
         this.tracker?.clearPad(now + f);
+      }
+
+      // The player goes on during the correction.
+      cutCue(time) {
+        this.silenceCue();
+        this.tracker?.cutCue(time);
+        if (this.recorder?.active) this.recorder.event('cut', time, {});
       }
 
       silenceCue() {
@@ -22649,9 +22759,9 @@
       }
     }
 
-    function matchesKeyTarget(task, midi, pitchClassOnly = false) {
-      return Boolean(task && Number.isInteger(midi) &&
-        (pitchClassOnly ? mod(task.note.midi - midi, 12) === 0 : task.note.midi === midi));
+    // The right key while the app still corrects the last answer.
+    function chanceKey(midi, pitchClassOnly) {
+      return training.secondChance.find(note => pitchClassOnly ? mod(note - midi, 12) === 0 : note === midi);
     }
 
     function earlyRetryKeyTask() {
@@ -22665,7 +22775,7 @@
       if (!audio || !cue || phase === 'opening' || cue.taskId !== task?.id) return null;
       const readyAt = cue.lastJoin ?? cue.start;
       if (task.index > 0 || audio.context.currentTime >= readyAt) return task;
-      if (midi !== null && earlyRetryKeyTask() && matchesKeyTarget(task, midi, pitchClassOnly)) return task;
+      if (midi !== null && earlyRetryKeyTask() && chanceKey(midi, pitchClassOnly) !== undefined) return task;
       return null;
     }
 
@@ -22694,6 +22804,11 @@
     }
 
     function submitPianoKey(task, midi, pitchClassOnly, now) {
+      // During the correction the wrong note alone can be put right.
+      if (now < (cue.lastJoin ?? cue.start) && !task.index) {
+        const note = chanceKey(midi, pitchClassOnly);
+        if (note !== undefined) training.resumePair(note);
+      }
       const elapsed = Math.max(0, now - (cue.partAt ?? task.firstStart));
       const part = task.index ?? 0;
       const target = task.note.midi;
@@ -22857,6 +22972,9 @@
 
     function promptDelayMs(reason, nextDelayMs) {
       if (reason === 'start' || reason === 'guide') return Math.max(nextDelayMs, FIRST_QUESTION_DELAY_MS);
+      // A wrong note often shows where the right one is. In longer questions and over the pad the
+      // microphone hears it best before the app plays the same note itself.
+      if (reason === 'retry' && audio?.tracker && (training.paired || training.harmony)) return nextDelayMs + 300;
       if (reason === 'follow-up' || reason === 'recovery' || reason === 'retry') {
         return nextDelayMs;
       }
@@ -22873,6 +22991,7 @@
       cue = audio.cue(training.current.note.midi, currentTimbre(), reason, {
         secondMidi: training.current.notes?.[1]?.midi,
         thirdMidi: training.current.notes?.[2]?.midi,
+        again: audio.tracker && (retry || reason === 'recovery') ? training.secondChance : null,
         pad: training.current.chord,
         padTimbre: p.padTimbre,
         padLevel: p.padLevel,
@@ -23084,6 +23203,7 @@
       if (trace) annotateFrameTrace(observation, trace);
       // Over the pad the listener looks for this very note. In a task with several notes it changes.
       if (audio) audio.tracker.expects = training.current?.note.midi;
+      if (observation.again !== undefined && answerAgain(observation, time, trace)) return;
       if (phase === 'opening' || !cue || cue.taskId!==training.current?.id || time<cue.start || audio?.tracker.prompt!==cue) {
         if (trace) trace.decision = 'no-cue';
         updateDiagnostics(observation, time);
@@ -23130,6 +23250,28 @@
         return;
       }
       gradeMicrophone(observation, time, trace, task, answerOptions);
+    }
+
+    // The right note while the app still corrects the last one: go on from there. The rest of the
+    // correction stays silent.
+    function answerAgain(observation, time, trace) {
+      const task = training.current, midi = observation.again;
+      if (phase === 'opening' || guide || !task || task.index || cue?.taskId !== task.id || audio?.tracker.prompt !== cue ||
+          pianoOpen || time < audio.pianoEchoUntil ||
+          responseDecision(midi, observation.midi, observation.stableFor, observation.strongAttack, profile.preferences) !== 'correct') return false;
+      training.resumePair(midi);
+      const part = task.index ?? 0, answer = training.applyAnswer(task, midi, null, 'correct');
+      if (!answer) return false;
+      if (trace) {
+        trace.decision = 'again';
+        audio.recorder?.submitted?.(trace, answer);
+      }
+      audio.recorder?.answer?.(cue.playbackId, part, time, observation.midi, answer, 'microphone', 'again');
+      window.pianoAssist?.committed();
+      audio.tracker.commit(observation.midi);
+      audio.cutCue(time);
+      handleAnswer(answer, time);
+      return true;
     }
 
     function gradeMicrophone(observation, time, trace, task, answerOptions, assist = null) {
@@ -23282,7 +23424,8 @@
       if (answer === 'partial') {
         cue.heardAt = undefined;
         cue.suspect = null;
-        if (time < cue.end) audio.silenceCue?.();
+        if (cue.again) audio.cutCue(time);
+        else if (time < cue.end) audio.silenceCue?.();
         if (training.harmony) audio?.touchPad(profile.preferences.padLevel);
         sphere3d?.pulseHit(false, { partial: true });
         clearTimeout(listenTimer);

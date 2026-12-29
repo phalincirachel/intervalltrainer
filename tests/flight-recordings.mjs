@@ -36,6 +36,7 @@ function replayEvent(engine, tracker, event) {
   if (event.type === 'calibration-timeout' && tracker.beginCalibration) tracker.canceller.calibration = null;
   if (event.type === 'pad') tracker.setPad?.(event);
   if (event.type === 'cue') replayCue(engine, tracker, event);
+  if (event.type === 'cut') tracker.cutCue?.(event.time);
 }
 
 // The same stamp as codeStamp() in the app: which note detection made a recording?
@@ -83,7 +84,7 @@ export function scoreGuide({ mic, ref, meta, micWindows, refWindows }, engine = 
       : micWindows.subarray(frame.micWindow * micWindowSize, (frame.micWindow + 1) * micWindowSize);
     const reference = frame.refRms === null ? null : frame.refWindow === undefined ? ref.subarray(end - refWindowSize, end)
       : refWindows.subarray(frame.refWindow * refWindowSize, (frame.refWindow + 1) * refWindowSize);
-    if (time < (tracker.prompt?.start ?? -Infinity)) {
+    if (time < (tracker.prompt?.start ?? -Infinity) && !tracker.prompt.again) {
       tracker.overhear?.(input, time, reference);
       continue;
     }
@@ -165,7 +166,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
       for (let i = reference.length - engine.FRAME_SIZE; i < reference.length; i++) referencePower += reference[i] ** 2;
       assertClose(Math.sqrt(referencePower / engine.FRAME_SIZE), frame.refRms, label + ': reference RMS');
     }
-    const skipped = time <= lastTime ? 'out-of-order' : time < (tracker.prompt?.start ?? -Infinity) ? 'before-cue' : undefined;
+    const skipped = time <= lastTime ? 'out-of-order' : time < (tracker.prompt?.start ?? -Infinity) && !tracker.prompt.again ? 'before-cue' : undefined;
     assert.equal(skipped, frame.skipped, label + ': capture skip');
 
     let input = mic.subarray(end - micWindowSize, end);
@@ -204,6 +205,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
     let decision;
     if (frame.trainingPhase === 'opening' || !tracker.prompt) decision = 'no-cue';
     else if (frame.decision === 'answered') decision = 'answered'; // The guided test waits for its next step.
+    else if (frame.decision === 'again' && observation.again !== undefined) decision = 'again'; // The right note during a correction
     else if (!tracker.prompt.gateOpen) decision = 'before-listen';
     else if (observation.midi === undefined) decision = 'no-pitch';
     else {
@@ -214,6 +216,7 @@ export function replayFlight({ mic, ref, sampleRate, meta, micWindows, refWindow
         ? 'pair-overlap' : engine.responseDecision(target, observation.midi, observation.stableFor, observation.strongAttack, options);
     }
     assert.equal(decision, frame.decision, label + ': submit decision');
+    if (decision === 'again') tracker.commit(observation.midi);
     if (decision === 'correct' || decision === 'wrong') {
       tracker.commit(observation.midi);
       const partial = decision === 'correct' && second != null;

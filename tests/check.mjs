@@ -5531,3 +5531,142 @@ test('harmony post-miss cushioning uses only triad thirds and chord-anchored sec
     assert.equal(nextTask.role, 'relief', `${mode}: slot 1 after a slot-5 miss should be a relief task, got ${nextTask.role}`);
   }
 });
+
+test('after a wrong answer the right note counts before and while the app repeats the question', () => {
+  // The player answers 60 and a wrong 64. From the second question on, strikes are timed from its start.
+  const times = [];
+  const hear = (strikes, { question = [60, 62], delay = .1, level = .025, slip = true } = {}) => {
+    const tracker = new PitchTracker(rate), hop = Math.round(ANALYSIS_INTERVAL * rate), mic = new Float32Array(rate * 5);
+    tracker.configure(createProfile().preferences);
+    const bases = question.map(midiToHz), [base, secondBase = null, thirdBase = null] = bases;
+    const ref = renderReference(base, SOUND.pure, rate, .2, .045, null, secondBase, undefined, thirdBase);
+    const attacks = [...slip ? [[question[0], .95, .1]] : [], [slip ? question[1] + 2 : question[0] + 2, 1.35, .1]], cues = [], heard = [];
+    const ask = (start, again) => {
+      cues.push(start);
+      return tracker.cue({ start, end: start + ref.length / rate, base, secondBase, thirdBase, frequencies: [base], pureCue: true,
+        reference: ref, referenceRate: rate, latency: delay, listenGapMs: 220, echoCanceller: false, again });
+    };
+    times.length = 0;
+    let prompt = ask(.1, null), silentAt = Infinity;
+    for (let end = hop; end <= mic.length; end += hop) {
+      const now = end / rate;
+      for (let i = end - hop; i < end; i++) {
+        const t = i / rate;
+        for (const [midi, at, volume] of attacks) mic[i] += piano(midi, at, volume, t);
+        for (const start of cues) {
+          if (start === cues[1] && t > silentAt + delay) continue;
+          const j = i - Math.round((start + delay) * rate);
+          mic[i] += level * Math.tanh(1.7 * ((ref[j] || 0) + .27 * (ref[j - Math.round(.071 * rate)] || 0)));
+        }
+      }
+      if (end < CAPTURE_SIZE || now < prompt.start && !prompt.again) continue;
+      const ob = tracker.process(mic.subarray(end - CAPTURE_SIZE, end), now), { again = null, midi, stableFor } = ob;
+      if (midi === undefined || stableFor < .05) continue;
+      if (cues.length === 1) {
+        if (!prompt.gateOpen) continue;
+        tracker.commit(midi);
+        if (Math.abs(midi - attacks.at(-1)[0]) > .5) continue;
+        prompt = ask(now + .8, slip ? question.slice(0, 2) : question.slice(0, 1));
+        for (const [note, at, volume = .1] of strikes) attacks.push([note, prompt.start + at, volume]);
+      } else if (again !== null || prompt.gateOpen) {
+        heard.push(`${Math.round(midi)}${again === null ? '' : ' at once'}`);
+        times.push(now - cues[1]);
+        tracker.commit(midi);
+        if (again !== null) {
+          silentAt = now;
+          tracker.cutCue(now);
+        }
+      }
+    }
+    return heard;
+  };
+  for (const delay of [.055, .15]) for (const question of [[60, 62], [72, 74, 71]]) {
+    const [first, second] = question, options = { question, delay };
+    assert.deepEqual(hear([], options), [], 'nobody plays, the first right note still rings');
+    assert.deepEqual(hear([], { ...options, slip: false }), [], 'nobody plays after a wrong first note');
+    // The wrong note alone is put right: before the question comes back and during its first note.
+    for (const at of [-.55, -.2, .1]) {
+      assert.deepEqual(hear([[second, at]], options), [`${second} at once`], `${second} at ${at} s, delay ${delay}`);
+      assert.ok(times[0] > at && times[0] < at + .15, `heard after ${times[0] - at} s`);
+    }
+    // Or the whole question once more. Its rest stays silent, the second note counts as usual.
+    assert.deepEqual(hear([[first, -.6], [second, -.25]], options), [`${first} at once`, `${second}`]);
+    assert.deepEqual(hear([[first, -.3], [second, .05]], { ...options, slip: false }), [`${first} at once`, `${second}`]);
+    // Another wrong note neither counts nor ends the correction.
+    assert.deepEqual(hear([[question[0] + 5, -.5]], options), []);
+  }
+});
+
+test('over the pad a right note counts during the correction, but never the note the app plays itself', () => {
+  const tracker = new PitchTracker(rate), strikes = new Map();
+  const ask = (again, extra = {}) => {
+    const prompt = tracker.cue({ start: 10, end: 10.485, base: midiToHz(60), secondBase: midiToHz(64), frequencies: [midiToHz(60)], echoCanceller: false, again, ...extra });
+    tracker.lastCommitTime = 9;
+    return prompt;
+  };
+  tracker.padDelay = () => .1;
+  tracker.overPad = () => true;
+  const at = (time, notes) => {
+    strikes.clear();
+    for (const [midi, odds] of Object.entries(notes)) strikes.set(+midi, odds);
+    const odds = midi => strikes.get(Math.round(midi)) ?? -9;
+    tracker.ear = { ready: true, time, odds, steady: odds };
+    return tracker.strikesAgain(time);
+  };
+  ask([60, 64]);
+  assert.equal(at(9.5, { 64: 5 }), 64, 'the note that was wrong');
+  assert.equal(at(9.5, { 64: 5, 65: 4.5 }), null, 'not while another note is as likely');
+  assert.equal(at(9.5, { 65: 8 }), null, 'another wrong note');
+  ask([60, 64]);
+  assert.equal(at(9.3, { 60: 6 }), null, 'the first note still rings from the last attempt');
+  assert.equal(at(9.4, {}), null);
+  assert.equal(at(9.5, { 60: 6 }), 60, 'and is struck again');
+  ask([60, 64]);
+  at(9.5, {});
+  assert.equal(at(10.25, { 60: 9 }), null, 'the first note of the app');
+  assert.equal(at(10.25, { 60: 9, 64: 5 }), 64, 'the second note, while the app plays the first one');
+  assert.equal(at(10.5, { 64: 9 }), null, 'the second note of the app');
+  assert.equal(at(10.6, { 64: 9 }), null, 'and its echo');
+  assert.equal(at(11, { 60: 5 }), 60, 'the echo is over');
+  assert.equal(at(11.3, { 60: 5 }), null, 'from here on the ordinary rules');
+  // An octave shares its partials with the note of the app.
+  ask([72], { base: midiToHz(60) });
+  assert.equal(at(10.25, { 72: 5 }), null);
+  assert.equal(at(9.9, { 72: 5 }), 72);
+  ask([60], { strictEcho: true, listenGapMs: 220 });
+  assert.equal(at(9.9, { 60: 5 }), 60);
+  assert.equal(at(10.05, { 60: 5 }), null, 'half-duplex: not while the app plays');
+  // The player goes on. The rest of the question is silent, so no echo has to be waited for.
+  const prompt = ask([60, 64]);
+  tracker.lastTime = 9.6;
+  tracker.commit(60);
+  tracker.cutCue(9.6);
+  assert.ok(prompt.end < 9 && prompt.onLast && prompt.responseAt <= 9.6 && !prompt.again && tracker.lastCommitTime > prompt.start);
+});
+
+test('after a wrong note only that note has to be put right', () => {
+  const p = createProfile();
+  p.mode = 'triples';
+  const tr = new Training(p, randomSource(7));
+  for (let guard = 0; tr.current.anchor && guard < 20; guard++) for (const note of tr.current.notes) tr.submitKey(note.midi, .5);
+  while (new Set(tr.current.notes.map(note => note.midi)).size < 3) {
+    for (const note of tr.current.notes) tr.submitKey(note.midi, .5);
+    if (tr.review) tr.nextRound();
+  }
+  const task = tr.current, [a, b, c] = task.notes.map(note => note.midi), other = [59, 61, 63, 66, 68].find(midi => ![a, b, c].includes(midi));
+  assert.deepEqual([...tr.secondChance], [a]);
+  assert.equal(tr.submitKey(a, .5), 'partial');
+  assert.equal(tr.submitKey(other, .5), 'wrong');
+  assert.deepEqual([...tr.secondChance], [a, b]);
+  tr.resumePair(c);
+  assert.equal(task.index, 0, 'only the note that was wrong');
+  tr.resumePair(b);
+  assert.equal(task.index, 1);
+  assert.equal(tr.submitKey(b, .5), 'partial');
+  assert.equal(tr.submitKey(other, .5), 'wrong');
+  assert.equal(task.index, 0);
+  tr.resumePair(c);
+  assert.equal(tr.submitKey(c, .5), 'correct');
+  assert.equal(task.status, 'miss', 'the slip still counts');
+  assert.notEqual(tr.current, task);
+});

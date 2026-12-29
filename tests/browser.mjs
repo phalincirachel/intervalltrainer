@@ -752,6 +752,31 @@ try {
       assert.equal(await page.evaluate('training.current.index'), 1);
       assertClean(await untilTime(cue.start + 1.55), 20, [60,62]);
     }]);
+    cases.push(['a wrong second note can be put right before the app has corrected it', async () => {
+      const { cues: [cue] } = await boot({ pairMode: 'pairs', pulses: [
+        { cue: 0, midi: 60, offset: .8, duration: .3, instrument: true },
+        { cue: 0, midi: 64, offset: 1.25, duration: .28, instrument: true },
+        { cue: 1, midi: 62, offset: -.4, duration: .28, instrument: true },
+      ] });
+      await untilTime(cue.start + 1.2);
+      assert.equal(await page.evaluate('training.current.index'), 1);
+      const state = await untilTime(cue.start + 2.3);
+      assert.ok(state.transitions.includes('wrong'), JSON.stringify(state));
+      assert.deepEqual(state.cues.map(c => c.midi), [60, 60, 62], 'the next question follows');
+      assert.equal(state.points, 8);
+      // The correction was not due yet when the next question was scheduled.
+      assert.ok(state.cues[2].start - state.cues[1].start < .5, JSON.stringify(state.cues));
+    }]);
+    cases.push(['during the correction the first note starts the question again and ends the playback', async () => {
+      const { cues: [cue] } = await boot({ pairMode: 'pairs', echoDelay: .024, pulses: [
+        { cue: 0, midi: 64, offset: .9, duration: .28, instrument: true },
+        { cue: 1, midi: 60, offset: -.3, duration: .3, instrument: true },
+        { cue: 1, midi: 62, offset: .2, duration: .28, instrument: true },
+      ] });
+      const state = await untilTime(cue.start + 2.75);
+      assert.deepEqual(state.cues.map(c => c.midi), [60, 60, 62], JSON.stringify(state));
+      assert.equal(state.points, 20, 'the very first note of a course is never a slip');
+    }]);
     cases.push(['an unresolved octave asks for a new strike on the same part without grading', async () => {
       const { cues:[first] } = await boot({ pairMode:'pairs', pulses:[
         { cue:0, midi:60, offset:.325, duration:.32, instrument:true },
