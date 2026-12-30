@@ -317,6 +317,7 @@ try {
       'const rect = button.getBoundingClientRect();' +
       'return { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };' +
     '})()');
+    assert.ok(center.x || center.y, selector + ' is not visible');
     for (const type of ['mousePressed', 'mouseReleased']) {
       await send('Input.dispatchMouseEvent', { type, ...center, button: 'left', clickCount: 1 });
     }
@@ -1356,6 +1357,12 @@ try {
     if (html.includes('id="key-select"')) {
       await applyRange(53, 84);
       await page.evaluate('jumpToStage(profile, 1); training = new Training(profile); render()');
+      // Reopened before the browser reports the closing: the window must stay visible.
+      await page.evaluate('get("settings-toggle").click(); get("settings-close").click(); get("settings-toggle").click()');
+      await delay(200);
+      assert.equal(await page.evaluate('panel.open && !panel.hidden'), true, 'Reopened settings are invisible and block the app');
+      await click('#settings-close');
+      await eventually(() => page.evaluate('panel.hidden'), 'Settings did not close');
       const pick = tonic => page.evaluate(`get("key-select").value = ${tonic}; get("key-select").dispatchEvent(new Event("change"))`);
       await click('#settings-toggle');
       assert.equal(await page.evaluate('get("key-row").hidden || get("key-select").options.length !== 12'), false);

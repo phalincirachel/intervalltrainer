@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.30.5">
+  <meta name="version" content="2026.12.30.6">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -25076,6 +25076,8 @@
     };
     get('settings-close').onclick=()=>panel.close();
     panel.onclose=()=>{
+      // The event arrives late. Hiding a panel that is open again would leave an invisible window that blocks every tap.
+      if (panel.open) return;
       applyTimbreSelection(false);
       applyPadTimbreSelection(false);
       stopTimbrePreview();
