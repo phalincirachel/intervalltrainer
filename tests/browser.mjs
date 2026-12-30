@@ -1391,6 +1391,13 @@ try {
       assert.equal(await page.evaluate('[...document.querySelectorAll("[data-about=imprint]")].every(b => b.hidden === !hasImprint)'), true);
       await page.evaluate('get("about-close").click()');
       assert.equal(await page.evaluate('["settings-coffee-link","welcome-coffee-link","milestone-coffee-link"].every(id => { const a = get(id); return a && a.href === "https://paypal.me/pfalzgrafstephan/2.50EUR" && a.target === "_blank" && a.rel === "noopener noreferrer"; })'), true);
+      if (await page.evaluate('hasImprint')) {
+        await page.evaluate('document.querySelector(".app-foot [data-about=imprint]").click()');
+        assert.equal(await page.evaluate('/^mailto:[^@]+@[^@]+[.][a-z]+$/.test(get("about-body").querySelector("a").href) && get("about-body").textContent.includes(OPERATOR.street)'), true);
+        assert.equal(await page.evaluate('get("about").scrollWidth <= get("about").clientWidth'), true);
+        assert.equal(html.includes(await page.evaluate('contactMail()')), false, 'The mail address must not be readable in the source');
+        await page.evaluate('get("about-close").click()');
+      }
       assert.equal(await page.evaluate('noteError("Probe"), problemReport().includes(APP_VERSION) && problemReport().includes("Probe")'), true);
       await click('#settings-close');
       console.log('PASS | privacy text, PayPal links, version and problem report');

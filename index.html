@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.30.4">
+  <meta name="version" content="2026.12.30.5">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -25966,7 +25966,9 @@
 
     // ── About: version, problem report, legal texts, installation ──
     // German law asks for these details. The legal notice appears as soon as name, street and city are set.
-    const OPERATOR = { name: 'Stephan Pfalzgraf', street: 'Eichendorffstraße 25-27', city: '68167 Mannheim', email: '', phone: '' };
+    const OPERATOR = { name: 'Stephan Pfalzgraf', street: 'Eichendorffstraße 25-27', city: '68167 Mannheim', mail: 'ZWQuYmV3QGZhcmd6bGFmcC1uYWhwZXRz', phone: '' };
+    // The address is stored backwards in Base64 and only put together on demand, so that simple crawlers do not collect it.
+    const contactMail = () => [...atob(OPERATOR.mail)].reverse().join('');
     const LEGAL = {
       de: {
         privacy: ['Datenschutz', [
@@ -26006,10 +26008,16 @@
       get('about-title').textContent = text[0];
       body.replaceChildren();
       if (aboutPage === 'imprint') {
-        const { name, street, city, email, phone } = OPERATOR;
+        const { name, street, city, mail, phone } = OPERATOR;
         add('p', text[1]);
         add('p', [name, street, city].join('\n'));
-        add('p', [email && `${text[2]}: ${email}`, phone && `${text[3]}: ${phone}`].filter(Boolean).join('\n'));
+        if (mail) {
+          const a = document.createElement('a');
+          a.textContent = contactMail();
+          a.href = 'mailto:' + a.textContent;
+          add('p', text[2] + ': ').append(a);
+        }
+        if (phone) add('p', `${text[3]}: ${phone}`);
         return;
       }
       for (const [title, copy, link, href] of text[1]) {
@@ -26052,11 +26060,11 @@
       ].join('\n');
     }
     const problem = get('problem');
-    const problemLabel = () => { problem.textContent = t(OPERATOR.email ? 'app.problem' : 'app.problemCopy'); };
+    const problemLabel = () => { problem.textContent = t(OPERATOR.mail ? 'app.problem' : 'app.problemCopy'); };
     problem.onclick = async () => {
       const report = problemReport();
-      if (OPERATOR.email) {
-        location.href = `mailto:${OPERATOR.email}?subject=${encodeURIComponent('The Ear ' + APP_VERSION)}&body=${encodeURIComponent('\n\n' + report)}`;
+      if (OPERATOR.mail) {
+        location.href = `mailto:${contactMail()}?subject=${encodeURIComponent('The Ear ' + APP_VERSION)}&body=${encodeURIComponent('\n\n' + report)}`;
         return;
       }
       try {
