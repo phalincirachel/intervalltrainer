@@ -1386,12 +1386,14 @@ try {
     if (html.includes('id="about"')) {
       await click('#settings-toggle');
       await page.evaluate('document.querySelector(".app-foot [data-about=privacy]").click()');
-      assert.equal(await page.evaluate('get("about").open && get("about-body").querySelectorAll("h3").length === 5'), true);
+      assert.equal(await page.evaluate('get("about").open && get("about-body").querySelectorAll("h3").length === 6'), true);
+      assert.equal(await page.evaluate('[...get("about-body").querySelectorAll("a")].map(a => a.href).some(h => h.includes("paypal.com/de/legalhub/privacy-full"))'), true);
       assert.equal(await page.evaluate('[...document.querySelectorAll("[data-about=imprint]")].every(b => b.hidden === !hasImprint)'), true);
       await page.evaluate('get("about-close").click()');
+      assert.equal(await page.evaluate('["settings-coffee-link","welcome-coffee-link","milestone-coffee-link"].every(id => { const a = get(id); return a && a.href === "https://paypal.me/pfalzgrafstephan/2.50EUR" && a.target === "_blank" && a.rel === "noopener noreferrer"; })'), true);
       assert.equal(await page.evaluate('noteError("Probe"), problemReport().includes(APP_VERSION) && problemReport().includes("Probe")'), true);
       await click('#settings-close');
-      console.log('PASS | privacy text, version and problem report');
+      console.log('PASS | privacy text, PayPal links, version and problem report');
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride');

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.30.2">
+  <meta name="version" content="2026.12.30.4">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -1030,7 +1030,6 @@
       text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px;
     }
     .legal-links button:hover, .legal-links button:focus-visible { color: var(--accent); background: none; }
-    #welcome .legal-links { margin-top: 10px; }
     #about { width: min(94vw, 560px); }
     #about-body { margin-top: 14px; font-size: .88rem; line-height: 1.55; color: var(--ink); }
     #about-body h3 { margin: 18px 0 4px; font-size: .88rem; font-weight: 600; }
@@ -1762,10 +1761,6 @@
         </svg>
         <span>PayPal</span>
       </a>
-    </div>
-    <div class="legal-links">
-      <button type="button" data-about="privacy" data-i18n="app.privacy">Privacy</button>
-      <button type="button" data-about="imprint" data-i18n="app.imprint" hidden>Legal notice</button>
     </div>
   </dialog>
   <script>
@@ -19505,7 +19500,7 @@
 
     // PayPal coffee support labels — set PAYPAL_SUPPORT_URL (e.g. 'https://paypal.me/DeinName/2.50EUR') when ready.
     const COFFEE_SUPPORT_ENABLED = true;
-    const PAYPAL_SUPPORT_URL = '';
+    const PAYPAL_SUPPORT_URL = 'https://paypal.me/pfalzgrafstephan/2.50EUR';
     const welcome = get('welcome');
     const milestoneDialog = get('milestone-dialog');
     let activeMilestone = null;
@@ -19516,7 +19511,7 @@
     }
     function syncCoffeeSupport() {
       const url = typeof PAYPAL_SUPPORT_URL === 'string' ? PAYPAL_SUPPORT_URL.trim() : '';
-      const active = COFFEE_SUPPORT_ENABLED;
+      const active = COFFEE_SUPPORT_ENABLED && Boolean(url);
       for (const id of ['settings-coffee', 'welcome-coffee']) {
         const el = get(id);
         if (el) el.hidden = !active;
@@ -19550,7 +19545,8 @@
       get('milestone-continue').textContent = nextMode ? t('coffee.milestoneContinue') : t('coffee.milestoneDone');
     }
     function openMilestoneDialog(completedMode, nextMode = null) {
-      if (!COFFEE_SUPPORT_ENABLED || !milestoneDialog) return;
+      const hasUrl = typeof PAYPAL_SUPPORT_URL === 'string' && Boolean(PAYPAL_SUPPORT_URL.trim());
+      if (!COFFEE_SUPPORT_ENABLED || !hasUrl || !milestoneDialog) return;
       activeMilestone = { completedMode, nextMode };
       syncCoffeeSupport();
       renderMilestoneDialog();
@@ -25970,14 +25966,15 @@
 
     // ── About: version, problem report, legal texts, installation ──
     // German law asks for these details. The legal notice appears as soon as name, street and city are set.
-    const OPERATOR = { name: '', street: '', city: '', email: '', phone: '' };
+    const OPERATOR = { name: 'Stephan Pfalzgraf', street: 'Eichendorffstraße 25-27', city: '68167 Mannheim', email: '', phone: '' };
     const LEGAL = {
       de: {
         privacy: ['Datenschutz', [
           ['', 'Die App braucht keine Anmeldung, zeigt keine Werbung, setzt keine Cookies und wertet dein Verhalten nicht aus.'],
           ['Mikrofon', 'Die App erkennt deine Töne direkt auf deinem Gerät und überträgt den Mikrofonton nicht. Nur wenn du die Fehleraufnahme oder die Diagnose einschaltest, hält sie Ton fest. Auch diese Aufnahme bleibt auf deinem Gerät, bis du die Datei selbst weitergibst.'],
           ['Lernstand', 'Lernstand und Einstellungen liegen im Speicher deines Browsers, ebenso eine Kopie der App, damit sie ohne Internet startet. Unter „Profil“ kannst du den Lernstand sichern und zurücksetzen. Alles zusammen löschst du mit den Websitedaten in den Browsereinstellungen.'],
-          ['Laden der App', 'Die App liegt bei GitHub Pages, einem Dienst der GitHub, Inc. in den USA. Beim Laden erfährt GitHub deine IP-Adresse und speichert sie nach eigenen Angaben aus Sicherheitsgründen. Ohne diese Übertragung lässt sich die App nicht ausliefern (Art. 6 Abs. 1 Buchst. f DSGVO).', 'Datenschutzerklärung von GitHub'],
+          ['Laden der App', 'Die App liegt bei GitHub Pages, einem Dienst der GitHub, Inc. in den USA. Beim Laden erfährt GitHub deine IP-Adresse und speichert sie nach eigenen Angaben aus Sicherheitsgründen. Ohne diese Übertragung lässt sich die App nicht ausliefern (Art. 6 Abs. 1 Buchst. f DSGVO).', 'Datenschutzerklärung von GitHub', 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement'],
+          ['Unterstützung über PayPal', 'Die App enthält einen freiwilligen externen Link zu PayPal (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg). Beim normalen Nutzen der App fließen keine Daten an PayPal. Erst wenn du den Link anklickst, öffnet sich PayPal in einem neuen Tab; ab dort verarbeitet PayPal deine Daten in eigener Verantwortung.', 'Datenschutzerklärung von PayPal', 'https://www.paypal.com/de/legalhub/privacy-full'],
           ['Fehlerbericht', 'Ein Fehlerbericht enthält Uhrzeit, App-Version, Browser, Bildschirmgröße, Übungsstand, Einstellungen und technische Fehlermeldungen. Er verlässt dein Gerät erst, wenn du ihn selbst verschickst.'],
           ['Deine Rechte', 'Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch. Du kannst dich auch bei einer Datenschutzbehörde beschweren.'],
         ], 'Verantwortlich ist die im Impressum genannte Person.'],
@@ -25988,7 +25985,8 @@
           ['', 'The app needs no account, shows no ads, sets no cookies and does not analyse your behaviour.'],
           ['Microphone', 'The app recognises your notes directly on your device and does not transmit the microphone signal. It records sound only if you switch on the pitch detection report or the diagnosis. That recording also stays on your device until you pass the file on yourself.'],
           ['Progress', 'Progress and settings are kept in your browser’s storage, together with a copy of the app so that it starts without internet. Under “Profile” you can export or reset your progress. To delete everything, clear the site data in your browser settings.'],
-          ['Loading the app', 'The app is hosted on GitHub Pages, a service of GitHub, Inc. in the USA. When it loads, GitHub receives your IP address and, by its own account, stores it for security purposes. The app cannot be delivered without this transfer (Art. 6(1)(f) GDPR).', 'GitHub privacy statement'],
+          ['Loading the app', 'The app is hosted on GitHub Pages, a service of GitHub, Inc. in the USA. When it loads, GitHub receives your IP address and, by its own account, stores it for security purposes. The app cannot be delivered without this transfer (Art. 6(1)(f) GDPR).', 'GitHub privacy statement', 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement'],
+          ['Support via PayPal', 'The app includes a voluntary external link to PayPal (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxembourg). No data is sent to PayPal while you use the app. Only when you click the link does PayPal open in a new tab; from that point on PayPal processes your data under its own responsibility.', 'PayPal privacy statement', 'https://www.paypal.com/de/legalhub/privacy-full'],
           ['Problem report', 'A problem report contains the time, app version, browser, screen size, practice state, settings and technical error messages. It leaves your device only when you send it yourself.'],
           ['Your rights', 'Under the GDPR you have the right to access, rectification, erasure, restriction and objection. You may also lodge a complaint with a data protection authority.'],
         ], 'The person named in the legal notice is responsible.'],
@@ -26014,14 +26012,14 @@
         add('p', [email && `${text[2]}: ${email}`, phone && `${text[3]}: ${phone}`].filter(Boolean).join('\n'));
         return;
       }
-      for (const [title, copy, link] of text[1]) {
+      for (const [title, copy, link, href] of text[1]) {
         if (title) add('h3', title);
         const p = add('p', copy);
         if (!link) continue;
         const a = document.createElement('a');
-        a.href = 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement';
+        a.href = href;
         a.target = '_blank';
-        a.rel = 'noopener';
+        a.rel = 'noopener noreferrer';
         a.textContent = link;
         p.append('\n', a);
       }
