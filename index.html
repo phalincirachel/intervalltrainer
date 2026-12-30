@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.30.6">
+  <meta name="version" content="2026.12.30.7">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -20460,7 +20460,6 @@
       const vp = matMul(M(), proj, view);
       const mOuter = M(), mMid = M(), mSphere = M(), mReplay = M(), mNorth = M();
       const mTwinMid = M(), mThirdMid = M(), mField = M(), mLiquid = M(), mAura = M(), mHub = M();
-      const meridians = [mMid, mTwinMid, mThirdMid];
       function mount(out, mat, x, y, z) {
         out.set(mat);
         for (let k = 0; k < 3; k++) out[12+k] += mat[k]*x + mat[k+4]*y + mat[k+8]*z;
@@ -20469,18 +20468,31 @@
 
       let hitEnv = 0, middleLight = 0, ringLight = 0, stageGlowEnv = 0;
       let stageWavePos = -2.0, stageWaveEnv = 0, sweepEased = 0;
-      // Independent packets let quick phrases overlap without restarting the
-      // previous note's journey. Contacts stay attached even during a drag.
-      const packets = Array.from({ length: 10 }, () => ({
-        age: Infinity, power: 1, contact: -1, u: 0, score: 0, waveFired: false, completes: false,
+      // Independent beam packets let quick phrases and breakthroughs overlap cleanly.
+      const MAX_BEAMS = 10;
+      const BEAM_STRIDE = 11; // aPos(3), aBeamUV(4: x, y, L, age), aBeamMeta(4: power, phase, completes, calm)
+      const BEAM_PAD = 0.26;
+      const BEAM_HALF_W = 0.26;
+      const packets = Array.from({ length: MAX_BEAMS }, () => ({
+        age: Infinity, power: 1, phase: 0, waveFired: false, completes: false,
       }));
       // Independent completion-flash & shockwave slots so rapid answers overlap smoothly.
       const flashes = Array.from({ length: 6 }, () => ({ age: Infinity, power: 1 }));
-      let packetIndex = 0, flashIndex = 0, pointCount = 0;
-      const trail = new Float32Array(packets.length * 12 * 4);
-      const touchTime = .32, arrivalTime = .63;
+      let packetIndex = 0, flashIndex = 0, beamCount = 0, pointCount = 0;
+      const beamVerts = new Float32Array(MAX_BEAMS * 4 * BEAM_STRIDE);
+      const beamIdx = new Uint16Array(MAX_BEAMS * 6);
+      for (let i = 0; i < MAX_BEAMS; i++) {
+        const v = i * 4, o = i * 6;
+        beamIdx[o] = v; beamIdx[o + 1] = v + 1; beamIdx[o + 2] = v + 2;
+        beamIdx[o + 3] = v; beamIdx[o + 4] = v + 2; beamIdx[o + 5] = v + 3;
+      }
+      const fallbackBeams = Array.from({ length: MAX_BEAMS }, () => ({
+        p0x: 0, p0y: 0, p0z: 0, p1x: 0, p1y: 0, p1z: 0,
+        L: 0, age: 0, power: 1, completes: 1,
+      }));
+      const arrivalTime = .22, beamDuration = .72;
       function afterglow(age) {
-        return age < 0 ? 0 : smooth(Math.min(1, age/.075)) * Math.exp(-5.4*age);
+        return age < 0 ? 0 : smooth(Math.min(1, age/.055)) * Math.exp(-5.4*age);
       }
       function spawnFlash(power = 1) {
         let best = flashIndex, maxAge = -1;
@@ -20520,7 +20532,7 @@
           const e = Math.pow(Math.min(1, h / 0.14), 0.7) * Math.exp(-3.6 * Math.max(0, h - 0.14)) * f.power;
           accum = accum + e * (1 - 0.55 * Math.min(1, accum));
         }
-        // Simultaneous core + middle-body flash on spark emission, 35% softer intensity.
+        // Simultaneous core + middle-body flash on beam emission, 35% softer intensity.
         hitEnv = accum * 0.65;
         middleLight = hitEnv * 0.78;
       }
@@ -20538,83 +20550,88 @@
             if (state.halo < .99) spawnRingWave(state.progress);
           }
           if (p.completes) {
-            const e = p.power * afterglow(p.age-arrivalTime+.026);
+            const e = p.power * afterglow(p.age - arrivalTime + .02);
             ringLight = ringLight + e * (1 - 0.5 * Math.min(1, ringLight));
           }
         }
       }
-      const contact = new Float32Array(3), tip = new Float32Array(3), poleTarget = new Float32Array(3);
-      const sparkContact = new Float32Array(3);
+      const beamP0 = new Float32Array(3), beamP1 = new Float32Array(3), poleTarget = new Float32Array(3);
       function world(out, m, x, y, z) {
         for (let k = 0; k < 3; k++) out[k] = m[12+k] + x*m[k] + y*m[4+k] + z*m[8+k];
       }
-      function contactAt(id, u) {
-        if (id < 3) {
-          world(contact, meridians[id], .755*Math.sin(u), .755*Math.cos(u), 0);
-        } else {
-          const e = cage.edges[id-3], a = cage.points[e[0]], b = cage.points[e[1]];
-          world(contact, mMid, lerp(a[0],b[0],u), lerp(a[1],b[1],u), lerp(a[2],b[2],u));
-        }
-      }
-      function findContact(p) {
-        p.score = Infinity;
-        const poly = state.facets > .5;
-        const end = poly ? 3 + cage.edges.length : state.split ? 3 : state.fan ? 2 : 1;
-        const samples = poly ? 8 : 80;
-        for (let i = poly ? 3 : 0; i < end; i++) {
-          if (poly && !cage.widths[i-3]) continue;
-          for (let j = 0; j < samples; j++) {
-            const u = j/samples * (poly ? 1 : Math.PI*2);
-            contactAt(i,u);
-            const dx = contact[0] - tip[0]*.69, dy = contact[1] - tip[1]*.69;
-            const score = dx*dx + dy*dy + .09*contact[2]*contact[2];
-            if (score < p.score) { p.score = score; p.contact = i; p.u = u; }
-          }
-        }
+      function writeBeamCorner(o, px, py, pz, u, v, L, age, power, phase, completes, calm) {
+        beamVerts[o] = px; beamVerts[o+1] = py; beamVerts[o+2] = pz;
+        beamVerts[o+3] = u; beamVerts[o+4] = v; beamVerts[o+5] = L; beamVerts[o+6] = age;
+        beamVerts[o+7] = power; beamVerts[o+8] = phase; beamVerts[o+9] = completes; beamVerts[o+10] = calm;
       }
       function tracePackets() {
+        beamCount = 0;
         pointCount = 0;
-        const calm = reducedMotion();
-        let strongest = 0;
-        const a = 2*Math.PI*state.progress;
-        world(tip, mOuter, .99*Math.sin(a), .99*Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
+        let anyActive = false;
+        for (let i = 0; i < packets.length; i++) {
+          const age = packets[i].age;
+          if (age >= 0 && age <= beamDuration) { anyActive = true; break; }
+        }
+        if (!anyActive) return;
+
+        const calm = reducedMotion() ? 1 : 0;
+        const a = 2 * Math.PI * state.progress;
+        world(beamP1, mOuter, .99 * Math.sin(a), .99 * Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
         if (state.halo > .01) {
-          // Aim hit sparks straight into the south-pole epicenter where the
+          // Aim energy beam straight into the south-pole epicenter where the
           // harmony shockwave originates and expands outward.
           world(poleTarget, mField, 0, -0.975, 0);
           const hb = smooth(state.halo);
-          tip[0] = lerp(tip[0], poleTarget[0], hb);
-          tip[1] = lerp(tip[1], poleTarget[1], hb);
-          tip[2] = lerp(tip[2], poleTarget[2], hb);
+          beamP1[0] = lerp(beamP1[0], poleTarget[0], hb);
+          beamP1[1] = lerp(beamP1[1], poleTarget[1], hb);
+          beamP1[2] = lerp(beamP1[2], poleTarget[2], hb);
         }
+
+        const cx0 = mSphere[12], cy0 = mSphere[13], cz0 = mSphere[14];
+        let dx = beamP1[0] - cx0, dy = beamP1[1] - cy0, dz = beamP1[2] - cz0;
+        const fullDist = Math.hypot(dx, dy, dz) || 1;
+        dx /= fullDist; dy /= fullDist; dz /= fullDist;
+        const coreScale = Math.hypot(mSphere[0], mSphere[1], mSphere[2]) || 1;
+        const rEmit = lerp(0.375, coreRadius, state.facets) * coreScale * 0.94;
+        beamP0[0] = cx0 + dx * rEmit;
+        beamP0[1] = cy0 + dy * rEmit;
+        beamP0[2] = cz0 + dz * rEmit;
+        const L = Math.max(0.08, fullDist - rEmit);
+
+        // Camera-facing perpendicular axis S = normalize(dir x view)
+        const mx = 0.5 * (beamP0[0] + beamP1[0]);
+        const my = 0.5 * (beamP0[1] + beamP1[1]);
+        const mz = 0.5 * (beamP0[2] + beamP1[2]);
+        let vx = -mx, vy = -my, vz = CAM_Z - mz;
+        const vl = Math.hypot(vx, vy, vz) || 1;
+        vx /= vl; vy /= vl; vz /= vl;
+        let sx = dy * vz - dz * vy;
+        let sy = dz * vx - dx * vz;
+        let sz = dx * vy - dy * vx;
+        const sl = Math.hypot(sx, sy, sz);
+        if (sl > 1e-4) { sx /= sl; sy /= sl; sz /= sl; }
+        else { sx = 1; sy = 0; sz = 0; }
+
+        const x0 = beamP0[0] - dx * BEAM_PAD, y0 = beamP0[1] - dy * BEAM_PAD, z0 = beamP0[2] - dz * BEAM_PAD;
+        const x1 = beamP1[0] + dx * BEAM_PAD, y1 = beamP1[1] + dy * BEAM_PAD, z1 = beamP1[2] + dz * BEAM_PAD;
+        const wx = sx * BEAM_HALF_W, wy = sy * BEAM_HALF_W, wz = sz * BEAM_HALF_W;
+
         for (let i = 0; i < packets.length; i++) {
           const p = packets[i];
-          if (p.age < 0 || p.age > 1.6) continue;
-          if (p.contact < 0) findContact(p);
-          contactAt(p.contact, p.u);
-          const light = p.power * afterglow(p.age-touchTime+.026);
-          if (light > strongest) {
-            strongest = light;
-            sparkContact.set(contact);
-          }
-          if (p.age > arrivalTime+.17) continue;
-          const fade = smooth(Math.min(1, p.age/.065)) * smooth(clamp((arrivalTime+.17-p.age)/.17,0,1));
-          for (let j = calm ? 0 : 11; j >= 0; j--) {
-            const age = Math.max(0, p.age-j*.010);
-            const inside = age < touchTime;
-            const u = smooth(inside ? age/touchTime : Math.min(1,(age-touchTime)/(arrivalTime-touchTime)));
-            const offset = pointCount++ * 4;
-            for (let k = 0; k < 3; k++) {
-              const origin = mSphere[12+k] + (k === 2 ? .31 : 0);
-              trail[offset+k] = inside ? lerp(origin,contact[k],u) : lerp(contact[k],tip[k],u);
-            }
-            const curlAmp = inside ? .30 : lerp(.30, .10, state.halo);
-            const curl = calm ? 0 : curlAmp*u*(1-u);
-            trail[offset] -= contact[1]*curl;
-            trail[offset+1] += contact[0]*curl;
-            trail[offset+3] = fade * (1-j/12)**2 * p.power * (calm ? .84 : 1);
-          }
+          if (p.age < 0 || p.age > beamDuration) continue;
+          const comp = p.completes ? 1 : 0.45;
+          const base = beamCount * 4 * BEAM_STRIDE;
+          writeBeamCorner(base,                 x0 - wx, y0 - wy, z0 - wz, -BEAM_PAD,    -BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
+          writeBeamCorner(base + BEAM_STRIDE,   x1 - wx, y1 - wy, z1 - wz, L + BEAM_PAD, -BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
+          writeBeamCorner(base + BEAM_STRIDE*2, x1 + wx, y1 + wy, z1 + wz, L + BEAM_PAD,  BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
+          writeBeamCorner(base + BEAM_STRIDE*3, x0 + wx, y0 + wy, z0 + wz, -BEAM_PAD,     BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
+          const fb = fallbackBeams[beamCount];
+          fb.p0x = beamP0[0]; fb.p0y = beamP0[1]; fb.p0z = beamP0[2];
+          fb.p1x = beamP1[0]; fb.p1y = beamP1[1]; fb.p1z = beamP1[2];
+          fb.L = L; fb.age = p.age; fb.power = p.power; fb.completes = comp;
+          beamCount++;
         }
+        pointCount = beamCount * 4;
       }
       let missContract = 0;
       let orbScreenX = 0.5, orbScreenY = 0.818, orbScreenScale = 1.0, orbScreenVis = 1.0;
@@ -20942,7 +20959,6 @@
           uniform vec3 uGlow;
           uniform vec3 uMetal;
           uniform vec3 uArcLightDir;
-          uniform vec3 uContact;
           uniform float uArcLightPower;
           uniform float uProgress;
           uniform float uActive;
@@ -21239,35 +21255,197 @@
           }
         `);
 
-        const sparkProg = link(`
-          attribute vec4 aPoint;
+        // Coherent optical energy beam: shoots from the central core rim straight
+        // to the target point on the outer bezel or Harmony sphere south pole.
+        const beamProg = link(`
+          attribute vec3 aPos;
+          attribute vec4 aBeamUV;
+          attribute vec4 aBeamMeta;
           uniform mat4 uVP;
-          uniform float uSize;
-          varying float vPower;
+          varying vec4 vUV;
+          varying vec4 vMeta;
           void main() {
-            gl_Position = uVP * vec4(aPoint.xyz, 1.);
-            vPower = aPoint.w;
-            gl_PointSize = uSize * (.32 + .68*vPower);
+            gl_Position = uVP * vec4(aPos, 1.0);
+            vUV = aBeamUV;
+            vMeta = aBeamMeta;
           }
         `, `
+          #ifdef GL_FRAGMENT_PRECISION_HIGH
+          precision highp float;
+          #else
           precision mediump float;
-          uniform vec3 uLight;
-          varying float vPower;
+          #endif
+          uniform vec3 uGlow;
+          uniform vec3 uAccent;
+          varying vec4 vUV;
+          varying vec4 vMeta;
+
           void main() {
-            vec2 d = gl_PointCoord-.5;
-            float r = dot(d,d);
-            float pearl = exp(-r*205.);
-            float a = min(1., vPower * (.24*exp(-r*22.) + .70*exp(-r*90.) + pearl));
-            gl_FragColor = vec4(mix(uLight, vec3(1.,.992,.92), min(1.,pearl*1.9))*a,a);
+            float x = vUV.x;
+            float y = vUV.y;
+            float L = max(vUV.z, 0.05);
+            float age = vUV.w;
+            float power = vMeta.x;
+            float phase = vMeta.y;
+            float completes = vMeta.z;
+            float calm = vMeta.w;
+
+            // Safety margin prevents any visible quad boundary clipping
+            float edgeFade = smoothstep(${BEAM_HALF_W.toFixed(2)}, ${(BEAM_HALF_W - 0.055).toFixed(3)}, abs(y))
+                           * smoothstep(-${BEAM_PAD.toFixed(2)}, -${(BEAM_PAD - 0.065).toFixed(3)}, x)
+                           * smoothstep(L + ${BEAM_PAD.toFixed(2)}, L + ${(BEAM_PAD - 0.065).toFixed(3)}, x);
+            if (edgeFade <= 0.001) discard;
+
+            float tA = ${arrivalTime.toFixed(3)};
+            float u = x / L;
+            float uClamped = clamp(u, 0.0, 1.0);
+
+            // Relentless kinetic shoot-out from core horizon to target, anchored at x = 0
+            float ext = clamp(age / tA, 0.0, 1.0);
+            float headU = pow(ext, 0.84);
+            float landed = smoothstep(0.86, 1.0, headU);
+
+            // Crisp ignition, sustained energy lock on strike, clean collimated fade-out
+            float ignite = smoothstep(0.0, 0.022, age);
+            float decay = exp(-max(0.0, age - 0.23) * 4.7) * smoothstep(${beamDuration.toFixed(2)}, 0.50, age);
+            float beamEnv = ignite * decay * power;
+            float auraFade = decay * decay;
+
+            // Gentle directional energy drain forward into the target after impact
+            float drainFront = smoothstep(0.25, 0.66, age) * 1.24 - 0.18;
+            float tailFade = smoothstep(drainFront - 0.26, drainFront + 0.18, u);
+
+            float startMask = smoothstep(-0.055, 0.075, u);
+            float endSoft = mix(0.068, 0.028, landed);
+            float endMask = smoothstep(headU + endSoft, headU - 0.020, u);
+            float axial = startMask * endMask * tailFade;
+
+            // Focuses finer as it powers down; advancing front narrows into a sleek lance tip
+            float collimate = mix(1.0, 0.36, smoothstep(0.24, 0.66, age));
+            float tipPinch = 1.0 - 0.52 * (1.0 - landed) * smoothstep(headU - 0.16, headU + 0.03, u);
+            float wScale = collimate * tipPinch * (0.92 + 0.10 * min(power, 1.35));
+
+            // 1. Razor-fine incandescent core filament with live axial energy shimmer
+            float flowCore = mix(0.88 + 0.12 * sin(u * 22.0 - age * 44.0 + phase), 1.0, calm);
+            float wCore = 0.0048 * wScale;
+            float core = exp(-(y * y) / (wCore * wCore)) * flowCore;
+
+            // 2. Sleek luminous plasma sheath with traveling harmonic carrier wave
+            float carrier = mix(0.76 + 0.24 * pow(0.5 + 0.5 * sin(u * 26.0 - age * 48.0 + phase), 2.0), 1.0, calm);
+            float focusTaper = mix(1.06, 0.86, uClamped);
+            float wSheath = 0.0138 * wScale * focusTaper;
+            float sheath = exp(-(y * y) / (wSheath * wSheath)) * carrier;
+
+            // 3. Gossamer-thin twin acoustic harmonic braids weaving softly around the laser spine
+            float envWave = sin(uClamped * 3.14159265);
+            float amp = 0.0235 * envWave * mix(1.0, 0.20, calm) * collimate;
+            float spd1 = mix(24.0, 2.5, calm);
+            float spd2 = mix(31.0, 3.0, calm);
+            float y1 = y - amp * sin(u * 12.56637 - age * spd1 + phase);
+            float y2 = y + amp * sin(u * 15.70796 - age * spd2 - phase * 1.37);
+            float wBraid = 0.0031 * collimate;
+            float braid = (0.64 * exp(-(y1 * y1) / (wBraid * wBraid))
+                         + 0.46 * exp(-(y2 * y2) / (wBraid * wBraid))) * envWave;
+
+            // 4. Airy crystalline optical halo (luminous, never smoky)
+            float wHalo = 0.038 * wScale * mix(1.08, 0.88, uClamped);
+            float halo = exp(-(y * y) / (wHalo * wHalo));
+
+            // 5. Sharp photonic needle-lance tip in flight + post-impact harmonic energy surge
+            float dTip = x - headU * L;
+            float tipLance = (1.0 - landed)
+                           * exp(-(dTip * dTip) / (0.052 * 0.052))
+                           * exp(-(y * y) / (0.0095 * 0.0095))
+                           * beamEnv;
+            float sT = (age - 0.13) / 0.24;
+            float sEnv = smoothstep(0.0, 0.18, sT) * smoothstep(1.0, 0.60, sT) * (1.0 - 0.55 * calm);
+            float dSurge = u - clamp(sT, 0.0, 1.0);
+            float surge = sEnv * exp(-(dSurge * dSurge) / (0.095 * 0.095))
+                        * exp(-(y * y) / (0.0115 * 0.0115))
+                        * axial * power;
+
+            // 6. Curved core-horizon emitter aperture gleam hugging the central sphere rim at x = 0
+            float emitEnv = smoothstep(0.0, 0.022, age) * exp(-age * 6.8) * smoothstep(0.42, 0.18, age) * power;
+            float xEmitArc = x + (y * y) * 1.33;
+            float rEmit2 = x * x + y * y;
+            float emitCore = exp(-rEmit2 / (0.016 * 0.016)) * emitEnv;
+            float emitRim  = exp(-(xEmitArc * xEmitArc) / (0.0090 * 0.0090))
+                           * exp(-(y * y) / (0.082 * 0.082)) * emitEnv;
+            float emitAura = exp(-rEmit2 / (0.048 * 0.048)) * emitEnv;
+
+            // 7. Architectural optical impact glint & soft luminous shock-ripple at x = L
+            float impAge = age - (tA - 0.02);
+            float impCore = 0.0;
+            float impMid = 0.0;
+            float impAura = 0.0;
+            if (impAge > 0.0) {
+              float impEnv = smoothstep(0.0, 0.024, impAge) * exp(-impAge * 5.4)
+                           * smoothstep(0.46, 0.24, impAge) * completes * power;
+              float dx = x - L;
+              float dxArc = dx + (y * y) * 0.505;
+              float rImp2 = dx * dx + y * y;
+              float rImp = sqrt(rImp2);
+              float glintLen = mix(0.128, 0.040, clamp(impAge * 2.8, 0.0, 1.0));
+              // Curved tangential optical glint sits flush along the bezel channel / sphere rim
+              float glintT = exp(-(dxArc * dxArc) / (0.0056 * 0.0056)) * exp(-(y * y) / (glintLen * glintLen));
+              float glintA = 0.36 * exp(-(y * y) / (0.0052 * 0.0052)) * exp(-(dx * dx) / ((glintLen * 0.45) * (glintLen * 0.45)));
+              // Whisper-soft optical refraction ripple handing off smoothly into the ring/sphere wave
+              float ringR = 0.015 + impAge * 0.33;
+              float ringW = mix(0.011, 0.019, clamp(impAge * 3.0, 0.0, 1.0));
+              float dr = (rImp - ringR) / ringW;
+              float impRing = exp(-dr * dr) * smoothstep(0.0, 0.024, impAge)
+                            * smoothstep(0.26, 0.06, impAge) * (1.0 - 0.65 * calm) * completes * power;
+              impCore = (exp(-rImp2 / (0.015 * 0.015)) + 0.90 * glintT + 0.42 * glintA) * impEnv;
+              impMid  = (0.68 * exp(-rImp2 / (0.038 * 0.038)) + 0.68 * glintT) * impEnv + 0.42 * impRing;
+              impAura = (0.48 * exp(-rImp2 / (0.070 * 0.070))) * impEnv + 0.22 * impRing;
+            }
+
+            // Combine optical densities across 3 crisp luminous layers
+            float bAxial = axial * beamEnv;
+            float dOuter = (0.58 * halo * axial * ignite * auraFade * power
+                          + 0.44 * emitAura + 0.55 * impAura + 0.26 * tipLance) * edgeFade;
+            float dMid   = ((0.88 * sheath + 0.94 * braid) * bAxial + 0.84 * surge
+                          + 0.88 * emitRim + 0.48 * emitCore + 0.96 * impMid + 0.70 * tipLance) * edgeFade;
+            float dCore  = ((1.35 * core + 0.36 * braid) * bAxial + 1.05 * surge
+                          + 0.76 * emitCore + 0.46 * emitRim + 1.28 * impCore + 1.15 * tipLance) * edgeFade;
+
+            if (dOuter + dMid + dCore < 0.002) discard;
+
+            // Luminous jewel-to-champagne optical palette (airy & crisp on light paper and dark core)
+            vec3 auraCol = mix(uGlow * 0.98, mix(uAccent * 1.12, uGlow, 0.56), 0.32);
+            vec3 midGlow = mix(uGlow * 1.10, vec3(1.0, 0.96, 0.84), 0.30);
+            vec3 hotCore = mix(uGlow, vec3(1.0, 0.994, 0.945), 0.88);
+
+            float aOuter = clamp(1.0 - exp(-dOuter * 0.88), 0.0, 0.42);
+            float aMid   = clamp(1.0 - exp(-dMid   * 1.45), 0.0, 0.90);
+            float aCore  = clamp(1.0 - exp(-dCore  * 1.95), 0.0, 1.00);
+
+            // Premultiplied Porter-Duff compositing: airy luminous aura -> vivid sheath/braids -> incandescent core
+            vec3 rgb = auraCol * aOuter;
+            float a  = aOuter;
+            rgb = midGlow * aMid + rgb * (1.0 - aMid);
+            a   = aMid + a * (1.0 - aMid);
+            vec3 coreCol = hotCore * (1.0 + 0.20 * aCore);
+            rgb = coreCol * aCore + rgb * (1.0 - aCore);
+            a   = aCore + a * (1.0 - aCore);
+
+            gl_FragColor = vec4(rgb, clamp(a, 0.0, 1.0));
           }
         `);
-        const sparkBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, trail.byteLength, gl.DYNAMIC_DRAW);
-        const sparkPoint = gl.getAttribLocation(sparkProg, 'aPoint');
-        const sparkVP = gl.getUniformLocation(sparkProg, 'uVP');
-        const sparkSize = gl.getUniformLocation(sparkProg, 'uSize');
-        const sparkLight = gl.getUniformLocation(sparkProg, 'uLight');
+        const beamVB = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, beamVB);
+        gl.bufferData(gl.ARRAY_BUFFER, beamVerts.byteLength, gl.DYNAMIC_DRAW);
+        const beamIB = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, beamIB);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, beamIdx, gl.STATIC_DRAW);
+        const bloc = {
+          pos: gl.getAttribLocation(beamProg, 'aPos'),
+          uv: gl.getAttribLocation(beamProg, 'aBeamUV'),
+          meta: gl.getAttribLocation(beamProg, 'aBeamMeta'),
+          vp: gl.getUniformLocation(beamProg, 'uVP'),
+          glow: gl.getUniformLocation(beamProg, 'uGlow'),
+          accent: gl.getUniformLocation(beamProg, 'uAccent'),
+        };
 
         // Harmony VFX outer sphere shader: Raumzeit-Linse (diatonic) & color-dyed Crystal Marbling (chromatic).
         const vfxProg = link(`
@@ -21779,7 +21957,6 @@
           glow: gl.getUniformLocation(mainProg, 'uGlow'),
           metal: gl.getUniformLocation(mainProg, 'uMetal'),
           arcDir: gl.getUniformLocation(mainProg, 'uArcLightDir'),
-          contact: gl.getUniformLocation(mainProg, 'uContact'),
           arcPow: gl.getUniformLocation(mainProg, 'uArcLightPower'),
           prog: gl.getUniformLocation(mainProg, 'uProgress'),
           act: gl.getUniformLocation(mainProg, 'uActive'),
@@ -22014,6 +22191,24 @@
           gl.disableVertexAttribArray(gloc.norm);
           gl.disableVertexAttribArray(gloc.ang);
           gl.disableVertexAttribArray(gloc.cross);
+
+          gl.useProgram(beamProg);
+          gl.uniformMatrix4fv(bloc.vp, false, vp);
+          gl.uniform3f(bloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.uniform3f(bloc.accent, state.accent[0], state.accent[1], state.accent[2]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, beamVB);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, beamIB);
+          const bStride = BEAM_STRIDE * 4;
+          gl.enableVertexAttribArray(bloc.pos);
+          gl.enableVertexAttribArray(bloc.uv);
+          gl.enableVertexAttribArray(bloc.meta);
+          gl.vertexAttribPointer(bloc.pos, 3, gl.FLOAT, false, bStride, 0);
+          gl.vertexAttribPointer(bloc.uv, 4, gl.FLOAT, false, bStride, 12);
+          gl.vertexAttribPointer(bloc.meta, 4, gl.FLOAT, false, bStride, 28);
+          gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(bloc.pos);
+          gl.disableVertexAttribArray(bloc.uv);
+          gl.disableVertexAttribArray(bloc.meta);
           gl.viewport(0, 0, canvas.width, canvas.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -22129,7 +22324,6 @@
           gl.uniform3f(loc.accent, state.accent[0], state.accent[1], state.accent[2]);
           gl.uniform3f(loc.glow, state.glow[0], state.glow[1], state.glow[2]);
           gl.uniform3fv(loc.arcDir, arcDir);
-          gl.uniform3fv(loc.contact, sparkContact);
           gl.uniform1f(loc.arcPow, Math.min(1, state.progress * 2.4));
           gl.uniform1f(loc.prog, state.progress);
           gl.uniform1f(loc.act, state.active);
@@ -22178,7 +22372,6 @@
           drawSolid(meshPole, mNorth, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           if (bezelVis > .005) {
-            gl.uniform3fv(loc.contact, tip);
             gl.uniform1f(loc.hit, 0.0);
             gl.uniform4fv(loc.rwaves, ringWaves);
             gl.uniform4fv(loc.rorigins, ringOrigins);
@@ -22305,20 +22498,29 @@
               gl.depthMask(true); gl.disable(gl.BLEND);
             }
           }
-          if (pointCount) {
+          if (beamCount) {
             gl.disable(gl.DEPTH_TEST);
+            gl.disable(gl.CULL_FACE);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-            gl.useProgram(sparkProg);
-            gl.uniformMatrix4fv(sparkVP, false, vp);
-            gl.uniform1f(sparkSize, canvas.width*.135);
-            gl.uniform3f(sparkLight, state.glow[0], state.glow[1], state.glow[2]);
-            gl.bindBuffer(gl.ARRAY_BUFFER, sparkBuffer);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, trail);
-            gl.enableVertexAttribArray(sparkPoint);
-            gl.vertexAttribPointer(sparkPoint, 4, gl.FLOAT, false, 16, 0);
-            gl.drawArrays(gl.POINTS, 0, pointCount);
-            gl.disableVertexAttribArray(sparkPoint);
+            gl.useProgram(beamProg);
+            gl.uniformMatrix4fv(bloc.vp, false, vp);
+            gl.uniform3f(bloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+            gl.uniform3f(bloc.accent, state.accent[0], state.accent[1], state.accent[2]);
+            gl.bindBuffer(gl.ARRAY_BUFFER, beamVB);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, beamVerts);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, beamIB);
+            const bStride = BEAM_STRIDE * 4;
+            gl.enableVertexAttribArray(bloc.pos);
+            gl.enableVertexAttribArray(bloc.uv);
+            gl.enableVertexAttribArray(bloc.meta);
+            gl.vertexAttribPointer(bloc.pos, 3, gl.FLOAT, false, bStride, 0);
+            gl.vertexAttribPointer(bloc.uv, 4, gl.FLOAT, false, bStride, 12);
+            gl.vertexAttribPointer(bloc.meta, 4, gl.FLOAT, false, bStride, 28);
+            gl.drawElements(gl.TRIANGLES, beamCount * 6, gl.UNSIGNED_SHORT, 0);
+            gl.disableVertexAttribArray(bloc.pos);
+            gl.disableVertexAttribArray(bloc.uv);
+            gl.disableVertexAttribArray(bloc.meta);
           }
         };
       };
@@ -22453,17 +22655,53 @@
             ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
           }
         }
-        for (let j = 0; j < pointCount*4; j += 4) {
-          const f = scale*CAM_Z/(CAM_Z-trail[j+2]);
-          const x = cx + trail[j]*f, y = cy - trail[j+1]*f, power = trail[j+3];
-          const r = scale*.125*power;
-          if (r < .1) continue;
-          const g = ctx2d.createRadialGradient(x,y,0,x,y,r);
-          g.addColorStop(0, '#fffbed');
-          g.addColorStop(.38, toCss(state.glow,.76));
-          g.addColorStop(1, toCss(state.glow,0));
-          ctx2d.fillStyle = g;
-          ctx2d.fillRect(x-r,y-r,2*r,2*r);
+        for (let bi = 0; bi < beamCount; bi++) {
+          const fb = fallbackBeams[bi];
+          const f0 = scale * CAM_Z / (CAM_Z - fb.p0z);
+          const f1 = scale * CAM_Z / (CAM_Z - fb.p1z);
+          const x0 = cx + fb.p0x * f0, y0 = cy - fb.p0y * f0;
+          const x1 = cx + fb.p1x * f1, y1 = cy - fb.p1y * f1;
+          const ext = clamp(fb.age / arrivalTime, 0, 1);
+          const headU = Math.pow(ext, 0.84);
+          const tailU = clamp((fb.age - 0.26) / 0.42, 0, 0.92);
+          const env = smooth(Math.min(1, fb.age / 0.022)) * Math.exp(-Math.max(0, fb.age - 0.23) * 4.7)
+                    * smooth(clamp((beamDuration - fb.age) / 0.22, 0, 1)) * fb.power;
+          if (env < 0.01) continue;
+          const bx0 = lerp(x0, x1, tailU), by0 = lerp(y0, y1, tailU);
+          const bx1 = lerp(x0, x1, headU), by1 = lerp(y0, y1, headU);
+          const coll = lerp(1, 0.36, clamp((fb.age - 0.24) / 0.42, 0, 1));
+          ctx2d.save();
+          ctx2d.lineCap = 'round';
+          // Airy luminous halo -> vivid plasma sheath -> razor incandescent core
+          ctx2d.strokeStyle = toCss(state.glow, Math.min(0.36, 0.30 * env * env));
+          ctx2d.lineWidth = Math.max(2, scale * 0.040 * coll);
+          ctx2d.beginPath(); ctx2d.moveTo(bx0, by0); ctx2d.lineTo(bx1, by1); ctx2d.stroke();
+          ctx2d.strokeStyle = toCss(state.glow, Math.min(0.86, 0.78 * env));
+          ctx2d.lineWidth = Math.max(1.5, scale * 0.018 * coll);
+          ctx2d.beginPath(); ctx2d.moveTo(bx0, by0); ctx2d.lineTo(bx1, by1); ctx2d.stroke();
+          ctx2d.strokeStyle = `rgba(255,253,242,${Math.min(1, 0.96 * env)})`;
+          ctx2d.lineWidth = Math.max(1, scale * 0.0075 * coll);
+          ctx2d.beginPath(); ctx2d.moveTo(bx0, by0); ctx2d.lineTo(bx1, by1); ctx2d.stroke();
+          const impAge = fb.age - (arrivalTime - 0.02);
+          if (impAge > 0) {
+            const impEnv = smooth(Math.min(1, impAge / 0.024)) * Math.exp(-impAge * 5.6)
+                         * smooth(clamp((0.46 - impAge) / 0.22, 0, 1)) * fb.completes * fb.power;
+            const rImp = scale * 0.064 * (0.65 + 0.35 * impEnv);
+            const gi = ctx2d.createRadialGradient(x1, y1, 0, x1, y1, rImp);
+            gi.addColorStop(0, `rgba(255,253,242,${Math.min(1, impEnv)})`);
+            gi.addColorStop(0.35, toCss(state.glow, Math.min(0.82, 0.74 * impEnv)));
+            gi.addColorStop(1, toCss(state.glow, 0));
+            ctx2d.fillStyle = gi;
+            ctx2d.fillRect(x1 - rImp, y1 - rImp, 2 * rImp, 2 * rImp);
+            const ringR = scale * (0.012 + impAge * 0.31);
+            const ringA = Math.min(0.60, 0.52 * impEnv * clamp((0.29 - impAge) / 0.21, 0, 1));
+            if (ringA > 0.01) {
+              ctx2d.strokeStyle = toCss(state.glow, ringA);
+              ctx2d.lineWidth = Math.max(1, scale * 0.0085);
+              ctx2d.beginPath(); ctx2d.arc(x1, y1, ringR, 0, Math.PI * 2); ctx2d.stroke();
+            }
+          }
+          ctx2d.restore();
         }
         if (state.halo < .95) {
           const bezelA = 1 - state.halo;
@@ -23149,9 +23387,9 @@
         pulseHit(isRoundEnd = false, { partial = false } = {}) {
           const flowScale = 1 + 0.14 * state.flow;
           const p = packets[packetIndex];
-          packetIndex = (packetIndex+1) % packets.length;
+          packetIndex = (packetIndex + 1) % packets.length;
           p.age = 0;
-          p.contact = -1;
+          p.phase = (packetIndex * 2.399963) % (Math.PI * 2);
           p.waveFired = false;
           p.completes = !partial;
           p.power = partial ? 0.85 : (isRoundEnd ? 1.2 : 1) * flowScale;
@@ -23162,12 +23400,12 @@
           kick();
         },
         pulseBreakthrough() {
-          // Harmonic double-packet resonance + luminous ring glint when conquering a weakness.
+          // Harmonic double-beam resonance + luminous ring glint when conquering a weakness.
           for (let i = 0; i < 2; i++) {
             const p = packets[packetIndex];
             packetIndex = (packetIndex + 1) % packets.length;
             p.age = i === 0 ? 0 : -0.11;
-            p.contact = -1;
+            p.phase = (packetIndex * 2.399963) % (Math.PI * 2);
             p.waveFired = false;
             p.completes = true;
             p.power = i === 0 ? 1.28 : 1.05;
