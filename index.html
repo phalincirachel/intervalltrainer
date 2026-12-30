@@ -130,13 +130,17 @@
     }
     .profile-menu .reset-profile { color: var(--wrong); }
     .profile-menu .reset-profile:hover { background: var(--wrong-light); }
-    #settings-toggle, #piano-toggle {
+    #settings-toggle, #piano-toggle, #fullscreen-toggle {
       min-width: 38px; min-height: 38px; padding: 8px;
       display: grid; place-items: center; border-radius: 2px;
       background: transparent;
     }
     #settings-toggle svg { display: block; width: 19px; height: 19px; }
     #piano-toggle { margin-right: clamp(-16px, -1.6vw, -5px); }
+    #fullscreen-toggle { margin-inline: -8px; border-color: transparent; color: var(--muted); }
+    #fullscreen-toggle svg { display: block; }
+    #fullscreen-toggle:not([data-active]) path + path, #fullscreen-toggle[data-active] path:first-child { display: none; }
+    @media (pointer: fine) { #fullscreen-toggle { display: none; } }
     #piano-toggle:hover, #settings-toggle:hover { background: var(--accent-light); }
     #piano-toggle[aria-expanded="true"] { color: var(--surface); background: var(--accent); border-color: var(--accent); }
     .keyboard-hint {
@@ -1798,6 +1802,12 @@
       <div class="brand" data-i18n="brand">The Ear</div>
       <div class="top-actions">
         <div class="score"><i aria-hidden="true">✦</i><strong id="points">0</strong><small data-i18n="points">Points</small></div>
+          <button class="control" id="fullscreen-toggle" type="button" aria-label="Full screen" title="Full screen" data-i18n-aria="fullscreen.enter" data-i18n-title="fullscreen.enter" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+              <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>
+            </svg>
+          </button>
           <button class="control" id="piano-toggle" type="button" aria-label="Piano keyboard" title="Piano keyboard" data-i18n-aria="piano.label" data-i18n-title="piano.label" aria-expanded="false" aria-controls="piano">
             <svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
               <rect x="1.5" y="2.5" width="21" height="15" rx="1.5"/>
@@ -2382,6 +2392,8 @@
     ]));
     const ALL_INTERVALS = [...INTERVALS_FROM_NOTE.values()].flat();
     const INTERVAL_KEYS = [...new Set(ALL_INTERVALS.map((interval) => interval.keys.intervals))];
+    const spanOfKey = key => Number(key.split(':')[1]);
+    const INTERVAL_KEYS_BY_SPAN = new Map(INTERVAL_KEYS.map(key => [spanOfKey(key), INTERVAL_KEYS.filter(k => spanOfKey(k) === spanOfKey(key))]));
     const SKILL_KEYS = [...new Set(ALL_INTERVALS.map((interval) => interval.keys.directions))];
 
     // ── Chromatic 12-TET Scale, Intervals & Dynamic Tonal Context Model ──
@@ -4825,10 +4837,11 @@
       if (list.length > length) list.shift();
     }
 
-    function edgeByPosition(pos, mode = 'diatonic') {
-      if (isPairMode(mode) || isHarmonyMode(mode)) return (usesChromaticScale(mode) ? chromaticPairPositions : pairPositions).get(pos);
-      return mode === 'chromatic' ? chromaticPositions.get(pos) : positions.get(pos);
+    function edgesByPosition(mode) {
+      if (isPairMode(mode) || isHarmonyMode(mode)) return usesChromaticScale(mode) ? chromaticPairPositions : pairPositions;
+      return mode === 'chromatic' ? chromaticPositions : positions;
     }
+    const edgeByPosition = (pos, mode = 'diatonic') => edgesByPosition(mode).get(pos);
 
     function intervalMode(profile, interval) {
       return interval?.chromatic && !isChromaticMode(profile) ? 'chromatic' : profile?.mode || 'diatonic';
@@ -4857,19 +4870,32 @@
       }
     }
 
-    function inRange(p, pos, mode = p?.mode || 'diatonic') {
-      // Older profiles only know quality and direction. Keep their results
-      // without crediting any specific position towards coverage.
-      if (pos == null) return true;
-      const e = edgeByPosition(pos, mode);
-      const range = isPairMode(mode) || isHarmonyMode(mode) ? course(p, mode) : p.range;
-      return e && Math.min(e.from.midi, e.to.midi) >= range.low && Math.max(e.from.midi, e.to.midi) <= range.high;
+    // Planning one task asks this thousands of times, so the playable positions are kept per scale.
+    const playablePositions = new Map();
+    function rangeCheck(p, mode) {
+      const { low, high } = isPairMode(mode) || isHarmonyMode(mode) ? course(p, mode) : p.range;
+      const edges = edgesByPosition(mode);
+      let known = playablePositions.get(edges);
+      if (known?.low !== low || known.high !== high) {
+        const playable = new Set();
+        for (const [pos, e] of edges) {
+          if (Math.min(e.from.midi, e.to.midi) >= low && Math.max(e.from.midi, e.to.midi) <= high) playable.add(pos);
+        }
+        // Older profiles only know quality and direction. Keep their results
+        // without crediting any specific position towards coverage.
+        known = { low, high, check: pos => pos == null || playable.has(pos) };
+        playablePositions.set(edges, known);
+      }
+      return known.check;
     }
+    const inRange = (p, pos, mode = p?.mode || 'diatonic') => rangeCheck(p, mode)(pos);
     function skillResults(profile, key, mode = profile?.mode || 'diatonic') {
       const st = modeState(profile, mode);
       const locs = st.skillPositions[key];
       const values = st.skills[key] || [];
-      return locs ? values.filter((_, i) => inRange(profile, locs[i], mode)) : values;
+      if (!locs) return values;
+      const playable = rangeCheck(profile, mode);
+      return values.filter((_, i) => playable(locs[i]));
     }
 
     function skillReadiness(profile, key, mode = profile?.mode || 'diatonic') {
@@ -5069,7 +5095,7 @@
           if (other === mode || sample.silent && !isPairMode(other) && !isHarmonyMode(other)) continue;
           const otherKeys = usesChromaticScale(other)
             ? [String(sample.span)]
-            : (sample.span ? INTERVAL_KEYS.filter(k => Number(k.split(':')[1]) === sample.span) : ['0:0']);
+            : (sample.span ? INTERVAL_KEYS_BY_SPAN.get(sample.span) || [] : ['0:0']);
           if (!otherKeys.length) continue;
           for (const otherKey of otherKeys) {
             const fullKey = (sample.silent ? 's:' : '') + otherKey + ':' + sample.direction;
@@ -5445,8 +5471,10 @@
       return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2;
     }
     function validTimes(p, tMode, key, mode = p?.mode || 'diatonic') {
-      const st = modeState(p, mode);
-      return (st.timing[tMode]?.[key] || []).filter(t => !st.pausedTimes[t.pos] && inRange(p, t.pos, mode)).map(t => t.sec);
+      const times = modeState(p, mode).timing[tMode]?.[key];
+      if (!times) return [];
+      const { pausedTimes } = modeState(p, mode), playable = rangeCheck(p, mode);
+      return times.filter(t => !pausedTimes[t.pos] && playable(t.pos)).map(t => t.sec);
     }
     function recordTime(p, task, sec, tMode, mode = p?.mode || 'diatonic') {
       const st = modeState(p, mode);
@@ -5519,7 +5547,7 @@
         if (other === mode || interval.silent && !isPairMode(other) && !isHarmonyMode(other)) continue;
         const otherKeys = usesChromaticScale(other)
           ? [String(interval.span)]
-          : (interval.span ? INTERVAL_KEYS.filter(k => Number(k.split(':')[1]) === interval.span) : ['0:0']);
+          : (interval.span ? INTERVAL_KEYS_BY_SPAN.get(interval.span) || [] : ['0:0']);
         if (!otherKeys.length) continue;
         for (const otherKey of otherKeys) {
           const res = (modeState(profile, other).skills[(interval.silent ? 's:' : '') + otherKey + ':' + interval.direction] || [])
@@ -5831,7 +5859,7 @@
           const dk = edge.keys.directions;
           byDir.set(dk, (byDir.get(dk) || 0) + 1);
         }
-        counts = { audibleSkills, silentSkills, audiblePos, silentPos, byDir };
+        counts = { audibleSkills, silentSkills, audiblePos, silentPos, byDir, gaps: new Map() };
         STAGE_REPEAT_COUNTS.set(stage, counts);
       }
       return counts;
@@ -6156,8 +6184,9 @@
       // Stage-adaptive cooldowns (in task steps) so short-term auditory memory
       // echoes and post-error repeats do not inflate statistics, without ever
       // starving small stages, silent-unison lessons, or narrow ranges.
-      repeatGaps(e) {
-        const counts = stageRepeatCounts(this.stage);
+      repeatGaps(e, counts) {
+        const known = counts.gaps.get(e.keys.directions);
+        if (known) return known;
         const silent = Boolean(e.silent);
         const skillCount = silent ? counts.silentSkills : counts.audibleSkills;
         const posCount = silent ? counts.silentPos : counts.audiblePos;
@@ -6166,7 +6195,7 @@
         const effPos = Math.floor(posCount / legsPerTask);
         const skillEdges = counts.byDir.get(e.keys.directions) || 0;
         const isSilentUnison = silent && e.span === 0;
-        return {
+        const gaps = {
           postMissPos: Math.min(4, Math.max(1, Math.min(effPos - 1, skillEdges + 1))),
           postMissDir: isSilentUnison && skillCount <= 1 ? 0 : Math.min(2, Math.max(0, effSkills - 2)),
           postDrillPos: Math.min(3, Math.max(1, effPos - 1)),
@@ -6174,6 +6203,8 @@
           recentPos: isSilentUnison && skillCount <= 1 ? 0 : (skillEdges <= 2 ? 1 : Math.min(2, Math.max(1, Math.floor(effPos / 4)))),
           recentDir: isSilentUnison ? 0 : (effSkills >= 10 ? 1 : 0),
         };
+        counts.gaps.set(e.keys.directions, gaps);
+        return gaps;
       }
 
       // Classify whether an interval is independent or repeating a recent miss/echo.
@@ -6186,9 +6217,10 @@
         const role = task?.role;
         if (role === 'correction' || role === 'transfer') return 'post-error-pos';
         if (practiceRole(role)) return 'practice';
-        const gaps = this.repeatGaps(e);
+        const counts = stageRepeatCounts(this.stage);
+        const gaps = this.repeatGaps(e, counts);
         const dirKey = e.keys.directions;
-        const skillEdges = this.stage.edges.filter(x => x.keys.directions === dirKey).length;
+        const skillEdges = counts.byDir.get(dirKey) || 0;
         let postErrorDir = false;
         let recentRepeat = false;
         for (let i = this.recentIntervals.length - 1; i >= 0; i--) {
@@ -7176,8 +7208,9 @@
           if (transfer) return transfer;
         }
 
-        const missingQuality = s.goals.find(e => !st.attempts.some(a => a.stage === s.number &&
-          edgeByPosition(a.pos, mode)?.keys.intervals === e.keys.intervals && !practiceRole(a.role)));
+        const practised = new Set(st.attempts.filter(a => a.stage === s.number && !practiceRole(a.role))
+          .map(a => edgeByPosition(a.pos, mode)?.keys.intervals));
+        const missingQuality = s.goals.find(e => !practised.has(e.keys.intervals));
         const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
         const introduce = !s.final && introStages.includes(s.number) && missingQuality;
         const activeBoosts = activeBoostKeys(p, mode);
@@ -18842,6 +18875,8 @@
         'mode.chromaticPairs': 'Chromatic pairs',
         'status.second': 'Second note',
         'piano.label': 'Piano keyboard',
+        'fullscreen.enter': 'Full screen',
+        'fullscreen.exit': 'Exit full screen',
         'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. In chromatic mode, hold # to raise a note or * or + to lower it.',
         'mode.diatonic': 'Diatonic',
         'mode.chromatic': 'Chromatic',
@@ -19095,6 +19130,8 @@
         'mode.chromaticPairs': 'Chromatische Tonpaare',
         'status.second': 'Zweiter Ton',
         'piano.label': 'Klaviatur',
+        'fullscreen.enter': 'Vollbild',
+        'fullscreen.exit': 'Vollbild beenden',
         'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
         'mode.diatonic': 'Diatonisch',
         'mode.chromatic': 'Chromatisch',
@@ -19443,7 +19480,19 @@
       }
     }
 
+    let saveTimer = 0;
+    // Writing the profile takes longer the more has been practised. After an answer it waits
+    // until the animation runs. Leaving the page writes it at once.
+    function saveSoon() {
+      saveTimer ||= setTimeout(saveProfile, 150);
+    }
+    function savePending() {
+      if (saveTimer) saveProfile();
+    }
+
     function saveProfile({ discardLegacy = false, mode = profile.mode } = {}) {
+      clearTimeout(saveTimer);
+      saveTimer = 0;
       try {
         writeStoredProfile(localStorage, profile, mode, discardLegacy);
       } catch {
@@ -22652,7 +22701,10 @@
       function loop(now) {
         state.raf = 0;
         if (document.hidden) return;
-        if (now - state.lastNow >= 66 || !covered()) renderFrame(now);
+        // Displays with 120 Hz and more skip whole refreshes: it looks the same and a phone stays
+        // cooler, so it does not have to slow down after a few minutes.
+        const wait = now - state.lastNow;
+        if (wait >= 66 || wait >= 9.5 && !covered()) renderFrame(now);
         state.raf = requestAnimationFrame(loop);
       }
       function kick() {
@@ -23092,7 +23144,8 @@
     }
 
     let pendingModeSave = false;
-    window.addEventListener('pagehide', () => { if (pendingModeSave) { pendingModeSave = false; saveProfile(); } });
+    window.addEventListener('pagehide', () => { if (pendingModeSave) { pendingModeSave = false; saveProfile(); } else savePending(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) savePending(); });
 
     function showModeBanner(title, durationMs = 1800) {
       const el = ui['mode-banner'];
@@ -23640,6 +23693,23 @@
     }
 
     ui['piano-toggle'].addEventListener('click', togglePiano);
+
+    const fullscreenButton = get('fullscreen-toggle');
+    // Browsers on the iPhone offer no full screen for pages. The button stays hidden there.
+    fullscreenButton.hidden = !document.fullscreenEnabled;
+    fullscreenButton.addEventListener('click', () => {
+      const change = document.fullscreenElement ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      change.catch(() => {});
+    });
+    // The back gesture leaves full screen as well.
+    document.addEventListener('fullscreenchange', () => {
+      const active = Boolean(document.fullscreenElement), key = active ? 'fullscreen.exit' : 'fullscreen.enter';
+      fullscreenButton.toggleAttribute('data-active', active);
+      fullscreenButton.dataset.i18nAria = fullscreenButton.dataset.i18nTitle = key;
+      fullscreenButton.setAttribute('aria-label', t(key));
+      fullscreenButton.title = t(key);
+    });
     // Measure the exposed neck and front of a white key separately. Only the horizontal
     // transform belongs to its footprint, the pressed animation moves the cap down.
     function keyShape(key, top) {
@@ -24331,7 +24401,7 @@
           inactivityHintMidi = stuckTask.interval?.from?.midi ?? stuckTask.notes?.[0]?.midi ?? null;
         }
         render();
-        saveProfile();
+        saveSoon();
         return;
       }
       handleCompletedTask();
@@ -24356,7 +24426,7 @@
         if (completedRound) spawnRoundDrop(completedRound);
         showTeacherEvents(events);
       }
-      saveProfile();
+      saveSoon();
     }
 
     function cancelSessionInput() {
