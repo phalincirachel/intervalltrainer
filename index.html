@@ -825,6 +825,19 @@
       display: block; color: var(--muted);
       font-family: var(--font-mono); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase;
     }
+    .achievement[data-kind="breakthrough"],
+    .achievement[data-kind="comeback"] {
+      border-left-color: var(--gold);
+    }
+    .achievement[data-kind="breakthrough"] .achievement-mark,
+    .achievement[data-kind="comeback"] .achievement-mark {
+      color: var(--gold);
+      background: color-mix(in srgb, var(--gold) 14%, transparent);
+    }
+    .achievement[data-kind="fluency"] .achievement-mark,
+    .achievement[data-kind="near"] .achievement-mark {
+      color: var(--accent);
+    }
     @keyframes achievement-reveal {
       from { opacity: 0; transform: translateY(6px); }
       10%, 92% { opacity: 1; transform: none; }
@@ -1206,10 +1219,23 @@
       display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px;
     }
     .stats-study {
-      display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line);
+      display: grid; gap: 5px; padding-top: 8px; border-top: 1px solid var(--line);
       font-size: .82rem; line-height: 1.45; color: var(--muted);
     }
     .stats-study strong { font-weight: 600; color: var(--ink); }
+    .stats-study-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .stats-confusion-btn {
+      flex-shrink: 0; padding: 2px 8px;
+      border: 1px solid color-mix(in srgb, var(--stat-focus) 42%, var(--line));
+      border-radius: 2px; background: var(--surface); color: var(--stat-focus);
+      font-family: var(--font-mono); font-size: .68rem; font-weight: 600; white-space: nowrap;
+      transition: background-color .14s ease, color .14s ease, border-color .14s ease;
+    }
+    .stats-confusion-btn:hover, .stats-confusion-btn[aria-pressed="true"] {
+      background: var(--stat-focus); color: #fff; border-color: var(--stat-focus);
+    }
     .stats-stage-tag {
       font-family: var(--font-display); font-size: .76rem; font-weight: 600;
       letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
@@ -5040,14 +5066,17 @@
         if (!sample) continue;
         let strongElsewhere = false;
         for (const other of TRAINING_MODES) {
-          if (other === mode || sample.silent && !isPairMode(other)) continue;
-          const otherKey = usesChromaticScale(other)
-            ? String(sample.span)
-            : INTERVAL_KEYS.find(k => Number(k.split(':')[1]) === sample.span);
-          if (!otherKey && sample.span) continue;
-          const fullKey = (sample.silent ? 's:' : '') + (otherKey || '0:0') + ':' + sample.direction;
-          const res = (modeState(profile, other).skills[fullKey] || []).filter(v => v !== ASSISTED);
-          if (res.length >= 4 && mean(res.slice(-6)) >= .85) { strongElsewhere = true; break; }
+          if (other === mode || sample.silent && !isPairMode(other) && !isHarmonyMode(other)) continue;
+          const otherKeys = usesChromaticScale(other)
+            ? [String(sample.span)]
+            : (sample.span ? INTERVAL_KEYS.filter(k => Number(k.split(':')[1]) === sample.span) : ['0:0']);
+          if (!otherKeys.length) continue;
+          for (const otherKey of otherKeys) {
+            const fullKey = (sample.silent ? 's:' : '') + otherKey + ':' + sample.direction;
+            const res = (modeState(profile, other).skills[fullKey] || []).filter(v => v !== ASSISTED);
+            if (res.length >= 4 && mean(res.slice(-6)) >= .85) { strongElsewhere = true; break; }
+          }
+          if (strongElsewhere) break;
         }
         if (strongElsewhere) matched++;
       }
@@ -5099,12 +5128,15 @@
         if (stage.chromatic && a.regime && a.regime !== 'anchored') stageFrictionHits++;
       }
       // Strong clean performance inside the current stage is not locked out by earlier-stage slips,
-      // and a steady 90% learner (1 slip per 10 tasks) does not flicker off due to a 12-task boundary overlap.
-      const strongInStage = stageRegular >= 8 && mean(stageVals) >= .89;
-      const regOk = !regular.length || mean(regular) >= .9 || (regular.length >= 10 && mean(regular.slice(0, 10)) >= .9);
-      const recOk = !recent.length || mean(recent) >= .9 || (recent.length >= 10 && mean(recent.slice(0, 10)) >= .9);
+      // and a steady ~90% per-leg learner (which equals ~87% on pairs and ~84% on triples) does not
+      // get locked out of challenge pacing by single-note thresholds.
+      const strongThreshold = stage.triple ? .84 : stage.paired ? .87 : .89;
+      const formThreshold = stage.triple ? .84 : stage.paired ? .87 : .90;
+      const strongInStage = stageRegular >= 8 && mean(stageVals) >= strongThreshold;
+      const regOk = !regular.length || mean(regular) >= formThreshold || (regular.length >= 10 && mean(regular.slice(0, 10)) >= formThreshold);
+      const recOk = !recent.length || mean(recent) >= formThreshold || (recent.length >= 10 && mean(recent.slice(0, 10)) >= formThreshold);
       if (!strongInStage && (!regOk || !recOk)) return null;
-      if (stage.paired && st.stageLog.length >= 6 && mean(st.stageLog) < .89) return null;
+      if (stage.paired && st.stageLog.length >= 6 && mean(st.stageLog) < strongThreshold) return null;
 
       const stageList = course(profile, mode).stages;
       const stageFrac = stageList.length > 2 ? clamp((stage.number - 1) / (stageList.length - 2), 0, 1) : 0;
@@ -5342,6 +5374,67 @@
       return age;
     }
 
+    // Adaptive spaced-repetition decay: fragile or hesitant skills resurface sooner (~16 tasks),
+    // solid skills around ~38 tasks, and fast automatic skills stay quiet until ~62 tasks.
+    function skillRetentionUrgency(profile, key, tMode, mode = profile?.mode || 'diatonic') {
+      const results = skillResults(profile, key, mode);
+      if (results.length < 3 || !skillReady(profile, key, mode)) return { due: false, urgency: 0, age: 0 };
+      const age = skillStaleness(profile, key, mode);
+      const hadMiss = results.some(v => v < 1);
+      const fluency = skillFluency(profile, tMode, key, mode);
+      const threshold = (hadMiss || fluency.hesitant) ? 16 : fluency.fast ? 62 : 38;
+      if (age < threshold) return { due: false, urgency: 0, age };
+      return { due: true, urgency: clamp(.35 + (age - threshold) / 28, .35, 1.35), age };
+    }
+
+    // Detect recurring perceptual confusion pairs (expected directed interval -> repeatedly played adjacent span)
+    // across all 8 modes from the existing 600-attempt log without altering profile schemas.
+    function detectConfusions(profile, mode = profile?.mode || 'diatonic', stage = activeStage(profile, mode), limit = 3) {
+      const st = modeState(profile, mode);
+      const attempts = st.attempts;
+      if (!attempts.length || !stage) return [];
+      const allowed = new Set(stage.edges.map(e => e.position));
+      const map = new Map();
+      const start = Math.max(0, attempts.length - 140);
+      for (let i = start; i < attempts.length; i++) {
+        const a = attempts[i];
+        if (a.value !== 0 || a.role === 'boost' || !Number.isInteger(a.played) || !allowed.has(a.pos)) continue;
+        const e = edgeByPosition(a.pos, mode);
+        if (!e || e.silent || e.span === 0) continue;
+        const playedDelta = a.played - e.from.midi;
+        const playedSpan = Math.abs(playedDelta);
+        const playedDir = playedDelta > 0 ? 'up' : playedDelta < 0 ? 'down' : 'same';
+        if (playedSpan <= 0 || playedSpan === e.span || playedDir !== e.direction || Math.abs(playedSpan - e.span) > 2) continue;
+        const id = `${e.keys.directions}->${playedSpan}`;
+        let entry = map.get(id);
+        if (!entry) {
+          entry = {
+            expectedKey: e.keys.directions, expectedIv: e.keys.intervals, direction: e.direction,
+            expectedSpan: e.span, confusedSpan: playedSpan, count: 0, lastIdx: i,
+            sampleEdge: e, confusedMidi: a.played, byPos: new Map(),
+          };
+          map.set(id, entry);
+        }
+        entry.count++;
+        entry.lastIdx = i;
+        entry.sampleEdge = e;
+        entry.confusedMidi = a.played;
+        entry.byPos.set(a.pos, (entry.byPos.get(a.pos) || 0) + 1);
+      }
+      const active = [];
+      for (const entry of map.values()) {
+        if (entry.count < 2) continue;
+        const recent = skillResults(profile, entry.expectedKey, mode).slice(-4);
+        // Retire confusion once the learner has delivered 4 consecutive clean hits on that skill.
+        if (recent.length >= 4 && recent.every(v => v === 1)) continue;
+        const recency = (attempts.length - 1 - entry.lastIdx) / 140;
+        entry.score = entry.count * 1.4 - recency * 1.2;
+        active.push(entry);
+      }
+      active.sort((a, b) => b.score - a.score);
+      return active.slice(0, limit);
+    }
+
     function timeMode(profile, device = 'unknown') {
       const p = profile.preferences;
       return [p.strictEcho, p.speakerGuard, p.echoCanceller, p.browserProcessing].map(Number).join('') + '-' +
@@ -5387,27 +5480,32 @@
       const base = median(comparison);
       const ratio = recentMed / Math.max(.12, base);
       const fast = ratio <= .86 && skillReady(p, key, mode);
-      const hesitant = values.length >= 6 && ratio >= 1.25;
+      const hesitant = values.length >= 4 && ratio >= 1.30;
       const score = clamp((1 - ratio) * 2.2, -1, 1);
-      return { score, fast, hesitant };
+      return { score, fast, hesitant, ratio, base, recentMed };
     }
 
-    function tempoWeight(p, tMode, key, mode = p?.mode || 'diatonic') {
+    function tempoWeight(p, tMode, key, mode = p?.mode || 'diatonic', { gentle = false } = {}) {
       const st = modeState(p, mode);
       const values = validTimes(p, tMode, key, mode);
-      if (!skillReady(p, key, mode) || values.length < 6) return 1;
+      if (!skillReady(p, key, mode) || values.length < 4) return 1;
       const span = +key.replace(/^s:/, '').split(':')[0];
-      const comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key &&
+      let comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key &&
         k.startsWith('s:') === key.startsWith('s:') && Math.abs(+k.replace(/^s:/, '').split(':')[0] - span) <= 1)
         .flatMap(k => validTimes(p, tMode, k, mode));
-      if (comparison.length < 8) return 1;
+      if (comparison.length < 8) {
+        comparison = Object.keys(st.timing[tMode] || {}).filter(k => k !== key && k.startsWith('s:') === key.startsWith('s:'))
+          .flatMap(k => validTimes(p, tMode, k, mode));
+      }
+      if (comparison.length < 6) return 1;
       const base = median(comparison);
-      const limit = 1.25 * base;
-      if (values.length >= 8 && values.slice(-6).filter(t => t > limit).length >= 4) {
-        return st.completed ? 1.2 : 1.05;
+      const limit = 1.28 * base;
+      if (!gentle && ((values.length >= 8 && values.slice(-6).filter(t => t > limit).length >= 4) ||
+          (values.length >= 4 && values.slice(-4).filter(t => t > limit).length >= 3))) {
+        return st.completed ? 1.28 : 1.18;
       }
       // Already-ready and super-automatic skills get a light weight reduction so we don't bore the learner.
-      if (!st.completed && median(values.slice(-5)) <= .84 * base) return .88;
+      if (!st.completed && values.length >= 5 && median(values.slice(-5)) <= .84 * base) return .86;
       return 1;
     }
 
@@ -5418,16 +5516,18 @@
       if (ownWeight >= 5) return 0;
       let sum = 0, count = 0;
       for (const other of TRAINING_MODES) {
-        if (other === mode || interval.silent && !isPairMode(other)) continue;
-        const otherKey = usesChromaticScale(other)
-          ? String(interval.span)
-          : INTERVAL_KEYS.find(k => Number(k.split(':')[1]) === interval.span);
-        if (!otherKey && interval.span) continue;
-        const res = (modeState(profile, other).skills[(interval.silent ? 's:' : '') + (otherKey || '0:0') + ':' + interval.direction] || [])
-          .filter(v => v !== ASSISTED);
-        if (res.length < 4) continue;
-        sum += mean(res.slice(-6));
-        count++;
+        if (other === mode || interval.silent && !isPairMode(other) && !isHarmonyMode(other)) continue;
+        const otherKeys = usesChromaticScale(other)
+          ? [String(interval.span)]
+          : (interval.span ? INTERVAL_KEYS.filter(k => Number(k.split(':')[1]) === interval.span) : ['0:0']);
+        if (!otherKeys.length) continue;
+        for (const otherKey of otherKeys) {
+          const res = (modeState(profile, other).skills[(interval.silent ? 's:' : '') + otherKey + ':' + interval.direction] || [])
+            .filter(v => v !== ASSISTED);
+          if (res.length < 4) continue;
+          sum += mean(res.slice(-6));
+          count++;
+        }
       }
       if (!count) return 0;
       const avg = sum / count;
@@ -5626,7 +5726,14 @@
           .2 * relatedDifficulty(profile, e, mode);
         if (weight <= score) continue;
         const alternatives = studyMoves(stage, e).filter(m => m.to !== e.to);
-        const confused = alternatives.find(m => errors.filter(x => x.a.pos === a.pos && x.a.played === m.to.midi).length >= 2);
+        const exactConfused = alternatives.find(m => errors.filter(x => x.a.pos === a.pos && x.a.played === m.to.midi).length >= 2);
+        const dirConfused = !exactConfused ? alternatives.find(m =>
+          m.direction === e.direction && Math.abs(m.span - e.span) <= 2 &&
+          errors.filter(x => Number.isInteger(x.a.played) &&
+            Math.abs(x.a.played - x.e.from.midi) === m.span &&
+            Math.sign(x.a.played - x.e.from.midi) === Math.sign(m.to.midi - m.from.midi)).length >= 2
+        ) : null;
+        const confused = exactConfused || dirConfused;
         const nearer = alternatives.filter(m => m.span < e.span && (!m.span || m.direction === e.direction));
         // A successful delayed control already demonstrated the isolated move.
         // Reserve another passage for a different lead or a recurring confusion.
@@ -5739,9 +5846,10 @@
       return st.focus.find(f => stage.edges.some(e => e.position === f.pos));
     }
 
-    function roundBonus(graded, hits, cleanRound, streak) {
+    function roundBonus(graded, hits, cleanRound, streak, comeback = false) {
       const flowBonus = cleanRound ? Math.min(15, (streak - 1) * 5) : 0;
-      return graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) + flowBonus : 0;
+      const comebackBonus = comeback && cleanRound ? 10 : 0;
+      return graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) + flowBonus + comebackBonus : 0;
     }
 
     class Training {
@@ -5771,14 +5879,23 @@
         const st = modeState(profile, this.trainingMode);
         this.mode = Object.keys(st.timing).at(-1) || timeMode(profile);
         this.cleanStreak = 0;
+        this.stageCleanStreak = 0;
         for (let i = st.attempts.length - 1; i >= 0; i--) {
           const a = st.attempts[i];
           if (a.repeat || a.role === 'boost') continue;
-          if (a.value === 1) this.cleanStreak++;
-          else break;
+          if (a.value === 1) {
+            this.cleanStreak++;
+            if (a.stage === this.stage.number) this.stageCleanStreak++;
+          } else break;
         }
         this.streakBeforeMiss = 0;
+        this.stageStreakBeforeMiss = 0;
         this.cleanRounds = 0;
+        this.hadMissInPrevRound = false;
+        this.easyRecoveryHits = 0;
+        this.lastReliefBucket = null;
+        this.nearMasteryAnnounced = new Set();
+        this.hesitantSkills = new Set();
         this.flowLevel = clamp(this.cleanStreak / 15, 0, 1);
         this.sessionWarmup = 0;
         this.contrastedFocus = new Set();
@@ -5802,40 +5919,109 @@
         this.beginSession();
       }
 
-      beginSession() {
+      beginSession({ coldStart = false } = {}) {
         this.resetPair();
         // After Play there is no reliable preceding pitch, even if a
         // partially completed round survived a pause.
         if (this.current) this.current.anchor = true;
-        if (!this.preview && this.stage.number >= 2 && this.state.attempts.length >= 5) {
-          this.sessionWarmup = 1;
+        if (!this.preview && (coldStart || (this.stage.number >= 2 && this.state.attempts.length >= 5))) {
+          this.sessionWarmup = coldStart && this.stage.number >= 2 ? 2 : 1;
         }
       }
 
       updateFlow(hit, breakthrough = false) {
         if (hit) {
           this.cleanStreak++;
+          this.stageCleanStreak++;
           this.flowLevel = clamp(this.flowLevel + (breakthrough ? .22 : .075), 0, 1);
         } else {
           this.streakBeforeMiss = this.cleanStreak;
+          this.stageStreakBeforeMiss = this.stageCleanStreak;
           this.cleanStreak = 0;
+          this.stageCleanStreak = 0;
           this.cleanRounds = 0;
+          this.easyRecoveryHits = 0;
           this.flowLevel = Math.max(0, this.flowLevel * .45 - .08);
         }
       }
 
-      // Target success probability curve across the 5-note round (Wilson ~85% sweet spot + Peak-End arc).
+      // Live rolling thermostat: tracks recent 12-task form against the 4/5 (80%) floor,
+      // enforces the Peak-End Rule on slot 5, and prevents clustering back-to-back stretch leaps.
+      teacherThermostat() {
+        const st = this.state;
+        const recent = [];
+        for (let i = st.attempts.length - 1; i >= 0 && recent.length < 12; i--) {
+          const a = st.attempts[i];
+          if (a.role === 'boost' || a.repeat || practiceRole(a.role)) continue;
+          recent.push(a.value);
+        }
+        const recentAcc = recent.length >= 5 ? mean(recent)
+          : st.stageLog.length >= 4 ? mean(st.stageLog.slice(-8)) : .84;
+        const roundMisses = this.round.filter(t => t.status === 'miss').length;
+        const slotIdx = this.round.length;
+        const isSlot5 = slotIdx === ROUND_SIZE - 1;
+        const lastDiff = this.recentDifficulties.at(-1);
+        const recentHard = lastDiff !== undefined && lastDiff < .74;
+        const doubleHard = this.recentDifficulties.length >= 2 &&
+          this.recentDifficulties.slice(-2).every(p => p < .78);
+        let pressure = 0;
+        if (recentAcc < .76) pressure = -.75;
+        else if (recentAcc < .81) pressure = -.42;
+        else if (recentAcc >= .92 && this.flowLevel >= .42 && roundMisses === 0) pressure = .48;
+        else if (recentAcc >= .88 && this.flowLevel >= .25 && roundMisses === 0) pressure = .22;
+        const slot5Guard = isSlot5 ? (roundMisses > 0 ? 'protect' : 'capstone') : null;
+        const stretchCooldown = recentHard || doubleHard || roundMisses > 0;
+        return { recentAcc, pressure, slot5Guard, stretchCooldown, roundMisses, slotIdx };
+      }
+
+      // Target success probability curve across the 5-note round (Wilson ~85% sweet spot + Peak-End arc + live thermostat).
       waveTargetProb(slotIdx, roundMisses) {
         if (this.sessionWarmup > 0) return .89;
         const diff = this.difficulty;
-        const arc = slotIdx <= 0 ? .85
-          : slotIdx === 1 ? .81
-          : slotIdx === 2 ? .80
-          : slotIdx === 3 ? (roundMisses > 0 ? .86 : .79)
-          : (roundMisses > 0 ? .88 : .83);
-        const recentHard = this.recentDifficulties.length >= 2 &&
-          this.recentDifficulties.slice(-2).every(p => p < .76);
-        return clamp(arc + (recentHard ? .07 : 0) - diff * .055, .64, .93);
+        const th = this.teacherThermostat();
+        const arc = slotIdx <= 0 ? .86
+          : slotIdx === 1 ? .82
+          : slotIdx === 2 ? .79
+          : slotIdx === 3 ? (roundMisses > 0 ? .88 : .80)
+          : (roundMisses > 0 ? .91 : .85);
+        const reliefBump = th.stretchCooldown && !roundMisses ? .05 : 0;
+        return clamp(arc + reliefBump - th.pressure * .055 - diff * .055, .66, .94);
+      }
+
+      // Near-mastery spotlight (Zeigarnik pull): when a stage is >= 78% ready with only 1-4 gaps left
+      // and the round is healthy, focus smoothly on closing out the stage without grinding plateaus.
+      nearMasteryActive(status) {
+        if (!status || status.stage.final || status.restricted || this.struggling()) return false;
+        const local = stageLocalProgress(this.profile, this.trainingMode);
+        const gaps = (status.missing?.length || 0) + (status.missingKeys?.length || 0);
+        return local >= .78 && gaps <= 4;
+      }
+
+      // Both signs of trouble come from the stage log, which relief tasks never change.
+      needsRelief() {
+        return this.struggling() || this.recentMisses(5) >= 2;
+      }
+
+      // Scaffolded Re-Entry Ladder: without it needsRelief() could never end by itself and would lock a
+      // learner out of the stage goals forever. When recent play has stabilized
+      // (>= 4 clean recovery hits), admits ONE gentlest possible stage goal on slots 2-4 wrapped inside
+      // a 4/5-protected round.
+      shouldReenterNew() {
+        const s = this.stage;
+        if (this.preview || s.final && s.harmony || !this.needsRelief()) return false;
+        if (this.lastTask?.status === 'miss') return false;
+        if (this.round.some(t => t.status === 'miss' || t.reentry)) return false;
+        const slotIdx = this.round.length;
+        if (slotIdx < 1 || slotIdx >= ROUND_SIZE - 1) return false; // Never on slot 1 or slot 5 (Peak-End)
+        const recentStage = this.state.stageLog.slice(-5);
+        const steadyNow = recentStage.length >= 4 && mean(recentStage) >= .80;
+        return this.easyRecoveryHits >= (steadyNow ? 4 : 5);
+      }
+
+      // On stage 1 every interval is a stage goal, so relief hits count there as well.
+      countRecovery(task, value) {
+        if (value === 0 || task.reentry || task.fresh && !practiceRole(task.role)) this.easyRecoveryHits = 0;
+        else if (value === 1 && this.needsRelief()) this.easyRecoveryHits++;
       }
 
       waveBonus(pSuccess, pTarget) {
@@ -6103,14 +6289,17 @@
         }
       }
 
-      // Share of new material: generous while it goes well, small while the learner struggles.
+      // Share of new material: generous while it goes well, small while the learner struggles,
+      // and responsive to the live 4/5 thermostat.
       newShare() {
         const recent = this.state.newLog.slice(-6);
         let base = .55;
         if (recent.length >= 3) {
           const accuracy = mean(recent);
-          base = accuracy >= .85 ? .72 : accuracy >= .70 ? .62 : accuracy >= .55 ? .42 : .22;
+          base = accuracy >= .85 ? .72 : accuracy >= .70 ? .62 : accuracy >= .55 ? .42 : .24;
         }
+        const th = this.teacherThermostat();
+        base = clamp(base + th.pressure * .14, .16, .88);
         const diff = this.difficulty;
         return diff ? clamp(base + diff * .14, .12, .94) : base;
       }
@@ -6187,6 +6376,12 @@
         return Math.max(count, roundM);
       }
 
+      // How familiar the interval was is only known before the mistake is recorded.
+      noteMiss(task) {
+        task.missCount = (task.missCount || 0) + 1;
+        if (task.missCount === 1 && task.interval) task.familiarity = estimateSuccess(this.profile, task.interval, this.trainingMode);
+      }
+
       // Whether the rest of the current 5-note round (or the start of the next round
       // right after a miss/rough patch) should be cushioned with reliable,
       // level-appropriate intervals so the learner recovers smoothly.
@@ -6199,9 +6394,13 @@
         if (diff === 0) {
           if (justMissed || roundMisses >= 2 || recentM >= 2 || this.struggling()) return true;
           const missedTask = this.round.find(t => t.status === 'miss');
-          const missedPos = missedTask?.interval?.position ?? missedTask?.intervals?.[missedTask?.index ?? 0]?.position;
+          const missedEdge = missedTask?.interval ?? missedTask?.intervals?.[missedTask?.index ?? 0];
+          const missedPos = missedEdge?.position;
           const f = missedPos ? this.state.focus.find(item => item.pos === missedPos) : null;
-          const singleSlip = this.streakBeforeMiss >= 12 && recentM <= 1 && (!f || f.misses <= 1);
+          // Never bypass cushioning on a carried-over streak from an easier stage or on an unfamiliar new interval!
+          const provenHere = this.streakBeforeMiss >= 12 && this.stageStreakBeforeMiss >= 8;
+          const missedNewRisk = Boolean(missedTask?.fresh && missedTask.familiarity < .86);
+          const singleSlip = provenHere && !missedNewRisk && recentM <= 1 && (!f || f.misses <= 1);
           return !singleSlip;
         }
         if (diff === 1) return justMissed || roundMisses >= 2 || recentM >= 3 || this.struggling() || this.random() < .75;
@@ -6298,7 +6497,25 @@
         return { s, misses, freshMiss, hitsSinceMiss, depth, step, fragile, focusPositions };
       }
 
-      soundingCushionOk(e, { s, depth, step, focusPositions }, { pSuccess, fam }, { allowThird = true, strictSecond = false } = {}) {
+      // Personally proven, non-obvious comfort intervals (pure 4th, pure 5th, octave)
+      // or auditory-memory echo leaps onto a pitch still ringing in working memory.
+      // Lets high-stage downshifting feel natural and musical rather than collapsing to baby seconds.
+      isMasteredComfortEdge(e, { pSuccess, fam, ctx }, { step, depth, fragile, focusPositions }) {
+        if (fragile || depth < 2 || step < 1) return false;
+        if (e.span !== 5 && e.span !== 7 && e.span !== 12) return false;
+        if (focusPositions.has(e.position)) return false;
+        if (this.chromatic && ctx?.regime === 'alien') return false;
+        const res = skillResults(this.profile, e.keys.directions, this.trainingMode);
+        const proven = res.length >= 4 && mean(res.slice(-5)) >= .90 && pSuccess >= .88 &&
+          !skillFluency(this.profile, this.mode, e.keys.directions, this.trainingMode).hesitant;
+        if (proven) return true;
+        // Auditory-memory echo leap: destination pitch was heard 1-3 notes ago (4th/5th only, after >=2 recovery hits)
+        if (step >= 2 && (e.span === 5 || e.span === 7) && fam >= .72 && pSuccess >= .84) return true;
+        return false;
+      }
+
+      soundingCushionOk(e, prof, { pSuccess, fam, ctx }, { allowThird = true, strictSecond = false } = {}) {
+        const { s, depth, step, fragile, focusPositions } = prof;
         const maxSecond = this.chromatic ? 2 : 1;
         const maxThird = this.chromatic ? 4 : 2;
         const size = this.chromatic ? e.span : e.steps;
@@ -6307,9 +6524,12 @@
         if (!s.final && s.isNew(e)) return false;
         if (e.span === 6) return false; // Never use tritones during recovery cushioning.
         if (focusPositions.has(e.position)) return false;
-        if (size <= maxThird) return pSuccess >= (fam >= .5 ? .62 : .70);
+        if (this.chromatic && fragile && ctx?.regime === 'alien') return false;
+        if (size <= maxThird) return pSuccess >= (fam >= .45 ? .62 : .70);
         const isPureFourth = this.chromatic ? e.span === 5 : (e.steps === 3 && e.span === 5);
-        if (isPureFourth) return depth >= 2 && step >= 2 && pSuccess >= (fam >= .5 ? .74 : .80);
+        if (isPureFourth && depth >= 2 && step >= 2 && pSuccess >= (fam >= .5 ? .74 : .80)) return true;
+        // Non-obvious mastered anchors (proven 4ths, 5ths, octaves or fresh-memory echoes)
+        if (this.isMasteredComfortEdge(e, { pSuccess, fam, ctx }, prof)) return true;
         return false;
       }
 
@@ -6416,28 +6636,36 @@
 
         const targetDiff = strictSecond ? 1.0
           : depth === 0 ? 1.0
-          : depth === 1 ? (fragile ? .90 : step === 0 ? 1.08 : step === .5 ? 1.38 : step === 1 ? 1.58 : 1.78)
-          : (fragile ? .95 : step === 0 ? 1.15 : step === .5 ? 1.50 : step === 1 ? 1.74 : (depth >= 3 ? 1.98 : 1.92));
+          : depth === 1 ? (fragile ? .92 : step === 0 ? 1.32 : step === .5 ? 1.56 : step === 1 ? 1.76 : 1.95)
+          : (fragile ? .96 : step === 0 ? 1.46 : step === .5 ? 1.72 : step === 1 ? 2.02 : (depth >= 3 ? 2.38 : 2.22));
         const maxDiff = strictSecond ? 1.75
           : depth === 0 ? 1.75
-          : depth === 1 ? (fragile ? 1.85 : step === 0 ? 2.30 : step === .5 ? 2.60 : step === 1 ? 2.80 : 3.00)
-          : (fragile ? 1.95 : step === 0 ? 2.40 : step === .5 ? 2.85 : step === 1 ? 3.10 : (depth >= 3 ? 3.35 : 3.30));
-        const sigma = depth === 0 ? .65 : step === 0 ? .72 : step <= 1 ? .90 : 1.00;
+          : depth === 1 ? (fragile ? 1.85 : step === 0 ? 2.40 : step === .5 ? 2.68 : step === 1 ? 2.90 : 3.10)
+          : (fragile ? 1.95 : step === 0 ? 2.55 : step === .5 ? 2.95 : step === 1 ? 3.55 : (depth >= 3 ? 4.45 : 3.95));
+        const sigma = depth === 0 ? .65 : step === 0 ? .78 : step <= 1 ? .96 : 1.15;
 
-        // Group by interval category so seconds/thirds/fourths compete fairly regardless of candidate count.
+        const lastMissedEdge = this.round.findLast(t => t.status === 'miss')?.interval;
+        const missedDirKey = lastMissedEdge?.keys?.directions ?? null;
+
+        // Group by interval category so seconds/thirds/fourths/mastered-fifths compete fairly regardless of candidate count.
         const buckets = new Map();
         const mustApproach = Boolean(target && slotsLeft >= 1 && curDist >= slotsLeft * stepSize);
         for (const { e, info } of candidates) {
           const bucket = (preferSemitone && this.chromatic && e.span === 1) ? 'semi' : this.intervalBucket(e);
           // Value familiar pitches from earlier in this/last round, but don't reward immediate A->B->A ping-pong.
-          const famBonus = e.to !== previous ? info.fam * .12 : 0;
-          let quality = info.pSuccess + famBonus - info.diff * .04;
-          if (this.chromatic) {
-            if (preferSemitone && e.span === 1) quality += .12;
-            if (info.ctx.regime === 'anchored') quality += .08;
-            else if (info.ctx.regime === 'alien') quality -= .14;
+          const famBonus = e.to !== previous ? info.fam * .14 : 0;
+          let quality = info.pSuccess + famBonus - info.diff * .035;
+          // On stage 1-2 (seconds only), comfort prefers central familiar pitches and avoids repeating the missed direction/quality.
+          if (depth === 0) {
+            if (missedDirKey && e.keys.directions === missedDirKey) quality -= .24;
+            if (Math.abs(e.to.midi - 64) <= 5) quality += .09;
           }
-          if (e.to === previous && beforePrevious === from) quality -= .28;
+          if (this.chromatic) {
+            if (preferSemitone && e.span === 1) quality += .08;
+            if (info.ctx.regime === 'anchored') quality += .09;
+            else if (info.ctx.regime === 'alien') quality -= .16;
+          }
+          if (e.to === previous && beforePrevious === from) quality -= .30;
           else if (e.to === previous) quality -= .16;
           const hitsMissing = Boolean(missingPositions?.has(e.position));
           if (hitsMissing) quality += .16;
@@ -6480,7 +6708,10 @@
 
         const picked = this.sampleByTargetDiff(activeBuckets, targetDiff, maxDiff, sigma, (key, item) => {
           let mult = 1;
-          if (preferSemitone && key === 'semi') mult *= 1.55;
+          if (preferSemitone && key === 'semi') mult *= fragile ? 1.45 : 1.15;
+          if (!fragile && depth >= 1 && this.lastReliefBucket && key === this.lastReliefBucket && (key === 'sec' || key === 'semi')) {
+            mult *= .70; // Avoid obvious back-to-back baby seconds when thirds/mastered anchors are available.
+          }
           if (item.hitsMissing) mult *= 1.45;
           if (target && curDist > 0) {
             if (item.movesCloser) mult *= 1.85;
@@ -6488,7 +6719,70 @@
           }
           return mult;
         });
+        this.lastReliefBucket = this.intervalBucket(picked.e);
         return picked.e;
+      }
+
+      // Pick the single gentlest, most familiar stage goal edge for scaffolded re-entry after struggle.
+      pickScaffoldedNewEdge(from) {
+        const s = this.stage;
+        const previous = this.history.at(-2);
+        const directGoals = (s.moves.get(from) || []).filter(e =>
+          (s.final || s.isNew(e)) && this.repeatStatus(e) === 'independent');
+        const pool = directGoals.length ? directGoals
+          : s.goals.filter(e => this.repeatStatus(e) === 'independent');
+        if (!pool.length) return null;
+        const scored = pool.map(e => {
+          const ctx = this.chromatic ? makeChromaticInterval(e.from, e.to, e.from === from ? previous : null, this.tonal.state) : e;
+          const pSuccess = estimateSuccess(this.profile, ctx, this.trainingMode);
+          const fam = this.pitchFamiliarity(e.to.midi);
+          const regBonus = this.chromatic ? (ctx.regime === 'anchored' ? .35 : ctx.regime === 'alien' ? -.45 : 0) : 0;
+          const directBonus = e.from === from ? .45 : 0;
+          const centerBonus = Math.abs(e.to.midi - 64) <= 7 ? .15 : 0;
+          return { e, score: pSuccess * 2.2 + fam * .55 + regBonus + directBonus + centerBonus - e.span * .03 + this.random() * .15 };
+        }).sort((a, b) => b.score - a.score);
+        return scored[0].e;
+      }
+
+      // Pick the gentlest possible new-goal phrase for pairs/triples scaffolded re-entry.
+      pickScaffoldedNewPhrase(last) {
+        const s = this.stage;
+        if (!last) return null;
+        const entries = (s.entries.get(last) || []).filter(s.allowsLink);
+        const cands = [];
+        for (const rawLink of entries) {
+          const link = silentInterval(last, rawLink.to, this.history.at(-2), this.tonal.state);
+          const linkIsNew = s.isNew(link);
+          const first = link.to;
+          const lInfo = this.edgeDifficulty(link, { ctxEdge: link });
+          for (const leg1 of s.moves.get(first) || []) {
+            const leg1IsNew = s.isNew(leg1);
+            if (!this.triple) {
+              if (!linkIsNew && !leg1IsNew) continue;
+              const notes = [first, leg1.to];
+              if (this.repeatsPhrase(notes)) continue;
+              const info1 = this.edgeDifficulty(leg1, { extraRecent: [first.midi] });
+              const score = Math.min(lInfo.pSuccess, info1.pSuccess) * 2.0 - (lInfo.diff + info1.diff) * .22 +
+                (lInfo.fam + info1.fam) * .25 + (link.span === 0 ? .35 : 0) + this.random() * .15;
+              cands.push({ notes, score });
+            } else {
+              const info1 = this.edgeDifficulty(leg1, { extraRecent: [first.midi] });
+              for (const leg2 of s.moves.get(leg1.to) || []) {
+                if (!linkIsNew && !leg1IsNew && !s.isNew(leg2)) continue;
+                const notes = [first, leg1.to, leg2.to];
+                if (this.repeatsPhrase(notes)) continue;
+                const info2 = this.edgeDifficulty(leg2, { extraRecent: [first.midi, leg1.to.midi] });
+                const score = Math.min(lInfo.pSuccess, info1.pSuccess, info2.pSuccess) * 2.0 -
+                  (lInfo.diff + info1.diff + info2.diff) * .18 + (lInfo.fam + info1.fam + info2.fam) * .18 +
+                  (link.span === 0 ? .35 : 0) + this.random() * .15;
+                cands.push({ notes, score });
+              }
+            }
+          }
+        }
+        if (!cands.length) return null;
+        cands.sort((a, b) => b.score - a.score);
+        return cands[0].notes;
       }
 
       // Graduated, stage-aware easy phrase picker for pairs & triples:
@@ -6501,14 +6795,14 @@
         if (!entries.length) return null;
 
         const baseTarget = depth === 0 ? 1.0
-          : depth === 1 ? (fragile ? .95 : step === 0 ? 1.05 : step === .5 ? 1.35 : step === 1 ? 1.60 : 1.85)
-          : (fragile ? 1.00 : step === 0 ? 1.15 : step === .5 ? 1.50 : step === 1 ? 1.80 : (depth >= 3 ? 2.15 : 2.00));
+          : depth === 1 ? (fragile ? .95 : step === 0 ? 1.12 : step === .5 ? 1.44 : step === 1 ? 1.72 : 1.98)
+          : (fragile ? 1.00 : step === 0 ? 1.20 : step === .5 ? 1.56 : step === 1 ? 1.96 : (depth >= 3 ? 2.46 : 2.22));
         const baseMax = depth === 0 ? 1.85
-          : depth === 1 ? (fragile ? 2.10 : step === 0 ? 2.55 : step === .5 ? 3.00 : step === 1 ? 3.35 : 3.65)
-          : (fragile ? 2.20 : step === 0 ? 2.80 : step === .5 ? 3.30 : step === 1 ? 3.70 : (depth >= 3 ? 4.15 : 3.90));
-        const targetDiff = this.triple ? baseTarget + .85 : baseTarget;
-        const maxDiff = this.triple ? baseMax + .95 : baseMax;
-        const sigma = this.triple ? (step === 0 ? .88 : 1.05) : (step === 0 ? .80 : 1.00);
+          : depth === 1 ? (fragile ? 2.10 : step === 0 ? 2.55 : step === .5 ? 3.05 : step === 1 ? 3.40 : 3.70)
+          : (fragile ? 2.20 : step === 0 ? 2.80 : step === .5 ? 3.35 : step === 1 ? 3.85 : (depth >= 3 ? 4.55 : 4.15));
+        const targetDiff = this.triple ? baseTarget + .92 : baseTarget;
+        const maxDiff = this.triple ? baseMax + 1.05 : baseMax;
+        const sigma = this.triple ? (step === 0 ? .94 : 1.12) : (step === 0 ? .88 : 1.08);
         const pruneLimit = maxDiff + .90;
 
         const buckets = new Map();
@@ -6590,6 +6884,11 @@
                 if (phraseDiff > pruneLimit) continue;
                 const minP = Math.min(linkInfo.pSuccess, info1.pSuccess, info2.pSuccess);
                 let quality = minP * 1.15 + (linkInfo.fam * .16 + info1.fam * .09 + info2.fam * .09) - phraseDiff * .025 + steerBonus(third);
+                // Reward consonant triad arpeggio outlines (e.g. C-E-G / G-E-C): wide, musical, yet effortless to hear!
+                const triadOutline = leg1Bucket === 'third' && leg2Bucket === 'third' &&
+                  Math.sign(second.midi - first.midi) === Math.sign(third.midi - second.midi) &&
+                  Math.abs(third.midi - first.midi) === 7;
+                if (triadOutline) quality += .22;
                 if (third === first) quality -= .10;
                 if (this.chromatic && info1.ctx.regime === 'alien') quality -= .12;
                 if (this.chromatic && info2.ctx.regime === 'alien') quality -= .12;
@@ -6606,10 +6905,20 @@
         }
 
         const picked = this.sampleByTargetDiff(buckets, targetDiff, maxDiff, sigma, (key) => {
-          if (key.startsWith('p:')) return step === 0 ? 1.45 : 1.15;
-          if (key.startsWith('third:')) return .65;
-          return 1;
+          let mult = 1;
+          if (key.startsWith('p:')) mult *= step === 0 ? 1.38 : 1.05;
+          if (key.startsWith('third:')) mult *= .72;
+          if (!fragile && depth >= 1 && (key === 'p:sec' || key === 'p:sec+sec') && this.lastReliefBucket === key) {
+            mult *= .68; // Avoid repetitive Prime+second chains when unlocked thirds / silent seconds exist.
+          }
+          return mult;
         });
+        if (picked) {
+          const bKey = picked.notes.length === 2
+            ? `${this.intervalBucket(silentInterval(last, picked.notes[0]))}:${this.intervalBucket(this.buildEdge(picked.notes[0], picked.notes[1], last))}`
+            : null;
+          this.lastReliefBucket = bKey;
+        }
         return picked ? picked.notes : null;
       }
 
@@ -6688,13 +6997,12 @@
         return null;
       }
 
-      planContrast(from, s, st, focus, original) {
-        // One-shot 1-step confusion contrast from the same starting note when a
-        // recurring error on a larger interval repeatedly lands on an adjacent neighbor
-        // in the same direction (e.g. major third vs perfect fourth).
-        if (focus.tries === 0 && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focus.pos) &&
-            !this.struggling() && from === original.from &&
-            (this.chromatic ? original.span > 2 : original.steps > 1)) {
+      findConfusionContrast(from, s, st, focus, original) {
+        if (!focus || !original || focus.misses < 2 || focus.control || this.contrastedFocus.has(focus.pos) ||
+            this.struggling() || (this.chromatic ? original.span <= 2 : original.steps <= 1)) return null;
+        const moves = s.moves.get(from) || [];
+        // 1. Exact-position repeated confusion from original.from
+        if (from === original.from) {
           const playedCounts = new Map();
           for (let i = st.attempts.length - 1; i >= 0; i--) {
             const a = st.attempts[i];
@@ -6704,13 +7012,31 @@
           }
           const confusedMidi = [...playedCounts.entries()].sort((a, b) => b[1] - a[1])[0];
           if (confusedMidi && confusedMidi[1] >= 2) {
-            const contrastEdge = (s.moves.get(from) || []).find(m =>
+            const contrastEdge = moves.find(m =>
               m.to.midi === confusedMidi[0] && m.position !== focus.pos &&
               m.direction === original.direction && Math.abs(m.span - original.span) <= 2);
-            if (contrastEdge) {
-              this.contrastedFocus.add(focus.pos);
-              return { edge: contrastEdge, role: 'relief', lead: null, contrastFor: focus.pos };
-            }
+            if (contrastEdge) return contrastEdge;
+          }
+        }
+        // 2. Interval-level confusion across starting pitches (e.g. confusing P4↑ with M3↑ anywhere)
+        const confusions = detectConfusions(this.profile, this.trainingMode, s, 6);
+        const match = confusions.find(c => c.expectedKey === original.keys.directions);
+        if (match) {
+          const contrastEdge = moves.find(m =>
+            m.direction === original.direction && m.span === match.confusedSpan && m.position !== focus.pos);
+          if (contrastEdge) return contrastEdge;
+        }
+        return null;
+      }
+
+      planContrast(from, s, st, focus, original) {
+        // Side-by-side 1-step confusion contrast when a recurring error repeatedly lands on
+        // an adjacent neighbor in the same direction (works both at original.from and interval-wide).
+        if (focus.tries === 0) {
+          const contrastEdge = this.findConfusionContrast(from, s, st, focus, original);
+          if (contrastEdge) {
+            this.contrastedFocus.add(focus.pos);
+            return { edge: contrastEdge, role: 'relief', lead: null, contrastFor: focus.pos };
           }
         }
         return null;
@@ -6821,10 +7147,15 @@
         const pendingFocus = focus && !focus.wait && focus.tries < 2 ? original : null;
         const hasHarder = s.edges.some(e => this.chromatic ? e.span > 1 : e.steps > 1);
         const isSecondFocus = Boolean(pendingFocus && (this.chromatic ? pendingFocus.span <= 2 : pendingFocus.steps <= 1));
-        // Once a 5-note round has a miss, cushion the rest of the round with graduated,
-        // stage-appropriate easy intervals (not just seconds) so the learner recovers
-        // cleanly without feeling patronized, while steering toward any pending correction.
-        // A missed second can still be corrected after one relief step since it is already a second.
+        // Scaffolded Re-Entry Ladder: struggling must not starve the stage goals forever.
+        if (this.shouldReenterNew()) {
+          const reentry = this.pickScaffoldedNewEdge(from);
+          if (reentry) return { edge: reentry, role: 'new', lead: null, reentry: true };
+        }
+        // Once a 5-note round has a miss, cushion the rest of the round with graduated, stage-appropriate
+        // intervals (including personally mastered 4ths/5ths/octaves on high stages) so the learner finishes
+        // 4/5 cleanly without baby-steps. Where seconds are all there is, nothing easier exists, and tasks
+        // that do not count would only make these first stages two or three times as long.
         if (hasHarder && this.shouldCushionRound(roundMisses, justMissed) && (justMissed || !isSecondFocus)) {
           const relief = this.planRelief(from, s, status, focus, pendingFocus, roundMissTasks, justMissed);
           if (relief) return relief;
@@ -6850,11 +7181,10 @@
         const introStages = this.chromatic ? [1, 2, 4, 6, 7, 8, 9, 10] : [1, 3, 7, 8, 11, 12, 13, 14, 15];
         const introduce = !s.final && introStages.includes(s.number) && missingQuality;
         const activeBoosts = activeBoostKeys(p, mode);
-        // Session Warm-up: open a fresh session on higher stages with one reliable, inviting move
-        // unless already mid-fast-track.
-        if (this.sessionWarmup > 0 && !introduce && !focus && !activeBoosts.length && !roundMisses &&
-            s.number >= 2 && !status.challenge) {
-          this.sessionWarmup = 0;
+        // Session Warm-up: open a fresh/returning session with 1-2 welcoming, high-confidence moves
+        // across all stages >= 2 (even for strong learners returning with a cold ear!).
+        if (this.sessionWarmup > 0 && !introduce && !focus && !activeBoosts.length && !roundMisses) {
+          this.sessionWarmup--;
           const warmup = this.planWarmup(s.moves.get(from), p, mode, s);
           if (warmup) return warmup;
         } else if (this.sessionWarmup > 0) {
@@ -6946,7 +7276,9 @@
         const finalAccMean = s.final ? mean(s.pool.map(k => mean(skillResults(p, k, mode)))) : 1;
         const missingRegimeSet = new Set(status.missingRegimeSpans || []);
         const rank = new Map();
-        const allowRefresh = !s.final && roundMisses === 0 && !this.round.some(t => t.refresher);
+        const th = this.teacherThermostat();
+        const nearSpotlight = this.nearMasteryActive(status);
+        const allowRefresh = !s.final && roundMisses === 0 && !this.round.some(t => t.refresher) && !nearSpotlight;
         for (const key of s.pool) {
           const results = skillResults(p, key, mode);
           const ready = !s.final && skillReady(p, key, mode);
@@ -6955,9 +7287,16 @@
           const deficit = Math.max(0, (s.final ? FULL_ATTEMPTS : SKILL_READY.attempts) - results.length);
           let need = (ready || s.final ? 0 : 2.2) + weakness * 4.5 + deficit * .4;
           let urgent = false;
-          // Lightweight Spaced-Repetition Refresh: gently touch mastered skills unseen for 45+ tasks.
-          const stale = allowRefresh && ready && results.length >= 3 && skillStaleness(p, key, mode) >= 45;
-          if (stale) need += .85;
+          // Adaptive Spaced-Repetition Refresh: fragile/hesitant skills resurface faster (~16 tasks),
+          // solid skills ~38, fast automatic skills ~62.
+          const ret = allowRefresh ? skillRetentionUrgency(p, key, this.mode, mode) : { due: false, urgency: 0 };
+          const stale = ret.due;
+          if (stale) need += .65 + ret.urgency;
+          // Near-mastery spotlight: decisively finish the last 1-3 missing skills without stalling at 96%.
+          if (nearSpotlight && (status.missing.includes(key) || status.missingKeys.includes(key) || status.challenge?.missing?.includes(key))) {
+            need += 2.8;
+            urgent = true;
+          }
           // Final-stage stall prevention: decisively prioritize under-sampled or sub-95% skills over convenient moves.
           if (s.final) {
             if (deficit > 0) {
@@ -6968,7 +7307,7 @@
               urgent = true;
             }
           }
-          rank.set(key, { weight: tempoWeight(p, this.mode, key, mode), need, urgent, stale });
+          rank.set(key, { weight: tempoWeight(p, this.mode, key, mode, { gentle: roundMisses > 0 || th.pressure < -.3 }), need, urgent, stale });
         }
         const previous = this.history.at(-2);
         const boostStartList = boostStarts ? [...boostStarts] : null;
@@ -7001,6 +7340,10 @@
           const ctxEdge = this.chromatic ? makeChromaticInterval(e.from, e.to, e.from === from ? previous : null, this.tonal.state) : e;
           const pSuccess = estimateSuccess(p, ctxEdge, mode);
           const comfortBonus = diff < 0 ? (-diff) * .65 * pSuccess : 0;
+          // Peak-End Rule on slot 5 + anti-clustering of back-to-back stretch intervals
+          const slot5Bonus = th.slot5Guard === 'protect' ? (pSuccess - .76) * 4.0
+            : th.slot5Guard === 'capstone' ? (pSuccess >= .82 ? .75 : -(.82 - pSuccess) * 3.2) : 0;
+          const stretchGuard = th.stretchCooldown && pSuccess < .74 ? -(.76 - pSuccess) * 3.6 : 0;
           const flowReach = stepDist === 0 ? 1 : stepDist === 1 ? .3 : 0;
           const flowWave = (introduce || probe || !flowReach) ? 0 : (s.final ? .35 : 1.0) * flowReach * this.waveBonus(pSuccess, pTarget);
           const rep = this.repeatStatus(e);
@@ -7008,8 +7351,8 @@
             : rep === 'post-error-dir' ? 3.2
             : rep === 'recent-repeat' ? (e.from === from ? 1.1 : 1.8)
             : 0;
-          return (1 + need * needScale + (open ? 3 : 0) + (status.missingPairs.includes(e.pair) ? 1 : 0) +
-            (e.from === from ? sameStartBonus : 0) + contextBonus + boostLeadBonus + comfortBonus + flowWave - .18 * repetitions + this.random() * .65) * weight - distPenalty - repeatPenalty;
+          return (1 + need * needScale + (open ? (nearSpotlight ? 4.2 : 3) : 0) + (status.missingPairs.includes(e.pair) ? 1 : 0) +
+            (e.from === from ? sameStartBonus : 0) + contextBonus + boostLeadBonus + comfortBonus + slot5Bonus + stretchGuard + flowWave - .18 * repetitions + this.random() * .65) * weight - distPenalty - repeatPenalty;
         };
         let edge = choices.map(edge => ({ edge, n: score(edge) })).sort((a, b) => b.n - a.n)[0].edge;
         const role = preferNew && !s.final && s.isNew(edge) ? 'new' : 'review';
@@ -7048,7 +7391,20 @@
         }
         const focus = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
         if (focus && this.lastTask?.role !== 'correction') {
-          return { edge: edgeByPosition(focus.pos, mode), role: focus.control ? 'control' : 'correction' };
+          const orig = edgeByPosition(focus.pos, mode);
+          if (orig && !orig.silent && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focus.pos) && !this.struggling()) {
+            const conf = detectConfusions(this.profile, mode, s, 6).find(c => c.expectedKey === orig.keys.directions);
+            if (conf) {
+              const contrastEdge = audible.find(e => e.direction === orig.direction && e.span === conf.confusedSpan &&
+                e.position !== focus.pos && reachable(e))
+                ?? audible.find(e => e.direction === orig.direction && e.span === conf.confusedSpan && e.position !== focus.pos);
+              if (contrastEdge) {
+                this.contrastedFocus.add(focus.pos);
+                return { edge: contrastEdge, role: 'relief', contrastFor: focus.pos };
+              }
+            }
+          }
+          return { edge: orig, role: focus.control ? 'control' : 'correction' };
         }
         const diff = this.difficulty;
         const transfer = st.focus.find(f => f.control && [5, 3].includes(f.wait) && s.edges.some(e => e.position === f.pos));
@@ -7086,9 +7442,12 @@
           if (targets.length) return { edge: pick(targets), role: 'boost' };
         }
         const status = stageStatus(this.profile, mode);
+        const th = this.teacherThermostat();
+        const nearSpotlight = this.nearMasteryActive(status);
         const probe = !s.stepShare && status.challenge?.missing.length > 0;
-        const fresh = s.final || this.random() < this.newShare();
-        const revisitLinks = last && s.maxLink && this.random() < .28;
+        const freshShare = nearSpotlight ? Math.min(.92, this.newShare() + .20) : this.newShare();
+        const fresh = s.final || probe || this.random() < freshShare;
+        const revisitLinks = !nearSpotlight && last && s.maxLink && this.random() < .28;
         let candidates = fresh && s.goals.length ? s.goals :
           revisitLinks ? s.entries.get(last).filter(e => starts.includes(e.to)) : audible;
         if (candidates.length) {
@@ -7105,7 +7464,7 @@
         const recent = this.history.slice(-4);
         const roundMisses = this.round.filter(t => t.status === 'miss').length;
         const pTarget = this.waveTargetProb(this.round.length, roundMisses);
-        const allowRefresh = !s.final && roundMisses === 0 && !this.round.some(t => t.refresher);
+        const allowRefresh = !s.final && roundMisses === 0 && !this.round.some(t => t.refresher) && !nearSpotlight;
         const introRamp = s.number === 1 && st.stageLog.length < 5;
         const needMul = diff > 0 ? 4 + diff * 1.6 : Math.max(2.2, 4 + diff * .8);
         const hardMul = diff > 0 ? 1.6 + diff * .9 : (introRamp ? 2 : .6);
@@ -7115,11 +7474,12 @@
           const k = e.keys.directions;
           if (!weights.has(k)) {
             const results = skillResults(this.profile, k, mode);
-            const ready = !s.final && skillReady(this.profile, k, mode);
             const need = s.final ? Math.max(0, FULL_ATTEMPTS - results.length) + 1 - mean(results)
               : 1 - skillReadiness(this.profile, k, mode);
-            const staleBonus = allowRefresh && ready && results.length >= 3 && skillStaleness(this.profile, k, mode) >= 45 ? .8 : 0;
-            weights.set(k, needMul * need + staleBonus + tempoWeight(this.profile, this.mode, k, mode));
+            const ret = allowRefresh ? skillRetentionUrgency(this.profile, k, this.mode, mode) : { due: false, urgency: 0 };
+            const staleBonus = ret.due ? .6 + ret.urgency : 0;
+            const nearBonus = nearSpotlight && (status.missing.includes(k) || status.missingKeys.includes(k) || status.challenge?.missing?.includes(k)) ? 3.2 : 0;
+            weights.set(k, needMul * need + staleBonus + nearBonus + tempoWeight(this.profile, this.mode, k, mode, { gentle: roundMisses > 0 || th.pressure < -.3 }));
           }
           const direct = reachable(e);
           let context = e, bonus = 0;
@@ -7141,12 +7501,15 @@
           }
           const pSuccess = estimateSuccess(this.profile, context, mode);
           const flowWave = (probe || !direct || introRamp) ? 0 : (s.final ? .35 : 1.0) * this.waveBonus(pSuccess, pTarget);
+          const slot5Bonus = th.slot5Guard === 'protect' ? (pSuccess - .78) * 6.5
+            : th.slot5Guard === 'capstone' ? (pSuccess >= .83 ? 1.2 : -(.83 - pSuccess) * (th.recentAcc < .84 ? 5.8 : 3.6)) : 0;
+          const stretchGuard = th.stretchCooldown && pSuccess < .74 ? -(.76 - pSuccess) * 3.4 : 0;
           const rep = this.repeatStatus(e);
           const repeatPenalty = rep === 'post-error-pos' ? 5.0
             : rep === 'post-error-dir' ? 3.2
             : rep === 'recent-repeat' ? (direct ? 1.1 : 1.8)
             : 0;
-          const probeBonus = probe && status.challenge.missing.includes(k) ? 2.2 : 0;
+          const probeBonus = probe && status.challenge.missing.includes(k) ? 2.8 : 0;
           let didacticBonus = 0;
           if (!this.chromatic) {
             if (s.emphasizeTension && e.silent && e.steps >= 3) {
@@ -7159,13 +7522,12 @@
               if (incoming * outgoing < 0) didacticBonus += .55;
             }
           }
-          const score = weights.get(k) + bonus + didacticBonus + probeBonus + (status.missingPositions.has(e.position) ? 4 : 0) +
+          const score = weights.get(k) + bonus + didacticBonus + probeBonus + (status.missingPositions.has(e.position) ? (nearSpotlight ? 5.2 : 4) : 0) +
             (status.missingPairs.includes(e.pair) ? 2 : 0) + (direct ? directBonus : 0) +
-            flowWave + (1 - pSuccess) * hardMul - (recent.includes(e.to) ? .65 : 0) - repeatPenalty +
+            flowWave + slot5Bonus + stretchGuard + (1 - pSuccess) * hardMul - (recent.includes(e.to) ? .65 : 0) - repeatPenalty +
             this.random() * 1.5;
           if (score > best) { best = score; edge = e; }
         }
-        if (this.sessionWarmup > 0) this.sessionWarmup = 0;
         return { edge, role: fresh ? 'new' : 'review' };
       }
 
@@ -7205,8 +7567,28 @@
         const last = s.contains(prior) ? prior : null;
         const roundMissTasks = this.round.filter(t => t.status === 'miss');
         const roundMisses = roundMissTasks.length;
-        // Post-error round cushion for pairs & triples: silent unison (Prime) + sounding
-        // seconds (at most thirds) on every leg to protect <= 1 error per 5-note round.
+        // Scaffolded Re-Entry Ladder for pairs & triples: struggling must not starve the stage goals forever.
+        if (!this.preview && last && !(s.triple && s.moves.size === 2) && this.shouldReenterNew()) {
+          // The final stage has no new goals, and trying every phrase there takes too long.
+          const reentryNotes = s.final ? this.pickEasyPhrase(last) : this.pickScaffoldedNewPhrase(last);
+          if (reentryNotes) {
+            this.goal = null;
+            this.pushPhrase(reentryNotes, last, 'new');
+            this.current.reentry = true;
+            return;
+          }
+        }
+        // Session Warm-up for pairs & triples: give a welcoming, high-confidence opener on returning sessions.
+        if (!this.preview && last && this.sessionWarmup > 0 && !roundMisses && !this.goal &&
+            !(s.triple && s.moves.size === 2) && !this.state.focus.some(f => !f.wait) && !Object.keys(this.state.boosts).length) {
+          this.sessionWarmup--;
+          const warmNotes = this.pickEasyPhrase(last);
+          if (warmNotes) return this.pushPhrase(warmNotes, last, 'review');
+        } else if (this.sessionWarmup > 0 && last) {
+          this.sessionWarmup = 0;
+        }
+        // Post-error round cushion for pairs & triples: graduated, stage-appropriate phrases
+        // that keep <= 1 error per 5-note round while avoiding robotic baby-steps.
         if (!this.preview && last && !(s.triple && s.moves.size === 2) && this.shouldCushionRound(roundMisses)) {
           const pendingFocus = this.state.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
           const steerTarget = pendingFocus ? edgeByPosition(pendingFocus.pos, this.trainingMode)?.from : null;
@@ -7310,7 +7692,7 @@
             const contraryBonus = !this.chromatic && s.preferContrary && reached &&
               (move.to.midi - second.midi) * (second.midi - first.midi) < 0 ? .45 : 0;
             const score = !reached ? -Math.abs(move.to.index - edge.from.index) - repPen * .25 + this.random() * .1
-              : this.random() + (1 - skillReadiness(this.profile, move.keys.directions)) * .7 + contraryBonus - repPen
+              : this.random() + (1 - skillReadiness(this.profile, move.keys.directions, this.trainingMode)) * .7 + contraryBonus - repPen
                 - (move.to === first ? .35 : 0) - (Math.abs(first.midi - second.midi) > 5 && move.span > 5 ? .4 : 0);
             if (score > best) { third = move.to; best = score; }
           }
@@ -7439,7 +7821,11 @@
           if (!scored) return;
           if (result === 1) {
             if (st.pausedTimes[e.position]) st.pausedTimes[e.position]--;
-            else recordTime(p, { interval: e, timeInvalid: task.timeInvalid }, sec, this.mode);
+            else {
+              const wasHesitant = !e.silent && skillFluency(p, this.mode, e.keys.directions, this.trainingMode).hesitant;
+              recordTime(p, { interval: e, timeInvalid: task.timeInvalid }, sec, this.mode, this.trainingMode);
+              this.checkFluencyBreakthrough(e, sec, wasHesitant);
+            }
           }
           if (value === 1) {
             for (const key of this.stage.isNew(e) ? ['all', task.stage] : ['all']) {
@@ -7460,6 +7846,7 @@
         recordPart(task.index, value, elapsed);
         if (task.role !== 'boost') {
           this.updateFlow(value === 1);
+          this.countRecovery(task, value);
           const lastObs = observed.at(-1)?.e;
           if (lastObs) pushLimited(this.recentDifficulties, estimateSuccess(p, lastObs, this.trainingMode), 3);
         }
@@ -7490,6 +7877,7 @@
       answerPair(task, midi, elapsed, answer) {
         const missed = task.status === 'miss';
         if (answer === 'wrong') {
+          this.noteMiss(task);
           if (!missed) this.recordPair(task, 0, null, midi);
           task.status = 'miss';
           task.timeInvalid = true;
@@ -7630,6 +8018,20 @@
         }
       }
 
+      // Check whether a previously hesitant skill just became automatic (clean fast hit).
+      checkFluencyBreakthrough(e, sec, wasHesitant) {
+        if (!e || e.silent || !Number.isFinite(sec)) return;
+        const key = e.keys.directions;
+        if (wasHesitant) this.hesitantSkills.add(key);
+        if (!this.hesitantSkills.has(key)) return;
+        const after = skillFluency(this.profile, this.mode, key, this.trainingMode);
+        if (!after.hesitant && after.base && sec <= after.base * .96 && skillReady(this.profile, key, this.trainingMode)) {
+          this.hesitantSkills.delete(key);
+          this.flowLevel = clamp(this.flowLevel + .12, 0, 1);
+          this.events.push({ type: 'fluency', key, title: intervalName(e), chromatic: this.chromatic });
+        }
+      }
+
       harmonyComfortLevel() {
         if (this.preview) return 0;
         const misses = this.round.filter(t => t.status === 'miss').length;
@@ -7647,7 +8049,7 @@
       // Dedicated easy recovery task for Harmony modes after mistakes/struggle:
       // restricts intervals to triad thirds (1-3 / 3-5) and melodic seconds with at least
       // one chord tone (a single asked note is one itself) and caps silent links. The number of asked notes never changes.
-      pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed) {
+      pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, anyChord = false) {
         const allNotes = [...s.moves.keys()];
         const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
         const baseScale = this.chromatic ? CHROMATIC_SCALE : SCALE;
@@ -7661,25 +8063,48 @@
         // and every second touches a chord tone. Otherwise the chord tone may be in the other leg.
         const targetLen = s.noteCount;
         const gentle = targetLen === 3 && (comfort >= 3 || justMissed);
+        const allowMasteredChordFifth = !justMissed && comfort <= 2 && !this.struggling() && s.number >= 5;
+        const isMasteredFifthOrFourth = e => {
+          if (!allowMasteredChordFifth || (e.span !== 5 && e.span !== 7)) return false;
+          if (!s.final && s.isNew(e)) return false;
+          const res = skillResults(this.profile, e.keys.directions, this.trainingMode);
+          return res.length >= 4 && mean(res.slice(-5)) >= .90 &&
+            estimateSuccess(this.profile, e, this.trainingMode) >= .88;
+        };
 
         const easyLegKind = (e, validPcs) => {
           const fromIn = validPcs.includes(mod(e.from.midi, 12));
           const toIn = validPcs.includes(mod(e.to.midi, 12));
           if (isThird(e) && fromIn && toIn) return 'third';
+          if (fromIn && toIn && isMasteredFifthOrFourth(e)) return 'third'; // Resonant mastered triad 4th/5th (non-obvious!)
           if (isSecond(e) && (toIn || targetLen > 1 && fromIn || !this.chromatic && targetLen === 3 && !gentle)) return 'second';
           return null;
         };
 
-        let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: Math.min(0, this.difficulty) });
+        let cands = engine.candidates(s, { comfortLevel: anyChord ? 0 : comfort, difficulty: Math.min(0, this.difficulty) });
         if (!cands.length) cands = engine.candidates(s, { comfortLevel: 2, difficulty: 0 });
         if (!cands.length) return false;
+        // For multi-note recovery right after a miss/struggle, prefer chords containing `from`
+        // so the phrase can start on a silent unison AND a genuine chord tone simultaneously!
+        const fromPc = mod(from.midi, 12);
+        if (!anyChord && targetLen > 1 && (justMissed || comfort >= 3)) {
+          const anchored = cands.filter(ch => (s.modalPcs ? chordTargetPcs(ch.chord, this.chromatic) : stageTargetPcs(s, ch.chord)).includes(fromPc));
+          if (anchored.length) cands = anchored;
+        }
 
-        const maxLinkSpan = (comfort >= 3 || justMissed) ? 2 : 4;
+        const maxLinkSpan = anyChord ? 4 : (comfort >= 3 || justMissed) ? 2 : (this.chromatic ? 3 : 4);
         const thirdCombos = [];
         const secondCombos = [];
 
         for (const ch of cands) {
           const validPcs = s.modalPcs ? chordTargetPcs(ch.chord, this.chromatic) : stageTargetPcs(s, ch.chord);
+          const rootPc = ch.chord.root;
+          const fifthPc = mod(rootPc + 7, 12);
+          const stableToneBonus = midi => {
+            const pc = mod(midi, 12);
+            if (!this.chromatic) return validPcs.includes(pc) ? .55 : -.15;
+            return pc === rootPc ? .85 : pc === fifthPc ? .72 : validPcs.includes(pc) ? .55 : -.25;
+          };
           if (targetLen === 1) {
             const outEdges = (allFrom.get(from) || []).filter(e => inWin(e.to) && s.allowed(e));
             for (const e of outEdges) {
@@ -7689,8 +8114,8 @@
               const isNative = nativeMovesSet.has(e.position) && toIn;
               const pSuccess = estimateSuccess(this.profile, e, this.trainingMode);
               const pingPong = e.to === previous ? -.45 : 0;
-              const resolveBonus = toIn ? .55 : -.15;
-              const score = pSuccess * 1.4 + resolveBonus + ch.score * .35 + pingPong + this.random() * .45;
+              const resolveBonus = stableToneBonus(e.to.midi) + (s.contains(e.to) ? .15 : -.25);
+              const score = pSuccess * (this.chromatic ? 1.75 : 1.4) + resolveBonus + ch.score * .35 + pingPong + this.random() * .42;
               const role = (justMissed || !isNative) ? 'relief' : 'review';
               (kind === 'third' ? thirdCombos : secondCombos).push({ ch, notes: [e.to], edge: e, role, score });
             }
@@ -7705,7 +8130,7 @@
 
             for (const n0 of fallbackStarts) {
               const linkSpan = Math.abs(n0.midi - from.midi);
-              const linkScore = linkSpan === 0 ? 1.1 : linkSpan <= 2 ? .55 : .15;
+              const linkScore = linkSpan === 0 ? (this.chromatic ? 1.65 : 1.25) : linkSpan <= 2 ? .55 : .05;
               const legs1 = (allFrom.get(n0) || []).filter(e => inWin(e.to) && s.allowed(e));
               for (const e1 of legs1) {
                 const kind1 = easyLegKind(e1, validPcs);
@@ -7718,11 +8143,11 @@
                   if (this.repeatsPhrase(notes)) continue;
                   const isNative = nativeMovesSet.has(e1.position) && n0In && to1In;
                   const role = (justMissed || !isNative) ? 'relief' : 'review';
-                  const resolveBonus = to1In ? .5 : 0;
-                  const score = linkScore + p1 * 1.3 + resolveBonus + ch.score * .35 + this.random() * .45;
+                  const resolveBonus = stableToneBonus(e1.to.midi);
+                  const score = linkScore + p1 * (this.chromatic ? 1.65 : 1.3) + resolveBonus + ch.score * .35 + this.random() * .42;
                   (kind1 === 'third' ? thirdCombos : secondCombos).push({ ch, notes, edge: e1, role, score });
                 } else {
-                  const legs2 = (allFrom.get(e1.to) || []).filter(e2 => inWin(e2.to) && s.allowed(e2) && e2.to !== n0);
+                  const legs2 = (allFrom.get(e1.to) || []).filter(e2 => inWin(e2.to) && s.allowed(e2) && (anyChord || e2.to !== n0));
                   for (const e2 of legs2) {
                     const kind2 = easyLegKind(e2, validPcs);
                     if (!kind2) continue;
@@ -7736,7 +8161,7 @@
                     const isNative = nativeMovesSet.has(e1.position) && nativeMovesSet.has(e2.position) && chordToneCount === 3;
                     const role = (justMissed || !isNative) ? 'relief' : 'review';
                     const p2 = estimateSuccess(this.profile, e2, this.trainingMode);
-                    const score = linkScore + (p1 + p2) * .75 + (to2In ? .45 : 0) + ch.score * .35 + this.random() * .45
+                    const score = linkScore + (p1 + p2) * (this.chromatic ? .95 : .75) + stableToneBonus(e2.to.midi) + ch.score * .35 + this.random() * .42
                       - (gentle ? .35 * Math.max(0, spanAll - 3) : 0);
                     const hasSecond = kind1 === 'second' || kind2 === 'second';
                     (hasSecond ? secondCombos : thirdCombos).push({ ch, notes, edge: e1, role, score });
@@ -7747,13 +8172,17 @@
           }
         }
 
-        if (!thirdCombos.length && !secondCombos.length) return false;
+        // At the edge of the range the few easy chords may leave no close motif. Then any chord will do,
+        // and a motif may return to its first note.
+        if (!thirdCombos.length && !secondCombos.length) {
+          return !anyChord && this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, true);
+        }
         thirdCombos.sort((a, b) => b.score - a.score);
         secondCombos.sort((a, b) => b.score - a.score);
-        // Balance melodic seconds (with >= 1 chord tone) and triad thirds (1-3 / 3-5):
-        // right after a miss lean slightly toward seconds, during recovery lean slightly toward
-        // native triad thirds so stageLog receives clean review hits to lift out of struggle.
-        const secondShare = justMissed ? .55 : .40;
+        // Balance melodic seconds (with >= 1 chord tone) and triad thirds / mastered chord fifths:
+        // right after a miss or under deep struggle lean safely toward seconds; during steady recovery
+        // lean toward resonant triad thirds & mastered chord fifths so recovery feels natural and musical.
+        const secondShare = justMissed ? .55 : (comfort >= 3 ? .50 : .38);
         const bucket = !thirdCombos.length ? secondCombos
           : !secondCombos.length ? thirdCombos
           : (this.random() < secondShare ? secondCombos : thirdCombos);
@@ -7833,30 +8262,51 @@
         const engine = this.harmonyEngine;
         const status = this.preview ? null : stageStatus(p, mode);
         const comfort = startNote ? 0 : this.harmonyComfortLevel();
-        if (this.sessionWarmup > 0 && !startNote) this.sessionWarmup = 0;
+        const isWarmup = !startNote && this.sessionWarmup > 0;
+        if (isWarmup) this.sessionWarmup--;
         const allNotes = [...s.moves.keys()];
         const from = this.history.at(-1) ?? startNote ?? s.first;
         const previous = this.history.at(-2) ?? null;
         const roundMisses = this.round.filter(t => t.status === 'miss').length;
         const justMissed = this.lastTask?.status === 'miss';
+        const th = this.teacherThermostat();
         const pTarget = this.waveTargetProb(this.round.length, roundMisses);
+        // Scaffolded Re-Entry Ladder: struggling must not starve the stage goals forever.
+        const reentryMode = !this.preview && !startNote && this.shouldReenterNew();
         // Active post-miss/struggle recovery in Harmony mode: use dedicated easy triad-third
         // and chord-anchored-second picker instead of letting weak-spot weights pick large leaps.
         const helpers = st.attempts.length - 1 - st.attempts.findLastIndex(a => !practiceRole(a.role) && !a.repeat);
-        if (!this.preview && !startNote && comfort >= 2 && (justMissed || helpers < 4 * s.noteCount) && this.shouldCushionRound(roundMisses, justMissed)) {
+        if (!this.preview && !startNote && !reentryMode && comfort >= 2 && (justMissed || helpers < 4 * s.noteCount) && this.shouldCushionRound(roundMisses, justMissed)) {
           if (this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed)) return;
         }
-        const focus = !this.preview && !startNote
+        const focus = !this.preview && !startNote && !reentryMode
           ? st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos))
           : null;
+        const transferFocus = !this.preview && !startNote && !reentryMode && !focus && this.lastTask?.role !== 'transfer'
+          ? st.focus.find(f => f.control && [5, 3].includes(f.wait) && s.edges.some(e => e.position === f.pos))
+          : null;
+        const transferOrig = transferFocus ? edgeByPosition(transferFocus.pos, mode) : null;
         const activeBoosts = !this.preview ? activeBoostKeys(p, mode) : [];
         const focusPos = focus && this.lastTask?.role !== 'correction' ? focus.pos : null;
+        // Confusion contrast in Harmony mode for recurring errors
+        let contrastSpan = null, contrastDir = null, contrastTargetPos = null;
+        if (focusPos && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focusPos) && !this.struggling()) {
+          const fe = edgeByPosition(focusPos, mode);
+          const conf = fe && detectConfusions(p, mode, s, 6).find(c => c.expectedKey === fe.keys.directions);
+          if (conf) {
+            contrastSpan = conf.confusedSpan;
+            contrastDir = fe.direction;
+            contrastTargetPos = focusPos;
+          }
+        }
         if (startNote) return this.addHarmonyAnchor(startNote, s, engine, allNotes);
 
         // Precompute skill need ranks across current stage pool.
         // Only current-stage goal skills get unpracticed deficit urgency so jumping into a later stage
         // cannot let unpracticed earlier-stage skills drown out this stage's goals and stall part unlocking.
         const rank = new Map();
+        const nearSpotlight = this.nearMasteryActive(status);
+        const allowRefresh = !s.final && roundMisses === 0 && !nearSpotlight && !reentryMode;
         const finalAccMean = s.final ? mean(s.pool.map(k => mean(skillResults(p, k, mode)))) : 1;
         for (const key of s.pool) {
           const results = skillResults(p, key, mode);
@@ -7871,11 +8321,19 @@
           } else if (results.length > 0 && acc < .85) {
             need = (1 - acc) * 2.2;
           }
+          if (allowRefresh) {
+            const ret = skillRetentionUrgency(p, key, this.mode, mode);
+            if (ret.due) need += .55 + ret.urgency;
+          }
+          if (nearSpotlight && (status?.missing?.includes(key) || status?.missingKeys?.includes(key) || status?.challenge?.missing?.includes(key))) {
+            need += 3.0;
+          }
           if (s.final) {
             if (deficit > 0) need += 3.5 + deficit * .7;
             else if (finalAccMean < FULL_ACCURACY - 1e-10 && acc < FULL_ACCURACY) need += 3.2 + (1 - acc) * 5.0;
           }
-          rank.set(key, need);
+          const tWeight = tempoWeight(p, this.mode, key, mode, { gentle: roundMisses > 0 || th.pressure < -.3 || reentryMode });
+          rank.set(key, need * tWeight);
         }
         const missingRegimeSet = new Set(status?.missingRegimeSpans || []);
 
@@ -7884,9 +8342,14 @@
           ...(status?.challenge?.missing || []),
         ]);
         const missingStarts = new Set();
+        // A repeated mistake waits at its first note. Single notes walk back there step by step.
+        let focusStart = null;
         if (focusPos) {
           const fe = edgeByPosition(focusPos, mode);
-          if (fe && s.allowed(fe)) missingStarts.add(fe.from);
+          if (fe && s.allowed(fe)) {
+            missingStarts.add(fe.from);
+            if (s.noteCount === 1) focusStart = fe.from.midi;
+          }
         }
         if (status?.missingPositions?.size) {
           for (const pos of status.missingPositions) {
@@ -7914,12 +8377,21 @@
           const missPair = status?.missingPairs?.includes(e.pair) ? 1.1 : 0;
           const isNew = !s.final && s.isNew(e) ? (unlockingPart ? 4.4 : needsExposure ? 2.6 : 1.2) : 0;
           const focusHit = focusPos && e.position === focusPos ? 12.0 : 0;
+          const contrastHit = contrastSpan && e.span === contrastSpan && e.direction === contrastDir && e.position !== focusPos ? 13.0 : 0;
+          const transferHit = transferOrig && e.keys.directions === transferOrig.keys.directions && e.position !== transferOrig.position ? 8.5 : 0;
+          const reentryBonus = reentryMode ? (s.isNew(e) ? 9.0 : -4.0) : 0;
           const previewHit = this.preview && e.keys.intervals === this.preview.key ? 14.0 : 0;
           const boostHit = !this.preview && activeBoosts.length && edgeMatchesBoost(e, st.boosts) ? 4.2 : 0;
           const ctx = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
           const pSuccess = estimateSuccess(p, ctx, mode);
           const wave = this.waveBonus(pSuccess, pTarget);
-          const comfortBonus = inComfort > 0 ? inComfort * .9 * pSuccess - (e.span > 5 ? 1.5 : 0) : 0;
+          const comfortBonus = (inComfort > 0 ? inComfort * .9 * pSuccess - (e.span > 5 ? 1.5 : 0) : 0) +
+            (reentryMode ? pSuccess * 3.5 + this.pitchFamiliarity(e.to.midi) * 1.2 : 0) +
+            (isWarmup ? pSuccess * 2.2 : 0);
+          // Peak-End Rule on slot 5 + stretch anti-clustering in Harmony
+          const slot5Bonus = th.slot5Guard === 'protect' ? (pSuccess - .78) * 8.0 - (e.span > 5 ? 3.2 : 0)
+            : th.slot5Guard === 'capstone' ? (pSuccess >= .84 ? 1.8 : -(.84 - pSuccess) * (th.recentAcc < .84 ? 7.5 : 4.2) - (e.span > 7 && th.recentAcc < .84 ? 2.5 : 0)) : 0;
+          const stretchGuard = th.stretchCooldown && !focusHit && !reentryMode && pSuccess < .74 ? -(.76 - pSuccess) * 3.6 : 0;
           const rep = this.repeatStatus(e);
           const repPen = focusHit ? 0 : rep === 'post-error-pos' ? 14.0 : rep === 'post-error-dir' ? 10.0 : rep === 'recent-repeat' ? 9.0 : 0;
           // Prevent endless A->B->A->B ping-pong on 2-edge large intervals (like Phrygian major 7th),
@@ -7927,10 +8399,12 @@
           const pingPongPen = !focusHit && s.noteCount === 1 && e.span >= 5 && prevNote === e.to
             ? (prevPrevNote === e.from ? 8.5 : 1.4) : 0;
           const routeLead = !open && !missKey && missingStarts.has(e.to) ? 2.4 : 0;
+          const focusLead = focusStart === null ? 0
+            : clamp((Math.abs(e.from.midi - focusStart) - Math.abs(e.to.midi - focusStart)) * .6, -2, 3);
           const recentTo = this.history.slice(-4).filter(n => n === e.to).length;
           let regBonus = 0;
           if (this.chromatic && missingRegimeSet.has(String(e.span))) regBonus += 2.2;
-          const score = 1 + need + open + missKey + missPair + isNew + focusHit + previewHit + boostHit + wave + comfortBonus + regBonus + routeLead - repPen - pingPongPen - .45 * recentTo;
+          const score = 1 + need + open + missKey + missPair + isNew + focusHit + contrastHit + transferHit + reentryBonus + previewHit + boostHit + wave + comfortBonus + slot5Bonus + stretchGuard + regBonus + routeLead + focusLead - repPen - pingPongPen - .45 * recentTo;
           edgeScores?.set(e, score);
           return score + this.random() * .55;
         };
@@ -8154,7 +8628,14 @@
           if (group) this.leapBalance[group] = (this.leapBalance[group] ?? 0) - 1;
         }
         // Re-solve voicing lightly aware of the final target MIDI register
+        if (contrastTargetPos && picked.edge && picked.edge.span === contrastSpan && picked.edge.direction === contrastDir) {
+          this.contrastedFocus.add(contrastTargetPos);
+          picked.role = 'relief';
+        } else if (transferOrig && picked.edge && picked.edge.keys.directions === transferOrig.keys.directions && picked.edge.position !== transferOrig.position) {
+          picked.role = 'transfer';
+        }
         this.commitHarmonyTask(engine, s, picked, from, previous);
+        if (reentryMode && this.current) this.current.reentry = true;
       }
 
       addNextTask() {
@@ -8177,12 +8658,25 @@
           return;
         }
         this.goal ||= this.plan(from);
-        const { edge, role, lead, lookahead, contrastFor, refresher } = this.goal;
+        const { edge, role, lead, lookahead, contrastFor, refresher, reentry } = this.goal;
         if (from === edge.from && (!lead || lead === previous)) {
+          // On-arrival confusion contrast: if we just routed onto a recurring focus error's starting note
+          // and haven't played its confused neighbor side-by-side yet, deliver that 1-step contrast first!
+          if (role === 'correction') {
+            const f = this.state.focus.find(item => item.pos === edge.position);
+            const contrastEdge = f && f.tries === 0 ? this.findConfusionContrast(from, s, this.state, f, edge) : null;
+            if (contrastEdge) {
+              this.contrastedFocus.add(f.pos);
+              this.addTask(contrastEdge.to, this.buildEdge(from, contrastEdge.to, previous), 'relief', false);
+              this.current.contrastFor = f.pos;
+              return;
+            }
+          }
           this.goal = null;
           this.addTask(edge.to, this.buildEdge(from, edge.to, previous), role, Boolean(lookahead));
           if (contrastFor) this.current.contrastFor = contrastFor;
           if (refresher) this.current.refresher = true;
+          if (reentry) this.current.reentry = true;
           return;
         }
         const target = lead || edge.from;
@@ -8271,7 +8765,7 @@
           pushLimited(f.hits, value === 1 ? task.interval.previous?.midi ?? null : false, 3);
           const hits = f.hits.filter(v => v !== false);
           if (value === 1 && hits.length >= 2 &&
-              unique(hits).length >= (this.paired ? 1 : Math.min(2, this.stage.moves.get(task.interval.from).length))) {
+              unique(hits).length >= (this.paired ? 1 : Math.min(2, this.stage.moves.get(task.interval.from)?.length || 1))) {
             f.wait = 5; f.control = true; f.tries = 0;
           } else if (f.tries >= 2) { f.wait = Math.min(10, 6 + (f.misses >= 4 ? 4 : f.misses >= 2 ? 2 : 0)); f.tries = 0; }
         } else if (task.role === 'control' && value === 1) {
@@ -8346,6 +8840,7 @@
         }
         this.updateFocus(task, value, errorType);
         this.updateFlow(value === 1);
+        this.countRecovery(task, value);
         pushLimited(this.recentDifficulties, estimateSuccess(p, e, mode), 3);
         if (!regular) return;
         this.updateStudy(task, value);
@@ -8369,7 +8864,11 @@
             if (!regs.includes(e.regime)) regs.push(e.regime);
           }
           if (st.pausedTimes[e.position]) st.pausedTimes[e.position]--;
-          else recordTime(p, task, elapsed, this.mode, mode);
+          else {
+            const wasHesitant = !e.silent && skillFluency(p, this.mode, e.keys.directions, mode).hesitant;
+            recordTime(p, task, elapsed, this.mode, mode);
+            this.checkFluencyBreakthrough(e, elapsed, wasHesitant);
+          }
         }
         const milestone = recordAccuracyMilestone(p, e, mode);
         if (milestone) this.events.push({ type: 'accuracy', ...milestone });
@@ -8435,6 +8934,7 @@
       answerSingle(task, midi, elapsed, answer) {
         if (answer === 'wrong') {
           const playedMidi = Math.round(midi);
+          this.noteMiss(task);
           if (task.status !== 'miss') this.record(task, 0, null, playedMidi);
           else if (task.interval && !this.preview) this.state.pausedTimes[task.interval.position] = 3;
           if (this.chromatic && !this.preview) this.tonal.observe(playedMidi, 0.30);
@@ -8473,6 +8973,10 @@
         if (shortWin.length >= 4 && mean(shortWin) < (diff === 1 ? .40 : .55)) return true;
         const recent = st.stageLog.slice(-RETREAT.attempts);
         if (recent.length >= RETREAT.attempts && mean(recent) < accLimit) return true;
+        // If the learner just achieved >= 7/8 clean hits in recent play, stability is restored;
+        // don't keep them permanently trapped by stale newLog misses.
+        const recent8 = st.stageLog.slice(-8);
+        if (recent8.length >= 8 && mean(recent8) >= .875) return false;
         const fresh = st.newLog.slice(-RETREAT.newAttempts);
         const strongOverall = recent.length >= RETREAT.attempts && mean(recent) >= .75;
         const effNewLimit = strongOverall ? Math.min(newAccLimit, .25) : newAccLimit;
@@ -8494,6 +8998,11 @@
           }
         }
         st.stage = stage;
+        this.stageCleanStreak = 0;
+        this.stageStreakBeforeMiss = 0;
+        this.easyRecoveryHits = 0;
+        this.lastReliefBucket = null;
+        this.hadMissInPrevRound = false;
         this.stepBalance = 0;
         this.leapBalance = [];
         this.studyPlan = null;
@@ -8532,9 +9041,21 @@
       finishRound() {
         const st = this.state, mode = this.trainingMode;
         const hits = this.round.filter((task) => task.status === 'hit').length;
+        let advanced = false;
         if (!this.preview) {
           const status = stageStatus(this.profile, mode);
-          if (status.ready) this.changeStage(st.stage + 1, 'advance');
+          if (status.ready) {
+            this.changeStage(st.stage + 1, 'advance');
+            advanced = true;
+          } else if (!status.stage.final && !status.restricted && !this.struggling() &&
+              !this.nearMasteryAnnounced.has(status.stage.number)) {
+            const local = stageLocalProgress(this.profile, mode);
+            const gaps = status.missing.length + status.missingKeys.length;
+            if (local >= .84 && gaps <= 2) {
+              this.nearMasteryAnnounced.add(status.stage.number);
+              this.events.push({ type: 'nearMastery', stage: status.stage.number, nextStage: status.stage.number + 1 });
+            }
+          }
         }
         if (st.boosts) {
           for (const [k, rem] of Object.entries(st.boosts)) {
@@ -8545,17 +9066,20 @@
         }
         st.rounds = Math.min(Number.MAX_SAFE_INTEGER, st.rounds + 1);
         const graded = this.round.filter(task => task.status !== 'anchor').length;
-        const cleanRound = !this.preview && graded >= 4 && hits === graded && this.round.every(t => t.status !== 'miss');
+        const hadMissThisRound = !this.preview && this.round.some(t => t.status === 'miss');
+        const cleanRound = !this.preview && graded >= 4 && hits === graded && !hadMissThisRound;
+        const comeback = cleanRound && this.hadMissInPrevRound && !advanced;
         if (cleanRound) {
           this.cleanRounds++;
-          this.flowLevel = clamp(this.flowLevel + .12, 0, 1);
-          this.events.push({ type: 'cleanRound', streak: this.cleanRounds, flow: this.flowLevel });
-        } else if (!this.preview && this.round.some(t => t.status === 'miss')) {
+          this.flowLevel = clamp(this.flowLevel + (comeback ? .16 : .12), 0, 1);
+          this.events.push({ type: 'cleanRound', streak: this.cleanRounds, flow: this.flowLevel, comeback });
+        } else if (hadMissThisRound) {
           this.cleanRounds = 0;
         }
-        const bonus = roundBonus(graded, hits, cleanRound, this.cleanRounds);
+        if (!this.preview && !advanced) this.hadMissInPrevRound = hadMissThisRound;
+        const bonus = roundBonus(graded, hits, cleanRound, this.cleanRounds, comeback);
         this.addPoints(bonus);
-        this.review = { bonus, cleanRound, streak: this.cleanRounds };
+        this.review = { bonus, cleanRound, streak: this.cleanRounds, comeback };
       }
 
       nextRound() {
@@ -23367,6 +23891,19 @@
       return null;
     }
 
+    const LAST_ACTIVE_STORAGE = 'intervalltrainer.lastActiveAt';
+    function isColdSessionStart() {
+      try {
+        const raw = Number(localStorage.getItem(LAST_ACTIVE_STORAGE));
+        return !Number.isFinite(raw) || raw <= 0 || (Date.now() - raw) >= 10 * 60_000;
+      } catch {
+        return false;
+      }
+    }
+    function touchLastActive() {
+      try { localStorage.setItem(LAST_ACTIVE_STORAGE, String(Date.now())); } catch {}
+    }
+
     function showNextAchievement() {
       const feed = ui['achievement-feed'];
       const achievement = pendingAchievements.shift();
@@ -23395,8 +23932,14 @@
         detail.textContent = t('achievement.firstTry');
         copy.append(detail);
       } else {
-        card.style.setProperty('--rate', '100%');
-        mark.textContent = '✦';
+        if (achievement.kind) card.dataset.kind = achievement.kind;
+        card.style.setProperty('--rate', achievement.rate ?? '100%');
+        mark.textContent = achievement.mark ?? '✦';
+        if (achievement.detail) {
+          const detail = document.createElement('small');
+          detail.textContent = achievement.detail;
+          copy.append(detail);
+        }
       }
       card.append(mark, copy);
       feed.replaceChildren(card);
@@ -23409,6 +23952,10 @@
     }
 
     function showTeacherEvents(events = training.takeEvents()) {
+      const hasMajor = events.some(e => e.type === 'advance' || e.type === 'complete');
+      const de = isDe();
+      const arrowFor = (key) => key?.endsWith(':up') ? ' ↑' : key?.endsWith(':down') ? ' ↓' : '';
+      let announcedSoft = false;
       for (const event of events) {
         if (event.type === 'accuracy') announceAchievement({ ...event, title: translateIntervalTitle(event.title) });
         if (event.type === 'complete') {
@@ -23434,15 +23981,68 @@
         }
         if (event.type === 'intro') {
           const introLabel = event.chromatic ? translateIntervalTitle(event.title) : formatIntervalFamily(event.steps);
-          announceAchievement({ title: `${isDe() ? 'Neu' : 'New'}: ${introLabel}` });
+          announceAchievement({ title: `${de ? 'Neu' : 'New'}: ${introLabel}` });
         }
         if (event.type === 'advance') {
-          announceAchievement({ title: `${isDe() ? 'Stufe' : 'Stage'} ${event.stage}` });
+          announceAchievement({ title: `${de ? 'Stufe' : 'Stage'} ${event.stage}` });
           sphere3d?.pulseAdvance();
           triggerPianoStageGlow();
         }
-        if (event.type === 'breakthrough') sphere3d?.pulseBreakthrough();
-        if (event.type === 'cleanRound') sphere3d?.pulseCleanRound(event.streak);
+        if (event.type === 'breakthrough') {
+          sphere3d?.pulseBreakthrough();
+          if (!hasMajor && !announcedSoft) {
+            announcedSoft = true;
+            announceAchievement({
+              kind: 'breakthrough',
+              mark: '✦',
+              title: de ? 'Durchbruch' : 'Breakthrough',
+              detail: `${translateIntervalTitle(event.title)}${arrowFor(event.key)}`,
+            });
+          }
+        }
+        if (event.type === 'fluency') {
+          sphere3d?.pulseBreakthrough();
+          if (!hasMajor && !announcedSoft) {
+            announcedSoft = true;
+            announceAchievement({
+              kind: 'fluency',
+              mark: '⚡',
+              title: de ? 'Automatisiert' : 'Automatic',
+              detail: `${translateIntervalTitle(event.title)}${arrowFor(event.key)}`,
+            });
+          }
+        }
+        if (event.type === 'cleanRound') {
+          sphere3d?.pulseCleanRound(event.streak);
+          const isMilestone = [3, 5, 8, 12, 16, 20].includes(event.streak) || (event.streak > 20 && event.streak % 10 === 0);
+          if (!hasMajor && !announcedSoft && event.comeback) {
+            announcedSoft = true;
+            announceAchievement({
+              kind: 'comeback',
+              mark: '5/5',
+              title: de ? 'Starkes Comeback' : 'Strong comeback',
+              detail: de ? 'Makellose Runde' : 'Spotless round',
+            });
+          } else if (!hasMajor && !announcedSoft && isMilestone) {
+            announcedSoft = true;
+            announceAchievement({
+              kind: 'flow',
+              mark: `${event.streak}×`,
+              title: de ? 'Im Fluss' : 'In flow',
+              detail: de ? `${event.streak} makellose Runden` : `${event.streak} spotless rounds`,
+            });
+          }
+        }
+        if (event.type === 'nearMastery' && !hasMajor && !announcedSoft) {
+          announcedSoft = true;
+          announceAchievement({
+            kind: 'near',
+            mark: '→',
+            rate: '86%',
+            title: de ? 'Fast bereit' : 'Almost there',
+            detail: `${de ? 'Stufe' : 'Stage'} ${event.nextStage}`,
+          });
+        }
         if (event.type === 'retreat') sphere3d?.pulseSettle();
       }
     }
@@ -23699,6 +24299,7 @@
 
     function handleAnswer(answer, time) {
       keepScreenAwake();
+      touchLastActive();
       clearInactivityHint();
       if (answer === 'repeat') {
         promptNote('recovery');
@@ -23723,6 +24324,12 @@
       if (answer === 'wrong') {
         sphere3d?.pulseMiss();
         promptNote('retry');
+        // Frustration-cliff rescue: after 3 consecutive misses on the exact same task,
+        // softly illuminate the reference/start-note anchor (never the answer) to re-orient the ear.
+        const stuckTask = training.current;
+        if (stuckTask && (stuckTask.missCount || 0) >= 3) {
+          inactivityHintMidi = stuckTask.interval?.from?.midi ?? stuckTask.notes?.[0]?.midi ?? null;
+        }
         render();
         saveProfile();
         return;
@@ -23896,7 +24503,8 @@
       if (welcome.open) welcome.close();
       training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
       training.nextRound();
-      training.beginSession();
+      training.beginSession({ coldStart: isColdSessionStart() });
+      touchLastActive();
       render();
       promptNote('start');
       keepScreenAwake();
@@ -24459,14 +25067,18 @@
       }
 
       function renderPracticeHints() {
-        // Show the evidence behind automatic practice, flow, and recent breakthroughs.
+        // Show the evidence behind automatic practice, flow, confusions, fluency, and recent breakthroughs.
         const study = mState.studies.find(q => stage.edges.includes(posMap.get(q.pos)));
         const checked = mState.attempts.findLast(a => (a.study === 'check' || a.study === 'retain') &&
           stage.edges.includes(posMap.get(a.pos)));
         const breakthroughs = recentBreakthroughs(profile, profile.mode, 3);
         const activeFocus = !study ? mState.focus.find(f => f.misses >= 2 && stage.edges.some(e => e.position === f.pos)) : null;
-        const showFlow = training.cleanStreak >= 5;
-        if (study || checked || breakthroughs.length || activeFocus || showFlow) {
+        const confusions = detectConfusions(profile, profile.mode, stage, 1);
+        const hesitantList = stage.pool
+          .filter(k => !k.startsWith('s:') && skillReady(profile, k) && skillFluency(profile, tMode, k).hesitant)
+          .slice(0, 2);
+        const showFlow = training.cleanStreak >= 5 || training.cleanRounds >= 2;
+        if (study || checked || breakthroughs.length || activeFocus || confusions.length || hesitantList.length || showFlow) {
           const info = el(hero, 'div', 'stats-study');
           const passage = a => {
             const e = posMap.get(a.pos);
@@ -24476,13 +25088,34 @@
             return prefix + formatNote(e.from.midi) + (entry ? silent : '') + ' → ' + formatNote(e.to.midi) + (e.silent ? silent : '');
           };
           if (showFlow) {
-            el(info, 'strong', '', de
-              ? `Im Fluss · ${training.cleanStreak} Ersttreffer in Folge`
-              : `In flow · ${training.cleanStreak} first-try hits in a row`);
+            const parts = [];
+            if (training.cleanStreak >= 5) parts.push(de ? `${training.cleanStreak} Ersttreffer in Folge` : `${training.cleanStreak} first-try hits in a row`);
+            if (training.cleanRounds >= 2) parts.push(de ? `${training.cleanRounds} makellose Runden` : `${training.cleanRounds} spotless rounds`);
+            el(info, 'strong', '', `${de ? 'Im Fluss' : 'In flow'} · ${parts.join(' · ')}`);
           }
           if (breakthroughs.length) {
             const list = breakthroughs.map(b => `${formatInterval(b.edge)} ${dirArrow(b.edge)}`).join(', ');
             el(info, 'span', '', `${de ? '✦ Durchbruch' : '✦ Breakthrough'} · ${list}`);
+          }
+          if (confusions.length) {
+            const c = confusions[0];
+            const confEdge = stage.edges.find(e => !e.silent && e.direction === c.direction && e.span === c.confusedSpan);
+            const expLabel = `${formatInterval(c.sampleEdge)} ${dirArrow(c.sampleEdge)}`;
+            const confLabel = confEdge ? `${formatInterval(confEdge)} ${dirArrow(confEdge)}` : `${c.confusedSpan} st`;
+            const row = el(info, 'div', 'stats-study-row');
+            el(row, 'span', '', `${de ? 'Verwechslung erkannt' : 'Confusion pair'} · ${expLabel} ↔ ${confLabel}`);
+            const isBoosted = Boolean(boosts[c.expectedKey] || boosts[c.expectedIv]);
+            const btn = el(row, 'button', 'stats-confusion-btn', isBoosted ? `◎ ${de ? 'Aktiv' : 'Active'}` : `◎ ${de ? 'Fokus' : 'Focus'}`);
+            btn.type = 'button';
+            btn.setAttribute('aria-pressed', String(isBoosted));
+            btn.onclick = () => onBoostAction(() => toggleIntervalBoost(profile, c.expectedKey));
+          }
+          if (hesitantList.length) {
+            const names = hesitantList.map(k => {
+              const e = stage.edges.find(x => x.keys.directions === k);
+              return e ? `${formatInterval(e)} ${dirArrow(e)}` : k;
+            }).join(', ');
+            el(info, 'span', '', `${de ? 'Sicher, aber zögerlich' : 'Accurate, building speed'} · ${names}`);
           }
           if (study) {
             const labels = de
