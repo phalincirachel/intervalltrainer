@@ -5,7 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
-  <script type="module" src="amt/assist.mjs?v=7"></script>
+  <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
+  <meta name="version" content="2026.12.30.2">
+  <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="The Ear">
+  <meta property="og:description" content="Ich spiele dir einen Ton vor, du spielst ihn nach. Gehörtraining mit dem eigenen Instrument.">
+  <meta property="og:url" content="https://phalincirachel.github.io/intervalltrainer/">
+  <meta property="og:image" content="https://phalincirachel.github.io/intervalltrainer/icons/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script type="module" src="amt/assist.mjs?v=8"></script>
   <style>
     :root {
       color-scheme: light;
@@ -1005,6 +1020,22 @@
       transition: border-color .16s ease;
     }
     .stage-jump-select:hover, .stage-jump-select:focus-visible { border-color: var(--accent); }
+    .key-setting { margin-top: 2px; }
+    .app-foot { display: grid; justify-items: center; gap: 4px; padding: 4px 4px 0; text-align: center; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+    .app-foot p { margin: 0; max-width: 46ch; }
+    .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
+    .legal-links button {
+      appearance: none; border: 0; background: none; box-shadow: none; padding: 9px 0; min-height: 0; width: auto;
+      font: inherit; font-size: .76rem; letter-spacing: normal; text-transform: none; color: var(--muted); cursor: pointer;
+      text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px;
+    }
+    .legal-links button:hover, .legal-links button:focus-visible { color: var(--accent); background: none; }
+    #welcome .legal-links { margin-top: 10px; }
+    #about { width: min(94vw, 560px); }
+    #about-body { margin-top: 14px; font-size: .88rem; line-height: 1.55; color: var(--ink); }
+    #about-body h3 { margin: 18px 0 4px; font-size: .88rem; font-weight: 600; }
+    #about-body p { margin: 0 0 8px; white-space: pre-line; }
+    #about-body a { color: var(--accent); }
     #stage-picker { width: min(94vw, 560px); }
     .stage-picker-head { display: grid; gap: 2px; }
     .stage-picker-mode {
@@ -1732,8 +1763,24 @@
         <span>PayPal</span>
       </a>
     </div>
+    <div class="legal-links">
+      <button type="button" data-about="privacy" data-i18n="app.privacy">Privacy</button>
+      <button type="button" data-about="imprint" data-i18n="app.imprint" hidden>Legal notice</button>
+    </div>
   </dialog>
   <script>
+    // The last errors for the problem report. They stay on this device until the player sends them.
+    const appErrors = [];
+    function noteError(text) {
+      const line = String(text).replace(/\s+/g, ' ').slice(0, 300);
+      if (line.includes('ResizeObserver loop') || appErrors.at(-1)?.endsWith(line)) return;
+      appErrors.push(new Date().toISOString().slice(11, 19) + ' ' + line);
+      if (appErrors.length > 8) appErrors.shift();
+    }
+    window.addEventListener('error', event => {
+      if (event.message) noteError(`${event.message} (${event.filename.split('/').pop()}:${event.lineno}:${event.colno})`);
+    });
+    window.addEventListener('unhandledrejection', event => noteError(event.reason?.stack || event.reason));
     // The welcome screen is usable as a loading indicator even on a slow first visit.
     const LANG_STORAGE = 'intervalltrainer.lang';
     const readSavedLang = () => {
@@ -1751,6 +1798,8 @@
         'welcome.direct': 'Go',
         'settings.langSwitchAria': 'Switch language to German',
         'coffee.text': 'This app is free. If you\'d like to help keep it running, feel free to buy me a coffee.',
+        'app.privacy': 'Privacy',
+        'app.imprint': 'Legal notice',
       },
       de: {
         'welcome.aria': 'Start',
@@ -1761,6 +1810,8 @@
         'welcome.direct': 'Los',
         'settings.langSwitchAria': 'Sprache auf Englisch umstellen',
         'coffee.text': 'Die App ist kostenlos. Wenn du bei ihrer Erhaltung helfen möchtest, gib mir gerne einen Kaffee aus.',
+        'app.privacy': 'Datenschutz',
+        'app.imprint': 'Impressum',
       },
     };
     const finishStartup = (() => {
@@ -1981,6 +2032,11 @@
                     <small class="mode-option-meta" id="mode-chromatic-harmony-meta">0%</small>
                   </button>
                 </div>
+                <label class="setting-slider key-setting" id="key-row">
+                  <span class="setting-head"><span data-i18n="settings.key">Key</span></span>
+                  <select id="key-select" class="stage-jump-select"></select>
+                  <small data-i18n="settings.keyDesc">Your progress counts in every key: the distances stay the same, only the notes and the keys under your fingers change.</small>
+                </label>
               </fieldset>
 
               <fieldset class="settings-group" id="practice-group">
@@ -2242,6 +2298,17 @@
                   <small class="mode-hint" id="issue-midi-status" role="status"></small>
                 </div>
               </fieldset>
+
+              <footer class="app-foot">
+                <p id="install-hint" data-i18n="app.installIos" hidden>To put the app on your iPhone or iPad, tap Share and then “Add to Home Screen”.</p>
+                <div class="legal-links">
+                  <button type="button" id="install" data-i18n="app.install" hidden>Install app</button>
+                  <button type="button" id="problem">Copy problem report</button>
+                  <button type="button" data-about="privacy" data-i18n="app.privacy">Privacy</button>
+                  <button type="button" data-about="imprint" data-i18n="app.imprint" hidden>Legal notice</button>
+                </div>
+                <span id="app-version"></span>
+              </footer>
             </div>
           </dialog>
         </div>
@@ -2271,6 +2338,10 @@
     <div class="suite-head"><h2 id="stats-title" data-i18n="stats.title">Statistics</h2><button id="stats-close" class="control" data-i18n="common.close">Close</button></div>
     <div id="statistics"></div>
   </dialog>
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="suite-head"><h2 id="about-title"></h2><button id="about-close" class="control" data-i18n="common.close">Close</button></div>
+    <div id="about-body"></div>
+  </dialog>
   <dialog id="stage-picker" aria-labelledby="stage-picker-title">
     <div class="suite-head">
       <div class="stage-picker-head">
@@ -2291,19 +2362,21 @@
     const TONALITY = { id: 'C-major', tonic: 60, degrees: [0, 2, 4, 5, 7, 9, 11] };
     const TARGET_RANGE = { low: 53, high: 84 };
     const LIMITS = { low: 45, high: 84 };
-    function germanNote(midi, spoken = false) {
+    function germanNote(midi, spoken = false, spelling = null) {
       const n = Math.round(midi);
-      const octave = Math.floor(n / 12) - 4;
-      const name = ['c','cis','d','es','e','f','fis','g','as','a','b','h'][mod(n,12)];
+      const own = spelling?.get(mod(n, 12));
+      const octave = Math.floor((n - (own?.sign ?? 0)) / 12) - 4;
+      const name = own?.de ?? ['c','cis','d','es','e','f','fis','g','as','a','b','h'][mod(n,12)];
       if (spoken && octave >= -1 && octave <= 3)
         return ['großes','kleines','eingestrichenes','zweigestrichenes','dreigestrichenes'][octave + 1] + ' ' + name;
       return octave < 0 ? name.toUpperCase() + '͵'.repeat(-1 - octave) :
         name + (['','′','″','‴'][octave] ?? '′'.repeat(octave));
     }
-    function englishNote(midi) {
+    function englishNote(midi, { spelling = null } = {}) {
       const n = Math.round(midi);
-      const octave = Math.floor(n / 12) - 1;
-      const name = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][mod(n, 12)];
+      const own = spelling?.get(mod(n, 12));
+      const octave = Math.floor((n - (own?.sign ?? 0)) / 12) - 1;
+      const name = own?.en ?? ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][mod(n, 12)];
       return name + octave;
     }
     const INPUT_RANGE = { low: 48, high: 1850 };
@@ -2361,6 +2434,21 @@
         if (degree >= 0) notes.push({ midi, degree, index: notes.length });
       }
       return notes;
+    }
+
+    // The diatonic lessons always run in C major: intervals, degrees and progress mean the same in
+    // every key. For another key everything that sounds, and every name and key on the screen, moves
+    // by one distance of at most a tritone. The chromatic lessons have no key.
+    const KEY_NOTES = Array.from('CDDEEFGGAABB', (first, tonic) => new Map(TONALITY.degrees.map((step, i) => {
+      const at = ('CDEFGAB'.indexOf(first) + i) % 7, letter = 'CDEFGAB'[at], natural = TONALITY.degrees[at];
+      const pc = (tonic + step) % 12, sign = mod(pc - natural + 6, 12) - 6;
+      const de = letter === 'B' ? (sign ? 'b' : 'h') : letter.toLowerCase() +
+        (sign > 0 ? 'is' : sign < 0 ? ('AE'.includes(letter) ? 's' : 'es') : '');
+      return [pc, { natural, sign, de, en: letter + (sign > 0 ? '#' : sign < 0 ? 'b' : '') }];
+    })));
+    function keyShift(profile, mode = profile.mode) {
+      const tonic = usesChromaticScale(mode) ? 0 : profile.preferences?.tonic ?? 0;
+      return tonic > 6 ? tonic - 12 : tonic;
     }
 
     const SCALE = makeScale(TONALITY, LIMITS);
@@ -2647,6 +2735,18 @@
       const notes = SCALE.filter(n => n.midi >= range.low && n.midi <= range.high);
       if (notes.length >= 2) return { low: notes[0].midi, high: notes.at(-1).midi };
       return { ...TARGET_RANGE };
+    }
+    // Over the pad the listener knows the notes from D3 to E6. A key that moves the lesson beyond
+    // them leaves out the outermost notes.
+    const CHORD_NOTES = { low: 50, high: 88 };
+    function chordBounds(profile) {
+      const own = validRange(profile.range) ? profile.range : diatonicBounds(profile.range);
+      const shift = keyShift(profile, 'harmony');
+      if (!shift) return own;
+      const low = CHORD_NOTES.low - shift, high = CHORD_NOTES.high - shift;
+      const inside = range => ({ low: Math.max(range.low, low), high: Math.min(range.high, high) });
+      const notes = SCALE.filter(n => n.midi >= inside(own).low && n.midi <= inside(own).high);
+      return diatonicBounds(inside(notes.length >= 2 ? own : TARGET_RANGE));
     }
 
     const chromaticStageNames = [
@@ -4166,7 +4266,7 @@
     function course(profile, mode = profile?.mode || 'diatonic') {
       if (isHarmonyMode(mode)) {
         const chromatic = usesChromaticScale(mode);
-        const bounds = chromatic ? profile.range : (validRange(profile.range) ? profile.range : diatonicBounds(profile.range));
+        const bounds = chromatic ? profile.range : chordBounds(profile);
         const { low, high } = bounds;
         const cache = chromatic ? chromaticHarmonyCourses : harmonyCourses;
         let cached = cache.get(profile);
@@ -4245,6 +4345,7 @@
       ringingProtection: true,
       octaveIndependent: false,
       difficulty: 0,
+      tonic: 0,
     };
     const PREFERENCE_RANGES = {
       volume: [0, 100],
@@ -4390,6 +4491,7 @@
         if (Number.isFinite(raw[key])) target[key] = clamp(raw[key], low, high);
       }
       target.difficulty = Math.round(target.difficulty);
+      if (Number.isInteger(raw.tonic) && KEY_NOTES[raw.tonic]) target.tonic = raw.tonic;
       const boolKeys = currentAudioModel
         ? ['speakerGuard', 'strictEcho', 'echoCanceller', 'browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound']
         : ['browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound'];
@@ -4630,6 +4732,8 @@
       delete st.stagePeak;
     }
 
+    const TIME_MODE = /^[01]{4}-(?:speaker|headphones|unknown)(?:-(?:[1-9]|1[01]))?$/;
+
     function validateChromaticState(d, c, paired = false, triple = false, customStageCount = undefined) {
       const posMap = paired ? chromaticPairPositions : chromaticPositions;
       const stageCount = customStageCount ?? (triple ? CHROMATIC_TRIPLE_STAGES : paired ? CHROMATIC_PAIR_STAGES : CHROMATIC_STAGES).length;
@@ -4718,7 +4822,7 @@
       }
       check(Object.keys(d.timing).length <= 6);
       for (const [mode, series] of Object.entries(d.timing)) {
-        check(/^[01]{4}-(?:speaker|headphones|unknown)$/.test(mode) && object(series));
+        check(TIME_MODE.test(mode) && object(series));
         const group = c.timing[mode] = {};
         for (const [key, samples] of Object.entries(series)) {
           check(skills.includes(key) && list(samples, 20));
@@ -4820,7 +4924,7 @@
       }
       check(Object.keys(d.timing).length <= 6);
       for (const [mode,series] of Object.entries(d.timing)) {
-        check(/^[01]{4}-(?:speaker|headphones|unknown)$/.test(mode) && object(series));
+        check(TIME_MODE.test(mode) && object(series));
         const group = p.timing[mode] = {};
         for (const [key,samples] of Object.entries(series)) {
           check(skills.includes(key) && list(samples,20));
@@ -5170,7 +5274,7 @@
       // Measure fluency & cross-mode transfer for a modest clean-play trim (never skipping stages in 2 rounds).
       const stageClean = stageRegular >= 8 && stageHits === stageRegular && (!stage.paired || st.stageLog.every(v => v === 1));
       const transfer = crossModeStageTransfer(profile, stage, mode);
-      const tModeKey = Object.keys(st.timing).at(-1) || timeMode(profile);
+      const tModeKey = lastTimeMode(profile, mode);
       const stageSkillTimes = stage.skills.flatMap(k => validTimes(profile, tModeKey, k, mode).slice(-4));
       const fluent = stageSkillTimes.length >= 4 && median(stageSkillTimes) <= .95;
       const turbo = stageClean && (fluent || transfer >= .6);
@@ -5461,10 +5565,17 @@
       return active.slice(0, limit);
     }
 
-    function timeMode(profile, device = 'unknown') {
+    // Every key lies differently under the hand. Its times are only compared with each other.
+    const timeKey = (profile, mode) => keyShift(profile, mode) ? '-' + profile.preferences.tonic : '';
+    function timeMode(profile, device = 'unknown', mode = profile.mode) {
       const p = profile.preferences;
       return [p.strictEcho, p.speakerGuard, p.echoCanceller, p.browserProcessing].map(Number).join('') + '-' +
-        (['speaker', 'headphones'].includes(device) ? device : 'unknown');
+        (['speaker', 'headphones'].includes(device) ? device : 'unknown') + timeKey(profile, mode);
+    }
+    function lastTimeMode(profile, mode = profile.mode) {
+      const own = /[a-z]$/, key = timeKey(profile, mode);
+      return Object.keys(modeState(profile, mode).timing).findLast(k => key ? k.endsWith(key) : own.test(k)) ||
+        timeMode(profile, undefined, mode);
     }
     function median(values) {
       const a = [...values].sort((a, b) => a - b);
@@ -5905,7 +6016,7 @@
         this.lastTask = null;
         this.lastPlayedMidi = null;
         const st = modeState(profile, this.trainingMode);
-        this.mode = Object.keys(st.timing).at(-1) || timeMode(profile);
+        this.mode = lastTimeMode(profile, this.trainingMode);
         this.cleanStreak = 0;
         this.stageCleanStreak = 0;
         for (let i = st.attempts.length - 1; i >= 0; i--) {
@@ -13395,8 +13506,12 @@
     const EAR_EARLIEST = .12;
     // Together this sure of both notes: the first one struck during the question, the second after it.
     const EAR_BOTH = 4;
+    // This much surer than usual no echo has ever sounded. Such a first note counts in every room.
+    const EAR_BEYOND = 4;
     // From this fall on (dB) the question is over when the app stops playing it.
     const EAR_DRY = 28;
+    // Next to a strike only a clearly larger fall (dB) tells something about the room.
+    const EAR_HIDES = 6;
     // The trained network as Base64. Never print this line.
     const EAR_NETWORK = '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';
 
@@ -14927,15 +15042,16 @@
         const since = time - prompt.end - delay, other = next && Math.abs(asked - lastPlayed) > .6;
         // After a first note played into the question, the second one needs less evidence. But just
         // then the pad swells back, too, and the second note of the question fades.
-        const caution = next && prompt.vouched ? 0 : this.quickRoom ? this.ownCaution(asked, time - delay) * (other ? 1.5 : 1) : this.echoCaution(since);
+        const caution = next && prompt.vouched ? 0 : this.quickRoom ? this.ownCaution(asked, time - delay) * (other ? 1.5 : 1)
+          : next ? this.echoCaution(since) : Math.min(EAR_BEYOND, this.echoCaution(since));
         if (time < this.lastCommitTime + .03 || !ear.ready) return false;
         if (next && !this.chords.apart(asked - lastPlayed)) return false;
         const odds = ear.steady(asked);
         // Whoever knows the note plays into the question, from its last note on. What was struck
-        // before does not answer it.
+        // before does not answer it. Before the room is known, only a very clear strike counts.
         if (since < .03) {
           if (ear.odds(asked) < -2) prompt.faded = true;
-          if (!this.quickRoom || !next && (!prompt.faded || time < (prompt.secondBase ? prompt.lastJoin : prompt.start) + delay + EAR_EARLIEST)) return false;
+          if (!this.quickRoom && (next || odds < EAR_SURE + EAR_BEYOND) || !next && (!prompt.faded || time < (prompt.secondBase ? prompt.lastJoin : prompt.start) + delay + EAR_EARLIEST)) return false;
         }
         if (!next && this.secondVouches(asked, odds, since)) return true;
         const near = other && !prompt.vouched && Math.abs(asked - lastPlayed) < 2.6;
@@ -14964,17 +15080,21 @@
 
       // How far the last note of the question has faded a tenth of a second after its end (dB). On a
       // phone in a room that is a lot, and the player may be quick. Where the sound lingers, its echo
-      // cannot be told from a strike. A strike at this very moment hides it, so the middle one of
-      // the last six questions counts.
+      // cannot be told from a strike. The middle one of the last six questions counts. A strike at
+      // this very moment hides the fall. Whoever often plays into the question must not make the
+      // room look like an echoing one, so a small fall beside a strike is left out.
       watchEcho(time) {
         const { ear, prompt } = this;
         if (!prompt || prompt.echoSeen || !ear.ready || ear.time !== time) return;
         const since = time - prompt.end - this.padDelay(this.canceller.room), note = Math.round(hzToMidi(prompt.lastBase ?? prompt.base)) - ear.low;
+        if (since > -.25) for (let midi = 50; midi <= 88 && !prompt.struck; midi++) prompt.struck = ear.steady(midi) > EAR_SURE;
         if (since > -.15 && since <= 0) prompt.loudest = Math.max(prompt.loudest ?? -Infinity, ear.mic[note]);
         if (since < .12) return;
         prompt.echoSeen = true;
         if (prompt.loudest === undefined) return;
-        this.echoFades.push(prompt.loudest - ear.rest[note]);
+        const fall = prompt.loudest - ear.rest[note];
+        if (prompt.struck && fall <= EAR_DRY + EAR_HIDES) return;
+        this.echoFades.push(fall);
         if (this.echoFades.length > 6) this.echoFades.shift();
         const falls = [...this.echoFades].sort((a, b) => b - a);
         this.quickRoom = falls.length > 1 && falls[falls.length >> 1] > EAR_DRY;
@@ -18540,14 +18660,14 @@
         };
       }
 
-      prompt(cue, task, timbre) {
+      prompt(cue, task, timbre, shift = 0) {
         this.pending.length = 0;
         // A retry can already be playing when the player taps. Keep its cause
         // with the active prompt, even if the previous cue has left the ring.
         this.trigger = ['retry', 'recovery', 'follow-up'].includes(cue.reason)
           ? this.events.findLast(e => e.type === 'answer') : null;
         const starts = [cue.start, cue.join, cue.lastJoin];
-        const notes = task.notes || [task.note];
+        const notes = (task.notes || [task.note]).map(n => ({ midi: n.midi + shift }));
         this.targets = notes.map(n => n.midi);
         notes.forEach(({ midi }, part) => this.pending.push({
           playbackId: cue.playbackId, taskId: task.id, stage: task.stage, role: task.role,
@@ -18866,6 +18986,13 @@
         'issue.failed': 'Could not start the download. Tap “Report error” again.',
         'settings.title': 'Settings',
         'settings.modeLegend': 'Training mode',
+        'app.install': 'Install app',
+        'app.installIos': 'To put the app on your iPhone or iPad, tap Share and then “Add to Home Screen”. It starts there with its own empty progress: export your profile first and import it there.',
+        'app.problem': 'Report a problem',
+        'app.problemCopy': 'Copy problem report',
+        'app.problemCopied': 'Copied',
+        'settings.key': 'Key',
+        'settings.keyDesc': 'Your progress counts in every key: the distances stay the same, only the notes and the keys under your fingers change.',
         'mode.triples': 'Diatonic triples',
         'mode.chromaticTriples': 'Chromatic triples',
         'mode.harmony': 'Diatonic harmony',
@@ -18877,7 +19004,7 @@
         'piano.label': 'Piano keyboard',
         'fullscreen.enter': 'Full screen',
         'fullscreen.exit': 'Exit full screen',
-        'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. In chromatic mode, hold # to raise a note or * or + to lower it.',
+        'settings.keyboard': 'Computer keyboard · A–G work in any octave. H also plays B. A key brings its accidentals: in G major, F plays F#. In chromatic mode, hold # to raise a note or * or + to lower it.',
         'mode.diatonic': 'Diatonic',
         'mode.chromatic': 'Chromatic',
         'mode.bannerChromaticTitle': 'Chromatic Mode',
@@ -19121,6 +19248,13 @@
         'issue.failed': 'Download konnte nicht gestartet werden. Tippe erneut auf „Fehler melden“.',
         'settings.title': 'Einstellungen',
         'settings.modeLegend': 'Trainingsmodus',
+        'app.install': 'App installieren',
+        'app.installIos': 'Auf iPhone und iPad kommt die App über „Teilen“ und „Zum Home-Bildschirm“ auf dein Gerät. Dort beginnt sie mit eigenem, leerem Lernstand: Sichere vorher dein Profil und lies es dort ein.',
+        'app.problem': 'Problem melden',
+        'app.problemCopy': 'Fehlerbericht kopieren',
+        'app.problemCopied': 'Kopiert',
+        'settings.key': 'Tonart',
+        'settings.keyDesc': 'Dein Fortschritt gilt in jeder Tonart: Die Abstände bleiben gleich, nur die Töne und die Griffe ändern sich.',
         'mode.triples': 'Diatonische Dreitonfolgen',
         'mode.chromaticTriples': 'Chromatische Dreitonfolgen',
         'mode.harmony': 'Diatonische Harmonie',
@@ -19132,7 +19266,7 @@
         'piano.label': 'Klaviatur',
         'fullscreen.enter': 'Vollbild',
         'fullscreen.exit': 'Vollbild beenden',
-        'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
+        'settings.keyboard': 'Computertastatur · A–H gelten in jeder Oktave. In einer Tonart gelten ihre Vorzeichen: In G-Dur spielt F das fis. Chromatisch ist B einen Halbton tiefer als H. Halte # zum Erhöhen oder * bzw. + zum Erniedrigen gedrückt.',
         'mode.diatonic': 'Diatonisch',
         'mode.chromatic': 'Chromatisch',
         'mode.bannerChromaticTitle': 'Chromatischer Modus',
@@ -19297,7 +19431,21 @@
     const fmtPoints = points => numberFormats[lang].format(BigInt(points) * 10n);
     const fmtDec = (n, digits = 1) => isDe() ? n.toFixed(digits).replace('.', ',') : n.toFixed(digits);
     const fmtPct = (n) => isDe() ? `${n} %` : `${n}%`;
-    const formatNote = (midi, spoken = false) => isDe() ? germanNote(midi, spoken) : englishNote(midi);
+    const APP_VERSION = document.querySelector('meta[name="version"]').content;
+    // The lesson thinks in C major. These lead from its notes to the ones that sound.
+    let guide = null;
+    const shift = () => guide ? 0 : keyShift(profile);
+    const sounding = midi => midi + shift();
+    function soundingOptions(task) {
+      const options = training.answerOptions(task);
+      return shift() && Number.isInteger(options.octaveAvoidMidi)
+        ? { ...options, octaveAvoidMidi: sounding(options.octaveAvoidMidi) } : options;
+    }
+    function formatNote(midi, spoken = false) {
+      const spelling = shift() ? KEY_NOTES[profile.preferences.tonic] : null;
+      return isDe() ? germanNote(midi, spoken, spelling) : englishNote(midi, { spelling });
+    }
+    const lessonNote = (midi, spoken) => formatNote(sounding(midi), spoken);
     const midiToNoteName = formatNote;
     function formatStageTitle(stage) {
       if (stage.paired || stage.harmony) return isDe() ? stage.title : stage.titleEn;
@@ -19441,7 +19589,6 @@
       ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'), (k) => t(`flight.${k}`),
         (midi) => formatNote(midi))
       : null;
-    let guide = null;
     const issueEnabled = get('issue-enabled');
     const issueMark = get('issue-mark');
     const ISSUE_STORAGE = 'intervalltrainer.issueEnabled';
@@ -19561,6 +19708,7 @@
       ui['echo-canceller'].checked = Boolean(p.echoCanceller);
       ui['browser-processing'].checked = Boolean(p.browserProcessing);
       if (ui['octave-independent']) ui['octave-independent'].checked = Boolean(p.octaveIndependent);
+      renderKeySelect();
       renderStageSelect();
       if (ui.difficulty) {
         const diffVal = Math.round(clamp(p.difficulty ?? 0, -2, 2));
@@ -19588,7 +19736,7 @@
       const markPct = clamp((p.micThresholdDb + 90) / 90, 0, 1) * 100;
       ui['diag-threshold-mark'].style.left = `${markPct}%`;
       const stage = training.stage;
-      ui['diag-stage-range'].textContent = `${isDe() ? 'Stufe' : 'Stage'} ${stage.number} · ${formatNote(stage.low)}–${formatNote(stage.high)}`;
+      ui['diag-stage-range'].textContent = `${isDe() ? 'Stufe' : 'Stage'} ${stage.number} · ${lessonNote(stage.low)}–${lessonNote(stage.high)}`;
       updateDiagnostics(null, audio?.context?.currentTime ?? 0);
     }
 
@@ -23194,6 +23342,21 @@
       }
     }
 
+    function keyName(tonic) {
+      const { de, en } = KEY_NOTES[tonic].get(tonic);
+      return isDe() ? de[0].toUpperCase() + de.slice(1) + '-Dur' : en + ' major';
+    }
+
+    function renderKeySelect() {
+      const select = get('key-select');
+      get('key-row').hidden = isChromaticMode(profile);
+      select.replaceChildren(...KEY_NOTES.map((notes, tonic) => {
+        const signs = [...notes.values()].reduce((sum, note) => sum + note.sign, 0);
+        return new Option(keyName(tonic) + (signs ? ` · ${Math.abs(signs)} ${signs > 0 ? '♯' : '♭'}` : ''), tonic);
+      }));
+      select.value = profile.preferences.tonic;
+    }
+
     function renderStageSelect() {
       const sel = ui['stage-select'];
       if (!sel) return;
@@ -23259,7 +23422,7 @@
         title.textContent = formatStageTitle(s);
         const range = document.createElement('span');
         range.className = 'stage-pick-range';
-        range.textContent = `${formatNote(s.low)} – ${formatNote(s.high)}`;
+        range.textContent = `${lessonNote(s.low)} – ${lessonNote(s.high)}`;
         main.append(title, range);
         const badge = document.createElement('span');
         badge.className = 'stage-pick-state';
@@ -23391,8 +23554,8 @@
     function startHintMidi() {
       const task = training.current;
       if (!task) return null;
-      if (task.anchor && !task.index) return task.note.midi;
-      if (inactivityHintMidi !== null) return inactivityHintMidi;
+      if (task.anchor && !task.index) return sounding(task.note.midi);
+      if (inactivityHintMidi !== null) return sounding(inactivityHintMidi);
       return null;
     }
 
@@ -23512,22 +23675,21 @@
 
     function renderPiano() {
       const stage = training.playableStage;
-      const keyRange = training.keyboardRange;
-      const keyBounds = `${keyRange.low}:${keyRange.high}`;
+      const keyRange = training.keyboardRange, move = shift();
+      const keyBounds = `${keyRange.low}:${keyRange.high}:${move}`;
       if (stage === pianoStage && lang === pianoLang && profile.range === pianoRange && keyBounds === pianoKeyBounds) return;
       // A chromatic selection with fewer than two white keys needs the course's diatonic fallback.
       const bounds = course(profile);
-      const { low, high } = bounds.low < profile.range.low || bounds.high > profile.range.high ? bounds : profile.range;
+      const range = bounds.low < profile.range.low || bounds.high > profile.range.high ? bounds : profile.range;
+      const low = range.low + move, high = range.high + move;
       const keys = ui['piano-keys'];
       const rebuild = Number(keys.firstElementChild?.dataset.midi) !== low || Number(keys.lastElementChild?.dataset.midi) !== high;
       if (rebuild) buildPianoKeys(low, high);
       for (const key of keys.children) {
-        const midi = Number(key.dataset.midi);
-        key.disabled = midi < keyRange.low || midi > keyRange.high || (!training.chromatic && !NATURAL_PCS.has(midi % 12));
-        if (rebuild || lang !== pianoLang) {
-          key.setAttribute('aria-label', formatNote(midi, true));
-          if (midi % 12 === 0) key.textContent = formatNote(midi);
-        }
+        const midi = Number(key.dataset.midi), own = midi - move;
+        key.disabled = own < keyRange.low || own > keyRange.high || (!training.chromatic && !NATURAL_PCS.has(own % 12));
+        key.setAttribute('aria-label', formatNote(midi, true));
+        if (midi % 12 === 0) key.textContent = formatNote(midi);
       }
       pianoStage = stage;
       pianoRange = profile.range;
@@ -23599,8 +23761,8 @@
       if (context.state !== 'running') context.resume().catch(() => {});
       if (pitchClassOnly) {
         // A matching letter sounds in the target octave. Prefer an unlocked key for other letters.
-        const {low, high} = training.keyboardRange;
-        const center = cue && training.current ? training.current.note.midi : clamp(66, low, high);
+        const low = sounding(training.keyboardRange.low), high = sounding(training.keyboardRange.high);
+        const center = cue && training.current ? sounding(training.current.note.midi) : clamp(66, low, high);
         const nearest = keyAnswerMidi(center, midi, true);
         const first = low + mod(midi - low, 12);
         const last = high - mod(high - midi, 12);
@@ -23617,6 +23779,7 @@
 
     // The right key while the app still corrects the last answer.
     function chanceKey(midi, pitchClassOnly) {
+      midi -= shift();
       return training.secondChance.find(note => pitchClassOnly ? mod(note - midi, 12) === 0 : note === midi);
     }
 
@@ -23639,14 +23802,15 @@
       if (sphere3d?.getModeState().morphActive) return;
       if (audio && training.harmony) audio.touchPad(profile.preferences.padLevel);
       const task = answerableKeyTask(midi, pitchClassOnly);
+      const target = task ? sounding(task.note.midi) : null;
       const pairStart = task?.notes && task.index < task.notes.length - 1 &&
-        (pitchClassOnly ? task.note.midi % 12 === midi : task.note.midi === midi);
+        (pitchClassOnly ? target % 12 === midi : target === midi);
       soundKey(midi, pitchClassOnly, pairStart);
       if (pianoOpen) {
         for (const key of ui['piano-keys'].children) {
           const note = Number(key.dataset.midi);
           if (key.disabled || (pitchClassOnly ? note % 12 !== midi : note !== midi)) continue;
-          if ((training.paired || training.harmony) && pitchClassOnly && task && task.note.midi % 12 === midi && note !== task.note.midi) continue;
+          if ((training.paired || training.harmony) && pitchClassOnly && task && target % 12 === midi && note !== target) continue;
           key.classList.add('pressed');
           setTimeout(() => key.classList.remove('pressed'), 135);
         }
@@ -23667,8 +23831,8 @@
       }
       const elapsed = Math.max(0, now - (cue.partAt ?? task.firstStart));
       const part = task.index ?? 0;
-      const target = task.note.midi;
-      const answer = training.submitKey(midi, elapsed, pitchClassOnly);
+      const target = sounding(task.note.midi);
+      const answer = training.submitKey(midi - shift(), elapsed, pitchClassOnly);
       if (answer) audio.recorder?.answer?.(cue.playbackId, part, now,
         keyAnswerMidi(target, midi, pitchClassOnly), answer, pitchClassOnly ? 'letter' : 'key');
       if (answer) handleAnswer(answer, now);
@@ -23762,14 +23926,16 @@
         // Browsers may retarget a nearby touch to a button outside the physical contact point.
         if (x < bed.left || x > bed.right || y < bed.top - (portrait ? 0 : bed.height / 4)) return;
         if (y < bed.top) {
-          // Project the invisible strip onto the key tops. In diatonic mode only whites play.
-          const row = training.chromatic ? .2 : .8;
-          key = document.elementFromPoint(x, bed.top + bed.height * row)?.closest('button[data-midi]');
+          // Project the invisible strip onto the key tops. Under a black key that is not part of
+          // the scale the white one counts.
+          const at = row => document.elementFromPoint(x, bed.top + bed.height * row)?.closest('button[data-midi]');
+          key = at(.2);
+          if (key?.disabled && !training.chromatic) key = at(.8);
         } else if (portrait) {
           key = document.elementFromPoint(x, y)?.closest('button[data-midi]');
           const task = answerableKeyTask() || earlyRetryKeyTask();
           if (task) {
-            const target = keys.querySelector(`[data-midi="${task.note.midi}"]`);
+            const target = keys.querySelector(`[data-midi="${sounding(task.note.midi)}"]`);
             key = portraitKey(key, target, x, y, bed.top);
           }
         }
@@ -23817,6 +23983,9 @@
         const offset = [...heldAccidentals.values()].at(-1) ?? 0;
         // German B already denotes B flat. Holding * or + must not flatten it twice.
         pitch = isDe() && letter === 'b' ? 10 + Math.max(0, offset) : pitch + offset;
+      } else if (shift()) {
+        // As on a staff the key decides: in G major the letter F means F sharp.
+        for (const [pc, note] of KEY_NOTES[profile.preferences.tonic]) if (note.natural === letterPitches[letter]) pitch = pc;
       }
       playKey(mod(pitch, 12), true);
     });
@@ -23836,7 +24005,7 @@
     }
 
     function statusText(key) {
-      return key === 'status.anchor' ? formatNote(training.current.note.midi) + ' · ' + t(key) : t(key);
+      return key === 'status.anchor' ? lessonNote(training.current.note.midi) + ' · ' + t(key) : t(key);
     }
 
     function listenStatus() {
@@ -23864,11 +24033,12 @@
       const p = profile.preferences;
       const retry = reason === 'retry';
       const startDelayMs = promptDelayMs(reason, p.nextDelayMs);
-      cue = audio.cue(training.current.note.midi, currentTimbre(), reason, {
-        secondMidi: training.current.notes?.[1]?.midi,
-        thirdMidi: training.current.notes?.[2]?.midi,
-        again: audio.tracker && (retry || reason === 'recovery') ? training.secondChance : null,
-        pad: training.current.chord,
+      const { note, notes, chord } = training.current;
+      const [secondMidi, thirdMidi] = (notes ?? []).slice(1).map(n => sounding(n.midi));
+      cue = audio.cue(sounding(note.midi), currentTimbre(), reason, {
+        secondMidi, thirdMidi,
+        again: audio.tracker && (retry || reason === 'recovery') ? training.secondChance.map(sounding) : null,
+        pad: chord && { voices: chord.voices?.map(sounding) },
         padTimbre: p.padTimbre,
         padLevel: p.padLevel,
         strictEcho: p.strictEcho,
@@ -23884,7 +24054,7 @@
       task.firstStart ??= cue.start;
       Object.assign(cue,{taskId:task.id,playbackId:++playbackSequence,reason});
       if (audio.recorder instanceof IssueRecorder) {
-        audio.recorder.prompt(cue, task, currentTimbre());
+        audio.recorder.prompt(cue, task, currentTimbre(), shift());
         issueMark.hidden = false;
       }
       if (!audio.tracker) {
@@ -24123,7 +24293,7 @@
         stage:training.current?.stage,role:training.current?.role,part:training.current?.index ?? 0,relativeLevel:observation.level/observation.floor,
         stableFor:observation.stableFor});
       trace.trainingPhase = phase;
-      trace.target = training.current?.note.midi ?? null;
+      trace.target = training.current ? sounding(training.current.note.midi) : null;
       if (training.current?.anchor && !training.current.index) trace.anchor = true;
       if (audio.recorder instanceof IssueRecorder) trace.networkLive = get('piano-net').hasAttribute('data-live');
       trace.cueStart = cue?.start ?? null;
@@ -24154,7 +24324,7 @@
     function handleFrame(observation, time, trace) {
       if (trace) annotateFrameTrace(observation, trace);
       // Over the pad the listener looks for this very note. In a task with several notes it changes.
-      if (audio) audio.tracker.expects = training.current?.note.midi;
+      if (audio) audio.tracker.expects = training.current ? sounding(training.current.note.midi) : undefined;
       if (observation.again !== undefined && answerAgain(observation, time, trace)) return;
       if (phase === 'opening' || !cue || cue.taskId!==training.current?.id || time<cue.start || audio?.tracker.prompt!==cue) {
         if (trace) trace.decision = 'no-cue';
@@ -24195,9 +24365,9 @@
       if (training.harmony) audio.touchPad(profile.preferences.padLevel);
 
       const multiNote = Boolean(task.notes?.length > 1);
-      const answerOptions = trace || multiNote ? training.answerOptions(task) : null;
+      const answerOptions = trace || multiNote ? soundingOptions(task) : null;
       if (trace && Number.isInteger(answerOptions.octaveAvoidMidi)) trace.octaveAvoidMidi = answerOptions.octaveAvoidMidi;
-      if (multiNote && audio.tracker.pairOverlap(time, task.note.midi, observation.midi, answerOptions)) {
+      if (multiNote && audio.tracker.pairOverlap(time, sounding(task.note.midi), observation.midi, answerOptions)) {
         if (trace) trace.decision = 'pair-overlap';
         return;
       }
@@ -24211,8 +24381,8 @@
       if (phase === 'opening' || guide || !task || task.index || cue?.taskId !== task.id || audio?.tracker.prompt !== cue ||
           pianoOpen || time < audio.pianoEchoUntil ||
           responseDecision(midi, observation.midi, observation.stableFor, observation.strongAttack, profile.preferences) !== 'correct') return false;
-      training.resumePair(midi);
-      const part = task.index ?? 0, answer = training.applyAnswer(task, midi, null, 'correct');
+      training.resumePair(midi - shift());
+      const part = task.index ?? 0, answer = training.applyAnswer(task, midi - shift(), null, 'correct');
       if (!answer) return false;
       if (trace) {
         trace.decision = 'again';
@@ -24230,9 +24400,9 @@
       const origin=cue.partAt ?? (cue.strictEcho ? cue.openAt : task.firstStart);
       const elapsed=observation.playerAt===null ? null : observation.playerAt-origin;
       if (trace && Number.isFinite(observation.playerAt)) trace.confirmationDelay=time-observation.playerAt;
-      if (checkAnswer(task.note.midi,observation.midi,profile.preferences.tuningToleranceCents)==='uncertain' &&
+      const target = sounding(task.note.midi), played = observation.midi - shift();
+      if (checkAnswer(target,observation.midi,profile.preferences.tuningToleranceCents)==='uncertain' &&
           observation.stableFor>.05) task.timeInvalid=true;
-      const target = task.note.midi;
       const part = task.index ?? 0;
       const wasRecovered = task.recovered;
       if (trace && task.index === 0 && !wasRecovered && task.status === 'open') trace.allowRecovery = true;
@@ -24245,9 +24415,9 @@
         // The network does not measure reaction times. Do not feed its
         // processing time into this task's speed statistics.
         task.timeInvalid = true;
-        answer = training.applyAnswer(task, observation.midi, null, 'correct');
+        answer = training.applyAnswer(task, played, null, 'correct');
       } else {
-        answer=training.submit(observation.midi,observation.stableFor,elapsed,observation.strongAttack);
+        answer=training.submit(played,observation.stableFor,elapsed,observation.strongAttack);
       }
       if (trace) {
         trace.decision = assist || (task
@@ -24385,7 +24555,7 @@
         clearTimeout(listenTimer);
         cue.partAt = time;
         const { notes, index } = training.current;
-        if (pianoOpen) ui['piano-keys'].querySelector(`[data-midi="${notes[index - 1].midi}"]`)?.classList.add('held');
+        if (pianoOpen) ui['piano-keys'].querySelector(`[data-midi="${sounding(notes[index - 1].midi)}"]`)?.classList.add('held');
         showPhase('listen', index === 2 ? 'status.third' : 'status.second');
         render();
         return;
@@ -24650,15 +24820,16 @@
     function issueState() {
       const task = training.current;
       return {
+        version: APP_VERSION, tonic: profile.preferences.tonic,
         status: lastStatusKey, message: ui.status.textContent, phase,
         mode: training.trainingMode, round: training.round.map(t => t.status),
-        lastPlayedMidi: training.lastPlayedMidi, preview: Boolean(training.preview),
+        lastPlayedMidi: training.lastPlayedMidi === null ? null : sounding(training.lastPlayedMidi), preview: Boolean(training.preview),
         task: task ? {
           id: task.id, stage: task.stage, role: task.role, status: task.status,
-          targets: (task.notes || [task.note]).map(n => n.midi), part: task.index ?? 0,
+          targets: (task.notes || [task.note]).map(n => sounding(n.midi)), part: task.index ?? 0,
           anchor: Boolean(task.anchor), recall: Boolean(task.recall), recovered: Boolean(task.recovered),
           replays: task.replays, timeInvalid: Boolean(task.timeInvalid),
-          octaveAvoidMidi: training.answerOptions(task).octaveAvoidMidi,
+          octaveAvoidMidi: soundingOptions(task).octaveAvoidMidi,
         } : null,
         cue: cue ? {
           playbackId: cue.playbackId, taskId: cue.taskId, reason: cue.reason,
@@ -24808,8 +24979,8 @@
       const low = scale[clamp(+get('low').value, 0, scale.length - 1)].midi;
       const high = scale[clamp(+get('high').value, 0, scale.length - 1)].midi;
       for (const [id, label, n] of [['low', 'range-start', low], ['high', 'range-end', high]]) {
-        get(label).textContent = formatNote(n);
-        get(id).setAttribute('aria-valuetext', formatNote(n, true));
+        get(label).textContent = lessonNote(n);
+        get(id).setAttribute('aria-valuetext', lessonNote(n, true));
         get(id).parentNode.style.setProperty(id === 'low' ? '--lo' : '--hi', 100 * get(id).value / (scale.length - 1) + '%');
       }
       const range = { low, high };
@@ -24821,9 +24992,9 @@
       get('range-summary').textContent = !valid
         ? (de ? 'Bitte mindestens zwei verschiedene Töne wählen.' : 'Please choose at least two different notes.')
         : (de
-          ? 'Stufe ' + stage.number + ' · ' + formatNote(stage.low) + ' bis ' + formatNote(stage.high) +
+          ? 'Stufe ' + stage.number + ' · ' + lessonNote(stage.low) + ' bis ' + lessonNote(stage.high) +
             (blocked ? ' · Eingeschränktes Üben. Für Stufe ' + blocked.number + ' fehlen Lagen oder Varianten. Erweitere den Tonraum für den vollständigen Lehrgang.' : '')
-          : 'Stage ' + stage.number + ' · ' + formatNote(stage.low) + ' to ' + formatNote(stage.high) +
+          : 'Stage ' + stage.number + ' · ' + lessonNote(stage.low) + ' to ' + lessonNote(stage.high) +
             (blocked ? ' · Restricted practice. Stage ' + blocked.number + ' lacks positions or variants. Expand the pitch range for the full course.' : ''));
       return range;
     }
@@ -25062,7 +25233,7 @@
         const hero = el(root, 'div', 'stats-hero');
         const heroTop = el(hero, 'div', 'stats-hero-top');
         el(heroTop, 'span', 'stats-stage-tag', `${de ? 'Stufe' : 'Stage'} ${stage.number} · ${formatStageTitle(stage)}` + (mState.completed ? ' · ✦' : ''));
-        el(heroTop, 'span', 'stats-range-tag', `${formatNote(stage.low)} – ${formatNote(stage.high)}`);
+        el(heroTop, 'span', 'stats-range-tag', `${lessonNote(stage.low)} – ${lessonNote(stage.high)}`);
 
         const heroMetric = el(hero, 'div', 'stats-hero-metric');
         el(heroMetric, 'span', 'stats-percent', fmtPct(pctNum));
@@ -25153,9 +25324,9 @@
           const passage = a => {
             const e = posMap.get(a.pos);
             const silent = de ? ' (still)' : ' (silent)';
-            const prefix = a.lead == null ? '' : formatNote(a.lead) + ' → ';
+            const prefix = a.lead == null ? '' : lessonNote(a.lead) + ' → ';
             const entry = stage.paired && !e.silent && a.lead != null && a.part !== 2;
-            return prefix + formatNote(e.from.midi) + (entry ? silent : '') + ' → ' + formatNote(e.to.midi) + (e.silent ? silent : '');
+            return prefix + lessonNote(e.from.midi) + (entry ? silent : '') + ' → ' + lessonNote(e.to.midi) + (e.silent ? silent : '');
           };
           if (showFlow) {
             const parts = [];
@@ -25369,7 +25540,7 @@
             const posWrap = el(detail, 'div', 'stats-positions');
             for (const pos of unique(allLocs).slice(-12)) {
               const x = posMap.get(pos);
-              if (x) el(posWrap, 'span', 'stats-pos-chip', `${formatNote(x.from.midi)}→${formatNote(x.to.midi)}`);
+              if (x) el(posWrap, 'span', 'stats-pos-chip', `${lessonNote(x.from.midi)}→${lessonNote(x.to.midi)}`);
             }
           }
 
@@ -25448,8 +25619,8 @@
     };
 
     ui['reset-settings'].addEventListener('click', () => {
-      const { octaveIndependent, pianoSound, difficulty } = profile.preferences;
-      profile.preferences = { ...DEFAULT_PREFERENCES, octaveIndependent, pianoSound, difficulty };
+      const { octaveIndependent, pianoSound, difficulty, tonic } = profile.preferences;
+      profile.preferences = { ...DEFAULT_PREFERENCES, octaveIndependent, pianoSound, difficulty, tonic };
       lastTimbreInput = null;
       lastPadTimbreInput = null;
       if (audio?.output) audio.volume(profile.preferences.volume);
@@ -25667,6 +25838,20 @@
       saveProfile();
     });
 
+    // The ear has to settle in the new key. The session ends here, and the next one begins with the
+    // new start note and the two easy tasks that otherwise follow a long break.
+    get('key-select').addEventListener('change', () => {
+      profile.preferences.tonic = Number(get('key-select').value);
+      try { localStorage.removeItem(LAST_ACTIVE_STORAGE); } catch {}
+      if (audio) stopSession('idle', 'status.ready');
+      clearRoundDrop();
+      training = new Training(profile);
+      renderedStageKey = '';
+      saveProfile();
+      render();
+      showRange(profile.range);
+    });
+
     ui['stage-select']?.addEventListener('change', () => {
       const target = Number(ui['stage-select'].value);
       if (!applyStageJump(target, { announce: false })) renderStageSelect();
@@ -25782,6 +25967,132 @@
       get('milestone-continue')?.addEventListener('click', () => milestoneDialog.close());
       milestoneDialog.onclose = () => { if (!milestoneDialog.open) activeMilestone = null; };
     }
+
+    // ── About: version, problem report, legal texts, installation ──
+    // German law asks for these details. The legal notice appears as soon as name, street and city are set.
+    const OPERATOR = { name: '', street: '', city: '', email: '', phone: '' };
+    const LEGAL = {
+      de: {
+        privacy: ['Datenschutz', [
+          ['', 'Die App braucht keine Anmeldung, zeigt keine Werbung, setzt keine Cookies und wertet dein Verhalten nicht aus.'],
+          ['Mikrofon', 'Die App erkennt deine Töne direkt auf deinem Gerät und überträgt den Mikrofonton nicht. Nur wenn du die Fehleraufnahme oder die Diagnose einschaltest, hält sie Ton fest. Auch diese Aufnahme bleibt auf deinem Gerät, bis du die Datei selbst weitergibst.'],
+          ['Lernstand', 'Lernstand und Einstellungen liegen im Speicher deines Browsers, ebenso eine Kopie der App, damit sie ohne Internet startet. Unter „Profil“ kannst du den Lernstand sichern und zurücksetzen. Alles zusammen löschst du mit den Websitedaten in den Browsereinstellungen.'],
+          ['Laden der App', 'Die App liegt bei GitHub Pages, einem Dienst der GitHub, Inc. in den USA. Beim Laden erfährt GitHub deine IP-Adresse und speichert sie nach eigenen Angaben aus Sicherheitsgründen. Ohne diese Übertragung lässt sich die App nicht ausliefern (Art. 6 Abs. 1 Buchst. f DSGVO).', 'Datenschutzerklärung von GitHub'],
+          ['Fehlerbericht', 'Ein Fehlerbericht enthält Uhrzeit, App-Version, Browser, Bildschirmgröße, Übungsstand, Einstellungen und technische Fehlermeldungen. Er verlässt dein Gerät erst, wenn du ihn selbst verschickst.'],
+          ['Deine Rechte', 'Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch. Du kannst dich auch bei einer Datenschutzbehörde beschweren.'],
+        ], 'Verantwortlich ist die im Impressum genannte Person.'],
+        imprint: ['Impressum', 'Angaben gemäß § 5 DDG', 'E-Mail', 'Telefon'],
+      },
+      en: {
+        privacy: ['Privacy', [
+          ['', 'The app needs no account, shows no ads, sets no cookies and does not analyse your behaviour.'],
+          ['Microphone', 'The app recognises your notes directly on your device and does not transmit the microphone signal. It records sound only if you switch on the pitch detection report or the diagnosis. That recording also stays on your device until you pass the file on yourself.'],
+          ['Progress', 'Progress and settings are kept in your browser’s storage, together with a copy of the app so that it starts without internet. Under “Profile” you can export or reset your progress. To delete everything, clear the site data in your browser settings.'],
+          ['Loading the app', 'The app is hosted on GitHub Pages, a service of GitHub, Inc. in the USA. When it loads, GitHub receives your IP address and, by its own account, stores it for security purposes. The app cannot be delivered without this transfer (Art. 6(1)(f) GDPR).', 'GitHub privacy statement'],
+          ['Problem report', 'A problem report contains the time, app version, browser, screen size, practice state, settings and technical error messages. It leaves your device only when you send it yourself.'],
+          ['Your rights', 'Under the GDPR you have the right to access, rectification, erasure, restriction and objection. You may also lodge a complaint with a data protection authority.'],
+        ], 'The person named in the legal notice is responsible.'],
+        imprint: ['Legal notice', 'Information according to § 5 DDG (Germany)', 'Email', 'Phone'],
+      },
+    };
+    const about = get('about');
+    let aboutPage = null;
+    function renderAbout() {
+      const body = get('about-body'), text = LEGAL[lang][aboutPage];
+      const add = (tag, content) => {
+        const node = document.createElement(tag);
+        node.textContent = content;
+        body.append(node);
+        return node;
+      };
+      get('about-title').textContent = text[0];
+      body.replaceChildren();
+      if (aboutPage === 'imprint') {
+        const { name, street, city, email, phone } = OPERATOR;
+        add('p', text[1]);
+        add('p', [name, street, city].join('\n'));
+        add('p', [email && `${text[2]}: ${email}`, phone && `${text[3]}: ${phone}`].filter(Boolean).join('\n'));
+        return;
+      }
+      for (const [title, copy, link] of text[1]) {
+        if (title) add('h3', title);
+        const p = add('p', copy);
+        if (!link) continue;
+        const a = document.createElement('a');
+        a.href = 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement';
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = link;
+        p.append('\n', a);
+      }
+      if (hasImprint) add('p', text[2]);
+    }
+    const hasImprint = Boolean(OPERATOR.name && OPERATOR.street && OPERATOR.city);
+    for (const button of document.querySelectorAll('[data-about]')) {
+      if (button.dataset.about === 'imprint') button.hidden = !hasImprint;
+      button.addEventListener('click', () => {
+        aboutPage = button.dataset.about;
+        renderAbout();
+        about.showModal();
+        about.scrollTop = 0;
+      });
+    }
+    get('about-close').onclick = () => about.close();
+    dismissOutside(about, about, () => about.close());
+
+    const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    function problemReport() {
+      const changed = Object.entries(profile.preferences).filter(([key, value]) => value !== DEFAULT_PREFERENCES[key]);
+      return [
+        `The Ear ${APP_VERSION} · ${new Date().toISOString()}`,
+        navigator.userAgent,
+        `${innerWidth}×${innerHeight} @${devicePixelRatio} · ${installed() ? 'installed' : 'browser'} · ${navigator.onLine ? 'online' : 'offline'} · ${lang}`,
+        `${profile.mode} · stage ${training.stage.number} · ${keyName(profile.preferences.tonic)} · ${phase} · ${lastStatusKey}`,
+        audio ? `${audio.capturePath} · ${audio.context.sampleRate} Hz · ${audio.context.state}` : 'audio off',
+        `settings: ${changed.map(([key, value]) => key + '=' + value).join(', ') || 'default'}`,
+        appErrors.length ? 'errors:\n' + appErrors.join('\n') : 'errors: none',
+      ].join('\n');
+    }
+    const problem = get('problem');
+    const problemLabel = () => { problem.textContent = t(OPERATOR.email ? 'app.problem' : 'app.problemCopy'); };
+    problem.onclick = async () => {
+      const report = problemReport();
+      if (OPERATOR.email) {
+        location.href = `mailto:${OPERATOR.email}?subject=${encodeURIComponent('The Ear ' + APP_VERSION)}&body=${encodeURIComponent('\n\n' + report)}`;
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(report);
+        problem.textContent = t('app.problemCopied');
+        setTimeout(problemLabel, 1800);
+      } catch {
+        prompt(t('app.problemCopy'), report);
+      }
+    };
+
+    let installPrompt = null;
+    function renderAppFoot() {
+      problemLabel();
+      get('app-version').textContent = 'Version ' + APP_VERSION;
+      get('install').hidden = !installPrompt || installed();
+      get('install-hint').hidden = navigator.standalone !== false;
+      if (about.open) renderAbout();
+    }
+    langListeners.push(renderAppFoot);
+    renderAppFoot();
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      installPrompt = event;
+      renderAppFoot();
+    });
+    window.addEventListener('appinstalled', () => { installPrompt = null; renderAppFoot(); });
+    get('install').onclick = async () => {
+      const request = installPrompt;
+      installPrompt = null;
+      await request?.prompt();
+      renderAppFoot();
+    };
+    if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
 
     window.addEventListener('storage', (event) => {
       if (event.key === LANG_STORAGE) {

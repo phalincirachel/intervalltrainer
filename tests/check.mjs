@@ -5984,8 +5984,13 @@ test('over the pad the first note may be played into the question once the room 
   };
   ask();
   at(10.3, {});
-  assert.equal(at(10.55, { 60: 5 }), false, 'the room is not known yet');
-  assert.equal(at(10.75, { 60: 5 }), false);
+  assert.equal(at(10.55, { 60: 4.5 }), false, 'the room is not known yet');
+  assert.equal(at(10.75, { 60: 4.5 }), false);
+  assert.equal(at(10.55, { 60: 5.5 }), true, 'but no echo sounds that much like a strike');
+  tracker.commit(60);
+  tracker.lastCommitTime = 10.55;
+  tracker.chords.ask(64, Infinity);
+  assert.equal(at(10.7, { 64: 7 }), false, 'the second note may still be the end of the question');
   tracker.quickRoom = true;
   ask();
   assert.equal(at(10.45, { 60: 5 }), false, 'it rang before the last note of the question');
@@ -6005,18 +6010,23 @@ test('over the pad the first note may be played into the question once the room 
   assert.equal(at(11.2, { 64: .5 }), true, 'later less is enough');
   // The room is measured with the last note of every question. A strike at that moment now and then does no harm.
   tracker.quickRoom = false;
-  const question = fall => {
+  const question = (fall, strike = -9) => {
     const prompt = ask();
     for (let time = 10.4; time < 10.8; time += ANALYSIS_INTERVAL) {
       const low = 40, over = time > prompt.end + .1 + .02;
-      tracker.ear = { ready: true, time, low, mic: new Float32Array(60).fill(over ? -20 - fall : -20), rest: new Float32Array(60).fill(over ? -20 - fall : -50) };
+      tracker.ear = { ready: true, time, low, mic: new Float32Array(60).fill(over ? -20 - fall : -20), rest: new Float32Array(60).fill(over ? -20 - fall : -50),
+        steady: midi => midi === 60 ? strike : -9 };
       tracker.watchEcho(time);
     }
     return tracker.quickRoom;
   };
-  assert.deepEqual([40, 40, 5, 40, 5].map(question), [false, true, true, true, true]);
-  assert.deepEqual([5, 5].map(question), [false, false], 'the sound lingers now');
-  assert.deepEqual([38, 35, 36, 40].map(question), [false, false, false, true]);
+  assert.deepEqual([40, 40, 5, 40, 5].map(fall => question(fall)), [false, true, true, true, true]);
+  assert.deepEqual([5, 5].map(fall => question(fall)), [false, false], 'the sound lingers now');
+  assert.deepEqual([38, 35, 36, 40].map(fall => question(fall)), [false, false, false, true]);
+  // Whoever plays into every question hides the fall every time.
+  assert.deepEqual([5, 0, 3, 12, 7, 2, 30].map(fall => question(fall, 6)), Array(7).fill(true));
+  assert.deepEqual([5, 5, 5].map(fall => question(fall)), [true, true, false], 'without a strike the sound really lingers');
+  assert.deepEqual([40, 40, 40, 40].map(fall => question(fall, 6)), [false, false, false, true], 'a large fall counts beside a strike as well');
 });
 
 test('a first note played into the question is weak, but counts together with a clear second one', () => {
@@ -6112,4 +6122,94 @@ test('after a wrong note only that note has to be put right', () => {
   assert.equal(tr.submitKey(c, .5), 'correct');
   assert.equal(task.status, 'miss', 'the slip still counts');
   assert.notEqual(tr.current, task);
+});
+
+const { KEY_NOTES, keyShift, englishNote, course, TARGET_RANGE } =
+  runInContext('({KEY_NOTES,keyShift,englishNote,course,TARGET_RANGE})', context);
+
+test('every major key asks the same course as C and moves it by a tritone at most', () => {
+  const lesson = (mode, tonic, stage) => {
+    const p = createProfile();
+    p.mode = mode;
+    p.preferences.tonic = tonic;
+    (mode === 'diatonic' ? p : p[mode]).stage = stage;
+    const tr = new Training(p, randomSource(9)), asked = [];
+    for (let i = 0; i < 12; i++) {
+      if (tr.review) tr.nextRound();
+      const task = tr.current;
+      asked.push((task.notes ?? [task.note]).map(n => n.midi).join('>'));
+      if (i === 4) tr.submitKey(task.note.midi + 1, .5);
+      for (const n of task.notes ?? [task.note]) tr.submitKey(n.midi, .5);
+    }
+    return { asked, shift: keyShift(p), low: course(p).low, high: course(p).high, blocked: course(p).blocked, stages: course(p).stages.length };
+  };
+  const inC = Object.fromEntries(['diatonic', 'pairs', 'triples', 'harmony', 'chromatic'].map(mode => [mode, lesson(mode, 0, 9)]));
+  const shifts = [];
+  for (let tonic = 0; tonic < 12; tonic++) {
+    shifts.push(lesson('diatonic', tonic, 9).shift);
+    for (const mode of ['diatonic', 'pairs', 'triples']) assert.deepEqual(lesson(mode, tonic, 9).asked, inC[mode].asked, `${mode} ${tonic}`);
+    assert.deepEqual(lesson('chromatic', tonic, 9), inC.chromatic, 'chromatic lessons have no key');
+    // The listener over the pad knows the notes 50 to 88. No task may lie beyond them, and no stage may be lost.
+    const chords = lesson('harmony', tonic, 14);
+    assert.ok(chords.low + chords.shift >= 50 && chords.high + chords.shift <= 88, `${tonic}: ${chords.low + chords.shift}-${chords.high + chords.shift}`);
+    assert.ok(chords.high - chords.low >= 28 && !chords.blocked && chords.stages === 15, String(tonic));
+  }
+  assert.deepEqual(shifts, [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1]);
+  // A range that lies outside in the new key falls back to the default one.
+  const p = createProfile();
+  p.mode = 'harmony';
+  p.preferences.tonic = 5;
+  p.range = { low: 83, high: 84 };
+  assert.deepEqual({ low: course(p).low, high: course(p).high }, { low: TARGET_RANGE.low, high: 83 });
+});
+
+test('notes are spelled as the key signature asks, with C flat in the higher octave', () => {
+  const scale = (tonic, name) => [0, 2, 4, 5, 7, 9, 11, 12].map(step => name(60 + (tonic > 6 ? tonic - 12 : tonic) + step, KEY_NOTES[tonic])).join(' ');
+  const de = (midi, spelling) => germanNote(midi, false, spelling), en = (midi, spelling) => englishNote(midi, { spelling });
+  assert.equal(scale(0, de), 'c′ d′ e′ f′ g′ a′ h′ c″');
+  assert.equal(scale(5, de), 'f′ g′ a′ b′ c″ d″ e″ f″');
+  assert.equal(scale(6, de), 'ges′ as′ b′ ces″ des″ es″ f″ ges″');
+  assert.equal(scale(11, de), 'h cis′ dis′ e′ fis′ gis′ ais′ h′');
+  assert.equal(scale(6, en), 'Gb4 Ab4 Bb4 Cb5 Db5 Eb5 F5 Gb5');
+  assert.equal(scale(4, en), 'E4 F#4 G#4 A4 B4 C#5 D#5 E5');
+  assert.equal(KEY_NOTES.map(notes => [...notes.values()].reduce((sum, n) => sum + n.sign, 0)).join(' '), '0 -5 2 -3 4 -1 -6 1 -4 3 -2 5');
+});
+
+test('the key belongs to the profile and keeps its own response times', () => {
+  const p = createProfile(), a = makeInterval(note(69), note(64));
+  const inC = timeMode(p);
+  assert.match(inC, /[a-z]$/);
+  recordTime(p, { interval: a }, 1.1, inC);
+  p.preferences.tonic = 7;
+  assert.equal(timeMode(p), inC + '-7');
+  recordTime(p, { interval: a }, 2.4, timeMode(p));
+  assert.equal(new Training(p).mode, inC + '-7');
+  const again = parseProfile(JSON.stringify(p));
+  assert.equal(again.preferences.tonic, 7);
+  assert.deepEqual(Object.keys(again.timing), [inC, inC + '-7']);
+  again.preferences.tonic = 0;
+  assert.equal(new Training(again).mode, inC, 'back in C the times from C count');
+  again.mode = 'chromatic';
+  again.preferences.tonic = 7;
+  assert.equal(timeMode(again), inC, 'the chromatic modes have no key');
+  for (const wrong of [12, -1, 1.5, '3', null, 'length']) {
+    p.preferences.tonic = wrong;
+    assert.equal(parseProfile(JSON.stringify(p)).preferences.tonic, 0, String(wrong));
+  }
+});
+
+test('the issue recorder logs the notes as they sounded', () => {
+  const { recorder } = issueSession();
+  recorder.prompt({ playbackId: 1, start: 1, join: 2, lastJoin: 2, end: 3 }, { id: 1, notes: [{ midi: 60 }, { midi: 64 }] }, 'pure', -5);
+  assert.deepEqual([...recorder.targets], [55, 59]);
+  assert.deepEqual([...recorder.pending].map(n => n.midi), [55, 59]);
+});
+
+test('the app carries a version and brings everything it needs to be installed', () => {
+  assert.match(html.match(/<meta name="version" content="([^"]*)">/)[1], /^20\d\d\.(?:0[1-9]|1[0-2])\.(?:0[1-9]|[12]\d|3[01])(?:\.\d+)?$/);
+  const file = name => readFileSync(new URL('../' + name, import.meta.url));
+  const manifest = JSON.parse(file('manifest.webmanifest'));
+  for (const icon of manifest.icons) assert.ok(file(icon.src).length, icon.src);
+  for (const [, name] of html.matchAll(/<link rel="[^"]*" href="([^"]+)"/g)) assert.ok(file(name).length, name);
+  for (const [, name] of file('sw.js').toString().match(/FILES = \[(.*)\]/)[1].matchAll(/'([^']*)'/g)) if (name) assert.ok(file(name).length, name);
 });

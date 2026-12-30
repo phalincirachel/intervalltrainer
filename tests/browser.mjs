@@ -30,6 +30,7 @@ const args = process.argv.slice(2);
 const fullFlight = args.includes('--flight-full');
 const uiOnly = process.env.TRAINER_UI_ONLY === '1';
 const flightOnly = fullFlight || args.includes('--flight-only');
+const onlyCase = process.env.TRAINER_CASE && new RegExp(process.env.TRAINER_CASE);
 const htmlPath = args.find(arg => arg !== '--flight-only' && arg !== '--flight-full') ?? new URL('../index.html', import.meta.url);
 const html = await readFile(htmlPath);
 
@@ -321,7 +322,7 @@ try {
     }
   }
 
-  async function boot({ welcomeStart = false, diagnostic = false, guided = false, issue = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, ...options } = {}) {
+  async function boot({ welcomeStart = false, diagnostic = false, guided = false, issue = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, tonic = 0, ...options } = {}) {
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -366,6 +367,7 @@ try {
       await eventually(() => page.evaluate('panel.hidden && issueEnabled.checked'), 'Issue recording was not armed');
     }
     if (pairMode === 'chromaticPairs' || pairMode === 'chromaticTriples') await page.evaluate('profile.range = {low:60, high:61}');
+    if (tonic) await page.evaluate(`renderSettings(); get("key-select").value = ${tonic}; get("key-select").dispatchEvent(new Event("change"))`);
     if (pairMode) await page.evaluate(`switchTrainingMode("${pairMode}", { instant: true, announce: false })`);
     if (aec) await page.evaluate('get("echo-canceller").click()');
     if (strictEcho) await page.evaluate('get("strict-echo").click()');
@@ -390,7 +392,7 @@ try {
     if (!options.denyPermission && !options.pendingPermission && !options.rejectSink) {
       assert.notEqual(status.phase, 'error', JSON.stringify(status));
       assert.equal(status.capturePath, piano ? null : capturePath, JSON.stringify(status));
-      assert.equal(status.cues[0]?.midi, firstTarget, JSON.stringify(status));
+      assert.equal(status.cues[0]?.midi, firstTarget + (tonic > 6 ? tonic - 12 : tonic), JSON.stringify(status));
     }
     return status;
   }
@@ -792,6 +794,22 @@ try {
       assert.equal(await page.evaluate("lastStatusKey === 'status.unclear' && training.current.index === 1 && !training.current.replays"),true);
       assertClean(await untilTime(first.start + 2.45),20,[60,62]);
     }]);
+    cases.push(['another key sounds, listens and moves on in that key', async () => {
+      const { cues: [cue] } = await boot({ tonic: 9, pulses: [
+        { cue: 0, midi: 57, offset: .4, duration: .3, instrument: true },
+        { cue: 1, midi: 59, offset: .4, duration: .3, instrument: true },
+      ] });
+      await untilTime(cue.start + 1.1);
+      const state = await eventually(async () => {
+        const now = await snapshot();
+        return now.points > 0 && now;
+      }, 'The answer in A major was not heard');
+      assert.deepEqual(state.cues.slice(0, 2).map(c => c.midi), [57, 59], JSON.stringify(state));
+      assert.ok(!state.transitions.includes('wrong'), JSON.stringify(state));
+      assert.equal(await page.evaluate('profile.attempts.at(-1).pos'), 'diatonic:C-major:60>62');
+      assert.equal(await page.evaluate('Object.keys(profile.timing).every(k => k.endsWith("-9"))'), true);
+      await page.evaluate('savePending()'); // Not while the next case is loading
+    }]);
     cases.push(['chromatic pairs distinguish two notes a semitone apart', async () => {
       const { cues: [cue] } = await boot({ pairMode: 'chromaticPairs', pulses: [
         { cue: 0, midi: 60, offset: .325, duration: .32, instrument: true },
@@ -825,6 +843,7 @@ try {
   }
   for (capturePath of flightOnly || uiOnly ? [] : ['AudioWorklet', 'AnalyserNode']) {
     for (const [name, run] of cases) {
+      if (onlyCase && !onlyCase.test(name)) continue;
       try {
         const detail = await run();
         await assertCaptureStopped();
@@ -836,7 +855,7 @@ try {
     }
   }
 
-  if (!flightOnly) {
+  if (!flightOnly && !onlyCase) {
     try {
       const failed = await boot({ rejectSink: true, devices: [
         { kind: 'audiooutput', deviceId: 'sony', label: 'WH-1000XM6' },
@@ -863,7 +882,7 @@ try {
     }
   }
 
-  if (!flightOnly && html.includes('id="piano-toggle"')) {
+  if (!flightOnly && !onlyCase && html.includes('id="piano-toggle"')) {
     await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     const { cues: [cue] } = await boot({ piano: true });
@@ -1334,12 +1353,52 @@ try {
       await click('#settings-close');
       console.log('PASS | direct stage jump from stage title picker and settings dropdown without corrupting progress');
     }
+    if (html.includes('id="key-select"')) {
+      await applyRange(53, 84);
+      await page.evaluate('jumpToStage(profile, 1); training = new Training(profile); render()');
+      const pick = tonic => page.evaluate(`get("key-select").value = ${tonic}; get("key-select").dispatchEvent(new Event("change"))`);
+      await click('#settings-toggle');
+      assert.equal(await page.evaluate('get("key-row").hidden || get("key-select").options.length !== 12'), false);
+      await pick(2);
+      assert.equal(await page.evaluate('get("range-start").textContent + " " + get("range-end").textContent'), 'G3 D6');
+      await click('#settings-close');
+      assert.deepEqual(await enabled(), [62, 64, 66, 67, 69], 'D major should light up its own keys, black ones included');
+      assert.equal(await page.evaluate('get("piano-keys").querySelector("[data-midi=\\"66\\"]").getAttribute("aria-label")'), 'F#4');
+      await click('#session');
+      const asked = async () => {
+        await eventually(() => page.evaluate('phase === "listen" && smoke.cues.at(-1).midi === training.current.note.midi + 2'), 'The question in D major did not sound')
+          .catch(async error => { throw new Error(error.message + ' ' + await page.evaluate('JSON.stringify({ phase, status: lastStatusKey, task: training.current?.id, cues: smoke.cues.slice(-3).map(cue => cue.midi), warmup: training.sessionWarmup })')); });
+        return page.evaluate('smoke.cues.at(-1).midi');
+      };
+      await tap(await asked());
+      const target = await asked(), letters = { 62: 'd', 64: 'e', 66: 'f', 67: 'g', 69: 'a' };
+      assert.ok(letters[target], String(target));
+      await page.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${letters[target]}' }))`);
+      assert.equal(await page.evaluate('profile.attempts.at(-1).value'), 1, 'A letter should mean the note of the scale');
+      await click('#session');
+      await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false }); renderSettings()');
+      assert.equal(await page.evaluate('get("key-row").hidden && +get("piano-keys").firstElementChild.dataset.midi === 53'), true);
+      await page.evaluate('switchTrainingMode("diatonic", { instant: true, announce: false })');
+      await pick(0);
+      assert.deepEqual(await enabled(), [60, 62, 64, 65, 67]);
+      console.log('PASS | key choice moves keyboard, sound, letters and range labels, chromatic modes stay as they are');
+    }
+    if (html.includes('id="about"')) {
+      await click('#settings-toggle');
+      await page.evaluate('document.querySelector(".app-foot [data-about=privacy]").click()');
+      assert.equal(await page.evaluate('get("about").open && get("about-body").querySelectorAll("h3").length === 5'), true);
+      assert.equal(await page.evaluate('[...document.querySelectorAll("[data-about=imprint]")].every(b => b.hidden === !hasImprint)'), true);
+      await page.evaluate('get("about-close").click()');
+      assert.equal(await page.evaluate('noteError("Probe"), problemReport().includes(APP_VERSION) && problemReport().includes("Probe")'), true);
+      await click('#settings-close');
+      console.log('PASS | privacy text, version and problem report');
+    }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await send('Emulation.clearDeviceMetricsOverride');
     console.log('PASS | piano touch, range, stage, retry, octave and localized keyboard shortcuts');
   }
 
-  if (!uiOnly && (flightOnly || html.includes('id="flight-panel"'))) {
+  if (!uiOnly && !onlyCase && (flightOnly || html.includes('id="flight-panel"'))) {
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
     async function readDownload(trigger, timeout = 10000, pattern = /^flight-.*\.wav$/) {
       const previous = new Set(await readdir(profile));

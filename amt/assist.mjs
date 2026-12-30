@@ -145,7 +145,7 @@ function enable() {
       if (data.lost > 1) clear();
       if (count % 30 === 0) display();
       const open = current(), now = audio.context.currentTime;
-      judge.block(data.end,data.notes,open && audio.tracker.overPad(now) ? Math.round(training.current.note.midi) : null);
+      judge.block(data.end,data.notes,open && audio.tracker.overPad(now) ? Math.round(sounding(training.current.note.midi)) : null);
       if (open) resolve(now);
     };
     w.postMessage({type:'load',trainer:true});
@@ -181,7 +181,7 @@ function finish(kind) {
   const ob = kind === 'supported' ? {midi:hit.midi,playerAt:null} : p.ob;
   report(kind,p,hit?.midi);
   clear();
-  gradeMicrophone(ob, audio.tracker.lastTime, p?.trace, task, training.answerOptions(task), assisted ? kind : null);
+  gradeMicrophone(ob, audio.tracker.lastTime, p?.trace, task, soundingOptions(task), assisted ? kind : null);
   return true;
 }
 function resolve(now, immediate = false) {
@@ -189,11 +189,12 @@ function resolve(now, immediate = false) {
   const hit = judge.hit;
   const task = training.current;
   if (p && !immediate && (now > p.deadline || performance.now() >= p.expires)) return finish('original');
-  const opts = hit && training.answerOptions(task);
+  const opts = hit && soundingOptions(task);
+  const target = sounding(task.note.midi);
   const tracker = audio.tracker;
   const multi = training.paired || task.notes?.length > 1;
-  const matches = hit && checkAnswer(task.note.midi,hit.midi,opts.tuningToleranceCents,opts) === 'correct' &&
-    (!multi || !tracker.pairOverlap(now,task.note.midi,hit.midi,opts));
+  const matches = hit && checkAnswer(target,hit.midi,opts.tuningToleranceCents,opts) === 'correct' &&
+    (!multi || !tracker.pairOverlap(now,target,hit.midi,opts));
   const result = judge.verdict(now,tracker,opts,matches,!task.recovered && task.status === 'open');
   return result ? finish(result) : false;
 }
@@ -203,8 +204,8 @@ function frame(ob,time,trace) {
   if (!current()) { clear(); return false; }
   const task = training.current;
   const tracker = audio.tracker;
-  const opts = training.answerOptions(task);
-  const target = task.note.midi;
+  const opts = soundingOptions(task);
+  const target = sounding(task.note.midi);
   const multi = training.paired || task.notes?.length > 1;
   const overlap = ob.midi !== undefined && multi && tracker.pairOverlap(time,target,ob.midi,opts);
   const decision = ob.midi === undefined || overlap ? null :

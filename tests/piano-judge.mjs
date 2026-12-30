@@ -120,7 +120,7 @@ test('assist ignores stale tasks, defers only disputed grades and disconnects it
     },
     AudioWorkletNode: class { connect() {} disconnect() {} },
     audio: session, cue: session.tracker.prompt, phase: 'listen', pianoOpen: false,
-    training: { current: task, answerOptions: () => ({}) }, responseDecision: () => 'correct',
+    training: { current: task }, sounding: midi => midi, soundingOptions: () => ({}), responseDecision: () => 'correct',
     gradeMicrophone: (ob, time, trace, task, options, kind) => calls.push([kind, ob.midi, ob.playerAt]),
   });
   const url = new URL('../amt/assist.mjs', import.meta.url);

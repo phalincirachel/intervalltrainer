@@ -2,7 +2,9 @@
 
 [Online spielen](https://phalincirachel.github.io/intervalltrainer/)
 
-Ein diatonischer Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. Die App besteht aus einer eigenständigen `index.html` und läuft ohne Build, Anmeldung oder Server für Trainingsdaten.
+Ein Gehörtrainer für Mikrofon und Kopfhörer oder Lautsprecher. Die App steckt in einer einzigen `index.html` und läuft ohne Build, Anmeldung oder Server für Trainingsdaten.
+
+Über den Browser lässt sie sich installieren: am Computer und unter Android mit „App installieren“ am Ende der Einstellungen, auf iPhone und iPad über „Teilen“ und „Zum Home-Bildschirm“. Danach startet sie auch ohne Internet. Auf dem iPhone beginnt die installierte App mit eigenem, leerem Lernstand. Sichere dort vorher dein Profil und lies es in der installierten App wieder ein.
 
 ## Training
 
@@ -19,6 +21,10 @@ Die beiden Regler begrenzen den Tonraum auf weißen Tasten. Voreingestellt ist *
 Das Training beginnt mit einem Orientierungston, gewöhnlich c′. In 16 Stufen wächst die Auswahl von Sekunden im Fünftonraum bis zu Dezimen. Zu jeder neu eingeführten Intervallfamilie gehören alle im jeweiligen Ausschnitt möglichen diatonischen Varianten. Dazu zählen auch die übermäßige Quarte f′ → h′ und die verminderte Quinte h′ → f″. Die Statistik trennt beide ebenso wie große und kleine Intervalle und die beiden Richtungen.
 
 Nach einem Fehler bleibt die Aufgabe offen, bis du den Ton triffst. Später kehrt die genaue Stelle mit vertrauten Zwischenschritten zurück. Nach einem einzelnen Fehler reicht eine selbstständig gelöste Wiederholung. Wenn dieselbe Stelle wiederholt Schwierigkeiten macht, übst du sie aus verschiedenen Ausgangslagen. Auf eine schwierige Quarte wie a′ → e′ folgen dann beispielsweise Quarten in anderen Lagen und eine spätere freie Kontrolle.
+
+### Tonart
+
+Für die vier diatonischen Modi lässt sich in den Einstellungen eine der zwölf Dur-Tonarten wählen. Lehrgang und Fortschritt gelten für alle Tonarten gemeinsam, weil dieselben Abstände zum Grundton geübt werden. Klang, Tonraum, Notennamen und Bildschirmtastatur wandern mit, höchstens um einen Tritonus nach oben oder unten. Antwortzeiten zählen je Tonart getrennt, weil die Griffe verschieden liegen. In F, Ges, G und As fallen in der diatonischen Harmonie die äußersten ein bis zwei Töne weg, weil die Erkennung über den Akkorden nur von d bis e‴ reicht. Die chromatischen Modi haben keine Tonart.
 
 ### Fortschritt und Tempo
 
