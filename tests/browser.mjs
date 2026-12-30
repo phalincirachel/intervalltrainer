@@ -1561,8 +1561,9 @@ try {
         await boot({ diagnostic: true, guided: 'pairs', echoDelay: .024 });
         const progress = () => page.evaluate('JSON.stringify([profile.points, profile.attempts, profile.harmony, profile.preferences.volume])');
         const saved = await progress();
-        // Both notes, the second alone, the first alone, a rest, another second note, both with a loud app.
-        await page.evaluate('for (const [i, step] of [0, 1, 2, 7, 9, 25].map(i => guide.steps[i]).entries()) guide.steps[i] = step; guide.steps.length = 6');
+        // Both notes, the second alone, the first alone, both when asked to play into the question, a rest,
+        // another second note, both with a loud app.
+        await page.evaluate('for (const [i, step] of [0, 1, 2, 5, 8, 11, 27].map(i => guide.steps[i]).entries()) guide.steps[i] = step; guide.steps.length = 7');
         const step = index => eventually(() => page.evaluate('guide?.index === ' + index + ' && audio.context.currentTime >= cue.end + .35'),
           'Two-note step ' + index + ' did not start', 8000);
         const play = async (...notes) => {
@@ -1573,28 +1574,33 @@ try {
         };
         await step(0);
         assert.deepEqual(await page.evaluate(`['flight-action', 'flight-note', 'flight-how', 'flight-next', 'flight-position'].map(id => get(id).textContent)`),
-          ['Play', 'C4 – D4', 'calmly in a row', 'Next: E5 – D5 quickly in a row', '1 / 6']);
+          ['Play', 'C4 – D4', 'calmly in a row', 'Next: E5 – D5 quickly in a row', '1 / 7']);
         await play(60, 62);
         await step(1);
         await play(74);
         await step(2);
         await play(64);
+        await eventually(() => page.evaluate('guide?.index === 3 && audio.context.currentTime >= cue.start + .05'), 'The step into the question did not start', 12000);
+        assert.deepEqual(await page.evaluate(`[audio.context.currentTime < cue.end, get('flight-action').textContent, get('flight-how').textContent]`),
+          [true, 'Play', 'while the app still plays']);
         await step(3);
-        assert.equal(await page.evaluate(`get('flight-action').textContent + get('flight-note').textContent`), 'Do not play–');
+        await play(67, 65);
         await step(4);
+        assert.equal(await page.evaluate(`get('flight-action').textContent + get('flight-note').textContent`), 'Do not play–');
+        await step(5);
         await play(65, 67);
         const recording = await readDownload(async () => {
-          await step(5);
+          await step(6);
           assert.equal(await page.evaluate('audio.outputLevel'), 1);
           await play(69, 67);
         }, 12000);
         const { summary, steps } = recording.meta.guide;
         const answers = list => list.map(s => [s.answer, s.parts.map(p => p.answer).join(' ')].join(':'));
-        assert.deepEqual(answers(steps), ['correct:correct correct', 'repeat:repeat', ':correct', ':', 'wrong:correct wrong', 'correct:correct correct']);
+        assert.deepEqual(answers(steps), ['correct:correct correct', 'repeat:repeat', ':correct', 'correct:correct correct', ':', 'wrong:correct wrong', 'correct:correct correct']);
         assert.deepEqual([summary.heard, summary.total, summary.first, summary.second, summary.others, summary.rests],
-          [2, 4, { heard: 3, total: 4 }, { heard: 2, total: 3 }, { taken: 0, total: 1 }, { answered: 0, total: 1 }]);
+          [3, 5, { heard: 4, total: 5 }, { heard: 3, total: 4 }, { taken: 0, total: 1 }, { answered: 0, total: 1 }]);
         assert.match(await page.evaluate('flight.filename'), /-guided-pairs-Test-Piano-soft-30cm\.wav$/);
-        assert.match(await page.evaluate(`get('flight-result').textContent`), /^2 of 4 pairs fully detected \(50%\)/);
+        assert.match(await page.evaluate(`get('flight-result').textContent`), /^3 of 5 pairs fully detected \(60%\)/);
         assert.equal(await progress(), saved, 'The two-note test must not touch progress or volume');
         replayFlight(recording);
         assert.deepEqual(answers(scoreGuide(recording)), answers(steps));
