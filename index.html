@@ -12836,6 +12836,8 @@
     const EAR_OWN = .5, EAR_ECHO = 2, EAR_ECHO_ENDS = .4, EAR_ECHO_FADES = .15;
     // Nobody answers a question sooner than this after its last note began (s).
     const EAR_EARLIEST = .12;
+    // Together this sure of both notes: the first one struck during the question, the second after it.
+    const EAR_BOTH = 4;
     // From this fall on (dB) the question is over when the app stops playing it.
     const EAR_DRY = 28;
     // The trained network as Base64. Never print this line.
@@ -14292,6 +14294,7 @@
         const delay = this.padDelay(room);
         this.ear.hear(heard, reference, delay, time);
         this.watchEcho(time);
+        this.watchFirst(time, delay);
         if (started) this.chords.ask(this.expects ?? hzToMidi(this.prompt.base), this.prompt.end + delay + .10);
         else this.chords.ask(null, Infinity);
         const note = this.chords.process(input, time, reference, this.soundCheckDelay(room), room, this.yin, trace);
@@ -14367,7 +14370,7 @@
         const since = time - prompt.end - delay, other = next && Math.abs(asked - lastPlayed) > .6;
         // After a first note played into the question, the second one needs less evidence. But just
         // then the pad swells back, too, and the second note of the question fades.
-        const caution = this.quickRoom ? this.ownCaution(asked, time - delay) * (other ? 1.5 : 1) : this.echoCaution(since);
+        const caution = next && prompt.vouched ? 0 : this.quickRoom ? this.ownCaution(asked, time - delay) * (other ? 1.5 : 1) : this.echoCaution(since);
         if (time < this.lastCommitTime + .03 || !ear.ready) return false;
         if (next && !this.chords.apart(asked - lastPlayed)) return false;
         const odds = ear.steady(asked);
@@ -14378,7 +14381,7 @@
           if (!this.quickRoom || !next && (!prompt.faded || time < (prompt.secondBase ? prompt.lastJoin : prompt.start) + delay + EAR_EARLIEST)) return false;
         }
         if (!next && this.secondVouches(asked, odds, since)) return true;
-        const near = other && Math.abs(asked - lastPlayed) < 2.6;
+        const near = other && !prompt.vouched && Math.abs(asked - lastPlayed) < 2.6;
         if (odds < (near ? EAR_NEAR : other ? EAR_NEXT : EAR_SURE) + caution) return false;
         for (let midi = 50; midi <= 88; midi++) {
           const fading = next && Math.abs(midi - lastPlayed) < .6 ? EAR_FADES : 0;
@@ -14434,13 +14437,33 @@
         return this.cueNotes().some(kin) || this.pad?.voices?.some(kin) ? caution : 0;
       }
 
+      // Many players strike the first of two notes while the app still plays the second one. Next to
+      // its loud tones, and with a microphone that turns itself down, that is heard only weakly. So
+      // the tracker remembers how likely it was, as long as no other note was more likely.
+      watchFirst(time, delay) {
+        const { ear, prompt } = this;
+        if (!prompt?.secondBase || !this.quickRoom || this.lastCommitTime > prompt.start || !ear.ready || ear.time !== time) return;
+        if (time < prompt.start + delay + EAR_EARLIEST || time > prompt.end + delay + .2) return;
+        const first = hzToMidi(prompt.firstBase ?? prompt.base), second = hzToMidi(prompt.secondBase), odds = ear.steady(first);
+        if (!(odds > (prompt.hint ?? 0))) return;
+        for (let midi = 50; midi <= 88; midi++) {
+          if (Math.abs(midi - second) > .6 && this.chords.apart(midi - first) && ear.steady(midi) > odds) return;
+        }
+        prompt.hint = odds;
+      }
+
       // Two quick notes: the second one is struck clearly, and just before the first one was
       // likely. Then the player has answered both, and the first one was only weak.
       secondVouches(asked, odds, since) {
         const { ear, prompt } = this;
         if (!prompt.secondBase) return false;
         const second = hzToMidi(prompt.secondBase), clear = ear.steady(second);
-        if (Math.abs(second - asked) < .6 || !this.chords.apart(second - asked) || clear < EAR_SURE + this.echoCaution(since) || clear < odds) return false;
+        if (Math.abs(second - asked) < .6 || !this.chords.apart(second - asked) || clear < odds) return false;
+        if (this.quickRoom && prompt.hint > 0 && clear >= EAR_SURE && prompt.hint + clear >= EAR_BOTH) {
+          prompt.vouched = true;
+          return true;
+        }
+        if (clear < EAR_SURE + this.echoCaution(since)) return false;
         for (let back = Math.min(29, Math.floor((since - .35) / ANALYSIS_INTERVAL)); back > 0; back--) if (ear.steady(asked, back) >= 0) return true;
         return false;
       }

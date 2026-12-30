@@ -5923,6 +5923,43 @@ test('over the pad the first note may be played into the question once the room 
   assert.deepEqual([38, 35, 36, 40].map(question), [false, false, false, true]);
 });
 
+test('a first note played into the question is weak, but counts together with a clear second one', () => {
+  const tracker = new PitchTracker(rate), odds = new Map();
+  tracker.padDelay = () => .1;
+  const at = (time, notes) => {
+    odds.clear();
+    for (const [midi, value] of Object.entries(notes)) odds.set(+midi, value);
+    const get = (midi, back = 0) => back ? -9 : odds.get(Math.round(midi)) ?? -9;
+    tracker.ear = { ready: true, time, frames: 100, odds: get, steady: get };
+    tracker.watchFirst(time, .1);
+    return tracker.earHearsAsked(time, .1);
+  };
+  const play = (during, after, dry = true) => {
+    tracker.quickRoom = dry;
+    tracker.cue({ start: 10, end: 10.485, base: midiToHz(60), secondBase: midiToHz(65), frequencies: [midiToHz(60)], echoCanceller: false });
+    tracker.lastCommitTime = 9;
+    tracker.chords.ask(60, Infinity);
+    at(10.2, { 60: 9 });
+    tracker.advancePromptTone(tracker.prompt, 10.4, { acousticStart: 10.1 });
+    assert.equal(tracker.prompt.onLast, true, 'the app plays its second note');
+    at(10.4, during);
+    at(10.5, {});
+    return at(10.8, after);
+  };
+  assert.equal(play({ 60: .8 }, { 65: 3.5 }), true, 'both were played');
+  // The second note has just been proven, so it need not be clearer than any other one now.
+  tracker.commit(60);
+  tracker.lastCommitTime = 10.8;
+  tracker.chords.ask(65, Infinity);
+  assert.equal(at(10.84, { 65: 1.6 }), true, 'the second note follows at once');
+  assert.equal(play({ 60: -.2 }, { 65: 9 }), false, 'only the second one was played');
+  assert.equal(play({ 60: .8 }, { 65: 2.5 }), false, 'both are too weak');
+  assert.equal(play({ 60: 3.5 }, { 65: .8 }), false, 'the end of the question is no second note');
+  assert.equal(play({ 60: .8, 62: 1.5 }, { 65: 6 }), false, 'another note was more likely');
+  assert.equal(play({ 60: .8, 72: 1.5 }, { 65: 6 }), true, 'its octave belongs to it');
+  assert.equal(play({ 60: .8 }, { 65: 3.5 }, false), false, 'the room is not known to be dry');
+});
+
 test('the listener takes the question out as well, so a strike on the same note stands out', () => {
   const NoteEar = runInContext('NoteEar', context), rate = 12000, hop = Math.round(ANALYSIS_INTERVAL * rate), n = 6.6 * rate, way = .06;
   const listen = struck => {
