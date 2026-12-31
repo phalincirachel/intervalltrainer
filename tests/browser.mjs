@@ -311,6 +311,11 @@ try {
   let capturePath;
   const snapshot = () => page.evaluate('(' + readPage.toString() + ')()');
   async function click(selector) {
+    // The replay button travels with the bodies and is hidden while it passes behind the middle.
+    if (selector === '#replay') await eventually(() => page.evaluate(`(() => {
+      const r = get('replay').getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.id === 'replay';
+    })()`), 'The replay button did not come back', 12000);
     const center = await page.evaluate('(() => {' +
       'const button = document.querySelector(' + JSON.stringify(selector) + ');' +
       'button.scrollIntoView({ block: "center" });' +
@@ -324,6 +329,9 @@ try {
   }
 
   async function boot({ welcomeStart = false, diagnostic = false, guided = false, issue = false, strictEcho = false, aec = false, piano = false, pairMode = null, immediate = false, tonic = 0, ...options } = {}) {
+    // The previous page still saves its progress while it is left. Clear the storage after that.
+    await send('Page.navigate', { url: 'about:blank' });
+    await eventually(() => page.evaluate('location.href === "about:blank"'), 'The previous page did not close');
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' });
     const url = origin + '/?case=' + ++pageRun + (diagnostic ? '&debug=1' : '');
     await send('Page.navigate', { url });
@@ -1210,6 +1218,32 @@ try {
       assert.equal(await page.evaluate('training.current.status'),'open');
       assert.equal((await snapshot()).points,163);
       await send('Emulation.setPageScaleFactor', { pageScaleFactor:1 });
+      // Two fingers zoom over the figure as well, one finger still turns the bodies.
+      const cuesBefore = (await snapshot()).cues.length;
+      for (const id of ['session', 'stats-open', 'replay']) {
+        const at = await page.evaluate(`(() => {
+          const r = get("${id}").getBoundingClientRect();
+          return { x: r.x + r.width * ("${id}" === "stats-open" ? .3 : .5), y: r.y + r.height / 2 };
+        })()`);
+        for (let d=12; d<=84; d+=8) {
+          await send('Input.dispatchTouchEvent', {type:d===12?'touchStart':'touchMove', touchPoints:[-1,1].map((s,i) => ({id:i,x:at.x+s*d,y:at.y}))});
+          await delay(20);
+        }
+        await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await eventually(() => page.evaluate('visualViewport.scale > 1.1'), 'Pinch on #' + id + ' did not zoom');
+        assert.equal(await page.evaluate('Boolean(document.querySelector(".dial").dataset.dragging || document.querySelector("dialog[open]"))'), false, id);
+        await send('Emulation.setPageScaleFactor', { pageScaleFactor:1 });
+        await delay(60);
+      }
+      const dial = await page.evaluate('(() => { const r = get("stats-open").getBoundingClientRect(); return { x: r.x + r.width * .25, y: r.y + r.height * .7 }; })()');
+      for (let i=0; i<=6; i++) {
+        await send('Input.dispatchTouchEvent', {type:i?'touchMove':'touchStart', touchPoints:[{id:0,x:dial.x+i*12,y:dial.y}]});
+        await delay(20);
+      }
+      assert.equal(await page.evaluate('document.querySelector(".dial").dataset.dragging'), 'true', 'One finger no longer turns the bodies');
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      assert.equal(await page.evaluate('visualViewport.scale'), 1);
+      assert.equal((await snapshot()).cues.length, cuesBefore, 'Zooming pressed a button');
       console.log('PASS | sustained black key, touch replay and pinch zoom without grading');
       assert.equal(await page.evaluate('parseProfile(localStorage.getItem(PROFILE_STORAGE)).mode'), 'chromaticPairs');
       await page.evaluate('get("stats-open").click()');
@@ -1305,15 +1339,15 @@ try {
     }
     await applyRange(58, 73);
     const customLayout = await keyLayout();
-    assert.equal(customLayout.length, 16);
-    assert.ok(customLayout[2][2] > defaultLayout[7][2], 'A shorter manual range should enlarge C4');
+    assert.deepEqual([customLayout[0][0], customLayout.at(-1)[0]], [53, 76]);
+    assert.ok(customLayout[7][2] > defaultLayout[7][2], 'A shorter manual range should enlarge C4');
     await page.evaluate('switchTrainingMode("diatonic", { instant: true })');
-    assert.deepEqual(await keyLayout(), customLayout, 'Diatonic mode moved the black end keys');
+    assert.deepEqual(await keyLayout(), customLayout, 'Diatonic mode moved the end keys');
     assert.deepEqual(await enabled(), [60, 62, 64, 65, 67, 69, 71, 72]);
     await page.evaluate('switchTrainingMode("chromatic", { instant: true })');
     await applyRange(61, 63);
     assert.deepEqual(await enabled(), [61,62,63]);
-    assert.deepEqual((await keyLayout()).map(([midi]) => midi), [61,62,63]);
+    assert.deepEqual((await keyLayout()).map(([midi]) => midi), [60,61,62,63,64]);
     console.log('PASS | stable key positions through stage, mode and focus changes, adjustable range in settings');
     if (html.includes('id="piano-sound"')) {
       await page.evaluate('smoke.played.length = 0');
@@ -1386,6 +1420,19 @@ try {
       await page.evaluate('switchTrainingMode("chromatic", { instant: true, announce: false }); renderSettings()');
       assert.equal(await page.evaluate('get("key-row").hidden && +get("piano-keys").firstElementChild.dataset.midi === 53'), true);
       await page.evaluate('switchTrainingMode("diatonic", { instant: true, announce: false })');
+      // Every keyboard starts at C or F and ends at E, B or a high C. Only what is out of range is grey.
+      for (let tonic = 0; tonic < 12; tonic++) {
+        await pick(tonic);
+        const report = await page.evaluate(`(() => {
+          renderPiano();
+          const keys = [...get('piano-keys').children].map(k => [+k.dataset.midi, k.classList.contains('outside'), k.disabled]);
+          const { low, high } = training.keyboardRange, first = keys[0][0], last = keys.at(-1)[0];
+          return { edges: [0, 5].includes(first % 12) && ([4, 11].includes(last % 12) || last >= 84 && last % 12 === 0),
+            whole: keys.every(([m], i) => m === first + i), grey: keys.every(([m, out]) => out === (m - shift() < low || m - shift() > high)),
+            playable: keys.filter(k => !k[2]).length };
+        })()`);
+        assert.deepEqual(report, { edges: true, whole: true, grey: true, playable: 5 }, 'Keyboard in key ' + tonic);
+      }
       await pick(0);
       assert.deepEqual(await enabled(), [60, 62, 64, 65, 67]);
       console.log('PASS | key choice moves keyboard, sound, letters and range labels, chromatic modes stay as they are');

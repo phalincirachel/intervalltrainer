@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.30.7">
+  <meta name="version" content="2026.12.31.3">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -271,7 +271,8 @@
       position: relative; isolation: isolate;
       width: var(--dial-side); aspect-ratio: 1;
       display: grid; place-items: center;
-      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      /* One finger turns the bodies, two fingers zoom the page as everywhere else. */
+      touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
       transition: transform var(--slide), margin-block var(--slide);
     }
     /* Scale the existing WebGL surface without reallocating its buffer during the slide. */
@@ -323,7 +324,7 @@
       position: absolute; inset: 0; z-index: 2;
       border-radius: 50%; background: transparent; border: none; padding: 0;
       color: var(--accent); font-variant-numeric: tabular-nums;
-      cursor: grab; touch-action: none;
+      cursor: grab; touch-action: pinch-zoom;
     }
     #stats-open span {
       position: absolute; top: -8.5%; left: 50%; transform: translateX(-50%);
@@ -355,7 +356,7 @@
       font-weight: 500; letter-spacing: .24em; text-transform: uppercase;
       text-shadow: 0 1px 10px #00000088, 0 0 2px #00000066;
       transition: transform .22s ease, opacity .22s ease;
-      touch-action: none;
+      touch-action: pinch-zoom;
     }
     .dial #session:hover { transform: scale(1.04); }
     body:is([data-mode="pairs"], [data-mode="triples"]) .dial #session {
@@ -394,7 +395,7 @@
       transform: translate(-50%, -50%);
       will-change: transform, opacity;
       transition: color .2s ease;
-      touch-action: none;
+      touch-action: pinch-zoom;
     }
     #replay svg {
       width: 45%; height: 45%; pointer-events: none;
@@ -587,7 +588,7 @@
         inset 1px 0 0 #fff9, inset -2px 0 2px #0002;
       border-right: 1px solid #474541;
     }
-    .piano-key.white:disabled {
+    .piano-key.white.outside {
       color: #777a77; text-shadow: 0 1px #ffffff4d;
       background: linear-gradient(#747772, #a0a39f 12%, #bec1bd 76%, #b4b6b3);
       box-shadow: inset 0 -1px #414440, inset 0 -4px #888b87, inset 0 -5px #ffffff47, inset 1px 0 #ffffff42;
@@ -603,12 +604,11 @@
       background: linear-gradient(177deg, #070808 2%, #333536 22%, #1c1e1f 65%, #101112 95%, #343737);
       box-shadow: inset 1px 0 #ffffff24, inset -1px 0 #0009, 0 1px #ffffff50, 0 2px 2px #0008;
     }
-    .piano-key.black:disabled {
+    .piano-key.black.outside {
       border-color: #3b3e3b; background: #414441;
       box-shadow: 1px 3px 3px #0003, 0 1px 1px #0005;
     }
-    .piano-key.black:disabled::before { background: linear-gradient(#333734, #686c69 24%, #494d4a 90%, #585b59); }
-    .piano-key.black.edge { width: 100%; }
+    .piano-key.black.outside::before { background: linear-gradient(#333734, #686c69 24%, #494d4a 90%, #585b59); }
     .piano-key:enabled:is(.pressed, .held) {
       transition-duration: .045s; transform: translate(var(--shift), 3px);
       box-shadow: inset 0 0 0 1px var(--accent), inset 0 -10px 24px color-mix(in srgb, var(--glow) 34%, transparent);
@@ -623,33 +623,33 @@
 
     /* ── Start-Note Floating Arrows (Keyboard) & Bare Note Cue (Closed Keyboard) ── */
     .piano-start-pointer {
-      position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 6;
+      position: absolute; bottom: calc(100% + 2px); left: 0; z-index: 6;
       display: grid; justify-items: center;
       transform: translateX(-50%);
       pointer-events: none;
       opacity: 0; visibility: hidden;
-      transition: opacity .28s ease, left .24s cubic-bezier(.25,.7,.3,1), visibility 0s .28s;
+      transition: opacity .22s ease, visibility 0s .22s;
     }
     .piano-open .piano-start-pointer[data-visible="true"] {
       opacity: 1; visibility: visible;
-      transition: opacity .32s ease, left .24s cubic-bezier(.25,.7,.3,1), visibility 0s;
+      transition: opacity .26s ease, visibility 0s;
     }
     .piano-start-arrows {
-      width: clamp(54px, 7.6vw, 70px); height: auto; display: block; overflow: visible;
+      width: var(--ptr-w, clamp(34px, 5.4vw, 52px)); height: auto; display: block; overflow: visible;
       color: var(--accent);
-      filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--glow) 46%, transparent));
+      filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--glow) 44%, transparent));
     }
     .piano-start-arrow {
-      --a-min: .6; --a-max: 1;
-      animation: start-arrow-float 2.8s cubic-bezier(.42, 0, .58, 1) infinite;
+      --a-min: .62; --a-max: 1;
+      animation: start-arrow-float 2.6s cubic-bezier(.42, 0, .58, 1) infinite;
       will-change: transform, opacity;
     }
     .piano-start-arrow.outer {
-      --a-min: .42; --a-max: .82;
+      --a-min: .44; --a-max: .84;
     }
     @keyframes start-arrow-float {
       0%, 100% { transform: translate3d(0, 0, 0); opacity: var(--a-min); }
-      50% { transform: translate3d(var(--dx, 0px), var(--dy, 3px), 0); opacity: var(--a-max); }
+      50% { transform: translate3d(var(--dx, 0px), var(--dy, 2.5px), 0); opacity: var(--a-max); }
     }
     .piano-key.white.start-hint {
       box-shadow: inset 0 3px 0 var(--accent),
@@ -659,6 +659,17 @@
     }
     .piano-key.black.start-hint::before {
       box-shadow: inset 0 3px 0 var(--glow), inset 0 -6px 14px color-mix(in srgb, var(--glow) 62%, transparent),
+        inset 1px 0 #ffffff38, inset -1px 0 #0009, 0 1px #ffffff50, 0 2px 2px #0008;
+    }
+    .piano-key.white.ref-hint {
+      box-shadow: inset 0 3px 0 var(--gold),
+        inset 0 -1px 0 #413f39, inset 0 -4px 0 #c7c3bb, inset 0 -5px 0 #fff,
+        inset 0 -12px 18px color-mix(in srgb, var(--gold) 22%, transparent),
+        inset 1px 0 0 #fff9, inset -2px 0 2px #0002;
+    }
+    .piano-key.black.ref-hint::before {
+      box-shadow: inset 0 3px 0 color-mix(in srgb, var(--gold) 85%, #fff 15%),
+        inset 0 -5px 12px color-mix(in srgb, var(--gold) 42%, transparent),
         inset 1px 0 #ffffff38, inset -1px 0 #0009, 0 1px #ffffff50, 0 2px 2px #0008;
     }
     .start-note-hint {
@@ -684,10 +695,16 @@
       text-shadow: 0 0 16px color-mix(in srgb, var(--glow) 34%, transparent);
     }
 
-    /* ── Stage-Transition Chapter Color Glow on Keyboard ── */
+    /* ── Stage-Transition Chapter Color Glow on Keyboard (compositor-only, zero box-shadow repaints) ── */
     .piano-stage-sheen {
       position: absolute; inset: 0; z-index: 4;
       pointer-events: none; overflow: hidden; border-radius: 4px;
+    }
+    .piano-stage-sheen::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      border: 1.5px solid color-mix(in srgb, var(--glow) 72%, #fff 28%);
+      box-shadow: inset 0 0 14px color-mix(in srgb, var(--glow) 28%, transparent);
+      opacity: 0; will-change: opacity;
     }
     .piano-stage-sheen::after {
       content: ""; position: absolute; top: -16%; bottom: -16%; left: 0; width: 64%;
@@ -720,14 +737,8 @@
         color-mix(in srgb, var(--glow) 22%, transparent) 42%,
         color-mix(in srgb, var(--glow) 46%, transparent) 100%);
     }
-    .piano.stage-glow .piano-case {
-      animation: piano-case-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
-    }
-    .piano.stage-glow .piano-case::before {
-      animation: piano-trim-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
-    }
-    .piano.stage-glow .piano-keys {
-      animation: piano-felt-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
+    .piano.stage-glow .piano-stage-sheen::before {
+      animation: piano-frame-stage-glow 1.85s cubic-bezier(.32, 0, .28, 1) .08s both;
     }
     .piano.stage-glow .piano-stage-sheen::after {
       animation: piano-sheen-sweep 1.55s cubic-bezier(.38, .02, .22, 1) .10s both;
@@ -736,49 +747,19 @@
       --key-peak: .42;
       animation: piano-key-stage-wave 1.05s cubic-bezier(.36, 0, .24, 1) calc(.16s + var(--key-pos, 0) * .68s) both;
     }
-    .piano.stage-glow .piano-key.white:disabled::after {
+    .piano.stage-glow .piano-key.white.outside::after {
       --key-peak: .22;
     }
     .piano.stage-glow .piano-key.black::after {
       --key-peak: .48;
       animation: piano-key-stage-wave 1.05s cubic-bezier(.36, 0, .24, 1) calc(.16s + var(--key-pos, 0) * .68s) both;
     }
-    .piano.stage-glow .piano-key.black:disabled::after {
+    .piano.stage-glow .piano-key.black.outside::after {
       --key-peak: .24;
     }
-    @keyframes piano-case-stage-glow {
-      0%, 100% {
-        border-color: #131514;
-        box-shadow: inset 0 1px 0 #ffffff35, inset 2px 0 2px #ffffff18, inset -2px 0 2px #0005,
-          0 2px 2px #131a1738, 0 8px 14px -5px #131a1740;
-      }
-      34% {
-        border-color: color-mix(in srgb, var(--glow) 68%, #131514 32%);
-        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glow) 62%, #fff 38%),
-          inset 0 0 14px color-mix(in srgb, var(--glow) 22%, transparent),
-          0 0 18px color-mix(in srgb, var(--glow) 34%, transparent),
-          0 8px 18px -5px color-mix(in srgb, var(--accent) 28%, transparent);
-      }
-    }
-    @keyframes piano-trim-stage-glow {
-      0%, 100% {
-        filter: brightness(1);
-        box-shadow: 0 0 0 transparent;
-      }
-      36% {
-        filter: brightness(1.38);
-        box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 62%, transparent);
-      }
-    }
-    @keyframes piano-felt-stage-glow {
-      0%, 100% {
-        box-shadow: 0 -3px 0 #8e3436, 0 -4px 2px #000b, 0 1px 2px #000;
-      }
-      36% {
-        box-shadow: 0 -3px 0 color-mix(in srgb, var(--glow) 56%, #8e3436 44%),
-          0 -4px 8px color-mix(in srgb, var(--glow) 44%, transparent),
-          0 1px 2px #000;
-      }
+    @keyframes piano-frame-stage-glow {
+      0%, 100% { opacity: 0; }
+      35% { opacity: .92; }
     }
     @keyframes piano-sheen-sweep {
       0% { opacity: 0; transform: translate3d(-115%, 0, 0); }
@@ -853,7 +834,6 @@
       color: var(--gold);
       background: color-mix(in srgb, var(--gold) 14%, transparent);
     }
-    .achievement[data-kind="fluency"] .achievement-mark,
     .achievement[data-kind="near"] .achievement-mark {
       color: var(--accent);
     }
@@ -1629,7 +1609,7 @@
     }
     @media (max-width: 600px) and (orientation: portrait) {
       .piano { width: min(calc(100vw - 10px), calc(var(--key-count) * 48px + 12px)); }
-      .piano-key.black:not(.edge) { width: 73%; }
+      .piano-key.black { width: 73%; }
       .piano-open .mode-banner { top: 0; bottom: auto; }
     }
     @media (max-height: 880px) and (min-width: 481px) {
@@ -1704,8 +1684,8 @@
       }
       .piano-case { top: 50%; transform: translateY(-50%); }
       .piano-key.white { font-size: clamp(7px, 1.35vw, 10px); padding-bottom: clamp(6px, 2dvh, 10px); }
-      .piano-start-pointer { bottom: calc(100% + 4px); }
-      .piano-start-arrows { width: 52px; }
+      .piano-start-pointer { bottom: calc(100% + 1px); }
+      .piano-start-arrows { width: var(--ptr-w, 40px); }
       .mode-banner { top: 0; bottom: auto; }
     }
     @media (orientation: landscape) and (max-height: 540px) {
@@ -1957,18 +1937,18 @@
           <div class="piano" id="piano" role="group" aria-label="Piano keyboard" data-i18n-aria="piano.label" inert>
             <div class="piano-case">
               <div class="piano-start-pointer" id="piano-start-pointer" aria-hidden="true">
-                <svg class="piano-start-arrows" viewBox="0 0 76 30" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-                  <g class="piano-start-arrow outer" style="--dx:3px;--dy:2.6px">
-                    <path d="M10 12 20 20.6M15.4 20.2 20 20.6 18.9 16.1"/>
+                <svg class="piano-start-arrows" viewBox="0 0 56 22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <g class="piano-start-arrow outer" style="--dx:2.2px;--dy:1.9px">
+                    <path d="M6 8.5 16.5 17.6M11.8 17.4 16.5 17.6 15.2 13.1"/>
                   </g>
-                  <g class="piano-start-arrow inner" style="--dx:1.6px;--dy:4.1px">
-                    <path d="M26 4.5 31.2 18.1M27.2 15.4 31.2 18.1 32.4 13.4"/>
+                  <g class="piano-start-arrow inner" style="--dx:1px;--dy:3px">
+                    <path d="M19.5 2.5 23.5 15.2M19.7 12.6 23.5 15.2 24.8 10.7"/>
                   </g>
-                  <g class="piano-start-arrow inner" style="--dx:-1.6px;--dy:4.1px">
-                    <path d="M50 4.5 44.8 18.1M48.8 15.4 44.8 18.1 43.6 13.4"/>
+                  <g class="piano-start-arrow inner" style="--dx:-1px;--dy:3px">
+                    <path d="M36.5 2.5 32.5 15.2M36.3 12.6 32.5 15.2 31.2 10.7"/>
                   </g>
-                  <g class="piano-start-arrow outer" style="--dx:-3px;--dy:2.6px">
-                    <path d="M66 12 56 20.6M60.6 20.2 56 20.6 57.1 16.1"/>
+                  <g class="piano-start-arrow outer" style="--dx:-2.2px;--dy:1.9px">
+                    <path d="M50 8.5 39.5 17.6M44.2 17.4 39.5 17.6 40.8 13.1"/>
                   </g>
                 </svg>
               </div>
@@ -4311,10 +4291,80 @@
       courses.set(profile,cached);
       return cached;
     }
+    const shiftedStages = new Map();
+    function buildShiftedStage(base, winLow, winHigh) {
+      const key = `${base.chromatic ? 'c' : 'd'}:${base.number}:${winLow}:${winHigh}`;
+      const cached = shiftedStages.get(key);
+      if (cached) return cached;
+      const scale = base.chromatic ? CHROMATIC_SCALE : SCALE;
+      const allFrom = base.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
+      const subset = scale.filter(n => n.midi >= winLow && n.midi <= winHigh);
+      if (subset.length < 2) return base;
+      const contains = n => subset.includes(n);
+      const moves = new Map(subset.map(n => [n, (allFrom.get(n) || []).filter(e => contains(e.to) && base.allowed(e))]));
+      const edges = [...moves.values()].flat();
+      const goals = edges.filter(e => base.final ||
+        (!base.chromatic && base.number === 10 ? moves.get(e.from).some(a => base.isNew({ ...e, previous: a.to })) : base.isNew(e)));
+      const bySkill = goalsBySkill(goals);
+      const skills = [...bySkill.keys()];
+      if (!goals.length || base.skills.some(k => !skills.includes(k))) return base;
+      const first = base.chromatic
+        ? (subset.find(n => n.midi === 60) ?? subset[Math.floor(subset.length / 2)])
+        : (subset.filter(n => n.degree === 0).sort((a, b) => Math.abs(a.midi - 60) - Math.abs(b.midi - 60))[0] ?? subset[Math.floor(subset.length / 2)]);
+      const low = subset[0].midi, high = subset.at(-1).midi;
+      const stage = {
+        ...base, first, low, high, range: [low, high], contains, moves, edges, goals, skills, bySkill,
+        pool: unique(edges.map(e => e.keys.directions)),
+        goalPositions: new Set(goals.map(e => e.position)),
+        pairs: unique(goals.map(e => e.pair)),
+      };
+      shiftedStages.set(key, stage);
+      return stage;
+    }
+
+    // When advancing from a wider stage into a narrower stage window (e.g. diatonic 6->7 or chromatic 3->4),
+    // shift the new stage's window of identical note count inside the user's range so the player stays seamlessly
+    // in their current register without forced return steps or disabled-key deadlocks.
+    function pickShiftedStageWindow(base, range, anchorMidi) {
+      if (!base || base.paired || base.harmony || base.final || !Number.isInteger(anchorMidi)) return null;
+      if (anchorMidi >= base.low && anchorMidi <= base.high) return null;
+      const scale = base.chromatic ? CHROMATIC_SCALE : SCALE;
+      const allNotes = scale.filter(n => n.midi >= range.low && n.midi <= range.high);
+      const count = base.moves.size;
+      if (allNotes.length <= count) return null;
+      // 1. Prefer an exact octave transposition of the default window (preserves scale-degree symmetry & tritones).
+      for (const offset of [12, -12, 24, -24]) {
+        const cand = allNotes.filter(n => n.midi >= base.low + offset && n.midi <= base.high + offset);
+        if (cand.length === count && cand.some(n => n.midi === anchorMidi)) {
+          const lo = cand[0].midi, hi = cand.at(-1).midi;
+          if (buildShiftedStage(base, lo, hi) !== base) return { stage: base.number, low: lo, high: hi };
+        }
+      }
+      // 2. Otherwise pick a contiguous same-size slice of the practice range containing anchorMidi.
+      const idx = allNotes.findIndex(n => n.midi === anchorMidi);
+      if (idx < 0) return null;
+      const maxStart = allNotes.length - count;
+      const ideal = clamp(idx - Math.floor(count / 2), 0, maxStart);
+      for (let d = 0; d <= maxStart; d++) {
+        for (const start of d === 0 ? [ideal] : [ideal - d, ideal + d]) {
+          if (start < 0 || start > maxStart || idx < start || idx >= start + count) continue;
+          const lo = allNotes[start].midi, hi = allNotes[start + count - 1].midi;
+          if (buildShiftedStage(base, lo, hi) !== base) return { stage: base.number, low: lo, high: hi };
+        }
+      }
+      return null;
+    }
+
     function activeStage(profile, mode = profile?.mode || 'diatonic') {
-      const { stages, blocked } = course(profile, mode);
+      const { low, high, stages, blocked } = course(profile, mode);
       const st = modeState(profile, mode);
-      return stages[Math.min(st.stage, blocked?.number ?? stages.length) - 1];
+      const base = stages[Math.min(st.stage, blocked?.number ?? stages.length) - 1];
+      const win = st.stageWindow;
+      if (win && win.stage === base.number && !base.paired && !base.harmony &&
+          win.low >= low && win.high <= high && (win.low !== base.low || win.high !== base.high)) {
+        return buildShiftedStage(base, win.low, win.high);
+      }
+      return base;
     }
 
     const DEFAULT_PREFERENCES = {
@@ -4647,6 +4697,16 @@
         }
         if (Object.keys(backups).length) dst.stageBackups = backups;
       }
+      if (src.stageWindow !== undefined) {
+        const w = src.stageWindow;
+        if (!w || typeof w !== 'object' || Array.isArray(w) ||
+            !Number.isInteger(w.stage) || w.stage < 1 || w.stage > stageCount ||
+            !Number.isInteger(w.low) || !Number.isInteger(w.high) ||
+            w.low < LIMITS.low || w.high > LIMITS.high || w.low >= w.high) {
+          throw new Error('Ungültiges Stufenfenster');
+        }
+        dst.stageWindow = { stage: w.stage, low: w.low, high: w.high };
+      }
     }
 
     function stageProgressSummary(profile, mode = profile?.mode || 'diatonic') {
@@ -4692,6 +4752,7 @@
         delete st.stageBackups[String(currentNum)];
       }
       st.stage = targetStage;
+      delete st.stageWindow;
       const restored = st.stageBackups?.[String(targetStage)];
       if (restored) {
         st.stageNew = restored.stageNew;
@@ -4723,6 +4784,7 @@
       st.stageLog = [];
       st.newLog = [];
       st.stageNew = 0;
+      delete st.stageWindow;
       delete st.stageBackups;
       delete st.stagePeak;
     }
@@ -6027,6 +6089,8 @@
         this.cleanRounds = 0;
         this.hadMissInPrevRound = false;
         this.easyRecoveryHits = 0;
+        // How many of the latest answers in the stage logs may still count as trouble.
+        this.openLog = this.openNew = Infinity;
         this.lastReliefBucket = null;
         this.nearMasteryAnnounced = new Set();
         this.hesitantSkills = new Set();
@@ -6154,7 +6218,9 @@
 
       // On stage 1 every interval is a stage goal, so relief hits count there as well.
       countRecovery(task, value) {
-        if (value === 0 || task.reentry || task.fresh && !practiceRole(task.role)) this.easyRecoveryHits = 0;
+        // The way back is complete: a goal of the stage worked again.
+        if (value === 1 && task.reentry) this.settleTrouble();
+        else if (value === 0 || task.reentry || task.fresh && !practiceRole(task.role)) this.easyRecoveryHits = 0;
         else if (value === 1 && this.needsRelief()) this.easyRecoveryHits++;
       }
 
@@ -6220,10 +6286,20 @@
       get keyboardRange() {
         const active = this.playableStage;
         const ahead = this.lookaheadStage();
-        return {
-          low: ahead ? Math.min(active.low, ahead.low) : active.low,
-          high: ahead ? Math.max(active.high, ahead.high) : active.high,
-        };
+        let low = ahead ? Math.min(active.low, ahead.low) : active.low;
+        let high = ahead ? Math.max(active.high, ahead.high) : active.high;
+        // Hard safety invariant: every note of the currently asked task must ALWAYS be playable on the keyboard.
+        const cur = this.current;
+        if (cur) {
+          const notes = cur.notes ?? (cur.note ? [cur.note] : null);
+          if (notes) {
+            for (const n of notes) {
+              if (n.midi < low) low = n.midi;
+              if (n.midi > high) high = n.midi;
+            }
+          }
+        }
+        return { low, high };
       }
 
       get current() { return this.review ? null : this.round.at(-1); }
@@ -6504,8 +6580,17 @@
         return candidates[0].notes;
       }
 
+      // Easy questions never enter the stage logs. Without this mark a few old mistakes would keep
+      // the lesson down for dozens of questions, however well the player does by now.
+      settleTrouble() {
+        this.openLog = this.openNew = 0;
+        this.easyRecoveryHits = 0;
+      }
+
+      get troubleLog() { return this.state.stageLog.slice(-Math.min(this.openLog, STAGE_WINDOW) || Infinity); }
+
       recentMisses(window = 5) {
-        const log = this.state.stageLog;
+        const log = this.troubleLog;
         let count = 0;
         for (let i = Math.max(0, log.length - window); i < log.length; i++) {
           if (log[i] === 0) count++;
@@ -7289,6 +7374,7 @@
         if (this.shouldReenterNew()) {
           const reentry = this.pickScaffoldedNewEdge(from);
           if (reentry) return { edge: reentry, role: 'new', lead: null, reentry: true };
+          this.settleTrouble(); // No gentle goal within reach. The usual selection walks there.
         }
         // Once a 5-note round has a miss, cushion the rest of the round with graduated, stage-appropriate
         // intervals (including personally mastered 4ths/5ths/octaves on high stages) so the learner finishes
@@ -7716,6 +7802,8 @@
             this.current.reentry = true;
             return;
           }
+          // No gentle goal within reach. The usual selection walks there.
+          this.settleTrouble();
         }
         // Session Warm-up for pairs & triples: give a welcoming, high-confidence opener on returning sessions.
         if (!this.preview && last && this.sessionWarmup > 0 && !roundMisses && !this.goal &&
@@ -7998,9 +8086,11 @@
         const hasScoredFresh = observed.some(o => !o.suppressed && this.stage.isNew(o.e));
         if (!anyPostErrorSuppressed && (hasScoredTarget || (observed.length === 1 && hasScored))) {
           pushLimited(st.stageLog, value, STAGE_WINDOW);
+          this.openLog++;
         }
         if (task.fresh && !anyPostErrorSuppressed && hasScoredFresh) {
           pushLimited(st.newLog, value, NEW_WINDOW);
+          this.openNew++;
           st.stageNew = Math.min(999, st.stageNew + 1);
         }
         if (!st.completed && this.stage.final && finalMastery(p, this.trainingMode) === 1) {
@@ -8167,7 +8257,6 @@
         if (!after.hesitant && after.base && sec <= after.base * .96 && skillReady(this.profile, key, this.trainingMode)) {
           this.hesitantSkills.delete(key);
           this.flowLevel = clamp(this.flowLevel + .12, 0, 1);
-          this.events.push({ type: 'fluency', key, title: intervalName(e), chromatic: this.chromatic });
         }
       }
 
@@ -8185,10 +8274,53 @@
         return 0;
       }
 
-      // Dedicated easy recovery task for Harmony modes after mistakes/struggle:
+      // Four-tier scaffolding ladder for Harmony modes:
+      // 3: brief 1-task pure relief immediately after a miss (pickEasyHarmonyTask)
+      // 2: heavy scaffold — isolate 1 target interval while easing the other 2 intervals & harmony
+      // 1: light bridge — ease at least 1 interval, never stack two unmastered leaps
+      // 0: full stage mastery flow (still guarded against unmastered triple-stacking)
+      harmonyScaffoldLevel(s, roundMisses, justMissed, comfort, reentryMode, hasFocus, isWarmup, share, th) {
+        if (this.preview) return { tier: 0, chordComfort: 0, newAcc: null, bridgeOnly: false };
+        const lastMissIdx = this.round.findLastIndex(t => t.status === 'miss');
+        const hitsSinceMiss = lastMissIdx < 0 ? 0 : this.round.slice(lastMissIdx + 1).filter(t => t.status === 'hit').length;
+        const recentM = this.recentMisses(5);
+        const newRecent = this.state.newLog.slice(-5);
+        const newAcc = newRecent.length >= 3 ? mean(newRecent) : null;
+        const diff = this.difficulty;
+        const deepStruggle = this.struggling() || roundMisses >= 2 || (newAcc !== null && newAcc < .45);
+
+        if (!reentryMode && justMissed && comfort >= 2 && this.shouldCushionRound(roundMisses, true)) {
+          return { tier: 3, chordComfort: comfort, newAcc, bridgeOnly: false };
+        }
+        // If even Tier 2 missed inside this round (2+ misses) or on a miss-protected Slot 5,
+        // offer a musical bridge interval (mastered 3rd/4th/5th) instead of another unmastered stage leap
+        // so the learner finishes the round with confidence (Peak-End Rule).
+        const bridgeOnly = !reentryMode && !hasFocus && (roundMisses >= 2 || (th.slot5Guard === 'protect' && roundMisses > 0 && newAcc !== null && newAcc < .60));
+        const needTier2 = reentryMode || hasFocus || bridgeOnly || this.struggling() || recentM >= 2 || diff <= -2 ||
+          (roundMisses > 0 && hitsSinceMiss <= 1 && this.shouldCushionRound(roundMisses, false)) ||
+          (newAcc !== null && newAcc < .60) ||
+          (diff === -1 && (roundMisses > 0 || recentM >= 1 || (newAcc !== null && newAcc < .72)));
+        if (needTier2) {
+          // Keep diatonic triads available during a focus correction so chords like Dm remain reachable.
+          const chordComfort = hasFocus ? Math.min(1, Math.max(comfort, 1))
+            : deepStruggle ? Math.max(comfort, 2) : Math.max(comfort, 1);
+          return { tier: 2, chordComfort, newAcc, bridgeOnly };
+        }
+        const needTier1 = roundMisses > 0 || recentM >= 1 || diff === -1 || isWarmup ||
+          (newAcc !== null && newAcc < .78) ||
+          th.stretchCooldown || th.pressure < -.30 ||
+          (s.noteCount > 1 && !s.final && share < .45 && diff <= 0);
+        if (needTier1) {
+          return { tier: 1, chordComfort: Math.min(comfort, 1), newAcc, bridgeOnly: false };
+        }
+        return { tier: 0, chordComfort: 0, newAcc, bridgeOnly: false };
+      }
+
+      // Dedicated easy recovery task for Harmony modes right after a mistake:
       // restricts intervals to triad thirds (1-3 / 3-5) and melodic seconds with at least
-      // one chord tone (a single asked note is one itself) and caps silent links. The number of asked notes never changes.
-      pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, anyChord = false) {
+      // one chord tone (a single asked note is one itself), caps silent links, and gently steers
+      // its final pitch toward an upcoming correction's starting note. The number of asked notes never changes.
+      pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, anyChord = false, steerTarget = null) {
         const allNotes = [...s.moves.keys()];
         const allFrom = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
         const baseScale = this.chromatic ? CHROMATIC_SCALE : SCALE;
@@ -8197,6 +8329,14 @@
         const isSecond = e => this.chromatic ? (e.span >= 1 && e.span <= 2) : e.steps === 1;
         const isThird = e => this.chromatic ? (e.span >= 3 && e.span <= 4) : e.steps === 2;
         const nativeMovesSet = new Set(s.edges.filter(e => !e.silent).map(e => e.position));
+        const curSteerDist = steerTarget ? Math.abs(from.midi - steerTarget.midi) : 0;
+        const steerBonus = (endNote) => {
+          if (!steerTarget) return 0;
+          const d = Math.abs(endNote.midi - steerTarget.midi);
+          if (d === 0) return .55;
+          if (d <= 2) return .32;
+          return d < curSteerDist ? .16 : 0;
+        };
 
         // Right after a miss or under heavy struggle a three-note motif stays within a fourth or so
         // and every second touches a chord tone. Otherwise the chord tone may be in the other leg.
@@ -8253,7 +8393,7 @@
               const isNative = nativeMovesSet.has(e.position) && toIn;
               const pSuccess = estimateSuccess(this.profile, e, this.trainingMode);
               const pingPong = e.to === previous ? -.45 : 0;
-              const resolveBonus = stableToneBonus(e.to.midi) + (s.contains(e.to) ? .15 : -.25);
+              const resolveBonus = stableToneBonus(e.to.midi) + (s.contains(e.to) ? .15 : -.25) + steerBonus(e.to);
               const score = pSuccess * (this.chromatic ? 1.75 : 1.4) + resolveBonus + ch.score * .35 + pingPong + this.random() * .42;
               const role = (justMissed || !isNative) ? 'relief' : 'review';
               (kind === 'third' ? thirdCombos : secondCombos).push({ ch, notes: [e.to], edge: e, role, score });
@@ -8282,7 +8422,7 @@
                   if (this.repeatsPhrase(notes)) continue;
                   const isNative = nativeMovesSet.has(e1.position) && n0In && to1In;
                   const role = (justMissed || !isNative) ? 'relief' : 'review';
-                  const resolveBonus = stableToneBonus(e1.to.midi);
+                  const resolveBonus = stableToneBonus(e1.to.midi) + steerBonus(e1.to);
                   const score = linkScore + p1 * (this.chromatic ? 1.65 : 1.3) + resolveBonus + ch.score * .35 + this.random() * .42;
                   (kind1 === 'third' ? thirdCombos : secondCombos).push({ ch, notes, edge: e1, role, score });
                 } else {
@@ -8300,7 +8440,7 @@
                     const isNative = nativeMovesSet.has(e1.position) && nativeMovesSet.has(e2.position) && chordToneCount === 3;
                     const role = (justMissed || !isNative) ? 'relief' : 'review';
                     const p2 = estimateSuccess(this.profile, e2, this.trainingMode);
-                    const score = linkScore + (p1 + p2) * (this.chromatic ? .95 : .75) + stableToneBonus(e2.to.midi) + ch.score * .35 + this.random() * .42
+                    const score = linkScore + (p1 + p2) * (this.chromatic ? .95 : .75) + stableToneBonus(e2.to.midi) + steerBonus(e2.to) + ch.score * .35 + this.random() * .42
                       - (gentle ? .35 * Math.max(0, spanAll - 3) : 0);
                     const hasSecond = kind1 === 'second' || kind2 === 'second';
                     (hasSecond ? secondCombos : thirdCombos).push({ ch, notes, edge: e1, role, score });
@@ -8314,7 +8454,7 @@
         // At the edge of the range the few easy chords may leave no close motif. Then any chord will do,
         // and a motif may return to its first note.
         if (!thirdCombos.length && !secondCombos.length) {
-          return !anyChord && this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, true);
+          return !anyChord && this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, true, steerTarget);
         }
         thirdCombos.sort((a, b) => b.score - a.score);
         secondCombos.sort((a, b) => b.score - a.score);
@@ -8399,53 +8539,78 @@
       addHarmonyTask(startNote = null) {
         const s = this.openStage, st = this.state, p = this.profile, mode = this.trainingMode;
         const engine = this.harmonyEngine;
-        const status = this.preview ? null : stageStatus(p, mode);
-        const comfort = startNote ? 0 : this.harmonyComfortLevel();
-        const isWarmup = !startNote && this.sessionWarmup > 0;
-        if (isWarmup) this.sessionWarmup--;
         const allNotes = [...s.moves.keys()];
-        const from = this.history.at(-1) ?? startNote ?? s.first;
+        if (startNote) return this.addHarmonyAnchor(startNote, s, engine, allNotes);
+        const status = this.preview ? null : stageStatus(p, mode);
+        const comfort = this.harmonyComfortLevel();
+        const isWarmup = this.sessionWarmup > 0;
+        if (isWarmup) this.sessionWarmup--;
+        const from = this.history.at(-1) ?? s.first;
         const previous = this.history.at(-2) ?? null;
         const roundMisses = this.round.filter(t => t.status === 'miss').length;
         const justMissed = this.lastTask?.status === 'miss';
         const th = this.teacherThermostat();
         const pTarget = this.waveTargetProb(this.round.length, roundMisses);
+        const share = s.noteCount > 1 ? this.motifShare : 1;
         // Scaffolded Re-Entry Ladder: struggling must not starve the stage goals forever.
-        const reentryMode = !this.preview && !startNote && this.shouldReenterNew();
-        // Active post-miss/struggle recovery in Harmony mode: use dedicated easy triad-third
-        // and chord-anchored-second picker instead of letting weak-spot weights pick large leaps.
-        const helpers = st.attempts.length - 1 - st.attempts.findLastIndex(a => !practiceRole(a.role) && !a.repeat);
-        if (!this.preview && !startNote && !reentryMode && comfort >= 2 && (justMissed || helpers < 4 * s.noteCount) && this.shouldCushionRound(roundMisses, justMissed)) {
-          if (this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed)) return;
+        const reentryMode = !this.preview && this.shouldReenterNew();
+
+        // Resolve due focus without letting an unreachable silent-link focus jam audible corrections,
+        // and defer corrections once a round already has 2 misses so Peak-End protection can stabilize the round.
+        let focus = null, focusEdge = null, silentFocus = null, silentSteerFrom = null;
+        if (!this.preview && !reentryMode && roundMisses < 2 && this.lastTask?.role !== 'correction') {
+          const dueFocus = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
+          if (dueFocus) {
+            const fe = edgeByPosition(dueFocus.pos, mode);
+            if (fe?.silent) {
+              if (s.noteCount > 1 && fe.from === from && s.contains(fe.to)) {
+                focus = dueFocus; focusEdge = fe; silentFocus = fe;
+              } else {
+                silentSteerFrom = fe.from;
+                const audibleDue = st.focus.find(f => !f.wait && f !== dueFocus &&
+                  !edgeByPosition(f.pos, mode)?.silent && s.edges.some(e => e.position === f.pos));
+                if (audibleDue) { focus = audibleDue; focusEdge = edgeByPosition(audibleDue.pos, mode); }
+              }
+            } else if (fe) {
+              focus = dueFocus; focusEdge = fe;
+            }
+          }
         }
-        const focus = !this.preview && !startNote && !reentryMode
-          ? st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos))
-          : null;
-        const transferFocus = !this.preview && !startNote && !reentryMode && !focus && this.lastTask?.role !== 'transfer'
-          ? st.focus.find(f => f.control && [5, 3].includes(f.wait) && s.edges.some(e => e.position === f.pos))
+        const focusPos = focus ? focus.pos : null;
+        const scaffold = this.harmonyScaffoldLevel(s, roundMisses, justMissed, comfort, reentryMode, Boolean(focusPos), isWarmup, share, th);
+        const tier = scaffold.tier;
+        const bridgeOnly = scaffold.bridgeOnly;
+        const lowNewForm = reentryMode || (scaffold.newAcc !== null && scaffold.newAcc < .60);
+
+        // Tier 3: brief immediate post-miss relief (1 task), gently steering toward the next focus start.
+        if (tier === 3) {
+          const pendingForSteer = st.focus.find(f => !f.wait && s.edges.some(e => e.position === f.pos));
+          const steerTarget = pendingForSteer ? edgeByPosition(pendingForSteer.pos, mode)?.from ?? null : null;
+          if (this.pickEasyHarmonyTask(s, engine, from, previous, comfort, justMissed, false, steerTarget)) return;
+        }
+
+        const transferFocus = !this.preview && !reentryMode && !focus && this.lastTask?.role !== 'transfer'
+          ? st.focus.find(f => f.control && [5, 3].includes(f.wait) && !edgeByPosition(f.pos, mode)?.silent && s.edges.some(e => e.position === f.pos))
           : null;
         const transferOrig = transferFocus ? edgeByPosition(transferFocus.pos, mode) : null;
         const activeBoosts = !this.preview ? activeBoostKeys(p, mode) : [];
-        const focusPos = focus && this.lastTask?.role !== 'correction' ? focus.pos : null;
-        // Confusion contrast in Harmony mode for recurring errors
+        // Confusion contrast in Harmony mode for recurring audible errors
         let contrastSpan = null, contrastDir = null, contrastTargetPos = null;
-        if (focusPos && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focusPos) && !this.struggling()) {
-          const fe = edgeByPosition(focusPos, mode);
-          const conf = fe && detectConfusions(p, mode, s, 6).find(c => c.expectedKey === fe.keys.directions);
+        if (focusPos && focusEdge && !focusEdge.silent && focus.misses >= 2 && !focus.control && !this.contrastedFocus.has(focusPos) && !this.struggling()) {
+          const conf = detectConfusions(p, mode, s, 6).find(c => c.expectedKey === focusEdge.keys.directions);
           if (conf) {
             contrastSpan = conf.confusedSpan;
-            contrastDir = fe.direction;
+            contrastDir = focusEdge.direction;
             contrastTargetPos = focusPos;
           }
         }
-        if (startNote) return this.addHarmonyAnchor(startNote, s, engine, allNotes);
 
         // Precompute skill need ranks across current stage pool.
         // Only current-stage goal skills get unpracticed deficit urgency so jumping into a later stage
         // cannot let unpracticed earlier-stage skills drown out this stage's goals and stall part unlocking.
         const rank = new Map();
         const nearSpotlight = this.nearMasteryActive(status);
-        const allowRefresh = !s.final && roundMisses === 0 && !nearSpotlight && !reentryMode;
+        const allowRefresh = !s.final && roundMisses === 0 && !nearSpotlight && !reentryMode && tier <= 1;
         const finalAccMean = s.final ? mean(s.pool.map(k => mean(skillResults(p, k, mode)))) : 1;
         for (const key of s.pool) {
           const results = skillResults(p, key, mode);
@@ -8471,7 +8636,7 @@
             if (deficit > 0) need += 3.5 + deficit * .7;
             else if (finalAccMean < FULL_ACCURACY - 1e-10 && acc < FULL_ACCURACY) need += 3.2 + (1 - acc) * 5.0;
           }
-          const tWeight = tempoWeight(p, this.mode, key, mode, { gentle: roundMisses > 0 || th.pressure < -.3 || reentryMode });
+          const tWeight = tempoWeight(p, this.mode, key, mode, { gentle: roundMisses > 0 || th.pressure < -.3 || reentryMode || tier >= 2 });
           rank.set(key, need * tWeight);
         }
         const missingRegimeSet = new Set(status?.missingRegimeSpans || []);
@@ -8483,12 +8648,9 @@
         const missingStarts = new Set();
         // A repeated mistake waits at its first note. Single notes walk back there step by step.
         let focusStart = null;
-        if (focusPos) {
-          const fe = edgeByPosition(focusPos, mode);
-          if (fe && s.allowed(fe)) {
-            missingStarts.add(fe.from);
-            if (s.noteCount === 1) focusStart = fe.from.midi;
-          }
+        if (focusEdge && !focusEdge.silent && s.allowed(focusEdge)) {
+          missingStarts.add(focusEdge.from);
+          if (s.noteCount === 1) focusStart = focusEdge.from.midi;
         }
         if (status?.missingPositions?.size) {
           for (const pos of status.missingPositions) {
@@ -8502,30 +8664,34 @@
           }
         }
 
-        const edgeScores = s.noteCount > 1 ? new Map() : null;
+        const edgeMeta = new Map();
         const prevNote = this.history.at(-2) ?? null;
         const prevPrevNote = this.history.at(-3) ?? null;
         const unlockingPart = !s.final && s !== this.stage;
         const needsExposure = !s.final && status && status.exposure < 1;
-        const scoreEdge = (e, inComfort) => {
-          if (edgeScores?.has(e)) return edgeScores.get(e) + this.random() * .55;
+        const getEdgeInfo = (e) => {
+          let info = edgeMeta.get(e);
+          if (info) return info;
           const dirKey = e.keys.directions;
           const need = rank.get(dirKey) ?? 0;
           const open = status?.missingPositions?.has(e.position) ? 5.2 : 0;
           const missKey = missingSkillSet.has(dirKey) ? 3.5 : 0;
           const missPair = status?.missingPairs?.includes(e.pair) ? 1.1 : 0;
-          const isNew = !s.final && s.isNew(e) ? (unlockingPart ? 4.4 : needsExposure ? 2.6 : 1.2) : 0;
-          const focusHit = focusPos && e.position === focusPos ? 12.0 : 0;
+          const isNewEdge = !s.final && s.isNew(e);
+          const isNew = isNewEdge ? (unlockingPart ? 4.4 : needsExposure ? 2.6 : 1.2) : 0;
+          const focusHit = !silentFocus && focusPos && e.position === focusPos ? 12.0 : 0;
           const contrastHit = contrastSpan && e.span === contrastSpan && e.direction === contrastDir && e.position !== focusPos ? 13.0 : 0;
           const transferHit = transferOrig && e.keys.directions === transferOrig.keys.directions && e.position !== transferOrig.position ? 8.5 : 0;
-          const reentryBonus = reentryMode ? (s.isNew(e) ? 9.0 : -4.0) : 0;
           const previewHit = this.preview && e.keys.intervals === this.preview.key ? 14.0 : 0;
           const boostHit = !this.preview && activeBoosts.length && edgeMatchesBoost(e, st.boosts) ? 4.2 : 0;
           const ctx = this.chromatic ? makeChromaticInterval(e.from, e.to, previous, this.tonal.state) : e;
           const pSuccess = estimateSuccess(p, ctx, mode);
+          const fam = this.pitchFamiliarity(e.to.midi);
           const wave = this.waveBonus(pSuccess, pTarget);
-          const comfortBonus = (inComfort > 0 ? inComfort * .9 * pSuccess - (e.span > 5 ? 1.5 : 0) : 0) +
-            (reentryMode ? pSuccess * 3.5 + this.pitchFamiliarity(e.to.midi) * 1.2 : 0) +
+          const comfortBonus = (bridgeOnly ? (isNewEdge || e.span > 7 ? -9.5 : pSuccess * 3.8 + (e.span >= 3 && e.span <= 7 ? 2.4 : .4))
+            : tier >= 2 ? pSuccess * 2.4 + fam * .75 - (e.span > 5 && !focusHit && !isNewEdge ? 1.8 : 0)
+            : comfort > 0 ? comfort * .9 * pSuccess - (e.span > 5 ? 1.5 : 0) : 0) +
+            (lowNewForm && !bridgeOnly ? pSuccess * 2.6 + fam * .85 - e.span * .12 : 0) +
             (isWarmup ? pSuccess * 2.2 : 0);
           // Peak-End Rule on slot 5 + stretch anti-clustering in Harmony
           const slot5Bonus = th.slot5Guard === 'protect' ? (pSuccess - .78) * 8.0 - (e.span > 5 ? 3.2 : 0)
@@ -8543,17 +8709,48 @@
           const recentTo = this.history.slice(-4).filter(n => n === e.to).length;
           let regBonus = 0;
           if (this.chromatic && missingRegimeSet.has(String(e.span))) regBonus += 2.2;
-          const score = 1 + need + open + missKey + missPair + isNew + focusHit + contrastHit + transferHit + reentryBonus + previewHit + boostHit + wave + comfortBonus + slot5Bonus + stretchGuard + regBonus + routeLead + focusLead - repPen - pingPongPen - .45 * recentTo;
-          edgeScores?.set(e, score);
-          return score + this.random() * .55;
+          const baseScore = 1 + need + open + missKey + missPair + isNew + focusHit + contrastHit + transferHit + previewHit + boostHit + wave + comfortBonus + slot5Bonus + stretchGuard + regBonus + routeLead + focusLead - repPen - pingPongPen - .45 * recentTo;
+          const easy = e.span <= 2 || ((this.chromatic ? e.span <= 4 : e.steps <= 2) && pSuccess >= .72);
+          const hard = isNewEdge || e.span >= 6 || pSuccess < .76;
+          info = { baseScore, p: pSuccess, fam, easy, hard, isNew: isNewEdge, rep, independent: rep === 'independent', focusHit: focusHit > 0 };
+          edgeMeta.set(e, info);
+          return info;
+        };
+
+        // Per-link skill evaluation for silent entries (from -> n0), cached per opening pitch.
+        const linkMeta = new Map();
+        const getLinkInfo = (n0) => {
+          let info = linkMeta.get(n0);
+          if (info) return info;
+          const linkEdge = silentInterval(from, n0, previous, this.chromatic ? this.tonal.state : null);
+          const span = linkEdge.span;
+          const pLink = estimateSuccess(p, linkEdge, mode);
+          const easy = span <= 2;
+          const hard = span > 5 || pLink < .72;
+          const isFocus = Boolean(silentFocus && linkEdge.position === silentFocus.position);
+          let score = (pLink - .82) * 2.6;
+          if (isFocus) {
+            score += 14.0;
+          } else if (tier >= 2) {
+            score += span === 0 ? 1.5 : span <= 2 ? .65 : span <= 4 ? -2.8 : -7.5;
+          } else if (tier === 1) {
+            score += span === 0 ? .85 : span <= 2 ? .55 : span <= 5 ? -.35 : -4.8;
+          } else {
+            score += span === 0 ? .10 : span <= 2 ? .25 : span <= 5 ? -.15 : -(span - 5) * .38;
+          }
+          info = { edge: linkEdge, span, p: pLink, easy, hard, isFocus, score };
+          linkMeta.set(n0, info);
+          return info;
+        };
+
+        const companionEase = (e, info, validPcs) => {
+          const bothChord = validPcs.includes(mod(e.from.midi, 12)) && validPcs.includes(mod(e.to.midi, 12));
+          return info.p * 2.8 + (bothChord ? 1.05 : 0) - e.span * .26 + (info.easy ? 2.4 : info.hard ? -6.5 : -.4);
         };
 
         const preferredPairs = [];
         const prefer = e => preferredPairs.push([mod(e.from.midi, 12), mod(e.to.midi, 12), !this.chromatic && e.steps === 1]);
-        if (focusPos) {
-          const fe = edgeByPosition(focusPos, mode);
-          if (fe) prefer(fe);
-        }
+        if (focusEdge && !focusEdge.silent) prefer(focusEdge);
         if (status?.missingPositions?.size) {
           const seenKeys = new Set();
           for (const pos of status.missingPositions) {
@@ -8578,7 +8775,8 @@
         const wanted = s.noteCount === 1 ? unique((s.moves.get(from) || [])
           .filter(e => e.position === focusPos || status?.missingPositions?.has(e.position) || missingSkillSet.has(e.keys.directions) || (needsExposure && s.isNew(e)))
           .map(e => mod(e.to.midi, 12))) : null;
-        let cands = engine.candidates(s, { comfortLevel: comfort, difficulty: this.difficulty, preferredPairs, wanted });
+        const chordComfort = scaffold.chordComfort;
+        let cands = engine.candidates(s, { comfortLevel: chordComfort, difficulty: this.difficulty, preferredPairs, wanted });
         if (!cands.length) cands = engine.candidates(s, { comfortLevel: 0, difficulty: 0, preferredPairs });
         const sampleByScore = (items, getScore, temp) => {
           if (items.length <= 1) return items[0];
@@ -8597,8 +8795,7 @@
           return items[0];
         };
         // Later interval groups come one leap at a time next to a small step, and the first motifs of a stage stay close.
-        const share = s.noteCount > 1 ? this.motifShare : 1;
-        const due = activeBoosts.length ? null : this.leapDue(s, share, focusPos ? edgeByPosition(focusPos, mode) : null);
+        const due = activeBoosts.length ? null : this.leapDue(s, share, focusEdge && !focusEdge.silent ? focusEdge : null);
         const ease = s.noteCount > 1 && !this.preview ? 1 - share : 0;
         const fitsDue = (e1, e2 = null) => {
           if (due === null) return true;
@@ -8614,7 +8811,6 @@
           for (const e of legs) if (e.span > 4 && !(pcs.includes(mod(e.from.midi, 12)) && pcs.includes(mod(e.to.midi, 12)))) cost += 1.2;
           return cost;
         };
-        const linkStrain = span => this.preview ? 0 : span ? Math.max(0, span - 2) * (.1 + .35 * ease) : .5;
         // Free notes leave the choice of chord to the harmony alone, sampled across legal options.
         if (s.openPcs && cands.length > 1) cands = [sampleByScore(cands, c => c.score, 1.8)];
 
@@ -8644,26 +8840,29 @@
         };
 
         const bestCombos = [];
+        const allFromScale = this.chromatic ? CHROMATIC_INTERVALS_FROM_NOTE : INTERVALS_FROM_NOTE;
 
-        const collect = (ch, fitsDue) => {
+        const collect = (ch, fitsDueFn) => {
           const validPcs = stageTargetPcs(s, ch.chord);
+          const chordPcsStrict = ch.chord.pcs;
           const len = this.harmonyPhraseLength(s, allNotes, ch.chord);
           if (len === 1) {
-            const directMoves = (s.moves.get(from) || []).filter(e => validPcs.includes(mod(e.to.midi, 12)));
+            const directRaw = s.moves.get(from) || (allFromScale.get(from) || []).filter(e => s.contains(e.to) && s.allowed(e));
+            const directMoves = directRaw.filter(e => validPcs.includes(mod(e.to.midi, 12)));
             const chordPcs = s.modalPcs ? ch.chord.diatonicPcs : null;
             for (const e of directMoves) {
-              const eScore = scoreEdge(e, comfort);
-              const independent = this.repeatStatus(e) === 'independent';
+              const info = getEdgeInfo(e);
+              const reentryAdj = reentryMode ? (info.isNew ? 8.5 : -4.0) : 0;
               // Modal stages allow all diatonic scale tones, with a soft musical preference for chord tones.
               const modalFit = chordPcs && chordPcs.includes(mod(e.to.midi, 12)) ? .75 : 0;
-              const pedScore = eScore + modalFit;
+              const pedScore = info.baseScore + reentryAdj + modalFit + this.random() * .55;
               const harmScore = ch.score * .6 + roleAdjustment(ch.chord, [e.to]);
               const total = pedScore + harmScore;
               const role = this.preview ? 'boost'
                 : (focusPos && e.position === focusPos) ? (focus.control ? 'control' : 'correction')
                 : (!this.preview && activeBoosts.length && edgeMatchesBoost(e, st.boosts)) ? 'boost'
                 : (!s.final && s.isNew(e)) ? 'new' : 'review';
-              bestCombos.push({ ch, notes: [e.to], edge: e, role, pedScore, harmScore, total, independent });
+              bestCombos.push({ ch, notes: [e.to], edge: e, edge2: null, role, pedScore, harmScore, total, independent: info.independent });
             }
           } else {
             // A diatonic neighbour can start a motif. Keep the silent entry within reach.
@@ -8671,55 +8870,151 @@
             const linkable = chordNotesAll.filter(n => Math.abs(n.midi - from.midi) <= s.linkReach);
             let entryPool = linkable.length ? linkable : chordNotesAll;
             // Without a chord to narrow them down, a dozen starting notes are choice enough.
-            if (s.openPcs) entryPool = entryPool.map(n => [n, this.random() - missingStarts.has(n)]).sort((a, b) => a[1] - b[1]).slice(0, 12).map(x => x[0]);
+            if (s.openPcs) entryPool = entryPool.map(n => [n, this.random() - missingStarts.has(n) - (Math.abs(n.midi - from.midi) <= 2 ? .5 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, 12).map(x => x[0]);
             const audible = entryPool.flatMap(n => (s.moves.get(n) || []).filter(e => len === 3
-              ? s.moves.get(e.to).some(next => harmonyPhraseFits(validPcs, this.chromatic, e, next) && fitsDue(e, next))
-              : harmonyPhraseFits(validPcs, this.chromatic, e) && fitsDue(e)));
+              ? s.moves.get(e.to).some(next => harmonyPhraseFits(validPcs, this.chromatic, e, next) && fitsDueFn(e, next))
+              : harmonyPhraseFits(validPcs, this.chromatic, e) && fitsDueFn(e)));
             if (!audible.length) return;
-            // Rank top audible legs inside this chord so search stays O(1) fast while keeping rare targets reachable.
-            const ranked = audible.map(e => ({ e, s: scoreEdge(e, comfort) - linkStrain(Math.abs(e.from.midi - from.midi)) }))
-              .sort((a, b) => b.s - a.s).slice(0, 6);
-            for (const { e: e1, s: s1 } of ranked) {
-              const linkSpan = Math.abs(e1.from.midi - from.midi);
-              if (linkSpan > s.linkReach) continue;
-              const linkBonus = linkSpan <= 5 ? .6 : linkSpan <= 9 ? .15 : -.35;
-              const ind1 = this.repeatStatus(e1) === 'independent';
+
+            // Keep both top target legs AND easy-entry legs so 3-note phrases can place a target/focus on leg 2
+            // with an easy silent entry + easy leg 1 (2-of-3 eased without a huge silent jump).
+            const scored1 = audible.map(e => {
+              const info = getEdgeInfo(e);
+              const lInfo = getLinkInfo(e.from);
+              return { e, info, lInfo, rankScore: info.baseScore + lInfo.score + (lInfo.isFocus ? 10 : 0) };
+            }).sort((a, b) => b.rankScore - a.rankScore);
+            const selected1 = scored1.slice(0, 6);
+            if (len === 3) {
+              const seen1 = new Set(selected1.map(x => x.e));
+              const easyEntries = scored1
+                .filter(x => !seen1.has(x.e) && (x.lInfo.easy && x.info.easy || (focusEdge && !focusEdge.silent && x.e.to === focusEdge.from && x.lInfo.span <= 4)))
+                .sort((a, b) => {
+                  const aLead = focusEdge && a.e.to === focusEdge.from ? 12 : 0;
+                  const bLead = focusEdge && b.e.to === focusEdge.from ? 12 : 0;
+                  return (bLead + b.lInfo.score + companionEase(b.e, b.info, validPcs)) - (aLead + a.lInfo.score + companionEase(a.e, a.info, validPcs));
+                })
+                .slice(0, 4);
+              for (const x of easyEntries) selected1.push(x);
+            }
+
+            for (const { e: e1, info: i1, lInfo } of selected1) {
+              if (lInfo.span > s.linkReach) continue;
               if (len === 2) {
                 const notes = [e1.from, e1.to];
                 if (this.repeatsPhrase(notes)) continue;
-                const pedScore = s1 + linkBonus - strain(e1, null, validPcs);
+                const hardCount = (lInfo.hard ? 1 : 0) + (i1.hard ? 1 : 0);
+                const chordSupport = chordPcsStrict.includes(mod(e1.from.midi, 12)) && chordPcsStrict.includes(mod(e1.to.midi, 12)) ? 1 : 0;
+                let pedScore;
+                if (lInfo.isFocus) {
+                  pedScore = lInfo.score + companionEase(e1, i1, validPcs) + (i1.easy ? 2.5 : -6.0);
+                } else {
+                  const reentryAdj = reentryMode ? (i1.isNew ? 8.0 : -4.0) : 0;
+                  let scafAdj = 0;
+                  if (tier >= 2) {
+                    scafAdj += (lInfo.easy ? 2.6 : -4.5) + (hardCount >= 2 ? -8.5 : 0) + chordSupport * 1.6;
+                  } else if (tier === 1) {
+                    scafAdj += (hardCount >= 2 ? -6.5 : 0) + chordSupport * .8;
+                  } else if (hardCount >= 2) {
+                    scafAdj -= 2.5 + (Math.max(0, .84 - lInfo.p) + Math.max(0, .84 - i1.p)) * 8.0;
+                  }
+                  pedScore = i1.baseScore + lInfo.score + reentryAdj + scafAdj - strain(e1, null, validPcs);
+                }
+                if (silentSteerFrom && e1.to === silentSteerFrom) pedScore += 2.2;
+                pedScore += this.random() * .55;
                 const harmScore = ch.score * .6 + roleAdjustment(ch.chord, notes);
                 const role = this.preview ? 'boost'
-                  : (focusPos && e1.position === focusPos) ? (focus.control ? 'control' : 'correction')
+                  : (lInfo.isFocus || i1.focusHit) ? (focus.control ? 'control' : 'correction')
                   : (!this.preview && activeBoosts.length && edgeMatchesBoost(e1, st.boosts)) ? 'boost'
                   : (!s.final && s.isNew(e1)) ? 'new' : 'review';
-                bestCombos.push({ ch, notes, edge: e1, role, pedScore, harmScore, total: pedScore + harmScore, independent: ind1 });
+                bestCombos.push({ ch, notes, edge: e1, edge2: null, role, pedScore, harmScore, total: pedScore + harmScore, independent: i1.independent });
               } else {
-                const continuations = (s.moves.get(e1.to) || []).filter(e2 => harmonyPhraseFits(validPcs, this.chromatic, e1, e2) && fitsDue(e1, e2));
+                const continuations = (s.moves.get(e1.to) || []).filter(e2 => harmonyPhraseFits(validPcs, this.chromatic, e1, e2) && fitsDueFn(e1, e2));
                 const alternatives = continuations.filter(e2 => e2.to !== e1.from);
                 const pool2 = alternatives.length ? alternatives : continuations;
                 if (!pool2.length) continue;
-                let bestE2 = null, bestS2 = -Infinity;
+                let bestE2 = null, bestI2 = null, bestPed = -Infinity;
                 for (const e2 of pool2) {
-                  const sc = scoreEdge(e2, comfort) * .65 - (e2.to === e1.from ? .8 : 0) - strain(e1, e2, validPcs);
-                  if (sc > bestS2) { bestS2 = sc; bestE2 = e2; }
+                  const i2 = getEdgeInfo(e2);
+                  const hardCount = (lInfo.hard ? 1 : 0) + (i1.hard ? 1 : 0) + (i2.hard ? 1 : 0);
+                  const easyCount = (lInfo.easy ? 1 : 0) + (i1.easy ? 1 : 0) + (i2.easy ? 1 : 0);
+                  const hasNew = i1.isNew || i2.isNew;
+                  const backPen = e2.to === e1.from ? .8 : 0;
+                  const legStrain = strain(e1, e2, validPcs);
+                  let sc;
+                  if (lInfo.isFocus) {
+                    // Silent-link correction: ease BOTH sounding legs (2 of 3 eased).
+                    sc = lInfo.score + companionEase(e1, i1, validPcs) + companionEase(e2, i2, validPcs)
+                      + (i1.easy && i2.easy ? 5.5 : -7.0) - backPen;
+                  } else {
+                    // Decide which sounding leg carries the primary pedagogical goal so the other can be eased cleanly.
+                    const e2IsPrimary = i2.focusHit || (!i1.focusHit && i1.easy && (i2.hard || i2.baseScore > i1.baseScore + 1.5));
+                    const targetEdge = e2IsPrimary ? e2 : e1;
+                    const targetInfo = e2IsPrimary ? i2 : i1;
+                    const compEdge = e2IsPrimary ? e1 : e2;
+                    const compInfo = e2IsPrimary ? i1 : i2;
+                    const targetChordSupport = chordPcsStrict.includes(mod(targetEdge.from.midi, 12)) && chordPcsStrict.includes(mod(targetEdge.to.midi, 12)) ? 1 : 0;
+                    const reentryAdj = reentryMode ? (hasNew ? 8.0 : -4.0) : 0;
+                    const compEase = companionEase(compEdge, compInfo, validPcs);
+                    if (tier >= 2) {
+                      // Tier 2 ("2 von 3 erleichtert"): isolate 1 target interval, ease silent link + companion leg!
+                      const scafBonus = (easyCount >= 2 && hardCount <= 1 ? 6.5 : 0)
+                        - (hardCount >= 2 ? 11.5 : 0)
+                        - (easyCount < 2 ? 5.5 : 0)
+                        + targetChordSupport * 1.8;
+                      sc = targetInfo.baseScore + compEase + lInfo.score + reentryAdj + scafBonus - legStrain * .65 - backPen;
+                    } else if (tier === 1) {
+                      // Tier 1 ("1 von 3 erleichtert"): bridge step — at least 1 easy interval, never stack 2 hard intervals!
+                      const compBlend = compInfo.hard ? compEase - 6.5 : (compEase * .65 + compInfo.baseScore * .25);
+                      const scafBonus = (easyCount >= 1 && hardCount <= 1 ? 4.0 : 0)
+                        - (hardCount >= 2 ? 8.5 : 0)
+                        - (easyCount === 0 ? 4.5 : 0)
+                        + targetChordSupport * 1.0;
+                      sc = targetInfo.baseScore + compBlend + lInfo.score + reentryAdj + scafBonus - legStrain * .85 - backPen;
+                    } else {
+                      // Tier 0 (Full stage mastery): rich phrases, still guarding against unmastered double/triple leaps.
+                      let stackPen = 0;
+                      if (i1.hard && i2.hard) {
+                        const unmastered = Math.max(0, .86 - i1.p) + Math.max(0, .86 - i2.p);
+                        stackPen += 2.8 + unmastered * 12.0;
+                      }
+                      if (hardCount >= 3) stackPen += 6.5;
+                      sc = targetInfo.baseScore + compInfo.baseScore * .52 + lInfo.score + reentryAdj - stackPen - legStrain - backPen;
+                    }
+                  }
+                  if (silentSteerFrom && e2.to === silentSteerFrom) sc += 2.2;
+                  if (sc > bestPed) { bestPed = sc; bestE2 = e2; bestI2 = i2; }
                 }
                 const notes = [e1.from, e1.to, bestE2.to];
                 if (this.repeatsPhrase(notes)) continue;
-                const ind2 = this.repeatStatus(bestE2) === 'independent';
-                const pedScore = s1 + bestS2 * .55 + linkBonus - strain(e1, bestE2, validPcs) * .45;
+                const pedScore = bestPed + this.random() * .55;
                 const harmScore = ch.score * .6 + roleAdjustment(ch.chord, notes);
                 const role = this.preview ? 'boost'
-                  : (focusPos && (e1.position === focusPos || bestE2.position === focusPos)) ? (focus.control ? 'control' : 'correction')
+                  : (lInfo.isFocus || i1.focusHit || bestI2.focusHit) ? (focus.control ? 'control' : 'correction')
                   : (!this.preview && activeBoosts.length && (edgeMatchesBoost(e1, st.boosts) || edgeMatchesBoost(bestE2, st.boosts))) ? 'boost'
                   : (!s.final && (s.isNew(e1) || s.isNew(bestE2))) ? 'new' : 'review';
-                bestCombos.push({ ch, notes, edge: e1, role, pedScore, harmScore, total: pedScore + harmScore, independent: ind1 && ind2 });
+                bestCombos.push({ ch, notes, edge: e1, edge2: bestE2, role, pedScore, harmScore, total: pedScore + harmScore, independent: i1.independent && bestI2.independent });
               }
             }
           }
         };
         for (const ch of cands) collect(ch, fitsDue);
         if (!bestCombos.length && due !== null) for (const ch of cands) collect(ch, () => true);
+        // If a narrowed comfort chord pool couldn't host an active focus correction (or any combo), widen carefully:
+        // when widening solely for focusPos, keep only combos that actually deliver the focus correction so exotic
+        // chords don't leak into high-comfort recovery.
+        const needFocusWiden = Boolean(focusPos && !bestCombos.some(c => c.role === 'correction' || c.role === 'control'));
+        if (chordComfort > 0 && (!bestCombos.length || needFocusWiden)) {
+          const prevLen = bestCombos.length;
+          const fullCands = engine.candidates(s, { comfortLevel: 0, difficulty: this.difficulty, preferredPairs, wanted });
+          const seenIds = new Set(cands.map(c => `${c.chord.id}:${c.inv}`));
+          const extra = fullCands.filter(c => !seenIds.has(`${c.chord.id}:${c.inv}`));
+          for (const ch of extra) collect(ch, fitsDue);
+          if (bestCombos.length === prevLen && due !== null) for (const ch of extra) collect(ch, () => true);
+          if (prevLen > 0 && needFocusWiden) {
+            const added = bestCombos.splice(prevLen).filter(c => c.role === 'correction' || c.role === 'control');
+            if (added.length) bestCombos.push(...added);
+          }
+        }
 
         if (!bestCombos.length) {
           // Safe fallback: pick chord across legal options and its nearest chord tones
@@ -8744,9 +9039,9 @@
         // Keep combos near the best pedagogical target so missing skills, focus and exposure stay sharp,
         // while letting unheard chromatic colour chords compete in 2n/3n style stages despite fewer white-key tones.
         const bestPed = Math.max(...poolCombos.map(c => c.pedScore));
-        const pedBand = (focusPos || this.preview) ? 1.2 : s.noteCount === 1 ? 3.0 : 5.5;
+        const pedBand = (focusPos || this.preview) ? 1.2 : s.noteCount === 1 ? 3.0 : (tier >= 2 ? 3.2 : 5.5);
         const finalists = poolCombos.filter(c => c.pedScore >= bestPed - (
-          !focusPos && !this.preview && s.style && s.noteCount > 1 && !c.ch.chord.plain && engine.novelty(c.ch.chord) >= .5
+          !focusPos && !this.preview && tier === 0 && s.style && s.noteCount > 1 && !c.ch.chord.plain && engine.novelty(c.ch.chord) >= .5
             ? 7.5 : pedBand
         ));
         const byChord = new Map();
@@ -8760,17 +9055,19 @@
           list.sort((a, b) => b.total - a.total);
           return { list, best: list[0].total };
         });
-        const chosenGroup = sampleByScore(chordGroups, g => g.best, comfort >= 2 ? 1.0 : 2.4);
+        const chosenGroup = sampleByScore(chordGroups, g => g.best, tier >= 2 ? 1.0 : 2.4);
         const picked = sampleByScore(chosenGroup.list.slice(0, 4), c => c.total, 1.2);
         if (due !== null) {
           const group = Math.max(0, ...picked.notes.slice(1).map((n, i) => s.leapGroup({ span: Math.abs(n.midi - picked.notes[i].midi) })));
           if (group) this.leapBalance[group] = (this.leapBalance[group] ?? 0) - 1;
         }
         // Re-solve voicing lightly aware of the final target MIDI register
-        if (contrastTargetPos && picked.edge && picked.edge.span === contrastSpan && picked.edge.direction === contrastDir) {
+        const pickedMatchesContrast = e => e && e.span === contrastSpan && e.direction === contrastDir;
+        const pickedMatchesTransfer = e => transferOrig && e && e.keys.directions === transferOrig.keys.directions && e.position !== transferOrig.position;
+        if (contrastTargetPos && (pickedMatchesContrast(picked.edge) || pickedMatchesContrast(picked.edge2))) {
           this.contrastedFocus.add(contrastTargetPos);
           picked.role = 'relief';
-        } else if (transferOrig && picked.edge && picked.edge.keys.directions === transferOrig.keys.directions && picked.edge.position !== transferOrig.position) {
+        } else if (pickedMatchesTransfer(picked.edge) || pickedMatchesTransfer(picked.edge2)) {
           picked.role = 'transfer';
         }
         this.commitHarmonyTask(engine, s, picked, from, previous);
@@ -8989,8 +9286,10 @@
           st.regimeStats[e.regime][1]++;
         }
         pushLimited(st.stageLog, value, STAGE_WINDOW);
+        this.openLog++;
         if (task.fresh) {
           pushLimited(st.newLog, value, NEW_WINDOW);
+          this.openNew++;
           st.stageNew = Math.min(999, st.stageNew + 1);
         }
         if (value === 1) {
@@ -9105,18 +9404,18 @@
       struggling() {
         const diff = this.difficulty;
         if (diff >= 2) return false;
-        const st = this.state;
+        const log = this.troubleLog;
         const accLimit = diff === 1 ? .45 : RETREAT.accuracy;
         const newAccLimit = diff === 1 ? .35 : RETREAT.newAccuracy;
-        const shortWin = st.stageLog.slice(-5);
+        const shortWin = log.slice(-5);
         if (shortWin.length >= 4 && mean(shortWin) < (diff === 1 ? .40 : .55)) return true;
-        const recent = st.stageLog.slice(-RETREAT.attempts);
+        const recent = log.slice(-RETREAT.attempts);
         if (recent.length >= RETREAT.attempts && mean(recent) < accLimit) return true;
         // If the learner just achieved >= 7/8 clean hits in recent play, stability is restored;
         // don't keep them permanently trapped by stale newLog misses.
-        const recent8 = st.stageLog.slice(-8);
+        const recent8 = log.slice(-8);
         if (recent8.length >= 8 && mean(recent8) >= .875) return false;
-        const fresh = st.newLog.slice(-RETREAT.newAttempts);
+        const fresh = this.state.newLog.slice(-Math.min(RETREAT.newAttempts, this.openNew) || Infinity);
         const strongOverall = recent.length >= RETREAT.attempts && mean(recent) >= .75;
         const effNewLimit = strongOverall ? Math.min(newAccLimit, .25) : newAccLimit;
         return fresh.length >= RETREAT.newAttempts && mean(fresh) < effNewLimit;
@@ -9136,10 +9435,17 @@
             if (Object.keys(st.stageBackups).length === 0) delete st.stageBackups;
           }
         }
+        const anchorMidi = this.history.at(-1)?.midi ?? null;
         st.stage = stage;
+        delete st.stageWindow;
+        if (type === 'advance' && anchorMidi !== null && !this.paired && !this.harmony) {
+          const nextBase = stageList[stage - 1];
+          const win = pickShiftedStageWindow(nextBase, course(this.profile, this.trainingMode), anchorMidi);
+          if (win) st.stageWindow = win;
+        }
         this.stageCleanStreak = 0;
         this.stageStreakBeforeMiss = 0;
-        this.easyRecoveryHits = 0;
+        this.settleTrouble(); // Mistakes of an earlier visit to the stage do not count either.
         this.lastReliefBucket = null;
         this.hadMissInPrevRound = false;
         this.stepBalance = 0;
@@ -13519,6 +13825,7 @@
         this.micLevel = new MicLevel(sampleRate);
         this.ear = new NoteEar(sampleRate);
         this.echoFades = [];
+        this.arrivals = [];
         this.quickRoom = false;
         this.otherNoteAt = -Infinity;
         // The note that would be right now. The application keeps it up to date.
@@ -13965,8 +14272,85 @@
       }
 
       process(input, time, reference = null, trace = null, pilot = null) {
-        const heard = this.listen(input, time, reference, trace, pilot);
+        const heard = this.listenTwice(this.listen(input, time, reference, trace, pilot), input, time, reference, trace);
         return this.prompt?.again ? this.heardAgain(heard, time, trace) : heard;
+      }
+
+      // Without a pad the fixed rules listen. They miss what is struck into the question or right
+      // after it, and then take the second note for the first. The trained listener knows both cases.
+      listenTwice(heard, input, time, reference, trace) {
+        const { prompt, ear, chords } = this;
+        if (!this.hearsAlong(reference)) return heard;
+        const asked = Math.round(this.expects ?? hzToMidi(prompt.base)), pitch = heard.midi;
+        // The rules have the note already: answer at once, the network may rest.
+        if (prompt.gateOpen && heard.stableFor > 0 && Math.abs(pitch - asked) < .6) return heard;
+        this.hearAlong(input, time, reference);
+        if (!prompt.gateOpen || prompt.again || !ear.ready) return heard;
+        const delay = this.earDelay();
+        if (asked < ear.first || asked >= ear.first + ear.asked || pitch !== undefined && Math.abs(pitch - asked) < .6) return heard;
+        chords.ask(asked, prompt.end + delay + .10);
+        if (this.earHearsAsked(time, delay)) {
+          if (trace) trace.pitchReason = 'second-ear';
+          this.reattacked = true;
+          return { level: heard.level, floor: heard.floor, midi: asked, stableFor: 10 * ANALYSIS_INTERVAL, strongAttack: false, playerAt: null };
+        }
+        // A clear new strike that stays is never held back, whatever the trained listener thinks of the sound.
+        if (pitch === undefined || heard.strongAttack && heard.stableFor >= .07 && heard.playerAt > prompt.end + delay || !this.phantom(pitch, asked, time - prompt.end - delay)) return heard;
+        if (trace) trace.pitchReason = 'phantom';
+        return { level: heard.level, floor: heard.floor };
+      }
+
+      hearsAlong(reference) {
+        return Boolean(this.prompt?.base && !this.prompt.strictEcho && !this.pad && !this.anchorCalibration && !this.canceller.calibration &&
+          reference?.length >= 2 * FRAME_SIZE);
+      }
+
+      hearAlong(input, time, reference) {
+        const delay = this.earDelay();
+        this.ear.hear(input, reference, delay, time);
+        this.watchArrival(time, delay);
+        this.watchEcho(time);
+        this.watchFirst(time, delay);
+      }
+
+      // Not a wrong note, but the app's own question that still sounds, or an octave (or twelfth) that
+      // two notes ringing together only seem to hold. Nobody has struck it.
+      phantom(pitch, asked, since) {
+        const { ear, prompt } = this, note = Math.round(pitch);
+        const own = this.lastCommitTime <= prompt.start && since < .9 && this.cueNotes().some(sound => Math.abs(sound - pitch) < .6);
+        const kin = [12, 19, 24].some(step => Math.abs(Math.abs(asked - pitch) - step) < .6);
+        if (!own && !kin) return false;
+        const known = note >= ear.first && note < ear.first + ear.asked;
+        for (let back = 0; back < 12; back++) {
+          if (known ? ear.odds(note, back) >= EAR_SURE : ear.odds(asked, back) >= 0) return !known;
+        }
+        return known && since < 1.5;
+      }
+
+      // How late the question reaches the microphone. Its first note rises there just as it does in
+      // the signal that was sent, only later. The middle one of the last five questions counts.
+      watchArrival(time, delay) {
+        const { ear, prompt } = this;
+        if (prompt.arrived || ear.time !== time) return;
+        const note = Math.round(hzToMidi(prompt.firstBase ?? prompt.base)) - ear.low, rise = prompt.rise ??= [];
+        if (note < 0 || note >= ear.notes || rise.length && time - rise.at(-1)[0] > .1) return void (prompt.arrived = true);
+        rise.push([time, 10 ** (ear.sent[note] / 20), 10 ** (ear.mic[note] / 20)]);
+        if (time < prompt.start + .5) return;
+        prompt.arrived = true;
+        const [sent, heard] = [1, 2].map(side => {
+          const top = Math.max(...rise.map(frame => frame[side])), i = rise.findIndex(frame => frame[side] > top / 2);
+          if (i < 1 || rise[0][side] > top / 4) return null;
+          const [a, b] = [rise[i - 1], rise[i]];
+          return a[0] + (b[0] - a[0]) * (top / 2 - a[side]) / (b[side] - a[side]);
+        });
+        if (sent === null || heard === null || heard - sent + delay < 0 || heard - sent + delay > .4) return;
+        this.arrivals.push(heard - sent + delay);
+        if (this.arrivals.length > 5) this.arrivals.shift();
+      }
+
+      earDelay() {
+        const { arrivals } = this;
+        return this.pad || !arrivals.length ? this.padDelay(this.canceller.room) : [...arrivals].sort((a, b) => a - b)[arrivals.length >> 1];
       }
 
       // After a wrong answer the app plays the question once more. Whoever knows the right note by
@@ -15081,7 +15465,7 @@
       watchEcho(time) {
         const { ear, prompt } = this;
         if (!prompt || prompt.echoSeen || !ear.ready || ear.time !== time) return;
-        const since = time - prompt.end - this.padDelay(this.canceller.room), note = Math.round(hzToMidi(prompt.lastBase ?? prompt.base)) - ear.low;
+        const since = time - prompt.end - this.earDelay(), note = Math.round(hzToMidi(prompt.lastBase ?? prompt.base)) - ear.low;
         if (since > -.25) for (let midi = 50; midi <= 88 && !prompt.struck; midi++) prompt.struck = ear.steady(midi) > EAR_SURE;
         if (since > -.15 && since <= 0) prompt.loudest = Math.max(prompt.loudest ?? -Infinity, ear.mic[note]);
         if (since < .12) return;
@@ -15208,6 +15592,7 @@
       // Between an answer and the next cue nothing can be answered. The listener still
       // needs these frames: they show the pad alone, without the cue that follows.
       overhear(input, time, reference) {
+        if (this.hearsAlong(reference)) return this.hearAlong(input, time, reference);
         const heard = input;
         input = this.micLevel.steady(input, reference, time);
         if (time <= this.chords.lastTime || this.canceller.sources.length || !this.padSounds(time) || this.missesOwnPad(reference, time)) return;
@@ -16967,6 +17352,17 @@
             this.diagnostic = diagnostic;
             this.sampleEnd = 0;
             this.refInputFrames = 0;
+            // Recycle transferred Float32Array buffers from the main thread to avoid real-time GC pauses.
+            this.samplePool = [];
+            this.refPool = [];
+            this.port.onmessage = ({ data }) => {
+              if (data?.s && data.s.byteLength === this.ring.byteLength && this.samplePool.length < 4) {
+                this.samplePool.push(new Float32Array(data.s));
+              }
+              if (data?.r && data.r.byteLength === this.refRing.byteLength && this.refPool.length < 4) {
+                this.refPool.push(new Float32Array(data.r));
+              }
+            };
             this.pilotWindow = pilotWindow || 1024;
             this.pilotEnabled = Boolean(pilotFreqs && pilotFreqs.length >= 2 && sampleRate >= 44000);
             if (this.pilotEnabled) {
@@ -17036,10 +17432,10 @@
               this.filled = Math.min(this.filled + 1, this.ring.length);
               this.sinceFrame++;
               if (this.filled >= 1024 && this.sinceFrame >= this.hop) {
-                const samples = new Float32Array(this.ring.length);
+                const samples = this.samplePool.pop() || new Float32Array(this.ring.length);
                 samples.set(this.ring.subarray(this.index));
                 samples.set(this.ring.subarray(0, this.index), this.ring.length - this.index);
-                const reference = new Float32Array(this.refRing.length);
+                const reference = this.refPool.pop() || new Float32Array(this.refRing.length);
                 reference.set(this.refRing.subarray(this.refIndex));
                 reference.set(this.refRing.subarray(0, this.refIndex), this.refRing.length - this.refIndex);
                 const frame = { samples, reference, time: currentTime + (i + 1) / sampleRate };
@@ -17068,8 +17464,10 @@
       `;
     }
 
+    // Mobile/Android power-saving modes throttle audio callbacks; give AAudio extra lead time and buffer headroom.
+    const IS_MOBILE_AUDIO = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     // Firefox can render several blocks ahead of the main thread's audio clock.
-    const AUDIO_LEAD_SEC = .020;
+    const AUDIO_LEAD_SEC = IS_MOBILE_AUDIO ? .032 : .020;
 
     function releaseVoice(voice, tail) {
       const { source, gain, start, end } = voice;
@@ -17173,12 +17571,18 @@
           envelope.disconnect();
         };
         const now = context.currentTime;
+        const startAt = now + (IS_MOBILE_AUDIO ? .004 : 0);
         const release = Math.min(.25, (duration - .1) * .60);
-        envelope.gain.value = level;
-        envelope.gain.setTargetAtTime(0, now + duration - release, release / 7);
-        this.voice = { source, gain: envelope.gain, start: now, end: now + duration };
-        source.start();
-        source.stop(now + duration);
+        if (this.notes.length) {
+          envelope.gain.setValueAtTime(level, startAt);
+        } else {
+          envelope.gain.setValueAtTime(0, startAt);
+          envelope.gain.linearRampToValueAtTime(level, startAt + .003);
+        }
+        envelope.gain.setTargetAtTime(0, startAt + duration - release, release / 7);
+        this.voice = { source, gain: envelope.gain, start: startAt, end: startAt + duration };
+        source.start(startAt);
+        source.stop(startAt + duration);
       }
     }
 
@@ -17364,7 +17768,8 @@
       async open(options = {}) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext || (!options.playbackOnly && !navigator.mediaDevices?.getUserMedia)) throw new Error('insecure-context');
-        this.context = options.context || new AudioContext({ latencyHint: 'interactive' });
+        const latencyHint = (IS_MOBILE_AUDIO || options.playbackOnly) ? 'balanced' : 'interactive';
+        this.context = options.context || new AudioContext({ latencyHint });
         const context = this.context;
         this.onContextStateChange = () => {
           if (!this.closed && (context.state === 'suspended' || context.state === 'interrupted')) {
@@ -17426,7 +17831,15 @@
         }
         if (this.closed) return;
         const node = new AudioWorkletNode(this.context, 'interval-capture', captureNodeOptions(stride, this.tracker.canceller.refRingSize, Boolean(this.recorder)));
-        node.port.onmessage = ({ data }) => this.analyse(data.samples, data.time, data.reference, data.capture, data.pilot || null);
+        node.port.onmessage = ({ data }) => {
+          try {
+            this.analyse(data.samples, data.time, data.reference, data.capture, data.pilot || null);
+          } finally {
+            if (!this.closed && data.samples?.buffer?.byteLength && data.reference?.buffer?.byteLength) {
+              try { node.port.postMessage({ s: data.samples.buffer, r: data.reference.buffer }, [data.samples.buffer, data.reference.buffer]); } catch {}
+            }
+          }
+        };
         node.addEventListener('processorerror', this.onInterruption, { once: true });
         this.worklet = node;
         const silent = this.context.createGain();
@@ -19613,31 +20026,42 @@
       }
     }
 
-    function writeStoredProfile(storage, current, mode, discardLegacy) {
+    function writeStoredProfile(storage, current, mode, discardLegacy, verify = true) {
       const snapshot = mode === current.mode ? current : { ...current, mode };
       const text = JSON.stringify(snapshot);
       storage.setItem(PROFILE_STORAGE, text);
-      if (storage.getItem(PROFILE_STORAGE) !== text) throw Error('Speicherfehler');
+      if (verify && storage.getItem(PROFILE_STORAGE) !== text) throw Error('Speicherfehler');
       if (discardLegacy) {
         for (const key of LEGACY_PROFILE_STORAGES) storage.removeItem(key);
       }
     }
 
     let saveTimer = 0;
-    // Writing the profile takes longer the more has been practised. After an answer it waits
-    // until the animation runs. Leaving the page writes it at once.
+    let saveIdle = 0;
+    // Writing a large profile synchronously can stall mobile audio/animation frames.
+    // Debounce routine saves past the cue/animation burst and flush immediately on page hide or explicit edits.
     function saveSoon() {
-      saveTimer ||= setTimeout(saveProfile, 150);
+      if (saveTimer) clearTimeout(saveTimer);
+      if (saveIdle && typeof cancelIdleCallback === 'function') { cancelIdleCallback(saveIdle); saveIdle = 0; }
+      saveTimer = setTimeout(() => {
+        saveTimer = 0;
+        if (typeof requestIdleCallback === 'function') {
+          saveIdle = requestIdleCallback(() => { saveIdle = 0; saveProfile({ verify: false }); }, { timeout: 1400 });
+        } else {
+          saveProfile({ verify: false });
+        }
+      }, 1150);
     }
     function savePending() {
-      if (saveTimer) saveProfile();
+      if (saveTimer || saveIdle) saveProfile();
     }
 
-    function saveProfile({ discardLegacy = false, mode = profile.mode } = {}) {
+    function saveProfile({ discardLegacy = false, mode = profile.mode, verify = true } = {}) {
       clearTimeout(saveTimer);
       saveTimer = 0;
+      if (saveIdle && typeof cancelIdleCallback === 'function') { cancelIdleCallback(saveIdle); saveIdle = 0; }
       try {
-        writeStoredProfile(localStorage, profile, mode, discardLegacy);
+        writeStoredProfile(localStorage, profile, mode, discardLegacy, verify);
       } catch {
         setNotice('notice.saveFailed');
       }
@@ -19898,7 +20322,7 @@
       const replayBtn = get('replay');
       const auraEl = get('sphere-aura');
       const state = {
-        progress: 0, targetProgress: 0, progressDelay: 0,
+        progress: 0, targetProgress: 0, shownProgress: 0,
         energy: 0, targetEnergy: 0,
         active: 0, targetActive: 0,
         replayActive: 0, targetReplayActive: 0,
@@ -20468,32 +20892,37 @@
 
       let hitEnv = 0, middleLight = 0, ringLight = 0, stageGlowEnv = 0;
       let stageWavePos = -2.0, stageWaveEnv = 0, sweepEased = 0;
-      // Independent beam packets let quick phrases and breakthroughs overlap cleanly.
-      const MAX_BEAMS = 10;
-      const BEAM_STRIDE = 11; // aPos(3), aBeamUV(4: x, y, L, age), aBeamMeta(4: power, phase, completes, calm)
-      const BEAM_PAD = 0.26;
-      const BEAM_HALF_W = 0.26;
-      const packets = Array.from({ length: MAX_BEAMS }, () => ({
-        age: Infinity, power: 1, phase: 0, waveFired: false, completes: false,
+      // Every right note sends one glowing glass bead from the core to the end of the progress arc.
+      // It rises behind the core, swings around it on a tilted orbit, touches down on the channel
+      // of the bezel and rolls to the end of the arc, where it turns into the light that runs on.
+      // The whole way is one closed formula without seams, at one size and nearly one speed.
+      // In lessons with several notes the early beads circle the core until the last one is there.
+      const CIRCLE = 1, FLY = 2, LAND = 3, BACK = 4;
+      const TAU = Math.PI * 2, BEAD_R = .052, BACK_TIME = .62, CIRCLE_SPEED = 3.0;
+      const beads = Array.from({ length: 10 }, () => ({
+        phase: 0, age: 0, clock: 0, power: 1, complete: false, group: 0, seat: 0, fade: 1,
+        // Angle on the orbit: 0 is the goal, everything before it is negative.
+        angle: 0, born: 0, park: .5, tilt: -1, omega: 0,
+        from: 0, span: 1, time: 1, boost: 0, w0: 0, w1: 0, r0: 0, s0: 0, s1: 0, c0: 0, c1: 0, bend: 0, tiltTo: 0, out: false, home: false, alpha: 1, slot: 0, wait: 0, plan: 0,
+        size: 0, light: 0, turn: 0, pos: new Float32Array(3), m: M(),
       }));
+      // One group per question. Its beads share the earned progress.
+      const groups = Array.from({ length: 8 }, () => ({ seats: 0, home: 0, from: 0, to: -1 }));
+      const beadLights = new Float32Array(16);
+      let groupIndex = 0, beadIndex = 0, lastBead = null, pointCount = 0;
+      // Soft light around the beads and along their orbit: camera-facing quads inside the depth buffer.
+      const VEIL_STRIDE = 7, LINE_STEPS = 46, VEIL_QUADS = 10 + 4*LINE_STEPS;
+      const veil = new Float32Array(VEIL_QUADS * 4 * VEIL_STRIDE);
+      const veilIdx = new Uint16Array(VEIL_QUADS * 6);
+      for (let i = 0; i < VEIL_QUADS; i++) {
+        const v = i*4, o = i*6;
+        veilIdx[o] = v; veilIdx[o+1] = v+1; veilIdx[o+2] = v+2;
+        veilIdx[o+3] = v+1; veilIdx[o+4] = v+3; veilIdx[o+5] = v+2;
+      }
+      let veilQuads = 0;
       // Independent completion-flash & shockwave slots so rapid answers overlap smoothly.
       const flashes = Array.from({ length: 6 }, () => ({ age: Infinity, power: 1 }));
-      let packetIndex = 0, flashIndex = 0, beamCount = 0, pointCount = 0;
-      const beamVerts = new Float32Array(MAX_BEAMS * 4 * BEAM_STRIDE);
-      const beamIdx = new Uint16Array(MAX_BEAMS * 6);
-      for (let i = 0; i < MAX_BEAMS; i++) {
-        const v = i * 4, o = i * 6;
-        beamIdx[o] = v; beamIdx[o + 1] = v + 1; beamIdx[o + 2] = v + 2;
-        beamIdx[o + 3] = v; beamIdx[o + 4] = v + 2; beamIdx[o + 5] = v + 3;
-      }
-      const fallbackBeams = Array.from({ length: MAX_BEAMS }, () => ({
-        p0x: 0, p0y: 0, p0z: 0, p1x: 0, p1y: 0, p1z: 0,
-        L: 0, age: 0, power: 1, completes: 1,
-      }));
-      const arrivalTime = .22, beamDuration = .72;
-      function afterglow(age) {
-        return age < 0 ? 0 : smooth(Math.min(1, age/.055)) * Math.exp(-5.4*age);
-      }
+      let flashIndex = 0;
       function spawnFlash(power = 1) {
         let best = flashIndex, maxAge = -1;
         for (let i = 0; i < flashes.length; i++) {
@@ -20532,108 +20961,425 @@
           const e = Math.pow(Math.min(1, h / 0.14), 0.7) * Math.exp(-3.6 * Math.max(0, h - 0.14)) * f.power;
           accum = accum + e * (1 - 0.55 * Math.min(1, accum));
         }
-        // Simultaneous core + middle-body flash on beam emission, 35% softer intensity.
+        // The core answers at once. The rings only take their light from the passing beads.
         hitEnv = accum * 0.65;
-        middleLight = hitEnv * 0.78;
+        middleLight = hitEnv * 0.10;
       }
-      function advancePackets(dt) {
-        ringLight = 0;
-        for (let i = 0; i < packets.length; i++) {
-          const p = packets[i];
-          if (p.age > 1.6) continue;
-          const prevAge = p.age;
-          p.age += dt;
-          if (p.age < 0) continue;
-          if (!p.waveFired && p.completes && p.age >= arrivalTime - .02 && prevAge < arrivalTime + .15) {
-            p.waveFired = true;
-            if (state.halo > .01) spawnHitWave();
-            if (state.halo < .99) spawnRingWave(state.progress);
+      // The orbit hangs on the goal: U points to it, T is the way the arc grows, N faces the viewer.
+      const goal = { U: new Float32Array(3), T: new Float32Array(3), N: new Float32Array(3), C: new Float32Array(3), r: 1, lift: 0, floor: 0, tip: 0, tipSpeed: 0, spin: new Float32Array(3), last: new Float32Array(9) };
+      const vA = new Float32Array(3), vB = new Float32Array(3), vC = new Float32Array(3);
+      const spot = { r: 0, tilt: 0 };
+      // It touches down a little before the end of the arc and rolls the rest, as fast as it came.
+      // The channel is narrower than a bead, so a bead runs on its two lips. What is left of the
+      // height fades out at the speed the bead arrives with.
+      const SETTLE = 9, ARRIVE = 2.5, DIVE = -.36, ROLL = .62, LIPS = .064 + Math.sqrt(BEAD_R*BEAD_R - .036*.036);
+      const settle = b => b.s1/b.span*ARRIVE/SETTLE;
+      const mod = (x, n) => ((x % n) + n) % n;
+      const ease5 = t => t*t*t*(t*(6*t-15)+10);
+      function unit(v) {
+        const l = Math.hypot(v[0], v[1], v[2]) || 1;
+        v[0] /= l; v[1] /= l; v[2] /= l;
+        return l;
+      }
+      function aimAtGoal(tip = goal.tip) {
+        const { U, T, N, C } = goal;
+        if (state.halo > .5) {
+          // The bottom of the glass sphere, where the harmony wave starts.
+          const m = mField, s = Math.hypot(m[4], m[5], m[6]) || 1;
+          for (let k = 0; k < 3; k++) { U[k] = -m[4+k]/s; C[k] = m[12+k]; }
+          const c = Math.cos(ROLL), d = Math.sin(ROLL);
+          N[0] = -U[0]*U[2]; N[1] = -U[1]*U[2]; N[2] = 1 - U[2]*U[2]; unit(N);
+          T[0] = U[1]*N[2]-U[2]*N[1]; T[1] = U[2]*N[0]-U[0]*N[2]; T[2] = U[0]*N[1]-U[1]*N[0];
+          for (let k = 0; k < 3; k++) { const u = U[k]; U[k] = u*c - T[k]*d; T[k] = T[k]*c + u*d; }
+          goal.r = .918*s; goal.floor = 0;
+        } else {
+          const m = mOuter, s = Math.hypot(m[0], m[1], m[2]) || 1, side = m[10] < 0 ? -1 : 1;
+          const a = TAU*tip - ROLL, sa = Math.sin(a)/s, ca = Math.cos(a)/s;
+          for (let k = 0; k < 3; k++) {
+            U[k] = m[k]*sa + m[4+k]*ca; T[k] = m[k]*ca - m[4+k]*sa; N[k] = side*m[8+k]/s; C[k] = m[12+k];
           }
-          if (p.completes) {
-            const e = p.power * afterglow(p.age - arrivalTime + .02);
-            ringLight = ringLight + e * (1 - 0.5 * Math.min(1, ringLight));
+          goal.r = .99*s; goal.floor = LIPS*s;
+        }
+        goal.lift = goal.floor - goal.r*ARRIVE*Math.sin(DIVE)/SETTLE;
+      }
+
+      // Radius and tilt of the orbit at one angle.
+      function orbitAt(b, angle) {
+        if (b.out && angle >= b.from) {
+          const u = Math.min(1, (angle - b.from)/b.span), u2 = u*u, u3 = u2*u, u4 = u3*u, u5 = u4*u;
+          // Place, slope and curvature fit at both ends, so nothing jerks when a bead leaves its circle.
+          const h = 10*u3 - 15*u4 + 6*u5;
+          spot.r = (1-h)*b.r0 + h*(goal.r - settle(b)) + (u-6*u3+8*u4-3*u5)*b.s0 + (-4*u3+7*u4-3*u5)*b.s1
+            + .5*((u2-3*u3+3*u4-u5)*b.c0 + (u3-2*u4+u5)*b.c1);
+          const c = Math.sin(Math.PI*u);
+          spot.tilt = lerp(b.tilt, b.tiltTo, ease5(u)) + b.bend*c*c;
+          return u;
+        }
+        const x = clamp((angle - b.born)/2.5, 0, 1);
+        spot.r = lerp(.25, b.park, 1 - (1-x)**3);
+        spot.tilt = b.tilt;
+        return 0;
+      }
+      function pointAt(out, b, angle) {
+        const { U, T, N, C } = goal;
+        if (b.out && angle > 0) {
+          const rest = Math.exp(-SETTLE*angle/ARRIVE), a = angle - (1 - Math.cos(DIVE))*(1 - rest)*ARRIVE/SETTLE;
+          const c = Math.cos(a), s = Math.sin(a), far = goal.r - settle(b)*rest, up = lerp(goal.floor, goal.lift, rest);
+          for (let k = 0; k < 3; k++) out[k] = C[k] + far*(c*U[k] + s*T[k]) + up*N[k];
+          return 1;
+        }
+        const u = orbitAt(b, angle);
+        const c = spot.r*Math.cos(angle), s = spot.r*Math.sin(angle);
+        const st = s*Math.cos(spot.tilt), sn = s*Math.sin(spot.tilt) + goal.lift*ease5(clamp(u*1.6-.6, 0, 1));
+        for (let k = 0; k < 3; k++) out[k] = C[k] + c*U[k] + st*T[k] + sn*N[k];
+        return u;
+      }
+      // Turned angle after the share x of the flight: gathers way around the core, arrives gently.
+      const travelled = (b, x) => b.time*(b.w0*x + (b.w1-b.w0)*(x*x*x - x*x*x*x/2) + b.boost*(x/2 - Math.sin(TAU*x)/(2*TAU)));
+
+      // ── The way between the rings ──
+      // The bodies as plain numbers in the space of the picture, collected once before a search.
+      const hoops = new Float32Array(4*8), balls = new Float32Array(2*4), struts = new Float32Array(64*7);
+      let hoopCount = 0, strutCount = 0, gate = -1;
+      function addHoop(m, R, half) {
+        const o = hoopCount++*8, s = Math.hypot(m[8], m[9], m[10]) || 1;
+        for (let k = 0; k < 3; k++) { hoops[o+k] = m[12+k]; hoops[o+3+k] = m[8+k]/s; }
+        hoops[o+6] = R*s; hoops[o+7] = half*s;
+      }
+      function surveyRoom() {
+        hoopCount = strutCount = 0; gate = -1;
+        const m = mMid;
+        if (state.facets < .5) {
+          addHoop(m, .755, .050);
+          if (state.fan > .5) addHoop(mTwinMid, .755, .050);
+          if (state.split > .5) addHoop(mThirdMid, .755, .050);
+        } else for (let i = 0; i < cage.edges.length && strutCount < 64; i++) {
+          if (cage.widths[i] < .001) continue;
+          const a = cage.points[cage.edges[i][0]], c = cage.points[cage.edges[i][1]], o = strutCount++*7;
+          let l = 0;
+          for (let k = 0; k < 3; k++) {
+            struts[o+k] = m[k]*a[0] + m[4+k]*a[1] + m[8+k]*a[2] + m[12+k];
+            const e = struts[o+3+k] = m[k]*(c[0]-a[0]) + m[4+k]*(c[1]-a[1]) + m[8+k]*(c[2]-a[2]);
+            l += e*e;
+          }
+          struts[o+6] = 1/l;
+        }
+        for (let k = 0; k < 3; k++) { balls[k] = mNorth[12+k]; balls[4+k] = mReplay[12+k]; }
+        balls[3] = state.facets < .5 ? .07 : -1; balls[7] = .104;
+        if (state.halo < .5) { gate = hoopCount; addHoop(mOuter, .99, 0); hoopCount--; }
+      }
+      const vR = new Float32Array(3);
+      function room(at, u, ahead = 0) {
+        let free = 9;
+        // The middle turns on while the bead is under way: look at where it will be by then.
+        const w = goal.spin, speed = Math.hypot(w[0], w[1], w[2]) || 1e-6, turn = -speed*ahead, ct = Math.cos(turn), st = Math.sin(turn)/speed, p = vR;
+        const along = (w[0]*at[0] + w[1]*at[1] + w[2]*at[2])/(speed*speed)*(1-ct);
+        p[0] = at[0]*ct + (w[1]*at[2]-w[2]*at[1])*st + w[0]*along;
+        p[1] = at[1]*ct + (w[2]*at[0]-w[0]*at[2])*st + w[1]*along;
+        p[2] = at[2]*ct + (w[0]*at[1]-w[1]*at[0])*st + w[2]*along;
+        for (let o = 0; o < hoopCount*8; o += 8) {
+          const x = p[0]-hoops[o], y = p[1]-hoops[o+1], z = p[2]-hoops[o+2], h = x*hoops[o+3] + y*hoops[o+4] + z*hoops[o+5];
+          const d = Math.sqrt(Math.max(0, x*x + y*y + z*z - h*h)) - hoops[o+6];
+          free = Math.min(free, Math.sqrt(d*d + h*h) - hoops[o+7]);
+        }
+        let near = 81;
+        for (let o = 0; o < strutCount*7; o += 7) {
+          const x = p[0]-struts[o], y = p[1]-struts[o+1], z = p[2]-struts[o+2], ex = struts[o+3], ey = struts[o+4], ez = struts[o+5];
+          const t = Math.min(1, Math.max(0, (x*ex + y*ey + z*ez)*struts[o+6])), dx = x-t*ex, dy = y-t*ey, dz = z-t*ez;
+          near = Math.min(near, dx*dx + dy*dy + dz*dz);
+        }
+        free = Math.min(free, Math.sqrt(near) - .022);
+        for (let o = 0; o < 8; o += 4) {
+          const x = p[0]-balls[o], y = p[1]-balls[o+1], z = p[2]-balls[o+2];
+          free = Math.min(free, Math.sqrt(x*x + y*y + z*z) - balls[o+3]);
+        }
+        if (gate >= 0 && u < .95) {
+          const o = gate*8, x = at[0]-hoops[o], y = at[1]-hoops[o+1], z = at[2]-hoops[o+2], h = x*hoops[o+3] + y*hoops[o+4] + z*hoops[o+5];
+          const dr = Math.max(0, Math.abs(Math.sqrt(Math.max(0, x*x + y*y + z*z - h*h)) - hoops[o+6]) - .056), dz = Math.max(0, Math.abs(h) - .064);
+          free = Math.min(free, Math.sqrt(dr*dr + dz*dz));
+        }
+        return free - BEAD_R;
+      }
+      // Of all graceful curves take the one with the most room around the bodies.
+      const FLIGHT = 1.95, OTHERS = 6, paths = new Float32Array(64*OTHERS*3);
+      // How far it still rolls while it turns into light.
+      const MELT = .55;
+      const pick = { span: 0, tilt: 0, bend: 0, s0: 0, s1: 0, c1: 0, free: 0 };
+      const between = (i, step, a, z) => lerp(a, z, (i*step) % 1);
+      function shape(b, fixed, extra) {
+        const rise = goal.r - settle(b) - b.r0;
+        if (!fixed) b.c0 = 6*rise - 4*b.s0 - 2*b.s1;
+        b.c1 = 4*b.s1 + 2*b.s0 - 6*rise + extra;
+      }
+      function chooseFlight(b, fixed, w0, slot) {
+        let best = Infinity;
+        b.out = true;
+        // The struts of the chromatic body are thin and reach further in than the rings.
+        const shift = Math.random()*97, caged = state.facets > .5, steps = caged ? 64 : 40, inner = caged ? .42 : .52;
+        surveyRoom();
+        let others = 0;
+        for (const o of beads) {
+          if (o === b || o.phase !== FLY || others >= OTHERS) continue;
+          for (let j = 0; j < steps; j++) {
+            const ox = (o.clock + j/steps*slot)/o.time, q = (j*OTHERS + others)*3;
+            if (ox < 1) { pointAt(vA, o, o.from + travelled(o, ox)); paths[q] = spot.r > .42 ? vA[0] : 9; paths[q+1] = vA[1]; paths[q+2] = vA[2]; }
+            else paths[q] = 9;
+          }
+          others++;
+        }
+        // A slow phone looks at fewer curves rather than holding up the picture.
+        const until = performance.now() + 5;
+        for (let i = 0; i < 440 && (i < 48 || i & 7 || performance.now() < until); i++) {
+          const k = i + shift;
+          if (!fixed) {
+            b.span = between(k, .618034, 5.0, 6.7);
+            b.from = b.born = -b.span;
+            b.tilt = -between(k, .754878, .28, 1.32);
+            b.s0 = between(k, .414214, 1.15, 1.95);
+          }
+          b.bend = between(k, .569840, -.75, .75);
+          b.s1 = between(k, .819173, .15, .38) * b.span;
+          const extra = fixed ? between(k, .324718, -9, 9) : 0;
+          shape(b, fixed, extra);
+          takeOff(b, w0, slot);
+          let score = Math.abs(b.bend + (fixed ? 0 : .15))*.35 + (fixed ? Math.abs(extra)*.02 : (6.7 - b.span)*.16 + Math.abs(b.tilt + .85)*.3) + Math.random()*.15;
+          let free = 9, apart = 9, last = 0;
+          for (let j = 3; j < steps && score < best; j++) {
+            const x = j/steps, u = pointAt(vB, b, b.from + travelled(b, x)), r = spot.r;
+            // Always outward, never beyond the goal.
+            if (r < last - .004) score += (last - r)*30;
+            if (r > goal.r + .01) score += (r - goal.r)*30;
+            last = r;
+            if (r > inner) {
+              const f = room(vB, u, x*slot);
+              if (f < free) { score += (Math.max(0, .075 - f) - Math.max(0, .075 - free))*26; free = f; }
+            }
+            // Where will the other beads be at that moment?
+            if (r > .42) for (let o = j*OTHERS*3, last = o + others*3; o < last; o += 3) {
+              const dx = paths[o]-vB[0], dy = paths[o+1]-vB[1], dz = paths[o+2]-vB[2], d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+              if (d < apart) { score += (Math.max(0, .17 - d) - Math.max(0, .17 - apart))*18; apart = d; }
+            }
+          }
+          if (score < best) { best = score; pick.span = b.span; pick.tilt = b.tilt; pick.bend = b.bend; pick.s0 = b.s0; pick.s1 = b.s1; pick.c1 = extra; pick.free = free; }
+        }
+        b.span = pick.span; b.tilt = pick.tilt; b.bend = pick.bend; b.s0 = pick.s0; b.s1 = pick.s1; b.plan = pick.free;
+        shape(b, fixed, pick.c1);
+        if (!fixed) b.from = b.born = b.angle = -b.span;
+        takeOff(b, w0, slot);
+      }
+
+      function launchBead(complete, power) {
+        const g = groups[groupIndex], b = beads[beadIndex];
+        beadIndex = (beadIndex + 1) % beads.length;
+        lastBead = b;
+        b.age = b.clock = 0; b.power = power; b.complete = complete; b.group = groupIndex; b.seat = g.seats++;
+        b.fade = 1; b.wait = 0; b.home = false; b.alpha = 1; b.light = 0; b.size = 0; b.out = false; b.turn = b.seat*1.7;
+        aimAtGoal();
+        if (complete) {
+          b.r0 = .25; b.tiltTo = DIVE;
+          let slot = FLIGHT, wait = 0;
+          for (const o of beads) if (o !== b && o.phase === CIRCLE && o.group === b.group) { o.slot = slot -= .24; o.wait = ++wait; }
+          chooseFlight(b, false, 4.6, FLIGHT);
+          groupIndex = (groupIndex + 1) % groups.length;
+          resetGroup(groups[groupIndex]);
+        } else {
+          const inner = b.seat % 2;
+          b.phase = CIRCLE; b.omega = CIRCLE_SPEED;
+          b.park = state.halo > .5 ? inner ? .44 : .535 : inner ? .475 : .575;
+          b.tilt = inner ? -1.22 : -.78;
+          b.angle = b.born = -4.75;
+        }
+        return b;
+      }
+      function resetGroup(g) { g.seats = g.home = 0; g.to = -1; }
+      function takeOff(b, w0, time) {
+        b.phase = FLY; b.clock = 0; b.w0 = w0; b.w1 = ARRIVE; b.time = time;
+        b.boost = 2*(b.span/time - (w0 + b.w1)/2);
+      }
+      // A waiting bead leaves its circle without a kink: same place, same speed, same slope.
+      function release(b, slot) {
+        const turn = Math.ceil((b.angle + 3.5)/TAU)*TAU;
+        b.angle -= turn; b.born -= turn;
+        orbitAt(b, b.angle); const r = spot.r;
+        orbitAt(b, b.angle + .02); const r1 = spot.r;
+        orbitAt(b, b.angle + .04); const r2 = spot.r;
+        b.from = b.angle; b.span = -b.angle; b.tiltTo = DIVE;
+        b.r0 = r; b.s0 = (r1 - r)/.02*b.span; b.c0 = (r2 - 2*r1 + r)/.0004*b.span*b.span;
+        // The beads of one answer arrive one after the other.
+        let time = Math.max(slot, b.span/4.3);
+        for (let again = 0; again < 3; again++) {
+          if (Math.abs(time - FLIGHT) < .2) time = FLIGHT + .24;
+          for (const o of beads) if (o !== b && o.phase === FLY && o.group === b.group && Math.abs(o.time - time) < .2) time = o.time + .24;
+        }
+        chooseFlight(b, true, b.omega, time);
+      }
+      // A wrong answer starts the question again, so its circling beads sink back into the core.
+      function recallBeads() {
+        for (const b of beads) if (b.phase === CIRCLE && b.group === groupIndex) {
+          orbitAt(b, b.angle);
+          b.r0 = spot.r; b.phase = BACK; b.clock = 0;
+        }
+        groupIndex = (groupIndex + 1) % groups.length;
+        resetGroup(groups[groupIndex]);
+      }
+      function bringHome(g) {
+        g.home++;
+        if (g.to >= 0) state.shownProgress = Math.max(state.shownProgress, lerp(g.from, g.to, Math.min(1, g.home/g.seats)));
+      }
+
+      // How the middle body turns right now, read from its own axes.
+      function watchMiddle(dt) {
+        const w = goal.spin, l = goal.last, m = mMid, s = Math.hypot(m[0], m[1], m[2]) || 1;
+        let x = 0, y = 0, z = 0;
+        for (let k = 0; k < 3; k++) {
+          const a = k*3, c = k*4, X = m[c]/s, Y = m[c+1]/s, Z = m[c+2]/s;
+          x += l[a+1]*Z - l[a+2]*Y; y += l[a+2]*X - l[a]*Z; z += l[a]*Y - l[a+1]*X;
+          l[a] = X; l[a+1] = Y; l[a+2] = Z;
+        }
+        if (dt <= 0) return;
+        const mix = 1 - Math.exp(-9*dt), most = Math.max(1, Math.hypot(x, y, z)/(.8*dt));
+        w[0] += (x*.5/dt/most - w[0])*mix; w[1] += (y*.5/dt/most - w[1])*mix; w[2] += (z*.5/dt/most - w[2])*mix;
+      }
+
+      let ringAim = 0;
+      function advanceBeads(dt) {
+        ringAim *= Math.exp(-3.6*dt);
+        ringLight += (ringAim - ringLight)*(1 - Math.exp(-13*dt));
+        watchMiddle(dt);
+        // The aim follows the arc softly: when one bead makes it grow, the next one is not tugged along.
+        let busy = false;
+        for (const b of beads) if (b.phase) busy = true;
+        if (!busy || Math.abs(state.progress - goal.tip) > .3) { goal.tip = state.progress; goal.tipSpeed = 0; }
+        else { goal.tipSpeed += (70*(state.progress - goal.tip) - 16.7*goal.tipSpeed)*dt; goal.tip += goal.tipSpeed*dt; }
+        for (const b of beads) {
+          if (!b.phase) continue;
+          b.age += dt; b.clock += dt;
+          // A change of lesson rebuilds the bodies underneath.
+          if (state.morph.active) {
+            b.fade -= dt/.35;
+            if (b.fade <= 0) { if (!b.home) bringHome(groups[b.group]); b.phase = 0; continue; }
+          }
+          // The waiting beads leave one per picture: each has to find its own way first.
+          if (b.phase === CIRCLE && b.wait && !--b.wait) { release(b, b.slot); b.clock = dt; }
+          if (b.phase === FLY) {
+            if (b.clock >= b.time) {
+              b.phase = LAND; b.clock -= b.time; b.angle = b.clock*ARRIVE; b.home = false;
+            } else b.angle = b.from + travelled(b, b.clock/b.time);
+          } else if (b.phase === LAND) {
+            b.angle += ARRIVE*dt;
+            // At the end of the arc it turns into the light that runs on in the channel, just as fast.
+            if (!b.home && b.angle >= ROLL) {
+              b.home = true;
+              bringHome(groups[b.group]);
+              ringAim = Math.min(1.2, ringAim + .9*b.power);
+              if (state.halo > .5) spawnHitWave(); else spawnRingWave(state.progress);
+            }
+            if (b.angle >= ROLL + MELT) b.phase = 0;
+          } else {
+            b.angle += b.omega*dt;
+            if (b.phase === BACK && b.clock >= BACK_TIME) b.phase = 0;
           }
         }
       }
-      const beamP0 = new Float32Array(3), beamP1 = new Float32Array(3), poleTarget = new Float32Array(3);
-      function world(out, m, x, y, z) {
-        for (let k = 0; k < 3; k++) out[k] = m[12+k] + x*m[k] + y*m[4+k] + z*m[8+k];
+
+      function veilCorner(o, p, x, y, z, u, v, light, kind) {
+        veil[o] = p[0]+x; veil[o+1] = p[1]+y; veil[o+2] = p[2]+z;
+        veil[o+3] = u; veil[o+4] = v; veil[o+5] = light; veil[o+6] = kind;
       }
-      function writeBeamCorner(o, px, py, pz, u, v, L, age, power, phase, completes, calm) {
-        beamVerts[o] = px; beamVerts[o+1] = py; beamVerts[o+2] = pz;
-        beamVerts[o+3] = u; beamVerts[o+4] = v; beamVerts[o+5] = L; beamVerts[o+6] = age;
-        beamVerts[o+7] = power; beamVerts[o+8] = phase; beamVerts[o+9] = completes; beamVerts[o+10] = calm;
+      function addHalo(p, r, light) {
+        const o = veilQuads++ * 4 * VEIL_STRIDE;
+        veilCorner(o, p, -r, -r, 0, -1, -1, light, 0);
+        veilCorner(o + VEIL_STRIDE, p, r, -r, 0, 1, -1, light, 0);
+        veilCorner(o + VEIL_STRIDE*2, p, -r, r, 0, -1, 1, light, 0);
+        veilCorner(o + VEIL_STRIDE*3, p, r, r, 0, 1, 1, light, 0);
       }
-      function tracePackets() {
-        beamCount = 0;
-        pointCount = 0;
-        let anyActive = false;
-        for (let i = 0; i < packets.length; i++) {
-          const age = packets[i].age;
-          if (age >= 0 && age <= beamDuration) { anyActive = true; break; }
+      // The orbit itself shows as a hair of light, brightest at the bead and gone a little way off.
+      function addLine(b, strength) {
+        const back = 1.75, ahead = .75, w = .017;
+        const first = Math.max(b.angle - back, b.born), last = Math.min(b.angle + ahead, b.phase === CIRCLE ? Infinity : ROLL);
+        const step = (last - first)/LINE_STEPS;
+        if (step <= 0) return;
+        const glow = a => { const d = a - b.angle; return strength*Math.exp(-((d < 0 ? d/.78 : d/.30)**2)); };
+        pointAt(vA, b, first); pointAt(vB, b, first + step*.5);
+        let sx = 0, sy = 0, light0 = 0;
+        for (let i = 0; i <= LINE_STEPS; i++) {
+          const angle = first + i*step;
+          pointAt(vB, b, angle);
+          pointAt(vC, b, angle + .02);
+          // Perpendicular to the curve as the eye sees it.
+          const dx = vC[0]-vB[0], dy = vC[1]-vB[1], l = Math.hypot(dx, dy) || 1;
+          const nx = -dy/l*w, ny = dx/l*w, light = glow(angle);
+          if (i) {
+            const o = veilQuads++ * 4 * VEIL_STRIDE;
+            veilCorner(o, vA, -sx, -sy, 0, 0, -1, light0, 1);
+            veilCorner(o + VEIL_STRIDE, vB, -nx, -ny, 0, 0, -1, light, 1);
+            veilCorner(o + VEIL_STRIDE*2, vA, sx, sy, 0, 0, 1, light0, 1);
+            veilCorner(o + VEIL_STRIDE*3, vB, nx, ny, 0, 0, 1, light, 1);
+          }
+          vA.set(vB); sx = nx; sy = ny; light0 = light;
         }
-        if (!anyActive) return;
+      }
 
-        const calm = reducedMotion() ? 1 : 0;
-        const a = 2 * Math.PI * state.progress;
-        world(beamP1, mOuter, .99 * Math.sin(a), .99 * Math.cos(a), mOuter[10] > 0 ? .054 : -.054);
-        if (state.halo > .01) {
-          // Aim energy beam straight into the south-pole epicenter where the
-          // harmony shockwave originates and expands outward.
-          world(poleTarget, mField, 0, -0.975, 0);
-          const hb = smooth(state.halo);
-          beamP1[0] = lerp(beamP1[0], poleTarget[0], hb);
-          beamP1[1] = lerp(beamP1[1], poleTarget[1], hb);
-          beamP1[2] = lerp(beamP1[2], poleTarget[2], hb);
+      // Runs after the bodies have moved, so the orbit follows the bezel while a finger turns it.
+      function placeBeads(dt) {
+        pointCount = 0; veilQuads = 0;
+        beadLights.fill(0);
+        let any = false;
+        for (const b of beads) if (b.phase) any = true;
+        if (!any) return;
+        aimAtGoal();
+        let lines = 0;
+        for (const b of beads) {
+          if (!b.phase) continue;
+          const p = b.pos, fade = Math.max(0, b.fade);
+          // Always one size: nearer or farther is left to the lens alone.
+          let size = BEAD_R, glow = 1, halo = 1, line = .72, spin = 2.6, roll = 0;
+          b.alpha = 1;
+          if (b.phase === LAND) {
+            pointAt(p, b, b.angle);
+            const x = clamp((b.angle - ROLL)/MELT + .28, 0, 1), y = ease5(x);
+            b.alpha = 1 - y;
+            glow = 1 + .9*smooth(clamp(b.angle/ROLL, 0, 1));
+            halo = (1 + .65*Math.sin(Math.PI*Math.min(1, x*1.25)))*(1 - ease5(clamp((x-.45)/.55, 0, 1)));
+            line *= 1 - y;
+            roll = 1;
+          } else if (b.phase === BACK) {
+            const x = b.clock/BACK_TIME, r = lerp(b.r0, .24, ease5(x)), c = r*Math.cos(b.angle), s = r*Math.sin(b.angle);
+            const st = s*Math.cos(b.tilt), sn = s*Math.sin(b.tilt);
+            for (let k = 0; k < 3; k++) p[k] = goal.C[k] + c*goal.U[k] + st*goal.T[k] + sn*goal.N[k];
+            glow = halo = 1 - .75*x; line = 0;
+          } else {
+            const u = pointAt(p, b, b.angle);
+            const rise = smooth(Math.min(1, b.age/.30));
+            halo = rise; line *= smooth(clamp((b.age-.12)/.4, 0, 1));
+            roll = ease5(clamp(u*2.5 - 1.5, 0, 1));
+          }
+          b.light = glow*fade; b.size = size*fade;
+          addHalo(p, .25, halo*fade*Math.min(1.25, b.power));
+          if (lines < 4 && line*fade > .01) { lines++; addLine(b, line*fade); }
+
+          // A calm turn in the air. On the lips (or on the glass) it rolls.
+          b.turn += dt*lerp(spin, 13, roll);
+          const c = Math.cos(b.turn), s = Math.sin(b.turn), m = b.m, r = b.size, { U, T, N } = goal;
+          const glass = state.halo > .5, onU = lerp(.51, glass ? 0 : 1, roll), onN = lerp(.86, glass ? 1 : 0, roll), l = 1/Math.hypot(onU, onN);
+          for (let k = 0; k < 3; k++) {
+            m[k] = (onN*N[k] + onU*U[k])*l*r;
+            const y = T[k], z = (onN*U[k] - onU*N[k])*l;
+            m[4+k] = (y*c + z*s)*r; m[8+k] = (z*c - y*s)*r; m[12+k] = p[k];
+          }
+          m[3] = m[7] = m[11] = 0; m[15] = 1;
+
+          // The four brightest beads light the core, the rings and the bezel around them.
+          const shine = halo*fade;
+          let slot = 0;
+          for (let i = 1; i < 4; i++) if (beadLights[i*4+3] < beadLights[slot*4+3]) slot = i;
+          if (shine > beadLights[slot*4+3]) { beadLights.set(p, slot*4); beadLights[slot*4+3] = shine; }
+          pointCount++;
         }
-
-        const cx0 = mSphere[12], cy0 = mSphere[13], cz0 = mSphere[14];
-        let dx = beamP1[0] - cx0, dy = beamP1[1] - cy0, dz = beamP1[2] - cz0;
-        const fullDist = Math.hypot(dx, dy, dz) || 1;
-        dx /= fullDist; dy /= fullDist; dz /= fullDist;
-        const coreScale = Math.hypot(mSphere[0], mSphere[1], mSphere[2]) || 1;
-        const rEmit = lerp(0.375, coreRadius, state.facets) * coreScale * 0.94;
-        beamP0[0] = cx0 + dx * rEmit;
-        beamP0[1] = cy0 + dy * rEmit;
-        beamP0[2] = cz0 + dz * rEmit;
-        const L = Math.max(0.08, fullDist - rEmit);
-
-        // Camera-facing perpendicular axis S = normalize(dir x view)
-        const mx = 0.5 * (beamP0[0] + beamP1[0]);
-        const my = 0.5 * (beamP0[1] + beamP1[1]);
-        const mz = 0.5 * (beamP0[2] + beamP1[2]);
-        let vx = -mx, vy = -my, vz = CAM_Z - mz;
-        const vl = Math.hypot(vx, vy, vz) || 1;
-        vx /= vl; vy /= vl; vz /= vl;
-        let sx = dy * vz - dz * vy;
-        let sy = dz * vx - dx * vz;
-        let sz = dx * vy - dy * vx;
-        const sl = Math.hypot(sx, sy, sz);
-        if (sl > 1e-4) { sx /= sl; sy /= sl; sz /= sl; }
-        else { sx = 1; sy = 0; sz = 0; }
-
-        const x0 = beamP0[0] - dx * BEAM_PAD, y0 = beamP0[1] - dy * BEAM_PAD, z0 = beamP0[2] - dz * BEAM_PAD;
-        const x1 = beamP1[0] + dx * BEAM_PAD, y1 = beamP1[1] + dy * BEAM_PAD, z1 = beamP1[2] + dz * BEAM_PAD;
-        const wx = sx * BEAM_HALF_W, wy = sy * BEAM_HALF_W, wz = sz * BEAM_HALF_W;
-
-        for (let i = 0; i < packets.length; i++) {
-          const p = packets[i];
-          if (p.age < 0 || p.age > beamDuration) continue;
-          const comp = p.completes ? 1 : 0.45;
-          const base = beamCount * 4 * BEAM_STRIDE;
-          writeBeamCorner(base,                 x0 - wx, y0 - wy, z0 - wz, -BEAM_PAD,    -BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
-          writeBeamCorner(base + BEAM_STRIDE,   x1 - wx, y1 - wy, z1 - wz, L + BEAM_PAD, -BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
-          writeBeamCorner(base + BEAM_STRIDE*2, x1 + wx, y1 + wy, z1 + wz, L + BEAM_PAD,  BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
-          writeBeamCorner(base + BEAM_STRIDE*3, x0 + wx, y0 + wy, z0 + wz, -BEAM_PAD,     BEAM_HALF_W, L, p.age, p.power, p.phase, comp, calm);
-          const fb = fallbackBeams[beamCount];
-          fb.p0x = beamP0[0]; fb.p0y = beamP0[1]; fb.p0z = beamP0[2];
-          fb.p1x = beamP1[0]; fb.p1y = beamP1[1]; fb.p1z = beamP1[2];
-          fb.L = L; fb.age = p.age; fb.power = p.power; fb.completes = comp;
-          beamCount++;
-        }
-        pointCount = beamCount * 4;
       }
       let missContract = 0;
+      // The nudge of the bezel on a hit starts softly instead of within one frame.
+      let impulseSoft = 0;
       let orbScreenX = 0.5, orbScreenY = 0.818, orbScreenScale = 1.0, orbScreenVis = 1.0;
 
       function computeTransforms(dt = 0.016) {
@@ -20666,7 +21412,7 @@
         const haloSmooth = smooth(state.halo);
         // Same gentle precession and clock angle at every tone count.
         const oRx = -.13 + .085 * Math.sin(t * .21);
-        const oRy = .16 + .10 * Math.cos(t * .16) + state.impulse * .08;
+        const oRy = .16 + .10 * Math.cos(t * .16) + impulseSoft * .08;
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[0].q));
         matMul(mOuter, mBaseSpin, matEuler(mTmp, oRx, oRy, 0));
         scaleMat3(mOuter, (1 + .00585 * ringLight - .072 * missContract + .065 * haloSmooth) * mScale);
@@ -20740,7 +21486,7 @@
         fluid.tilt[0] = lerp(fluid.tilt[0], tgtTiltX, tiltK);
         fluid.tilt[1] = lerp(fluid.tilt[1], tgtTiltZ, tiltK);
         const wMag = Math.hypot(fluid.liqW[0], fluid.liqW[1], fluid.liqW[2]);
-        const riseSwell = Math.max(0, state.targetProgress - state.progress) * 1.4;
+        const riseSwell = Math.max(0, state.shownProgress - state.progress) * 1.4;
         const tgtSlosh = clamp(fluid.lagAng * 2.25 + wMag * 0.42 + riseSwell, 0, 1.75);
         fluid.slosh = lerp(fluid.slosh, tgtSlosh, Math.min(1, dt * 9));
 
@@ -20777,6 +21523,8 @@
       let replayAnchored = false;
       let lastReplayTf = '', lastReplayOp = '', lastReplayPe = '';
       let lastAuraOp = '', lastAuraTf = '';
+      const mobileGpu = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      let perfTier = 0, ewmaFrameMs = 4.0, slowFrames = 0, fastFrames = 0, audioYieldUntil = 0;
 
       function syncReplayOverlay() {
         if (!replayBtn || state.dialW <= 0 || state.dialH <= 0) return;
@@ -20813,7 +21561,10 @@
           state.dialW = dialEl.clientWidth;
           state.dialH = dialEl.clientHeight;
         }
-        const maxDpr = isCompactViewport() ? 1.35 : 1.75;
+        const compact = isCompactViewport() || mobileGpu;
+        const maxDpr = compact
+          ? (perfTier >= 2 ? 0.85 : perfTier === 1 ? 1.0 : 1.25)
+          : (perfTier >= 2 ? 1.15 : perfTier === 1 ? 1.4 : 1.75);
         const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         const w = Math.max(2, Math.round(width * dpr));
         const h = Math.max(2, Math.round(height * dpr));
@@ -20979,6 +21730,8 @@
           uniform vec4 uRingWaves;
           uniform vec4 uRingOrigins;
           uniform float uAlpha;
+          uniform vec4 uBeads[4];
+          uniform float uBeadGlow;
           ${STAGE_WAVE_GLSL}
           ${RING_WAVE_GLSL}
 
@@ -21032,7 +21785,21 @@
 
             vec3 col;
 
-            if (vTag > 4.5) {
+            if (vTag > 5.5) {
+              // ── Glass bead: filled with the same light as the progress arc, so it can melt into it ──
+              float fresnel = pow(1.0 - NdotV, 2.2);
+              float inner = NdotV * NdotV;
+              float swirl = smoothstep(-.30, .50, sin(atan(vLocalPos.z, vLocalPos.y) * 2.0 + vLocalPos.x * 3.4));
+              vec3 ember = uGlow * uGlow * vec3(1.08, 1.0, .94);
+              vec3 heart = mix(uGlow, vec3(1.0, .77, .23), .76);
+              vec3 glass = mix(ember * .55, ember * 1.7 + heart * .42, swirl);
+              float rimDark = mix(.34, 1.0, smoothstep(.02, .46, NdotV));
+              col = glass * rimDark * (.50 + .42 * diff1 + .20 * diff2)
+                  + (ember * 1.7 + mix(heart, vec3(1.0, .95, .74), inner * .30) * .80) * pow(inner, 1.4) * (.12 + .90 * uBeadGlow) * (.42 + .58 * swirl)
+                  + envCol * (.03 + .34 * fresnel)
+                  + heart * pow(max(-dot(N, L1), 0.0), 2.0) * .35 * uBeadGlow
+                  + vec3(1.0, .99, .96) * pow(max(dot(N, H1), 0.0), 120.0) * 1.25;
+            } else if (vTag > 4.5) {
               // ── 3D Replay Orb (Dark Satin-Obsidian Sphere mounted on Ring 2) ──
               float fresnel = pow(1.0 - NdotV, 2.3);
               float deepRim = pow(1.0 - NdotV, 3.8);
@@ -21148,6 +21915,20 @@
               }
             }
 
+            // Beads are real lamps: contact shadow, falling light and a mirror image on every body.
+            if (vTag < 5.5) {
+              vec3 lamp = mix(uGlow, vec3(1.0, .82, .42), .52);
+              for (int i = 0; i < 4; i++) {
+                vec3 toBead = uBeads[i].xyz - vWorldPos;
+                float r2 = dot(toBead, toBead) + .00001;
+                vec3 Lb = toBead * inversesqrt(r2);
+                float power = uBeads[i].w;
+                float fall = power / (1.0 + r2 * 34.0);
+                col *= 1.0 - .50 * min(1.0, power) * exp(-r2 * 130.0);
+                col += lamp * (max(.22 + .78 * dot(N, Lb), 0.0) * fall * 1.05 + pow(max(dot(R, Lb), 0.0), 42.0) * fall * 3.4);
+              }
+            }
+
             // Filmic soft shoulder tone mapping
             col = (col * (2.35 * col + 0.04)) / (col * (2.15 * col + 0.52) + 0.12);
             gl_FragColor = vec4(clamp(col, 0.0, 1.0) * uAlpha, uAlpha);
@@ -21255,196 +22036,67 @@
           }
         `);
 
-        // Coherent optical energy beam: shoots from the central core rim straight
-        // to the target point on the outer bezel or Harmony sphere south pole.
-        const beamProg = link(`
+        // Light in the air around a bead and along its orbit.
+        const veilProg = link(`
           attribute vec3 aPos;
-          attribute vec4 aBeamUV;
-          attribute vec4 aBeamMeta;
+          attribute vec4 aVeil;
           uniform mat4 uVP;
-          varying vec4 vUV;
-          varying vec4 vMeta;
-          void main() {
-            gl_Position = uVP * vec4(aPos, 1.0);
-            vUV = aBeamUV;
-            vMeta = aBeamMeta;
-          }
+          varying vec4 vVeil;
+          void main() { vVeil = aVeil; gl_Position = uVP * vec4(aPos, 1.0); }
         `, `
-          #ifdef GL_FRAGMENT_PRECISION_HIGH
-          precision highp float;
-          #else
           precision mediump float;
-          #endif
           uniform vec3 uGlow;
-          uniform vec3 uAccent;
-          varying vec4 vUV;
-          varying vec4 vMeta;
-
+          varying vec4 vVeil;
           void main() {
-            float x = vUV.x;
-            float y = vUV.y;
-            float L = max(vUV.z, 0.05);
-            float age = vUV.w;
-            float power = vMeta.x;
-            float phase = vMeta.y;
-            float completes = vMeta.z;
-            float calm = vMeta.w;
-
-            // Safety margin prevents any visible quad boundary clipping
-            float edgeFade = smoothstep(${BEAM_HALF_W.toFixed(2)}, ${(BEAM_HALF_W - 0.055).toFixed(3)}, abs(y))
-                           * smoothstep(-${BEAM_PAD.toFixed(2)}, -${(BEAM_PAD - 0.065).toFixed(3)}, x)
-                           * smoothstep(L + ${BEAM_PAD.toFixed(2)}, L + ${(BEAM_PAD - 0.065).toFixed(3)}, x);
-            if (edgeFade <= 0.001) discard;
-
-            float tA = ${arrivalTime.toFixed(3)};
-            float u = x / L;
-            float uClamped = clamp(u, 0.0, 1.0);
-
-            // Relentless kinetic shoot-out from core horizon to target, anchored at x = 0
-            float ext = clamp(age / tA, 0.0, 1.0);
-            float headU = pow(ext, 0.84);
-            float landed = smoothstep(0.86, 1.0, headU);
-
-            // Crisp ignition, sustained energy lock on strike, clean collimated fade-out
-            float ignite = smoothstep(0.0, 0.022, age);
-            float decay = exp(-max(0.0, age - 0.23) * 4.7) * smoothstep(${beamDuration.toFixed(2)}, 0.50, age);
-            float beamEnv = ignite * decay * power;
-            float auraFade = decay * decay;
-
-            // Gentle directional energy drain forward into the target after impact
-            float drainFront = smoothstep(0.25, 0.66, age) * 1.24 - 0.18;
-            float tailFade = smoothstep(drainFront - 0.26, drainFront + 0.18, u);
-
-            float startMask = smoothstep(-0.055, 0.075, u);
-            float endSoft = mix(0.068, 0.028, landed);
-            float endMask = smoothstep(headU + endSoft, headU - 0.020, u);
-            float axial = startMask * endMask * tailFade;
-
-            // Focuses finer as it powers down; advancing front narrows into a sleek lance tip
-            float collimate = mix(1.0, 0.36, smoothstep(0.24, 0.66, age));
-            float tipPinch = 1.0 - 0.52 * (1.0 - landed) * smoothstep(headU - 0.16, headU + 0.03, u);
-            float wScale = collimate * tipPinch * (0.92 + 0.10 * min(power, 1.35));
-
-            // 1. Razor-fine incandescent core filament with live axial energy shimmer
-            float flowCore = mix(0.88 + 0.12 * sin(u * 22.0 - age * 44.0 + phase), 1.0, calm);
-            float wCore = 0.0048 * wScale;
-            float core = exp(-(y * y) / (wCore * wCore)) * flowCore;
-
-            // 2. Sleek luminous plasma sheath with traveling harmonic carrier wave
-            float carrier = mix(0.76 + 0.24 * pow(0.5 + 0.5 * sin(u * 26.0 - age * 48.0 + phase), 2.0), 1.0, calm);
-            float focusTaper = mix(1.06, 0.86, uClamped);
-            float wSheath = 0.0138 * wScale * focusTaper;
-            float sheath = exp(-(y * y) / (wSheath * wSheath)) * carrier;
-
-            // 3. Gossamer-thin twin acoustic harmonic braids weaving softly around the laser spine
-            float envWave = sin(uClamped * 3.14159265);
-            float amp = 0.0235 * envWave * mix(1.0, 0.20, calm) * collimate;
-            float spd1 = mix(24.0, 2.5, calm);
-            float spd2 = mix(31.0, 3.0, calm);
-            float y1 = y - amp * sin(u * 12.56637 - age * spd1 + phase);
-            float y2 = y + amp * sin(u * 15.70796 - age * spd2 - phase * 1.37);
-            float wBraid = 0.0031 * collimate;
-            float braid = (0.64 * exp(-(y1 * y1) / (wBraid * wBraid))
-                         + 0.46 * exp(-(y2 * y2) / (wBraid * wBraid))) * envWave;
-
-            // 4. Airy crystalline optical halo (luminous, never smoky)
-            float wHalo = 0.038 * wScale * mix(1.08, 0.88, uClamped);
-            float halo = exp(-(y * y) / (wHalo * wHalo));
-
-            // 5. Sharp photonic needle-lance tip in flight + post-impact harmonic energy surge
-            float dTip = x - headU * L;
-            float tipLance = (1.0 - landed)
-                           * exp(-(dTip * dTip) / (0.052 * 0.052))
-                           * exp(-(y * y) / (0.0095 * 0.0095))
-                           * beamEnv;
-            float sT = (age - 0.13) / 0.24;
-            float sEnv = smoothstep(0.0, 0.18, sT) * smoothstep(1.0, 0.60, sT) * (1.0 - 0.55 * calm);
-            float dSurge = u - clamp(sT, 0.0, 1.0);
-            float surge = sEnv * exp(-(dSurge * dSurge) / (0.095 * 0.095))
-                        * exp(-(y * y) / (0.0115 * 0.0115))
-                        * axial * power;
-
-            // 6. Curved core-horizon emitter aperture gleam hugging the central sphere rim at x = 0
-            float emitEnv = smoothstep(0.0, 0.022, age) * exp(-age * 6.8) * smoothstep(0.42, 0.18, age) * power;
-            float xEmitArc = x + (y * y) * 1.33;
-            float rEmit2 = x * x + y * y;
-            float emitCore = exp(-rEmit2 / (0.016 * 0.016)) * emitEnv;
-            float emitRim  = exp(-(xEmitArc * xEmitArc) / (0.0090 * 0.0090))
-                           * exp(-(y * y) / (0.082 * 0.082)) * emitEnv;
-            float emitAura = exp(-rEmit2 / (0.048 * 0.048)) * emitEnv;
-
-            // 7. Architectural optical impact glint & soft luminous shock-ripple at x = L
-            float impAge = age - (tA - 0.02);
-            float impCore = 0.0;
-            float impMid = 0.0;
-            float impAura = 0.0;
-            if (impAge > 0.0) {
-              float impEnv = smoothstep(0.0, 0.024, impAge) * exp(-impAge * 5.4)
-                           * smoothstep(0.46, 0.24, impAge) * completes * power;
-              float dx = x - L;
-              float dxArc = dx + (y * y) * 0.505;
-              float rImp2 = dx * dx + y * y;
-              float rImp = sqrt(rImp2);
-              float glintLen = mix(0.128, 0.040, clamp(impAge * 2.8, 0.0, 1.0));
-              // Curved tangential optical glint sits flush along the bezel channel / sphere rim
-              float glintT = exp(-(dxArc * dxArc) / (0.0056 * 0.0056)) * exp(-(y * y) / (glintLen * glintLen));
-              float glintA = 0.36 * exp(-(y * y) / (0.0052 * 0.0052)) * exp(-(dx * dx) / ((glintLen * 0.45) * (glintLen * 0.45)));
-              // Whisper-soft optical refraction ripple handing off smoothly into the ring/sphere wave
-              float ringR = 0.015 + impAge * 0.33;
-              float ringW = mix(0.011, 0.019, clamp(impAge * 3.0, 0.0, 1.0));
-              float dr = (rImp - ringR) / ringW;
-              float impRing = exp(-dr * dr) * smoothstep(0.0, 0.024, impAge)
-                            * smoothstep(0.26, 0.06, impAge) * (1.0 - 0.65 * calm) * completes * power;
-              impCore = (exp(-rImp2 / (0.015 * 0.015)) + 0.90 * glintT + 0.42 * glintA) * impEnv;
-              impMid  = (0.68 * exp(-rImp2 / (0.038 * 0.038)) + 0.68 * glintT) * impEnv + 0.42 * impRing;
-              impAura = (0.48 * exp(-rImp2 / (0.070 * 0.070))) * impEnv + 0.22 * impRing;
+            float light = vVeil.z;
+            // Lighter and warmer than the arc: on pale paper a darker tone would read as a shadow.
+            float grey = dot(uGlow, vec3(.30, .59, .11));
+            vec3 tint = clamp(mix(vec3(grey), uGlow, 1.18) * 1.08, 0.0, 1.0);
+            tint = mix(tint, vec3(1.0, .90, .58), .22);
+            vec3 warm = mix(tint, vec3(1.0, .97, .82), .72);
+            float a;
+            vec3 col;
+            if (vVeil.w < .5) {
+              float r2 = dot(vVeil.xy, vVeil.xy);
+              float edge = max(0.0, 1.0 - r2);
+              float near = exp(-r2 * 17.0), wide = exp(-r2 * 4.2) * edge;
+              a = light * (.70 * near + .34 * wide);
+              col = mix(tint, warm, near);
+            } else {
+              float v2 = vVeil.y * vVeil.y;
+              float hair = exp(-v2 * 26.0), soft = exp(-v2 * 4.0) * (1.0 - v2);
+              a = light * (.86 * hair + .26 * soft);
+              col = mix(tint, warm, .35 * hair * light);
             }
-
-            // Combine optical densities across 3 crisp luminous layers
-            float bAxial = axial * beamEnv;
-            float dOuter = (0.58 * halo * axial * ignite * auraFade * power
-                          + 0.44 * emitAura + 0.55 * impAura + 0.26 * tipLance) * edgeFade;
-            float dMid   = ((0.88 * sheath + 0.94 * braid) * bAxial + 0.84 * surge
-                          + 0.88 * emitRim + 0.48 * emitCore + 0.96 * impMid + 0.70 * tipLance) * edgeFade;
-            float dCore  = ((1.35 * core + 0.36 * braid) * bAxial + 1.05 * surge
-                          + 0.76 * emitCore + 0.46 * emitRim + 1.28 * impCore + 1.15 * tipLance) * edgeFade;
-
-            if (dOuter + dMid + dCore < 0.002) discard;
-
-            // Luminous jewel-to-champagne optical palette (airy & crisp on light paper and dark core)
-            vec3 auraCol = mix(uGlow * 0.98, mix(uAccent * 1.12, uGlow, 0.56), 0.32);
-            vec3 midGlow = mix(uGlow * 1.10, vec3(1.0, 0.96, 0.84), 0.30);
-            vec3 hotCore = mix(uGlow, vec3(1.0, 0.994, 0.945), 0.88);
-
-            float aOuter = clamp(1.0 - exp(-dOuter * 0.88), 0.0, 0.42);
-            float aMid   = clamp(1.0 - exp(-dMid   * 1.45), 0.0, 0.90);
-            float aCore  = clamp(1.0 - exp(-dCore  * 1.95), 0.0, 1.00);
-
-            // Premultiplied Porter-Duff compositing: airy luminous aura -> vivid sheath/braids -> incandescent core
-            vec3 rgb = auraCol * aOuter;
-            float a  = aOuter;
-            rgb = midGlow * aMid + rgb * (1.0 - aMid);
-            a   = aMid + a * (1.0 - aMid);
-            vec3 coreCol = hotCore * (1.0 + 0.20 * aCore);
-            rgb = coreCol * aCore + rgb * (1.0 - aCore);
-            a   = aCore + a * (1.0 - aCore);
-
-            gl_FragColor = vec4(rgb, clamp(a, 0.0, 1.0));
+            a = clamp(a, 0.0, .92);
+            gl_FragColor = vec4(col * a, a * .90);
           }
         `);
-        const beamVB = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, beamVB);
-        gl.bufferData(gl.ARRAY_BUFFER, beamVerts.byteLength, gl.DYNAMIC_DRAW);
-        const beamIB = gl.createBuffer();
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, beamIB);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, beamIdx, gl.STATIC_DRAW);
-        const bloc = {
-          pos: gl.getAttribLocation(beamProg, 'aPos'),
-          uv: gl.getAttribLocation(beamProg, 'aBeamUV'),
-          meta: gl.getAttribLocation(beamProg, 'aBeamMeta'),
-          vp: gl.getUniformLocation(beamProg, 'uVP'),
-          glow: gl.getUniformLocation(beamProg, 'uGlow'),
-          accent: gl.getUniformLocation(beamProg, 'uAccent'),
+        const veilVB = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, veilVB);
+        gl.bufferData(gl.ARRAY_BUFFER, veil.byteLength, gl.DYNAMIC_DRAW);
+        const veilIB = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, veilIB);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, veilIdx, gl.STATIC_DRAW);
+        const wloc = {
+          pos: gl.getAttribLocation(veilProg, 'aPos'), veil: gl.getAttribLocation(veilProg, 'aVeil'),
+          vp: gl.getUniformLocation(veilProg, 'uVP'), glow: gl.getUniformLocation(veilProg, 'uGlow'),
+        };
+        const drawVeil = (count) => {
+          gl.useProgram(veilProg);
+          gl.uniformMatrix4fv(wloc.vp, false, vp);
+          gl.uniform3f(wloc.glow, state.glow[0], state.glow[1], state.glow[2]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, veilVB);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, veil);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, veilIB);
+          gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.enableVertexAttribArray(wloc.pos); gl.enableVertexAttribArray(wloc.veil);
+          gl.vertexAttribPointer(wloc.pos, 3, gl.FLOAT, false, VEIL_STRIDE*4, 0);
+          gl.vertexAttribPointer(wloc.veil, 4, gl.FLOAT, false, VEIL_STRIDE*4, 12);
+          gl.drawElements(gl.TRIANGLES, count*6, gl.UNSIGNED_SHORT, 0);
+          gl.disableVertexAttribArray(wloc.pos); gl.disableVertexAttribArray(wloc.veil);
+          gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.disable(gl.BLEND);
         };
 
         // Harmony VFX outer sphere shader: Raumzeit-Linse (diatonic) & color-dyed Crystal Marbling (chromatic).
@@ -21493,6 +22145,7 @@
           uniform float uWrong;
           uniform float uStageGlow;
           uniform vec2 uStageWave;
+          uniform float uLowPower;
           ${STAGE_WAVE_GLSL}
           ${LIQ_WAVE_GLSL}
 
@@ -21636,13 +22289,17 @@
             vec3 cHoltz = vec3(0.0);
             float aHoltz = 0.0;
             if (uChrom > 0.005) {
-              // Subtle 3D domain warp gives the Voronoi lattice natural organic mineral marbling flow
-              float warpN = fbm3(pU * 3.1 + vec3(1.7, -2.3, 0.9));
+              // Subtle 3D domain warp gives the Voronoi lattice natural organic mineral marbling flow.
+              // On the translucent back pass or under GPU pressure, 2-octave fbm2 keeps the look intact at half the cost.
+              bool leanNoise = uFront < 0.5 || uLowPower > 0.5;
+              float warpN = leanNoise ? fbm2(pU * 3.1 + vec3(1.7, -2.3, 0.9)) : fbm3(pU * 3.1 + vec3(1.7, -2.3, 0.9));
               vec3 pWarp = pU * 6.2 + vec3(warpN - 0.5) * 0.46;
               vec3 vor = voronoi3(pWarp);
               // Natural per-cell mineral clouding & organic marble vein thickness variation
               float cellId = vor.z;
-              float cloud = fbm3(pU * 4.4 + vec3(cellId * 5.7, -cellId * 3.1, uTime * 0.04));
+              float cloud = uFront < 0.5 ? warpN
+                : (leanNoise ? fbm2(pU * 4.4 + vec3(cellId * 5.7, -cellId * 3.1, uTime * 0.04))
+                             : fbm3(pU * 4.4 + vec3(cellId * 5.7, -cellId * 3.1, uTime * 0.04)));
               // Grazing-angle filter eliminates silhouette shimmering while preserving crisp organic veins
               float aaV = mix(0.052, 0.0, smoothstep(0.08, 0.52, NdotV));
               float veinOuter = mix(0.062, 0.114, cloud);
@@ -21938,10 +22595,13 @@
         const meshPole = uploadMesh(buildSphereGeometry(.070, 14, 20, 0));
         const meshCore = uploadMesh(buildCore(10));
         const meshReplayOrb = uploadMesh(buildSphereGeometry(0.104, 18, 24, 5.0));
+        const meshBead = uploadMesh(buildSphereGeometry(1, 18, 26, 6.0));
         const meshCoronaCircle = uploadMesh(buildChannelGlowCircle(0.99, 128, 0.135, 0.0665, 0.004, 6));
-        const meshVfxSphere = uploadMesh(buildSphereGeometry(0.975, 44, 60, 0));
-        const meshLiquidSphere = uploadMesh(buildSphereGeometry(0.962, 44, 60, 0));
-        const meshAuraSphere = uploadMesh(buildSphereGeometry(1.056, 44, 60, 0));
+        const sphereLat = (mobileGpu || isCompactViewport()) ? 32 : 44;
+        const sphereLon = (mobileGpu || isCompactViewport()) ? 44 : 60;
+        const meshVfxSphere = uploadMesh(buildSphereGeometry(0.975, sphereLat, sphereLon, 0));
+        const meshLiquidSphere = uploadMesh(buildSphereGeometry(0.962, sphereLat, sphereLon, 0));
+        const meshAuraSphere = uploadMesh(buildSphereGeometry(1.056, sphereLat, sphereLon, 0));
 
         const shapeLoc = gl.getUniformLocation(mainProg, 'uShape');
         const loc = {
@@ -21977,6 +22637,8 @@
           rwaves: gl.getUniformLocation(mainProg, 'uRingWaves'),
           rorigins: gl.getUniformLocation(mainProg, 'uRingOrigins'),
           alpha: gl.getUniformLocation(mainProg, 'uAlpha'),
+          beads: gl.getUniformLocation(mainProg, 'uBeads[0]'),
+          beadGlow: gl.getUniformLocation(mainProg, 'uBeadGlow'),
         };
         const vloc = {
           pos: gl.getAttribLocation(vfxProg, 'aPos'),
@@ -22001,6 +22663,7 @@
           wrg: gl.getUniformLocation(vfxProg, 'uWrong'),
           sglow: gl.getUniformLocation(vfxProg, 'uStageGlow'),
           swave: gl.getUniformLocation(vfxProg, 'uStageWave'),
+          lowPower: gl.getUniformLocation(vfxProg, 'uLowPower'),
         };
         const lloc = {
           pos: gl.getAttribLocation(liquidProg, 'aPos'),
@@ -22192,23 +22855,7 @@
           gl.disableVertexAttribArray(gloc.ang);
           gl.disableVertexAttribArray(gloc.cross);
 
-          gl.useProgram(beamProg);
-          gl.uniformMatrix4fv(bloc.vp, false, vp);
-          gl.uniform3f(bloc.glow, state.glow[0], state.glow[1], state.glow[2]);
-          gl.uniform3f(bloc.accent, state.accent[0], state.accent[1], state.accent[2]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, beamVB);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, beamIB);
-          const bStride = BEAM_STRIDE * 4;
-          gl.enableVertexAttribArray(bloc.pos);
-          gl.enableVertexAttribArray(bloc.uv);
-          gl.enableVertexAttribArray(bloc.meta);
-          gl.vertexAttribPointer(bloc.pos, 3, gl.FLOAT, false, bStride, 0);
-          gl.vertexAttribPointer(bloc.uv, 4, gl.FLOAT, false, bStride, 12);
-          gl.vertexAttribPointer(bloc.meta, 4, gl.FLOAT, false, bStride, 28);
-          gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-          gl.disableVertexAttribArray(bloc.pos);
-          gl.disableVertexAttribArray(bloc.uv);
-          gl.disableVertexAttribArray(bloc.meta);
+          drawVeil(1);
           gl.viewport(0, 0, canvas.width, canvas.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -22235,6 +22882,7 @@
           gl.uniform4fv(vloc.hitWaves, fluid.hitWaves);
           gl.uniform1f(vloc.slosh, fluid.slosh);
           gl.uniform1f(vloc.wrg, state.wrongFlash);
+          gl.uniform1f(vloc.lowPower, (perfTier >= 2 || (mobileGpu && perfTier >= 1)) ? 1.0 : 0.0);
           gl.uniform1f(vloc.sglow, stageGlowEnv);
           gl.uniform2f(vloc.swave, stageWavePos, stageWaveEnv);
           gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
@@ -22346,6 +22994,7 @@
           gl.uniform4f(loc.rorigins, 0, 0, 0, 0);
           gl.uniform1f(loc.alpha, 1.0);
 
+          gl.uniform4fv(loc.beads, beadLights);
           drawSolid(meshCore, mSphere, state.metalA);
           gl.uniform1f(loc.hit, middleLight);
           if (state.facets < 1) {
@@ -22371,6 +23020,16 @@
           scaleMat3(mNorth, 1 - .50 * state.facets);
           drawSolid(meshPole, mNorth, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
+          // Drawn with the solid bodies and the same depth buffer: rings and core cover a bead by themselves.
+          if (pointCount) gl.uniform3fv(loc.glow, state.arcColor);
+          for (const b of beads) {
+            if (!b.phase || b.size < .002) continue;
+            gl.uniform1f(loc.beadGlow, b.light);
+            const melting = b.alpha < .995;
+            if (melting) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(loc.alpha, b.alpha); }
+            drawSolid(meshBead, b.m, state.metalB);
+            if (melting) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(loc.alpha, 1); }
+          }
           if (bezelVis > .005) {
             gl.uniform1f(loc.hit, 0.0);
             gl.uniform4fv(loc.rwaves, ringWaves);
@@ -22457,6 +23116,8 @@
             gl.disable(gl.BLEND);
           }
 
+          if (veilQuads) drawVeil(veilQuads);
+
           // Front 3D progress shell, front optical sphere (Raumzeit-Linse / Chromatic Marbling), and soft exterior bloom!
           if (haloVis > .005) {
             if (hasLiquid) {
@@ -22497,30 +23158,6 @@
               gl.disableVertexAttribArray(aloc.pos); gl.disableVertexAttribArray(aloc.norm);
               gl.depthMask(true); gl.disable(gl.BLEND);
             }
-          }
-          if (beamCount) {
-            gl.disable(gl.DEPTH_TEST);
-            gl.disable(gl.CULL_FACE);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-            gl.useProgram(beamProg);
-            gl.uniformMatrix4fv(bloc.vp, false, vp);
-            gl.uniform3f(bloc.glow, state.glow[0], state.glow[1], state.glow[2]);
-            gl.uniform3f(bloc.accent, state.accent[0], state.accent[1], state.accent[2]);
-            gl.bindBuffer(gl.ARRAY_BUFFER, beamVB);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, beamVerts);
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, beamIB);
-            const bStride = BEAM_STRIDE * 4;
-            gl.enableVertexAttribArray(bloc.pos);
-            gl.enableVertexAttribArray(bloc.uv);
-            gl.enableVertexAttribArray(bloc.meta);
-            gl.vertexAttribPointer(bloc.pos, 3, gl.FLOAT, false, bStride, 0);
-            gl.vertexAttribPointer(bloc.uv, 4, gl.FLOAT, false, bStride, 12);
-            gl.vertexAttribPointer(bloc.meta, 4, gl.FLOAT, false, bStride, 28);
-            gl.drawElements(gl.TRIANGLES, beamCount * 6, gl.UNSIGNED_SHORT, 0);
-            gl.disableVertexAttribArray(bloc.pos);
-            gl.disableVertexAttribArray(bloc.uv);
-            gl.disableVertexAttribArray(bloc.meta);
           }
         };
       };
@@ -22655,53 +23292,15 @@
             ctx2d.beginPath(); ctx2d.moveTo(s.x0, s.y0); ctx2d.lineTo(s.x1, s.y1); ctx2d.stroke();
           }
         }
-        for (let bi = 0; bi < beamCount; bi++) {
-          const fb = fallbackBeams[bi];
-          const f0 = scale * CAM_Z / (CAM_Z - fb.p0z);
-          const f1 = scale * CAM_Z / (CAM_Z - fb.p1z);
-          const x0 = cx + fb.p0x * f0, y0 = cy - fb.p0y * f0;
-          const x1 = cx + fb.p1x * f1, y1 = cy - fb.p1y * f1;
-          const ext = clamp(fb.age / arrivalTime, 0, 1);
-          const headU = Math.pow(ext, 0.84);
-          const tailU = clamp((fb.age - 0.26) / 0.42, 0, 0.92);
-          const env = smooth(Math.min(1, fb.age / 0.022)) * Math.exp(-Math.max(0, fb.age - 0.23) * 4.7)
-                    * smooth(clamp((beamDuration - fb.age) / 0.22, 0, 1)) * fb.power;
-          if (env < 0.01) continue;
-          const bx0 = lerp(x0, x1, tailU), by0 = lerp(y0, y1, tailU);
-          const bx1 = lerp(x0, x1, headU), by1 = lerp(y0, y1, headU);
-          const coll = lerp(1, 0.36, clamp((fb.age - 0.24) / 0.42, 0, 1));
-          ctx2d.save();
-          ctx2d.lineCap = 'round';
-          // Airy luminous halo -> vivid plasma sheath -> razor incandescent core
-          ctx2d.strokeStyle = toCss(state.glow, Math.min(0.36, 0.30 * env * env));
-          ctx2d.lineWidth = Math.max(2, scale * 0.040 * coll);
-          ctx2d.beginPath(); ctx2d.moveTo(bx0, by0); ctx2d.lineTo(bx1, by1); ctx2d.stroke();
-          ctx2d.strokeStyle = toCss(state.glow, Math.min(0.86, 0.78 * env));
-          ctx2d.lineWidth = Math.max(1.5, scale * 0.018 * coll);
-          ctx2d.beginPath(); ctx2d.moveTo(bx0, by0); ctx2d.lineTo(bx1, by1); ctx2d.stroke();
-          ctx2d.strokeStyle = `rgba(255,253,242,${Math.min(1, 0.96 * env)})`;
-          ctx2d.lineWidth = Math.max(1, scale * 0.0075 * coll);
-          ctx2d.beginPath(); ctx2d.moveTo(bx0, by0); ctx2d.lineTo(bx1, by1); ctx2d.stroke();
-          const impAge = fb.age - (arrivalTime - 0.02);
-          if (impAge > 0) {
-            const impEnv = smooth(Math.min(1, impAge / 0.024)) * Math.exp(-impAge * 5.6)
-                         * smooth(clamp((0.46 - impAge) / 0.22, 0, 1)) * fb.completes * fb.power;
-            const rImp = scale * 0.064 * (0.65 + 0.35 * impEnv);
-            const gi = ctx2d.createRadialGradient(x1, y1, 0, x1, y1, rImp);
-            gi.addColorStop(0, `rgba(255,253,242,${Math.min(1, impEnv)})`);
-            gi.addColorStop(0.35, toCss(state.glow, Math.min(0.82, 0.74 * impEnv)));
-            gi.addColorStop(1, toCss(state.glow, 0));
-            ctx2d.fillStyle = gi;
-            ctx2d.fillRect(x1 - rImp, y1 - rImp, 2 * rImp, 2 * rImp);
-            const ringR = scale * (0.012 + impAge * 0.31);
-            const ringA = Math.min(0.60, 0.52 * impEnv * clamp((0.29 - impAge) / 0.21, 0, 1));
-            if (ringA > 0.01) {
-              ctx2d.strokeStyle = toCss(state.glow, ringA);
-              ctx2d.lineWidth = Math.max(1, scale * 0.0085);
-              ctx2d.beginPath(); ctx2d.arc(x1, y1, ringR, 0, Math.PI * 2); ctx2d.stroke();
-            }
-          }
-          ctx2d.restore();
+        for (const b of beads) {
+          if (!b.phase || b.pos[2] < 0 && Math.hypot(b.pos[0], b.pos[1]) < .38) continue;
+          const f = scale*CAM_Z/(CAM_Z-b.pos[2]), x = cx + b.pos[0]*f, y = cy - b.pos[1]*f, r = Math.max(.5, b.size*f);
+          const g = ctx2d.createRadialGradient(x-r*.3, y-r*.35, 0, x, y, r);
+          g.addColorStop(0, '#fffbed'); g.addColorStop(.55, toCss(state.glow, 1)); g.addColorStop(1, toCss(state.accent, 1));
+          ctx2d.globalAlpha = b.alpha;
+          ctx2d.fillStyle = g;
+          ctx2d.beginPath(); ctx2d.arc(x, y, r, 0, Math.PI*2); ctx2d.fill();
+          ctx2d.globalAlpha = 1;
         }
         if (state.halo < .95) {
           const bezelA = 1 - state.halo;
@@ -22995,12 +23594,11 @@
         state.coreSpin += steerDrift(spin.bodies[2], dt * .14 * speedMul, driftDt);
 
         const k = calm ? Math.min(1, dt * 10) : Math.min(1, dt * 6.5);
-        state.progressDelay = Math.max(0, state.progressDelay - Math.min(dtRaw,.08));
-        if (!state.progressDelay) {
-          const rising = state.targetProgress > state.progress;
+        {
+          const rising = state.shownProgress > state.progress;
           const pRate = rising ? lerp(4.8, 1.9, state.halo) : lerp(8.5, 3.8, state.halo);
-          const nextP = lerp(state.progress, state.targetProgress, 1 - Math.exp(-dt * pRate));
-          state.progress = Math.abs(state.targetProgress - nextP) < .0004 ? state.targetProgress : nextP;
+          const nextP = lerp(state.progress, state.shownProgress, 1 - Math.exp(-dt * pRate));
+          state.progress = Math.abs(state.shownProgress - nextP) < .0004 ? state.shownProgress : nextP;
         }
         state.energy = lerp(state.energy, state.targetEnergy, Math.min(1, dt * 10));
         state.targetEnergy *= Math.exp(-dt * 4.5);
@@ -23018,8 +23616,9 @@
         state.py = calm ? 0 : lerp(state.py, goalPy, Math.min(1, dt * 4));
         state.wrongFlash *= Math.exp(-dt * 4.4);
         state.impulse *= Math.exp(-dt * 2.4);
+        impulseSoft = lerp(impulseSoft, state.impulse, Math.min(1, dt*11));
         advanceFlashes(dt);
-        advancePackets(Math.min(.08,dtRaw));
+        advanceBeads(dt);
         if (state.stageWave > 0) {
           const waveDur = calm ? 1.15 : 1.95;
           state.stageWave += dt / waveDur;
@@ -23070,23 +23669,60 @@
           if (ringWaves[i] < 4.0) ringWaves[i] += dt;
         }
         computeTransforms(dt);
-        tracePackets();
+        placeBeads(dt);
         syncReplayOverlay();
         syncAura(m, calm);
+        const tWork0 = performance.now();
         if (drawWebGL) drawWebGL();
         else drawFallback2D();
+        const workMs = performance.now() - tWork0;
+        ewmaFrameMs = ewmaFrameMs * .88 + workMs * .12;
+        if (ewmaFrameMs > (perfTier === 0 ? 10.5 : 16.5) || workMs > 24) {
+          slowFrames++; fastFrames = 0;
+          if (slowFrames >= 14 && perfTier < 2) {
+            perfTier++;
+            slowFrames = 0;
+            sizeDirty = true;
+          }
+        } else if (perfTier > 0 && ewmaFrameMs < 4.5 && workMs < 8) {
+          fastFrames++; slowFrames = 0;
+          if (fastFrames >= 200) {
+            perfTier--;
+            fastFrames = 0;
+            sizeDirty = true;
+          }
+        } else {
+          slowFrames = Math.max(0, slowFrames - 1);
+        }
       }
 
       // Dialog backdrops blur the sphere, so every frame drawn underneath costs a
       // full-screen re-blur. A slow tick is enough while it is covered.
       const covered = () => Boolean(document.querySelector('dialog[open]'));
+      const isBurstActive = () => drag.dragging || drag.down || state.morph.active || state.stageWave > 0 ||
+        state.miss > 0 || state.sweep > 0 || pointCount > 0 || lastBead?.phase > 0 || hitEnv > .015 || state.wrongFlash > .02 ||
+        fluid.hitWaves[0] < 1.8 || fluid.hitWaves[1] < 1.8 || ringWaves[0] < 1.8 || ringWaves[1] < 1.8 ||
+        Math.abs(state.targetProgress - state.progress) > .003;
       function loop(now) {
         state.raf = 0;
         if (document.hidden) return;
-        // Displays with 120 Hz and more skip whole refreshes: it looks the same and a phone stays
-        // cooler, so it does not have to slow down after a few minutes.
+        // Audio onset micro-yield on mobile or stressed GPUs so WebGL never competes with a fresh cue/pad onset.
+        if (now < audioYieldUntil && !drag.dragging) {
+          state.raf = requestAnimationFrame(loop);
+          return;
+        }
         const wait = now - state.lastNow;
-        if (wait >= 66 || wait >= 9.5 && !covered()) renderFrame(now);
+        const isCov = covered();
+        const burst = !isCov && isBurstActive();
+        const compact = mobileGpu || isCompactViewport();
+        // Pace ambient slow-drift at ~30 FPS on mobile (and adapt gracefully under thermal/power-saving load)
+        // while keeping active beams, hits, morphs and touch dragging fluid.
+        const minWait = isCov ? 66
+          : perfTier >= 2 ? (burst ? 31 : 48)
+          : perfTier === 1 ? (burst ? 23 : 40)
+          : compact ? (burst ? 15.5 : 31)
+          : 15.5;
+        if (wait >= minWait) renderFrame(now);
         state.raf = requestAnimationFrame(loop);
       }
       function kick() {
@@ -23129,6 +23765,8 @@
               }
             }
           }
+          // A second finger turns the drag into a zoom. The bodies stay where they are.
+          if (wasDragging && cancelled && e) for (const b of spin.bodies) b.w.fill(0);
           drag.down = false;
           drag.dragging = false;
           drag.pointerId = -1;
@@ -23150,7 +23788,11 @@
 
         dialEl.addEventListener('pointerdown', (e) => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
-          if (drag.down && drag.pointerId !== e.pointerId) return;
+          if (drag.down && drag.pointerId !== e.pointerId) {
+            // Not every browser cancels the first finger when the second one starts to zoom.
+            if (e.pointerType === 'touch') endDrag({ pointerId: drag.pointerId }, true);
+            return;
+          }
           // Any brand-new pointer press immediately clears stale click suppression from prior gestures
           spin.suppressClickUntil = 0;
           spin.brakeRelease = 0;
@@ -23366,10 +24008,14 @@
         setProgress(p) {
           const target = clamp(p, 0, 1);
           if (target !== state.targetProgress) {
-            // Only earned progress waits for the light. Partial answers still
-            // illuminate the tip without inventing any extra course progress.
-            const last = packets[(packetIndex + packets.length - 1) % packets.length];
-            state.progressDelay = target > state.targetProgress && last.age === 0 ? arrivalTime : 0;
+            // Earned progress waits until its beads have arrived, one share per bead.
+            if (target > state.targetProgress && lastBead?.phase && lastBead.age === 0 && lastBead.complete) {
+              const g = groups[lastBead.group];
+              g.from = state.targetProgress; g.to = target;
+            } else {
+              for (const g of groups) g.to = -1;
+              state.shownProgress = target;
+            }
             state.targetProgress = target;
           }
           kick();
@@ -23386,13 +24032,7 @@
         setFlow(level) { state.targetFlow = clamp(level, 0, 1); kick(); },
         pulseHit(isRoundEnd = false, { partial = false } = {}) {
           const flowScale = 1 + 0.14 * state.flow;
-          const p = packets[packetIndex];
-          packetIndex = (packetIndex + 1) % packets.length;
-          p.age = 0;
-          p.phase = (packetIndex * 2.399963) % (Math.PI * 2);
-          p.waveFired = false;
-          p.completes = !partial;
-          p.power = partial ? 0.85 : (isRoundEnd ? 1.2 : 1) * flowScale;
+          launchBead(!partial, partial ? .9 : (isRoundEnd ? 1.2 : 1) * flowScale);
           if (!partial) {
             spawnFlash((isRoundEnd ? 1.25 : 1.0) * flowScale);
             state.impulse = Math.max(state.impulse, (isRoundEnd ? 0.21 : 0.09) * flowScale);
@@ -23400,16 +24040,8 @@
           kick();
         },
         pulseBreakthrough() {
-          // Harmonic double-beam resonance + luminous ring glint when conquering a weakness.
-          for (let i = 0; i < 2; i++) {
-            const p = packets[packetIndex];
-            packetIndex = (packetIndex + 1) % packets.length;
-            p.age = i === 0 ? 0 : -0.11;
-            p.phase = (packetIndex * 2.399963) % (Math.PI * 2);
-            p.waveFired = false;
-            p.completes = true;
-            p.power = i === 0 ? 1.28 : 1.05;
-          }
+          // The bead that conquered a weakness carries more light than the others.
+          if (lastBead?.phase) lastBead.power = 1.5;
           state.breakthrough = 1;
           spawnFlash(1.28);
           state.impulse = Math.max(state.impulse, 0.36);
@@ -23431,6 +24063,7 @@
         },
         pulseMiss() {
           state.miss = 0.001;
+          recallBeads();
           state.wrongFlash = 1.0;
           kick();
         },
@@ -23442,9 +24075,14 @@
           kick();
         },
         pulseComplete() { state.stageWave = 0.001; state.impulse = 0.55; kick(); },
+        deferForAudio(ms = 34) {
+          if (mobileGpu || perfTier > 0) {
+            audioYieldUntil = Math.max(audioYieldUntil, performance.now() + ms);
+          }
+        },
         snapNow() {
-          state.progressDelay = 0;
-          state.progress = state.targetProgress;
+          for (const b of beads) b.phase = 0;
+          state.shownProgress = state.progress = state.targetProgress;
           state.active = state.targetActive;
           state.replayActive = state.targetReplayActive;
           state.tonalClarity = state.targetTonalClarity;
@@ -23683,6 +24321,7 @@
       if (audio) stopSession('idle', 'status.ready');
       clearRoundDrop();
       training = new Training(profile);
+      training.settleTrouble();
       renderedStageKey = '';
       saveProfile();
       render();
@@ -23785,19 +24424,25 @@
       inactivityHintMidi = null;
     }
 
-    function startHintMidi() {
+    function startHintInfo() {
       const task = training.current;
       if (!task) return null;
-      if (task.anchor && !task.index) return sounding(task.note.midi);
-      if (inactivityHintMidi !== null) return sounding(inactivityHintMidi);
+      if (task.anchor && !task.index) return { midi: sounding(task.note.midi), kind: 'anchor' };
+      if (inactivityHintMidi !== null) return { midi: sounding(inactivityHintMidi), kind: 'ref' };
       return null;
     }
 
-    function positionStartPointer(midi = startHintMidi()) {
+    function startHintMidi() {
+      return startHintInfo()?.midi ?? null;
+    }
+
+    function positionStartPointer(hint = startHintInfo()) {
       const pointer = get('piano-start-pointer');
       const pianoCase = ui.piano?.querySelector('.piano-case');
       if (!pointer || !pianoCase) return;
-      if (!pianoOpen || midi === null) {
+      const active = Boolean(audio && cue && phase !== 'opening' && phase !== 'error');
+      const midi = typeof hint === 'number' ? hint : (hint?.kind === 'anchor' ? hint.midi : null);
+      if (!pianoOpen || !active || midi === null) {
         delete pointer.dataset.visible;
         return;
       }
@@ -23809,25 +24454,42 @@
       const caseRect = pianoCase.getBoundingClientRect();
       const keyRect = keyEl.getBoundingClientRect();
       if (keyRect.width > 0 && caseRect.width > 0) {
-        pointer.style.left = `${(keyRect.left - caseRect.left + keyRect.width / 2).toFixed(1)}px`;
+        // Aim at the exact visible top-edge center of the key (accounting for overlapping adjacent black keys on white keys)
+        // and measure from .piano-case's padding box so border width never shifts the arrows right.
+        let topLeft = keyRect.left, topRight = keyRect.right;
+        if (keyEl.classList.contains('white')) {
+          const prev = keyEl.previousElementSibling;
+          const next = keyEl.nextElementSibling;
+          if (prev?.classList.contains('black')) topLeft = Math.max(topLeft, prev.getBoundingClientRect().right);
+          if (next?.classList.contains('black')) topRight = Math.min(topRight, next.getBoundingClientRect().left);
+        }
+        const padLeft = caseRect.left + (pianoCase.clientLeft || 0);
+        const centerX = (topLeft + topRight) * .5 - padLeft;
+        const ptrW = clamp(Math.round(keyRect.width * 1.38), 32, 54);
+        pointer.style.setProperty('--ptr-w', `${ptrW}px`);
+        const nextLeft = `${centerX.toFixed(1)}px`;
+        if (pointer.style.left !== nextLeft) pointer.style.left = nextLeft;
         pointer.dataset.visible = 'true';
       }
     }
 
     function renderStartHint() {
-      const midi = startHintMidi();
+      const hint = startHintInfo();
+      const active = Boolean(audio && cue && phase !== 'opening' && phase !== 'error');
       const keys = ui['piano-keys'];
       if (keys) {
         for (const key of keys.children) {
-          key.classList.toggle('start-hint', pianoOpen && midi !== null && !key.disabled && Number(key.dataset.midi) === midi);
+          const match = pianoOpen && active && hint !== null && !key.disabled && Number(key.dataset.midi) === hint.midi;
+          key.classList.toggle('start-hint', match && hint.kind === 'anchor');
+          key.classList.toggle('ref-hint', match && hint.kind === 'ref');
         }
       }
-      positionStartPointer(midi);
+      positionStartPointer(hint);
       const badge = get('start-note-hint');
       if (badge) {
-        const showBadge = Boolean(audio && cue && !pianoOpen && midi !== null && phase !== 'opening' && phase !== 'error');
+        const showBadge = Boolean(active && !pianoOpen && hint !== null);
         if (showBadge) {
-          get('start-note-hint-name').textContent = formatNote(midi);
+          get('start-note-hint-name').textContent = formatNote(hint.midi);
           badge.dataset.visible = 'true';
         } else {
           delete badge.dataset.visible;
@@ -23835,8 +24497,10 @@
       }
     }
 
-    function scheduleInactivityHint(task, extraDelayMs = 0) {
+    function scheduleInactivityHint(task, extraDelayMs = 0, preserveHint = false) {
+      const keptMidi = preserveHint ? inactivityHintMidi : null;
       clearInactivityHint();
+      if (keptMidi !== null) inactivityHintMidi = keptMidi;
       if (!audio || !task || (task.anchor && !task.index)) return;
       const waitMs = Math.max(0, extraDelayMs) + RESPONSE_TIME_LIMIT_SEC * 1000;
       inactivityTimer = setTimeout(() => {
@@ -23875,7 +24539,15 @@
     }
     window.addEventListener('resize', () => { if (pianoOpen) positionStartPointer(); }, { passive: true });
 
-    // Key positions depend on the selected range alone, including any black end keys.
+    // Never cut a keyboard inside a group of black keys: it starts at a C or an F and ends at an E or a B.
+    // Only the top C (84 or higher) may stand alone, as on a real keyboard.
+    function wholeKeyboard(low, high) {
+      while (![0, 5].includes(mod(low, 12))) low--;
+      while (![4, 11].includes(mod(high, 12)) && !(high >= 84 && high % 12 === 0)) high++;
+      return [low, high];
+    }
+
+    // Key positions depend on the selected range and key alone.
     function buildPianoKeys(low, high) {
       const keys = ui['piano-keys'];
       const columns = [];
@@ -23884,18 +24556,14 @@
       for (let midi = low; midi <= high; midi++) {
         const pc = mod(midi, 12);
         const natural = NATURAL_PCS.has(pc);
-        const edge = !natural && (midi === low || midi === high);
         const key = document.createElement('button');
         key.type = 'button';
         key.dataset.midi = midi;
         key.className = natural ? 'piano-key white' : 'piano-key black';
         key.style.setProperty('--key-pos', ((midi - low) / span).toFixed(3));
-        // White keys form the grid. Accidentals overlap their joint, except at cut ends.
+        // White keys form the grid. Accidentals overlap their joint.
         if (natural) {
           columns.push('1fr');
-        } else if (edge) {
-          columns.push('.7fr');
-          key.classList.add('edge');
         } else {
           key.style.setProperty('--shift', pc === 1 || pc === 6 ? '42%' : pc === 3 || pc === 10 ? '58%' : '50%');
         }
@@ -23914,14 +24582,18 @@
       if (stage === pianoStage && lang === pianoLang && profile.range === pianoRange && keyBounds === pianoKeyBounds) return;
       // A chromatic selection with fewer than two white keys needs the course's diatonic fallback.
       const bounds = course(profile);
-      const range = bounds.low < profile.range.low || bounds.high > profile.range.high ? bounds : profile.range;
-      const low = range.low + move, high = range.high + move;
+      const baseRange = bounds.low < profile.range.low || bounds.high > profile.range.high ? bounds : profile.range;
+      const range = { low: Math.min(baseRange.low, keyRange.low), high: Math.max(baseRange.high, keyRange.high) };
+      const [low, high] = wholeKeyboard(range.low + move, range.high + move);
       const keys = ui['piano-keys'];
       const rebuild = Number(keys.firstElementChild?.dataset.midi) !== low || Number(keys.lastElementChild?.dataset.midi) !== high;
       if (rebuild) buildPianoKeys(low, high);
       for (const key of keys.children) {
         const midi = Number(key.dataset.midi), own = midi - move;
-        key.disabled = own < keyRange.low || own > keyRange.high || (!training.chromatic && !NATURAL_PCS.has(own % 12));
+        // Grey means out of range. Notes outside the key look like any other key, they just stay silent.
+        const outside = own < keyRange.low || own > keyRange.high;
+        key.classList.toggle('outside', outside);
+        key.disabled = outside || (!training.chromatic && !NATURAL_PCS.has(mod(own, 12)));
         key.setAttribute('aria-label', formatNote(midi, true));
         if (midi % 12 === 0) key.textContent = formatNote(midi);
       }
@@ -24269,6 +24941,7 @@
       const startDelayMs = promptDelayMs(reason, p.nextDelayMs);
       const { note, notes, chord } = training.current;
       const [secondMidi, thirdMidi] = (notes ?? []).slice(1).map(n => sounding(n.midi));
+      sphere3d?.deferForAudio?.(34);
       cue = audio.cue(sounding(note.midi), currentTimbre(), reason, {
         secondMidi, thirdMidi,
         again: audio.tracker && (retry || reason === 'recovery') ? training.secondChance.map(sounding) : null,
@@ -24302,21 +24975,22 @@
         showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : listenStatus());
       }
       const cueSpanMs = startDelayMs + (cue ? Math.round((cue.end - cue.start) * 1000) : p.cueDurationMs);
-      if (!guide) scheduleInactivityHint(task, cueSpanMs);
+      if (!guide) scheduleInactivityHint(task, cueSpanMs, reason === 'start' && (task.missCount || 0) >= 3);
       renderStartHint();
     }
 
     function createPreviewContext() {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return null;
+      const hint = IS_MOBILE_AUDIO ? 'balanced' : 'interactive';
       const sinkId = audioRouting.selected(true)?.deviceId;
       if (sinkId) {
         try {
-          return new AudioContext({ latencyHint: 'interactive', sinkId });
+          return new AudioContext({ latencyHint: hint, sinkId });
         } catch {}
       }
       try {
-        return new AudioContext({ latencyHint: 'interactive' });
+        return new AudioContext({ latencyHint: hint });
       } catch {
         return null;
       }
@@ -24470,18 +25144,6 @@
               kind: 'breakthrough',
               mark: '✦',
               title: de ? 'Durchbruch' : 'Breakthrough',
-              detail: `${translateIntervalTitle(event.title)}${arrowFor(event.key)}`,
-            });
-          }
-        }
-        if (event.type === 'fluency') {
-          sphere3d?.pulseBreakthrough();
-          if (!hasMajor && !announcedSoft) {
-            announcedSoft = true;
-            announceAchievement({
-              kind: 'fluency',
-              mark: '⚡',
-              title: de ? 'Automatisiert' : 'Automatic',
               detail: `${translateIntervalTitle(event.title)}${arrowFor(event.key)}`,
             });
           }
@@ -24776,6 +25438,13 @@
       touchLastActive();
       clearInactivityHint();
       if (answer === 'repeat') {
+        // The same question again looks like a mistake. Say that it is none.
+        if (!training.current.anchor) {
+          clearTimeout(achievementTimer);
+          pendingAchievements.unshift({ mark: '↻', title: isDe() ? 'Noch einmal bitte' : 'Once more, please',
+            detail: isDe() ? 'Ton nicht erkannt · kein Fehler' : 'Note not recognised · no mistake' });
+          showNextAchievement();
+        }
         promptNote('recovery');
         return;
       }

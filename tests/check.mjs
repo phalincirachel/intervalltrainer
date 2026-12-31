@@ -615,6 +615,7 @@ test('refactor round and harmony reproduce task, grading and memory traces', () 
   // Traces from bd6d22f, except both chord courses with prepared dissonances, tonic anti-freeze and the 15-stage diatonic plan.
   // The multi-note chord stages were retraced when their leaps got a smooth ramp and three notes stayed three.
   // All modes were retraced when the new pedagogy (thermostat, re-entry ladder, confusion contrasts) moved in.
+  // Harmony modes were retraced when four-tier scaffolding (2-of-3 / 1-of-3 eased) and silent-link skill scoring moved in.
   const expected = {
     diatonic: ['8e53618fccb0545f', '9bf1e4d1c1b42ef3', '26311ee42de5cc50', '9bf1e4d1c1b42ef3', 'f22fc7734647e0fc', 'a53a42a74dcccf7a', '6509238d11a8893a', '5c1ca4cd37ff8f73', '6509238d11a8893a', 'eb61605a1f055013', 'd3ca72b74674b719', 'eb61605a1f055013', '6ef74007d619fa2d'],
     chromatic: ['4f30fe7e6933c120', '64ee30d88350c2aa', '924e589f3b433365', '5c55f7c7c79e102d', 'ad9117f12aeb398e', '3846e05dcefc9e93', '4555c3f127b4341c', 'be8a22d8bafdbc00', '912e5dbd9299c242', 'c9637709a56c0251', 'c66bb3faf67a2219', '9709f3b69b863730'],
@@ -622,8 +623,8 @@ test('refactor round and harmony reproduce task, grading and memory traces', () 
     chromaticPairs: ['8f31cf68179522f8', 'b56b2411d0e54488', '8128a409e2df6c8d', '7656a957361c2575', '281b002b3d31421d', '1be85371b4d8fb27', 'a055d8ceb8c3782f', 'f6082103d144adb0', '9ee01074e54dfcb6', 'd9e8399827652c6a', 'eced4ecfd7632bad', '63d7a516046ac6e9'],
     triples: ['8d90f2e53d4604d0', 'c263dd71b8a48594', '8e4f6a3d88a64a5a', '8d4c24a7cce72b9e', 'a5a5394395480b8e', 'f696489fb2c7695b', '918ba8ae26e0c14b', 'b92a443f9284a875', '032daa73e8c6fb5a', '9a25608482b5903a', 'c9c62c429e8066fd', 'f95d4c5cb43cf17a', '2f5c730caa4c9ca3'],
     chromaticTriples: ['a6a1537419c9c659', '31c86004413c09e6', '6baaff31ba628af5', '2d6743dd0f2763e0', 'd9ebb151a296c16d', 'ce7b42c3236f9673', 'd472122ffcd2f677', 'a261e3245d305268', '143c2a0240809e81', '2d84853563d79d55', 'fef665c7fd87fcf2', '465b83db28cbb775'],
-    harmony: ['4ec18a5baa6d6d06', '92aa5be4d17c3b52', 'bed322355571dc15', 'ea3e4ba319d13652', '6cb4a94091b306d6', 'f43be9296d173f5c', '15ef4ee40b3a49e6', '0eec8f3713ccd963', 'a51fd6b5db4773b3', 'f662533eef0c32a3', '5ccdec3f44a5bf7b', '09e19de5939032d6'],
-    chromaticHarmony: ['97d6d0b16b55e659', '181358cf40dc0c36', '9c70bcea6378b182', '6caf291cb8b8e10a', '748b40e996437e4b', '9bd0b04e1a568f26', '4a0ccc805b1f184e', '9ad4defd5ded6692', '970bdee5012c0d39', 'e721972ff16d93df', '6e82524aeae7c19b', '32f7a1b9976a729f'],
+    harmony: ['4e7f1c830ce84ffa', '92aa5be4d17c3b52', '8af1676f229f56c0', 'ea3e4ba319d13652', '17c0092eb1431789', 'f43be9296d173f5c', 'd65f12c343d6f3f1', '3388ab7c450822ba', '1a13c2f0e3867a73', '4f8fc78aceab96e9', '1cd389b80dc24275', '9797e301d58ceccb'],
+    chromaticHarmony: ['99ea866cc7a17294', '181358cf40dc0c36', '284fa75054df3a48', '6caf291cb8b8e10a', '09a5350654e35fc4', '4106b161ca850ceb', 'b88cdd93ce8a6044', 'b0f70ffab39b995d', '60636abe1f462eac', '19af96cd36605578', '76ded0aecd0ec6a4', '37db4100a93ceff4'],
   };
   for (const args of lessonCases()) {
     const trace = lessonTrace(...args);
@@ -1463,6 +1464,33 @@ test('after a rough start clean playing always leads back to tasks that count', 
     }
   }
   assert.ok(locked > 12, `only ${locked} learners were in trouble`);
+});
+
+test('old mistakes do not hold a lesson down once the player has recovered', () => {
+  let locked = 0;
+  for (const mode of ['diatonic', 'chromatic', 'pairs', 'chromaticPairs', 'triples', 'chromaticTriples']) for (const stage of [4, 9]) for (const seed of [5, 34, 91]) {
+    const { st, g, playClean } = roughStart(mode, stage, seed);
+    if (g.needsRelief()) locked++;
+    let rounds = 0;
+    while (st.stage === stage && g.needsRelief() && rounds < 40) { playClean(); rounds++; }
+    assert.ok(rounds <= 4, `${mode} ${stage}, seed ${seed}: easy questions for ${rounds} rounds without a mistake`);
+  }
+  assert.ok(locked > 8, `only ${locked} learners were in trouble`);
+});
+
+test('a stage visited before starts without its old mistakes', () => {
+  const p = createProfile();
+  p.mode = 'pairs';
+  Object.assign(p.pairs, { stage: 9, stageLog: [1, 0, 0, 1, 0, 0], newLog: [0, 0, 1, 0, 0, 0, 1, 0], stageNew: 8 });
+  assert.ok(jumpToStage(p, 8));
+  assert.ok(jumpToStage(p, 9));
+  assert.deepEqual([...p.pairs.stageLog], [1, 0, 0, 1, 0, 0]);
+  const g = new Training(p, randomSource(3));
+  assert.equal(g.needsRelief(), true, 'The old log alone looks like trouble');
+  g.settleTrouble();
+  assert.equal(g.needsRelief(), false);
+  for (let miss = 0; miss < 2; miss++) { g.state.stageLog.push(0); g.openLog++; }
+  assert.equal(g.needsRelief(), true, 'New mistakes must still bring relief');
 });
 
 test('with chords the teacher walks back to a repeated mistake instead of circling elsewhere', () => {
@@ -6212,4 +6240,99 @@ test('the app carries a version and brings everything it needs to be installed',
   for (const icon of manifest.icons) assert.ok(file(icon.src).length, icon.src);
   for (const [, name] of html.matchAll(/<link rel="[^"]*" href="([^"]+)"/g)) assert.ok(file(name).length, name);
   for (const [, name] of file('sw.js').toString().match(/FILES = \[(.*)\]/)[1].matchAll(/'([^']*)'/g)) if (name) assert.ok(file(name).length, name);
+});
+
+test('harmony three-note scaffolding isolates one target interval after misses without 4-easy/double-leap ping-pong', () => {
+  for (const mode of ['harmony', 'chromaticHarmony']) {
+    const p = createProfile();
+    p.mode = mode;
+    p[mode].stage = mode === 'harmony' ? 14 : 12;
+    const g = new Training(p, randomSource(1337));
+    // Complete anchor cleanly
+    for (const n of g.current.notes) g.submitKey(n.midi, .35);
+    let maxReliefRun = 0, reliefRun = 0, doubleHardAfterMiss = 0, isolatedTargets = 0;
+    for (let i = 0; i < 30; i++) {
+      const t = g.current;
+      const [link, e1, e2] = t.intervals;
+      const hardCount = (link && link.span >= 6 ? 1 : 0) + (e1 && e1.span >= 6 ? 1 : 0) + (e2 && e2.span >= 6 ? 1 : 0);
+      if (t.role === 'relief') {
+        reliefRun++;
+        maxReliefRun = Math.max(maxReliefRun, reliefRun);
+      } else {
+        reliefRun = 0;
+        if (i > 0 && hardCount >= 2) doubleHardAfterMiss++;
+        if (hardCount === 1 && (!link || link.span <= 2) && Math.min(e1.span, e2.span) <= 4) isolatedTargets++;
+      }
+      // Simulate a learner who struggles with spans >= 6 (misses half of them)
+      if (!t.anchor && hardCount >= 1 && i % 2 === 0) {
+        const missIdx = e1.span >= 6 ? 1 : e2.span >= 6 ? 2 : 0;
+        for (let k = 0; k < missIdx; k++) g.submitKey(t.notes[k].midi, .35);
+        g.submitKey(t.notes[missIdx].midi + (t.notes[missIdx].midi < 75 ? 2 : -2), .35);
+      }
+      while (g.current === t && !g.review) g.submitKey(g.current.note.midi, .35);
+      if (g.review) g.nextRound();
+    }
+    assert.ok(maxReliefRun <= 2, `${mode}: got ${maxReliefRun} consecutive baby relief tasks (expected <= 2)`);
+    assert.equal(doubleHardAfterMiss, 0, `${mode}: stacked >= 2 hard intervals during recovery`);
+    assert.ok(isolatedTargets >= 5, `${mode}: expected isolated 2-of-3 eased targets, got ${isolatedTargets}`);
+  }
+});
+
+test('shrinking stage transitions shift windows to keep note count and never deadlock keyboardRange across all eight modes', () => {
+  const { TRAINING_MODES, course, activeStage } = runInContext('({ TRAINING_MODES, course, activeStage })', context);
+  const rng = randomSource(999);
+  for (const mode of TRAINING_MODES) {
+    const baseP = createProfile();
+    baseP.mode = mode;
+    const c = course(baseP, mode);
+    for (let stNum = 1; stNum < c.stages.length; stNum++) {
+      const prevStage = c.stages[stNum - 1];
+      const allPrev = [...prevStage.moves.keys()];
+      for (const endNote of [allPrev[0], allPrev.at(-1)]) {
+        const p = createProfile();
+        p.mode = mode;
+        const ms = mode === 'diatonic' ? p : p[mode];
+        ms.stage = stNum;
+        const g = new Training(p, rng);
+        g.history = [endNote];
+        g.changeStage(stNum + 1, 'advance');
+        g.round = [];
+        g.addNextTask();
+        for (let k = 0; k < 6; k++) {
+          const t = g.current;
+          const kr = g.keyboardRange;
+          for (const n of (t.notes ?? [t.note])) {
+            assert.ok(n.midi >= kr.low && n.midi <= kr.high,
+              `${mode} ${stNum}->${stNum + 1} from ${endNote.midi}: note ${n.midi} locked outside [${kr.low},${kr.high}]`);
+          }
+          for (const n of (t.notes ?? [t.note])) g.submitKey(n.midi, .35);
+          if (g.review) g.nextRound();
+        }
+        const rt = parseProfile(JSON.stringify(p));
+        assert.deepEqual(
+          [activeStage(rt, mode).low, activeStage(rt, mode).high],
+          [activeStage(p, mode).low, activeStage(p, mode).high],
+        );
+      }
+    }
+  }
+  // Specifically verify diatonic 6->7 from high C6 (84) keeps 11 notes and graduates cleanly to stage 8
+  const p7 = createProfile();
+  p7.stage = 6;
+  const g7 = new Training(p7, randomSource(77));
+  const c6 = [...g7.stage.moves.keys()].find(n => n.midi === 84);
+  g7.history = [c6];
+  g7.changeStage(7, 'advance');
+  assert.equal(g7.stage.moves.size, 11);
+  assert.ok(g7.stage.contains(c6));
+  g7.round = [];
+  g7.addNextTask();
+  let steps = 0;
+  while (p7.stage === 7 && ++steps < 160) {
+    const kr = g7.keyboardRange;
+    assert.ok(g7.current.note.midi >= kr.low && g7.current.note.midi <= kr.high);
+    g7.submitKey(g7.current.note.midi, .35);
+    if (g7.review) g7.nextRound();
+  }
+  assert.equal(p7.stage, 8, `shifted stage 7 did not advance in ${steps} steps`);
 });
