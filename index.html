@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.31.3">
+  <meta name="version" content="2026.12.31.4">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -20521,12 +20521,13 @@
       }
 
       // Lagging outer harmony sphere & true 3D inertial sloshing progress volume.
+      const LIQUID_R = .962;
       const fluid = {
         q: Q(), w: V3(),
         liqQ: Q(), liqW: V3(),
         qTarget: Q(), liqTarget: Q(),
         liqRel: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-        up: new Float32Array([0, 1, 0]),
+        pole: new Float32Array([0, -LIQUID_R, 0]),
         tilt: new Float32Array(2),
         lagVec: V3(),
         lagAng: 0,
@@ -20976,22 +20977,17 @@
       const settle = b => b.s1/b.span*ARRIVE/SETTLE;
       const mod = (x, n) => ((x % n) + n) % n;
       const ease5 = t => t*t*t*(t*(6*t-15)+10);
-      function unit(v) {
-        const l = Math.hypot(v[0], v[1], v[2]) || 1;
-        v[0] /= l; v[1] /= l; v[2] /= l;
-        return l;
-      }
       function aimAtGoal(tip = goal.tip) {
         const { U, T, N, C } = goal;
         if (state.halo > .5) {
-          // The bottom of the glass sphere, where the harmony wave starts.
-          const m = mField, s = Math.hypot(m[4], m[5], m[6]) || 1;
-          for (let k = 0; k < 3; k++) { U[k] = -m[4+k]/s; C[k] = m[12+k]; }
-          const c = Math.cos(ROLL), d = Math.sin(ROLL);
-          N[0] = -U[0]*U[2]; N[1] = -U[1]*U[2]; N[2] = 1 - U[2]*U[2]; unit(N);
-          T[0] = U[1]*N[2]-U[2]*N[1]; T[1] = U[2]*N[0]-U[0]*N[2]; T[2] = U[0]*N[1]-U[1]*N[0];
-          for (let k = 0; k < 3; k++) { const u = U[k]; U[k] = u*c - T[k]*d; T[k] = T[k]*c + u*d; }
-          goal.r = .918*s; goal.floor = 0;
+          // Keep the whole orbit in the liquid frame, even when its pole faces the camera.
+          const m = mLiquid, s = Math.hypot(m[4], m[5], m[6]) || 1;
+          const lead = .5*ROLL*Math.cos(DIVE), c = Math.cos(lead)/s, d = Math.sin(lead)/s;
+          for (let k = 0; k < 3; k++) {
+            U[k] = m[k]*d - m[4+k]*c; T[k] = -m[k]*c - m[4+k]*d;
+            N[k] = m[8+k]/s; C[k] = m[12+k];
+          }
+          goal.r = (LIQUID_R - BEAD_R)*s; goal.floor = 0;
         } else {
           const m = mOuter, s = Math.hypot(m[0], m[1], m[2]) || 1, side = m[10] < 0 ? -1 : 1;
           const a = TAU*tip - ROLL, sa = Math.sin(a)/s, ca = Math.cos(a)/s;
@@ -21023,6 +21019,16 @@
       function pointAt(out, b, angle) {
         const { U, T, N, C } = goal;
         if (b.out && angle > 0) {
+          if (state.halo > .5) {
+            // Match the incoming position and tangent, then reach the 0% pole with zero
+            // velocity and acceleration. Stay there as the bead dissolves into the wave.
+            const t = Math.min(1, angle/ROLL), q = 1-t, q3 = q*q*q;
+            const start = (1+3*t)*q3, slope = angle*q3, r = goal.r - settle(b);
+            const u = r*start + b.s1/b.span*slope, v = r*Math.cos(DIVE)*slope;
+            const n = goal.lift*start + r*Math.sin(DIVE)*slope;
+            for (let k = 0; k < 3; k++) out[k] = C[k] + u*U[k] + v*T[k] + n*N[k] + (1-start)*fluid.pole[k];
+            return 1;
+          }
           const rest = Math.exp(-SETTLE*angle/ARRIVE), a = angle - (1 - Math.cos(DIVE))*(1 - rest)*ARRIVE/SETTLE;
           const c = Math.cos(a), s = Math.sin(a), far = goal.r - settle(b)*rest, up = lerp(goal.floor, goal.lift, rest);
           for (let k = 0; k < 3; k++) out[k] = C[k] + far*(c*U[k] + s*T[k]) + up*N[k];
@@ -21472,7 +21478,6 @@
         const fieldScale = (1 + .0078 * ringLight - .072 * missContract) * mScale * lerp(.90, 1.0, haloSmooth);
         scaleMat3(mField, fieldScale);
 
-        fluid.up[0] = mLiquid[4]; fluid.up[1] = mLiquid[5]; fluid.up[2] = mLiquid[6];
         // Project world lag & angular velocity into mLiquid's local XZ plane for physical wave tilt.
         const lx = mLiquid[0], ly = mLiquid[1], lz = mLiquid[2];
         const fx = mLiquid[8], fy = mLiquid[9], fz = mLiquid[10];
@@ -21492,6 +21497,7 @@
 
         mLiquid[12] = vibX; mLiquid[13] = vibY;
         scaleMat3(mLiquid, fieldScale);
+        for (let k = 0; k < 3; k++) fluid.pole[k] = -LIQUID_R*mLiquid[4+k];
 
         qToMat4(mAura, fluid.liqQ);
         mAura[12] = vibX; mAura[13] = vibY;
@@ -22233,8 +22239,9 @@
             float fresnel = oneMinusNV > 0.0 ? pow(oneMinusNV, 2.75) : 0.0;
             float meniscus = smoothstep(0.32, 0.03, NdotV);
 
-            // Concurrent geodesic shockwaves radiating from the exact south-pole impact center (0, -1, 0)
-            float poleAng = acos(clamp(-pU.y, -1.0, 1.0));
+            // The impact and the first drop of progress share the liquid's south pole.
+            vec3 pL = normalize(vLiqPos);
+            float poleAng = acos(clamp(-pL.y, -1.0, 1.0));
             float pRipple = 0.0;
             float pImpact = 0.0;
             addSphereWave(uHitWaves.x, poleAng, pRipple, pImpact);
@@ -22309,9 +22316,8 @@
               float cellTone = clamp(0.26 + 0.46 * cellId + 0.36 * (cloud - 0.5) - 0.12 * (1.0 - veinMargin), 0.08, 1.0);
 
               // Exact same 3D sloshing progress horizon so stage pigment organically dyes the marble!
-              vec3 pL = normalize(vLiqPos);
               float envF = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-              float surfYF = clamp(uFillY + liqWave(pL.xz * 0.962, uTime, uSlosh, uTilt, envF), -0.995, 0.995);
+              float surfYF = clamp(uFillY + liqWave(pL.xz * ${LIQUID_R}, uTime, uSlosh, uTilt, envF), -0.995, 0.995);
               float fill = liqFillMask(pL.y - surfYF, uProgress);
 
               // Gentle travelling luster enhances the always-visible marble network without ever hiding it
@@ -22428,7 +22434,7 @@
           ${LIQ_WAVE_GLSL}
 
           void main() {
-            float R = 0.962;
+            float R = ${LIQUID_R};
             vec3 N = normalize(vNorm);
             if (!gl_FrontFacing) N = -N;
             vec3 V = normalize(uCamPos - vWorldPos);
@@ -22542,7 +22548,7 @@
 
             vec3 pN = normalize(vLocalPos);
             float env = smoothstep(0.0, 0.14, uProgress) * smoothstep(1.0, 0.86, uProgress);
-            float surfY = clamp(uFillY + liqWave(pN.xz * 0.962, uTime, uSlosh, uTilt, env), -0.995, 0.995);
+            float surfY = clamp(uFillY + liqWave(pN.xz * ${LIQUID_R}, uTime, uSlosh, uTilt, env), -0.995, 0.995);
             float dH = pN.y - surfY;
             float mask = liqFillMask(dH, uProgress);
 
@@ -22600,7 +22606,7 @@
         const sphereLat = (mobileGpu || isCompactViewport()) ? 32 : 44;
         const sphereLon = (mobileGpu || isCompactViewport()) ? 44 : 60;
         const meshVfxSphere = uploadMesh(buildSphereGeometry(0.975, sphereLat, sphereLon, 0));
-        const meshLiquidSphere = uploadMesh(buildSphereGeometry(0.962, sphereLat, sphereLon, 0));
+        const meshLiquidSphere = uploadMesh(buildSphereGeometry(LIQUID_R, sphereLat, sphereLon, 0));
         const meshAuraSphere = uploadMesh(buildSphereGeometry(1.056, sphereLat, sphereLon, 0));
 
         const shapeLoc = gl.getUniformLocation(mainProg, 'uShape');
@@ -23327,12 +23333,13 @@
           }
         }
         if (state.halo > .02) {
-          // Soft translucent optical sphere & rising aura along fluid.up in 2D fallback
+          // Project the fill origin and wave center through the same lens as the beads.
           const rOrb = .975 * scale, hA = smooth(state.halo);
-          const upAng = Math.atan2(fluid.up[0], fluid.up[1]);
+          const pole = fluid.pole, f = scale*CAM_Z/(CAM_Z-pole[2]);
+          const poleY = Math.hypot(pole[0], pole[1])*f;
           ctx2d.save();
-          ctx2d.translate(cx, cy);
-          ctx2d.rotate(upAng);
+          ctx2d.translate(cx + mLiquid[12]*f, cy - mLiquid[13]*f);
+          ctx2d.rotate(Math.atan2(-pole[0], -pole[1]));
           const gSphere = ctx2d.createRadialGradient(-rOrb*.24, -rOrb*.26, rOrb*.62, 0, 0, rOrb*1.03);
           gSphere.addColorStop(0, toCss(state.glow, 0));
           gSphere.addColorStop(.78, toCss(state.glow, .08 * hA));
@@ -23343,8 +23350,8 @@
           if (state.progress > .005) {
             ctx2d.beginPath(); ctx2d.arc(0, 0, rOrb, 0, Math.PI*2); ctx2d.clip();
             const yNorm = progressSurfaceY(state.progress);
-            const xyLen = Math.hypot(fluid.up[0], fluid.up[1]);
-            const yCut = -rOrb * yNorm * Math.max(0.18, xyLen);
+            // Keep the fill moving even when the pole faces the viewer.
+            const yCut = poleY - (1 + yNorm) * Math.max(.18*rOrb, poleY);
             const gFill = ctx2d.createLinearGradient(0, yCut - rOrb*.09, 0, yCut + rOrb*.09);
             gFill.addColorStop(0, toCss(state.glow, 0));
             gFill.addColorStop(.50, toCss(state.accent, .34 * hA));
@@ -23361,7 +23368,7 @@
             const wr = rOrb * Math.min(2.1, age * 0.92);
             ctx2d.strokeStyle = toCss(state.glow, .42 * env);
             ctx2d.lineWidth = Math.max(2, rOrb * .06);
-            ctx2d.beginPath(); ctx2d.arc(0, rOrb, wr, 0, Math.PI * 2); ctx2d.stroke();
+            ctx2d.beginPath(); ctx2d.arc(0, poleY, wr, 0, Math.PI * 2); ctx2d.stroke();
           }
           ctx2d.restore();
         }
