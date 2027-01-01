@@ -28,47 +28,38 @@
   h2 { font-size:.95rem }
   small { display:block; font:600 .72rem var(--mono); color:var(--gold); margin-bottom:8px }
   section { min-height:clamp(120px,17vh,164px); border-bottom:1px solid var(--line); padding:28px 5% }
-  .instrument { width:min(338px,100%); position:relative }
-  .face { font:600 .82rem/1 var(--mono); color:var(--accent); margin-bottom:10px }
-  .face span { gap:6px }
-  .face span:first-child { color:var(--gold) }
-  .face span:nth-child(2) { color:var(--ink); letter-spacing:.06em }
+  .instrument { width:min(360px,100%); position:relative }
+  .face { font:600 1.18rem/1.05 var(--mono); color:var(--ink); margin-bottom:8px }
+  .face span,.digital span { display:grid; gap:4px; white-space:nowrap }
+  .face span:last-child { text-align:right }
+  .face small,.digital small {
+    color:#526457; font:600 .65rem/1.1 'Century Gothic',Bahnschrift,sans-serif;
+    letter-spacing:.12em; margin:0;
+  }
   .bolt { color:var(--accent); fill:currentColor; width:14px; height:18px }
-  .icon { width:16px; height:16px; stroke:currentColor; stroke-width:1.5; fill:none }
-  .track {
-    position:relative; height:9px; border-block:1px solid #839e8d;
-    background:linear-gradient(#14241a22,#14241a08),#dae0d7;
-    box-shadow:0 1px 0 #fff9,inset 0 1px 2px #14241a22;
-  }
-  .track::after {
-    content:""; position:absolute; top:100%; margin-top:3px; width:100%; height:4px;
-    background:repeating-linear-gradient(90deg,var(--metal) 0 1px,transparent 1px 10%),
-      linear-gradient(var(--metal),var(--metal)) right / 1px 100% no-repeat; opacity:.6;
-  }
-  .store, .turn {
-    position:absolute; top:0; height:100%; transform-origin:left;
-    transition:width .24s ease-out,left .24s ease-out,background-color .22s;
-    background-image:linear-gradient(#fff3, transparent 26%,#11291b24 76%,#fff4);
-  }
-  .store { width:var(--split); background-color:var(--charge); transform:scaleX(var(--bank)) }
+  .track { position:relative; height:7px; background:#dae0d7; box-shadow:inset 0 1px 2px #14241a25,0 1px 0 #fff8 }
   .turn {
-    left:var(--split); width:var(--portion); background-color:var(--accent); transform:scaleX(var(--left));
-    box-shadow:inset -4px 0 4px var(--glow),0 0 10px #73ba9d6b;
+    position:absolute; inset:0; transform-origin:left; transform:scaleX(var(--left));
+    background:linear-gradient(#fff3, transparent 26%,#11291b24 76%,#fff4),var(--accent);
+    box-shadow:inset -4px 0 4px var(--glow),0 0 9px #73ba9d59;
   }
-  .pin {
-    position:absolute; left:var(--split); top:-4px; bottom:-5px; width:2px; margin-left:-1px;
-    background:var(--ink); box-shadow:0 0 0 1px #fffdf6; transition:left .24s ease-out;
+  .scale { display:flex; justify-content:space-between; color:#526457; font:.67rem/1 var(--mono); margin-top:3px }
+  .scale span { position:relative; width:0; display:grid; justify-content:center; padding-top:5px }
+  .scale span::before { content:""; position:absolute; top:0; background:#839e8d; width:1px; height:3px }
+  .scale span:not(:first-child,:last-child)::after {
+    content:""; position:absolute; bottom:calc(100% + 3px); width:1px; height:7px; background:var(--paper);
   }
-  .pin::before {
-    content:""; position:absolute; left:-2px; top:-2px; width:6px; height:6px;
-    transform:rotate(45deg); background:#fffdf6; border:2px solid var(--ink); box-sizing:border-box;
+  .face [data-time], #credit { color:var(--accent) }
+  #credit { font-size:.92rem }
+  .digital { display:grid; grid-template-columns:repeat(2,1fr); gap:3px; text-align:center }
+  .digital span {
+    padding:13px 0; border:1px solid var(--line); background:#fffdf6;
+    font:600 clamp(1.1rem,5vw,1.56rem)/1.2 var(--mono);
   }
-  .twin { display:grid; gap:13px }
-  .twin .face { margin:0 }
-  .twin .track:first-child { height:6px }
-  .twin .track:first-child::after { top:auto; bottom:100%; margin-bottom:3px }
-  .twin i { width:100%; left:0 }
-  .twin .store { transform:scaleX(var(--reserve)) }
+  main:not([data-late]) .digital span:first-child, [data-late] .digital span:last-child {
+    color:var(--paper); background:var(--accent); border-color:var(--accent);
+  }
+  main:not([data-late]) .digital span:first-child small, [data-late] .digital span:last-child small { color:var(--paper) }
   .chess {
     position:relative; display:grid; grid-template-columns:1fr .46fr 1fr; align-items:center;
     justify-items:center; margin-top:15px; padding:13px 15px 15px; border:1px solid #756d53;
@@ -81,16 +72,16 @@
       linear-gradient(90deg,#89734e,#eee6cc,#907d59) center/30% 100% no-repeat;
     border-radius:3px; transition:transform .18s ease-out;
   }
-  .chess::before { left:15%; transform:translateY(6px) }
-  .chess::after { right:15% }
-  [data-late] .chess::after { transform:translateY(6px) }
-  [data-late] .chess::before { transform:none }
+  .chess::before { left:15% }
+  .chess::after { right:15%; transform:translateY(6px) }
+  [data-late] .chess::before { transform:translateY(6px) }
+  [data-late] .chess::after { transform:none }
   .clock {
     position:relative; aspect-ratio:1; width:100%; max-width:110px; border-radius:50%; color:var(--accent);
     background:radial-gradient(ellipse at 35% 20%,#fffdf9 35%,#e1e2d5);
     box-shadow:0 0 0 2px #483f2b,0 1px 0 3px #fff7, inset 0 2px 6px #372c1e44;
   }
-  .clock:first-child { color:var(--gold) }
+  .clock:last-child { color:var(--gold) }
   .clock::before,.clock::after {
     content:""; position:absolute; inset:6%; border-radius:50%;
     background:repeating-conic-gradient(currentColor 0deg 1.2deg,transparent 1.2deg 6deg);
@@ -108,16 +99,15 @@
     position:absolute; bottom:50%; left:calc(50% - 1px); width:2px; height:35%; background:currentColor;
     transform-origin:bottom; transform:rotate(calc(var(--left)*1turn)); border-radius:100% 100% 0 0;
   }
-  .clock:first-child .hand { transform:rotate(calc(var(--reserve)*1turn)) }
+  .clock:last-child .hand { transform:rotate(calc(var(--reserve)*1turn)) }
   .hand::after {
     content:""; position:absolute; bottom:-4px; left:-3px; width:8px; height:8px; border-radius:50%;
     background:radial-gradient(circle at 30% 30%,#fff9d8,#b59d6e 50%,#6a5741); box-shadow:0 1px 2px #18241b88;
   }
   .chess .score { text-align:center; font:600 .9rem var(--mono) }
   .score svg { display:block; margin:0 auto 5px }
-  [data-late] { --charge:#9c3d35 }
-  [data-late] .clock:first-child,[data-late] .face span:first-child { color:var(--charge) }
-  [data-over] .pin { display:none }
+  [data-late] .face [data-bank], [data-late] .clock:last-child { color:#9c3d35 }
+  [data-late] .face [data-time] { color:#526457 }
   footer { margin-top:18px; gap:10px; flex-wrap:wrap }
   button {
     background:transparent; color:var(--accent); border:1px solid var(--line); padding:0 16px;
@@ -148,8 +138,6 @@
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="bolt" viewBox="0 0 16 22"><path d="M9 1 1 13h6l-1 8 9-13H9Z"/></symbol>
-  <symbol id="diamond" viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="m10 5 5 5-5 5-5-5Z" fill="currentColor"/></symbol>
-  <symbol id="watch" viewBox="0 0 20 20"><circle cx="10" cy="11.5" r="7"/><path d="M7.5 1.5h5M10 2v2m5.1 2.4 2-2M10 11.5 13 8"/></symbol>
 </svg>
 <main>
   <header>
@@ -164,29 +152,32 @@
     <button id="pause" aria-label="Pause"><svg viewBox="0 0 18 18"><path d="M4 3h3v12H4zm7 0h3v12h-3z"/></svg></button>
   </header>
   <section>
-    <h2><small>01</small>Marke</h2>
+    <h2><small>01</small>Sekundenleiste</h2>
     <div class="instrument">
       <div class="face">
-        <span><svg class="icon"><use href="#diamond"/></svg><b data-bank></b></span>
-        <span><svg class="bolt"><use href="#bolt"/></svg><b data-hits></b></span>
-        <span><b data-time></b><svg class="icon"><use href="#watch"/></svg></span>
+        <span><small>Antwortzeit</small><b data-time></b></span>
+        <span id="credit"></span>
+        <span><small>Zeitkonto</small><b data-bank></b></span>
       </div>
-      <div class="track"><i class="store"></i><i class="turn"></i><i class="pin"></i></div>
+      <div class="track"><i class="turn"></i></div>
+      <div class="scale" aria-hidden="true">
+        <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+      </div>
     </div>
   </section>
   <section>
-    <h2><small>02</small>Doppelspur</h2>
-    <div class="instrument twin">
-      <div class="track"><i class="store"></i></div>
-      <div class="track"><i class="turn"></i></div>
+    <h2><small>02</small>Digitaluhr</h2>
+    <div class="instrument digital">
+      <span><small>Antwortzeit</small><b data-time></b></span>
+      <span><small>Zeitkonto</small><b data-bank></b></span>
     </div>
   </section>
   <section>
     <h2><small>03</small>Schachuhr</h2>
     <div class="instrument chess">
+      <div class="clock"><b data-time></b><i class="hand"></i></div>
+      <div class="score"><svg class="bolt"><use href="#bolt"/></svg><b id="hits"></b></div>
       <div class="clock"><b data-bank></b><i class="hand"></i></div>
-      <div class="score"><svg class="bolt"><use href="#bolt"/></svg><b data-hits></b></div>
-      <div class="clock"><b id="remaining"></b><i class="hand"></i></div>
     </div>
   </section>
   <footer>
@@ -198,56 +189,48 @@
 <script>
   const get = id => document.getElementById(id);
   const main = document.querySelector('main');
-  document.querySelector('.twin').firstElementChild.after(document.querySelector('.face').cloneNode(true));
-  const banks = document.querySelectorAll('[data-bank]'), hits = document.querySelectorAll('[data-hits]');
-  const turns = document.querySelectorAll('.turn'), pace = document.querySelectorAll('[data-time]');
+  const banks = document.querySelectorAll('[data-bank]'), pace = document.querySelectorAll('[data-time]');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const pattern = [.55, 1.21, 2, .4, .86, 2, 1.29, .57, 2, 2, 2, 2];
-  const set = (key, value) => main.style.setProperty('--' + key, value);
-  const seconds = value => (Math.ceil(value * 10) / 10).toFixed(1).replace('.', ',') + ' s';
-  let bank, budget, score, index, elapsed, last, paused, over, frame;
+  const seconds = ticks => (ticks / 100).toFixed(2).replace('.', ',') + ' s';
+  let bank, budget, score, elapsed, last, paused, over, frame, transfer;
   function paint() {
-    const remaining = over ? 0 : budget - elapsed;
-    const reserve = Math.max(0, bank + Math.min(0, remaining));
-    set('left', Math.max(0, remaining) / budget);
-    set('bank', bank ? reserve / bank : 0);
-    set('reserve', reserve / 4);
-    main.toggleAttribute('data-late', remaining <= 0);
-    const value = seconds(reserve);
-    for (const el of banks) if (el.textContent !== value) el.textContent = value;
-    get('remaining').textContent = seconds(Math.max(0, remaining));
+    const left = Math.max(0, budget - elapsed);
+    const reserve = Math.max(0, bank + Math.min(0, budget - elapsed));
+    main.style.setProperty('--left', left / 6);
+    main.style.setProperty('--reserve', reserve / 6);
+    main.toggleAttribute('data-late', left <= 0);
+    for (const el of banks) el.textContent = seconds(Math.round(reserve * 100));
+    for (const el of pace) el.textContent = seconds(Math.round(left * 100));
+    get('hits').textContent = score;
+    get('count').textContent = over ? 'Zeit um' : 'Runde ' + (1 + Math.floor(score / 5));
+    get('hit').textContent = paused ? (over ? 'Neustart' : 'Start') : 'Treffer';
   }
-  function promptTask() {
+  function advance() {
+    const previous = Math.round(bank * 100);
+    bank += budget - elapsed;
+    const saved = Math.round(bank * 100) - previous;
+    score++;
     elapsed = 0;
-    budget = Math.round(Math.max(.65, 2.8 * .94 ** Math.floor(index / 5)) * 10) / 10;
-    set('split', bank * 100 / (4 + budget) + '%');
-    set('portion', budget * 100 / (4 + budget) + '%');
-    for (const el of hits) el.textContent = score;
-    for (const el of pace) el.textContent = seconds(budget);
-    get('count').textContent = over ? 'Zeit um' : 'Runde ' + (1 + Math.floor(index / 5));
-    main.toggleAttribute('data-over', over);
-    if (!calm.matches && !over) {
-      for (const el of turns) el.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],
-        {duration:175,easing:'cubic-bezier(.15,.7,.25,1)'});
+    budget = Math.round(Math.max(.65, 2.8 * .94 ** Math.floor(score / 5)) * 10) / 10;
+    transfer?.cancel();
+    get('credit').textContent = saved > 0 ? '+' + seconds(saved) : '';
+    if (saved > 0) transfer = get('credit').animate([{opacity:1,offset:.8},{opacity:0}],{duration:1400,fill:'forwards'});
+    if (!calm.matches) document.querySelector('.turn').animate(
+      [{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}], {duration:175,easing:'ease-out'});
+    paint();
+  }
+  function sample(now) {
+    elapsed += Math.max(0, now - last) / 1000;
+    last = now;
+    if (elapsed >= budget + bank) {
+      over = true;
+      pause(true);
     }
     paint();
   }
-  function advance(hit) {
-    bank = Math.min(4, Math.max(0, bank + (hit ? (budget-elapsed) * (elapsed < budget ? .5 : 1) : -1)));
-    if (hit) score++;
-    over = bank === 0;
-    if (!over) index++;
-    promptTask();
-  }
   function tick(now) {
-    elapsed += Math.min(.1, (now - last) / 1000);
-    last = now;
-    if (over) {
-      if (elapsed >= 2.4) return restart();
-    } else if (elapsed >= budget + Math.min(1, bank)) advance(false);
-    else if (elapsed >= budget * pattern[index % pattern.length]) advance(true);
-    else paint();
-    frame = requestAnimationFrame(tick);
+    sample(now);
+    if (!paused) frame = requestAnimationFrame(tick);
   }
   function pause(value) {
     paused = value;
@@ -256,17 +239,29 @@
     get('pause').querySelector('path').setAttribute('d', paused ? 'M4 2v14l12-7Z' : 'M4 3h3v12H4zm7 0h3v12h-3z');
     last = performance.now();
     if (!paused) frame = requestAnimationFrame(tick);
+    paint();
   }
   function restart() {
-    index = score = 0;
+    elapsed = score = 0;
+    budget = 2.8;
     bank = 3;
     over = false;
-    promptTask();
-    pause(false);
+    transfer?.cancel();
+    get('credit').textContent = '';
+    pause(true);
   }
-  get('pause').onclick = () => pause(!paused);
+  get('pause').onclick = () => {
+    if (over) restart();
+    pause(!paused);
+  };
   get('reset').onclick = restart;
-  get('hit').onclick = () => over ? restart() : advance(true);
+  get('hit').onclick = () => {
+    if (over) restart();
+    if (paused) return pause(false);
+    sample(performance.now());
+    if (!over) advance();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   restart();
 </script>
 </html>

@@ -704,28 +704,28 @@ test('Blitz uses one audio deadline through retries, pause and a new audio conte
   clock.pause(11);
   assert.equal(clock.remaining(89), budget - 1);
   clock.arm(task, 0, .5);
-  clock.finish(1, true, true);
-  assert.equal(clock.bank, 3 + (budget - 1.5) / 2);
+  clock.finish(1);
+  assert.equal(clock.bank, 3 + budget - 1.5);
   const saved = clock.bank;
   clock.arm({ ...task, id: -1 }, 0, 0);
-  clock.finish(.2, true, false);
-  assert.equal(clock.bank, saved);
+  clock.finish(1.2);
+  assert.ok(Math.abs(clock.bank - saved - 1.6) < 1e-10);
   clock.arm({ ...task, id: -2 }, 0, 0);
-  clock.finish(budget + .5, true, true);
-  assert.equal(clock.bank, saved - .5);
-  for (let i = 3; i <= 5; i++) {
+  clock.finish(budget + 2.45);
+  assert.ok(Math.abs(clock.bank - (saved + 1.6 - 2.45)) < 1e-10);
+  for (let i = 3; i <= 4; i++) {
     clock.arm({ ...task, id: -i }, 0, 0);
-    assert.ok(!clock.due(clock.allowance + .99));
-    assert.ok(clock.due(clock.allowance + 1.01));
-    clock.finish(14, false, false);
+    assert.ok(!clock.due(clock.allowance + 1.01));
+    clock.finish(clock.allowance);
   }
-  assert.ok(clock.bank > 0 && clock.bank < 1);
   clock.arm({ ...task, id: -6 }, 0, 0);
   assert.ok(clock.allowance < budget);
-  assert.ok(clock.due(clock.allowance + clock.bank + .01));
-  clock.finish(10, false, false);
+  const end = clock.allowance + clock.bank;
+  assert.ok(!clock.due(end - .001));
+  assert.ok(clock.due(end));
+  clock.finish(end);
   assert.equal(clock.bank, 0);
-  assert.equal(clock.hits, 3);
+  assert.equal(clock.hits, 5);
   assert.ok(clock.budget(task, 2) < clock.budget(task, -2));
   assert.ok(clock.budget({ ...task, interval: { span: 12 } }, 0) > clock.budget(task, 0));
 });
@@ -758,23 +758,23 @@ test('Blitz samples playable seconds, thirds and bounded leaps in diatonic round
   }
 });
 
-test('Blitz timeouts advance every mode without inventing notes, skill evidence or points', () => {
+test('Blitz keeps unanswered tasks and partial phrases in place until the entire balance expires', () => {
   for (const mode of runInContext('TRAINING_MODES', context)) {
     const p = createProfile();
     p.mode = mode;
     p.preferences.blitz = true;
     const game = new Training(p, randomSource());
-    for (let i = 0; i < 5; i++) {
-      const task = game.current;
-      if (task.notes?.length > 1) assert.equal(game.submitKey(task.note.midi, .1), 'partial');
-      game.skipBlitzTask();
-      assert.equal(task.status, 'miss');
-      assert.ok(!task.index);
-    }
+    const task = game.current, clock = game.blitz;
+    clock.arm(task, 0, 0);
+    if (task.notes?.length > 1) assert.equal(game.submitKey(task.note.midi, .1), 'partial');
+    assert.equal(clock.due(clock.allowance + 2.9), false);
+    assert.equal(clock.due(clock.allowance + 3), true);
+    clock.finish(clock.allowance + 3);
+    assert.equal(clock.hits, 0);
+    assert.equal(game.current, task);
+    assert.equal(game.round.length, 1);
     assert.equal(p.points, 0, mode);
     assert.equal(game.state.attempts.length, 0, mode);
-    game.nextRound();
-    assert.ok(game.current);
     assert.doesNotThrow(() => parseProfile(JSON.stringify(p)));
   }
 });

@@ -1501,10 +1501,38 @@ try {
     await click('#blitz-toggle');
     assert.equal(await page.evaluate('training.blitz?.bank === 3 && !blitzDial.hidden && get("next-delay").disabled'), true);
     await click('#settings-close');
+    const drag = await page.evaluate(`(() => {
+      const dial = get('dial'), r = dial.getBoundingClientRect();
+      const move = (type, x) => dial.dispatchEvent(new PointerEvent(type, {
+        pointerId: 7, pointerType: 'mouse', bubbles: true, buttons: type === 'pointerup' ? 0 : 1,
+        clientX: r.x + r.width * x, clientY: r.y + r.height * .35,
+      }));
+      const start = sphere3d.getSpinState().quats[1];
+      move('pointerdown', .35);
+      move('pointermove', .6);
+      const during = sphere3d.getSpinState().quats[1];
+      move('pointerup', .6);
+      return { start, during, speed: sphere3d.getSpinState().speeds[1] };
+    })()`);
+    assert.notDeepEqual(drag.start, drag.during, 'A drag must act even between two frames');
+    assert.ok(drag.speed > .1, 'A short flick should keep its momentum');
+    await eventually(async () => {
+      const after = await page.evaluate('sphere3d.getSpinState().quats[1]');
+      return after.some((v, i) => Math.abs(v - drag.during[i]) > 1e-5);
+    }, 'The frame stopped on release');
     await click('#session');
     await eventually(() => page.evaluate('cue && audio.context.currentTime > cue.start'), 'Blitz did not start');
-    await page.evaluate('playKey(sounding(training.current.note.midi))');
-    assert.ok(await page.evaluate('training.blitz.hits === 1 && training.blitz.bank > 3'));
+    const timeCheck = await page.evaluate(`(() => {
+      const { start, allowance, bank } = training.blitz;
+      const width = blitzTurn.offsetWidth;
+      const before = audio.context.currentTime;
+      playKey(sounding(training.current.note.midi));
+      const after = audio.context.currentTime;
+      return training.blitz.hits === 1 && training.blitz.bank >= bank + allowance - (after - start) - 1e-8
+        && training.blitz.bank <= bank + allowance - (before - start) + 1e-8
+        && width === blitzTurn.offsetWidth && blitzDelta.textContent.startsWith('+');
+    })()`);
+    assert.ok(timeCheck, 'The entire unused time should be credited on a fixed scale');
     await eventually(() => page.evaluate('audio.context.currentTime > cue.start + .1'), 'Missing second prompt');
     assert.equal(await page.evaluate(`(() => {
       const start = training.blitz.start;
@@ -1517,8 +1545,21 @@ try {
     await click('#session');
     await eventually(() => page.evaluate('!!cue'), 'Blitz did not resume');
     assert.equal(await page.evaluate('training.blitz.spent'), spent);
-    await page.evaluate('training.blitz.spent = training.blitz.allowance + 1.1');
-    await eventually(() => page.evaluate('training.round[1].timedOut && training.round.length === 3'), 'Blitz did not skip');
+    await eventually(() => page.evaluate('audio.context.currentTime > cue.start'), 'Resumed cue did not play');
+    const waiting = await page.evaluate(`(() => {
+      training.blitz.spent = training.blitz.allowance + 1.1;
+      return cue.playbackId;
+    })()`);
+    await eventually(() => page.evaluate('blitzDial.hasAttribute("data-late")'), 'Missing overtime');
+    await delay(150);
+    assert.equal(await page.evaluate('cue.playbackId'), waiting, 'Overtime must not trigger another prompt');
+    assert.ok(await page.evaluate(`(() => {
+      const clock = training.blitz, bank = clock.bank, start = clock.start;
+      const before = audio.context.currentTime;
+      playKey(sounding(training.current.note.midi));
+      return clock.hits === 2 && training.round.length === 3
+        && Math.abs(bank - clock.bank - 1.1 - (before - start)) < .1;
+    })()`), 'Only the actual overtime should come out of the account');
     await page.evaluate('training.blitz.bank = .1; training.blitz.spent = training.blitz.allowance + .2');
     await eventually(() => page.evaluate('!audio && !blitzFrame && blitzDial.hasAttribute("data-over")'), 'Blitz did not end');
     await click('#session');
@@ -1526,7 +1567,7 @@ try {
     await click('#settings-toggle');
     await click('#blitz-toggle');
     assert.equal(await page.evaluate('!training.blitz && blitzDial.hidden && !get("next-delay").disabled && get("next-delay").value === "500"'), true);
-    console.log('PASS | Blitz recharge, replay, pause, timeout, restart and switch back');
+    console.log('PASS | Blitz exact credit, replay, pause, overtime, timeout, restart and switch back');
   }
 
   if (!uiOnly && !onlyCase && (flightOnly || html.includes('id="flight-panel"'))) {
