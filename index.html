@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.31.4">
+  <meta name="version" content="2026.12.31.7">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -2071,7 +2071,7 @@
                 <div class="settings-pair">
                   <label class="setting-slider">
                     <span class="setting-head"><span data-i18n="settings.sound">Prompted sound</span></span>
-                    <select id="timbre" class="stage-jump-select" aria-label="Prompted sound" data-i18n-aria="settings.sound">
+                    <select id="timbre" class="stage-jump-select" aria-label="Prompted sound" data-i18n-aria="settings.sound" aria-describedby="sound-availability">
                       <option value="auto" data-i18n="timbre.auto">Automatic (Sine)</option>
                       <option value="pure" data-i18n="timbre.pure">Pure (Sine)</option>
                       <option value="piano" data-i18n="timbre.piano">Piano</option>
@@ -2091,7 +2091,7 @@
                 <div class="settings-pair" id="pad-settings-row">
                   <label class="setting-slider">
                     <span class="setting-head"><span data-i18n="settings.padTimbre">Chord pad</span></span>
-                    <select id="pad-timbre" class="stage-jump-select" aria-label="Chord pad" data-i18n-aria="settings.padTimbre">
+                    <select id="pad-timbre" class="stage-jump-select" aria-label="Chord pad" data-i18n-aria="settings.padTimbre" aria-describedby="sound-availability">
                       <option value="juno" data-i18n="padTimbre.juno">80s Warm Pad (Analog)</option>
                       <option value="velvet" data-i18n="padTimbre.velvet">Velvet Strings (soft)</option>
                       <option value="glass" data-i18n="padTimbre.glass">Warm Organ (pure)</option>
@@ -2102,6 +2102,7 @@
                     <input id="pad-level" type="range" min="0" max="100" step="1" value="65">
                   </label>
                 </div>
+                <p class="settings-route-note" id="sound-availability" data-i18n="settings.soundAvailability" hidden>Sounds that caused more recognition errors are temporarily disabled in this mode. All sounds remain available with the on-screen keyboard.</p>
                 <div class="settings-audio-output">
                   <div class="settings-audio-row">
                     <label class="setting-slider">
@@ -19455,6 +19456,7 @@
         'settings.octaveIndependent': 'Octave-independent mode',
         'settings.octaveIndependentDesc': 'Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).',
         'settings.sound': 'Prompted sound',
+        'settings.soundAvailability': 'Sounds that caused more recognition errors are temporarily disabled in this mode. All sounds remain available with the on-screen keyboard.',
         'settings.volume': 'Volume',
       'settings.output': 'Audio output',
       'settings.outputAuto': 'Automatic',
@@ -19717,6 +19719,7 @@
         'settings.octaveIndependent': 'Oktavunabhängig spielen',
         'settings.octaveIndependentDesc': 'Akzeptiert den Zielton in jeder Oktave (z. B. für Kontrabass, Cello, Gitarre oder Geige).',
         'settings.sound': 'Abgefragter Klang',
+        'settings.soundAvailability': 'Klänge mit mehr Erkennungsfehlern sind in diesem Modus vorübergehend gesperrt. Auf der Bildschirmklaviatur bleiben alle Klänge verfügbar.',
         'settings.volume': 'Lautstärke',
       'settings.output': 'Tonausgabe',
       'settings.outputAuto': 'Automatisch',
@@ -20111,8 +20114,11 @@
         if (metaEl) metaEl.textContent = modeState(profile, mode).completed
           ? `${fmtPct(100)} ✦` : fmtPct(progressDisplay(progress).percent);
       }
-      ui.timbre.value = p.timbre;
-      if (ui['pad-timbre']) ui['pad-timbre'].value = p.padTimbre || 'juno';
+      for (const option of ui.timbre.options) option.disabled = !cueAllowed(option.value);
+      ui.timbre.value = selectedTimbre();
+      for (const option of ui['pad-timbre'].options) option.disabled = !padAllowed(option.value);
+      ui['pad-timbre'].value = currentPadTimbre();
+      get('sound-availability').hidden = keyboardOnly();
       if (ui['pad-level']) {
         ui['pad-level'].value = p.padLevel ?? 65;
         ui['pad-level-value'].textContent = fmtPct(Math.round(p.padLevel ?? 65));
@@ -20357,9 +20363,9 @@
         dialW: 320, dialH: 320,
       };
       const reducedMotionMql = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-      const coarsePointerMql = window.matchMedia?.('(pointer: coarse)');
+      const compactMql = window.matchMedia?.('(pointer: coarse), (max-width: 540px), (max-height: 540px)');
       const reducedMotion = () => Boolean(reducedMotionMql?.matches);
-      const isCompactViewport = () => Boolean(coarsePointerMql?.matches) || Math.min(window.innerWidth, window.innerHeight) <= 540;
+      const isCompactViewport = () => compactMql?.matches ?? (Math.min(window.innerWidth, window.innerHeight) <= 540);
 
       // Matrix math (column-major Float32Array, zero per-frame allocations)
       const M = () => new Float32Array(16);
@@ -20521,11 +20527,10 @@
       }
 
       // Lagging outer harmony sphere & true 3D inertial sloshing progress volume.
-      const LIQUID_R = .962;
+      const LIQUID_R = .962, LIQUID_LEVEL = Q();
       const fluid = {
-        q: Q(), w: V3(),
-        liqQ: Q(), liqW: V3(),
-        qTarget: Q(), liqTarget: Q(),
+        q: Q(), w: V3(), qTarget: Q(),
+        liqQ: Q(), liqW: V3(), coupling: 0,
         liqRel: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
         pole: new Float32Array([0, -LIQUID_R, 0]),
         tilt: new Float32Array(2),
@@ -21046,6 +21051,7 @@
       // ── The way between the rings ──
       // The bodies as plain numbers in the space of the picture, collected once before a search.
       const hoops = new Float32Array(4*8), balls = new Float32Array(2*4), struts = new Float32Array(64*7);
+      const CLEARANCE = .075, STRUT_R = .022, bounds = new Float32Array(64*4);
       let hoopCount = 0, strutCount = 0, gate = -1;
       function addHoop(m, R, half) {
         const o = hoopCount++*8, s = Math.hypot(m[8], m[9], m[10]) || 1;
@@ -21069,17 +21075,32 @@
             l += e*e;
           }
           struts[o+6] = 1/l;
+          // A path outside this sphere around the strut cannot incur a proximity penalty.
+          const h = (strutCount-1)*4;
+          for (let k = 0; k < 3; k++) bounds[h+k] = struts[o+k] + .5*struts[o+3+k];
+          bounds[h+3] = (.5*Math.sqrt(l) + STRUT_R + BEAD_R + CLEARANCE + 1e-6)**2;
         }
         for (let k = 0; k < 3; k++) { balls[k] = mNorth[12+k]; balls[4+k] = mReplay[12+k]; }
         balls[3] = state.facets < .5 ? .07 : -1; balls[7] = .104;
         if (state.halo < .5) { gate = hoopCount; addHoop(mOuter, .99, 0); hoopCount--; }
       }
+      // All candidate paths are sampled at the same times. Predict the turn of the middle
+      // body once at each time and check widely spaced points first to reject blocked paths early.
+      const turns = new Float64Array(64*3), order = new Uint8Array(64), radii = new Float64Array(64);
+      function planSamples(steps, slot) {
+        const w = goal.spin, speed = Math.hypot(w[0], w[1], w[2]) || 1e-6;
+        let n = 0;
+        for (let first = 3; first < 7; first++) for (let j = first; j < steps; j += 4) {
+          order[n++] = j;
+          const a = -speed * (j/steps*slot), c = Math.cos(a);
+          turns[3*j] = c; turns[3*j+1] = Math.sin(a)/speed; turns[3*j+2] = (1-c)/(speed*speed);
+        }
+      }
       const vR = new Float32Array(3);
-      function room(at, u, ahead = 0) {
+      function room(at, u, j) {
         let free = 9;
-        // The middle turns on while the bead is under way: look at where it will be by then.
-        const w = goal.spin, speed = Math.hypot(w[0], w[1], w[2]) || 1e-6, turn = -speed*ahead, ct = Math.cos(turn), st = Math.sin(turn)/speed, p = vR;
-        const along = (w[0]*at[0] + w[1]*at[1] + w[2]*at[2])/(speed*speed)*(1-ct);
+        const w = goal.spin, ct = turns[3*j], st = turns[3*j+1], p = vR;
+        const along = (w[0]*at[0] + w[1]*at[1] + w[2]*at[2])*turns[3*j+2];
         p[0] = at[0]*ct + (w[1]*at[2]-w[2]*at[1])*st + w[0]*along;
         p[1] = at[1]*ct + (w[2]*at[0]-w[0]*at[2])*st + w[1]*along;
         p[2] = at[2]*ct + (w[0]*at[1]-w[1]*at[0])*st + w[2]*along;
@@ -21088,13 +21109,15 @@
           const d = Math.sqrt(Math.max(0, x*x + y*y + z*z - h*h)) - hoops[o+6];
           free = Math.min(free, Math.sqrt(d*d + h*h) - hoops[o+7]);
         }
-        let near = 81;
-        for (let o = 0; o < strutCount*7; o += 7) {
+        let near = (STRUT_R + BEAD_R + CLEARANCE)**2;
+        for (let o = 0, h = 0; o < strutCount*7; o += 7, h += 4) {
+          const mx = p[0]-bounds[h], my = p[1]-bounds[h+1], mz = p[2]-bounds[h+2];
+          if (mx*mx + my*my + mz*mz > bounds[h+3]) continue;
           const x = p[0]-struts[o], y = p[1]-struts[o+1], z = p[2]-struts[o+2], ex = struts[o+3], ey = struts[o+4], ez = struts[o+5];
           const t = Math.min(1, Math.max(0, (x*ex + y*ey + z*ez)*struts[o+6])), dx = x-t*ex, dy = y-t*ey, dz = z-t*ez;
           near = Math.min(near, dx*dx + dy*dy + dz*dz);
         }
-        free = Math.min(free, Math.sqrt(near) - .022);
+        if (strutCount) free = Math.min(free, Math.sqrt(near) - STRUT_R);
         for (let o = 0; o < 8; o += 4) {
           const x = p[0]-balls[o], y = p[1]-balls[o+1], z = p[2]-balls[o+2];
           free = Math.min(free, Math.sqrt(x*x + y*y + z*z) - balls[o+3]);
@@ -21123,6 +21146,7 @@
         // The struts of the chromatic body are thin and reach further in than the rings.
         const shift = Math.random()*97, caged = state.facets > .5, steps = caged ? 64 : 40, inner = caged ? .42 : .52;
         surveyRoom();
+        planSamples(steps, slot);
         let others = 0;
         for (const o of beads) {
           if (o === b || o.phase !== FLY || others >= OTHERS) continue;
@@ -21149,22 +21173,24 @@
           shape(b, fixed, extra);
           takeOff(b, w0, slot);
           let score = Math.abs(b.bend + (fixed ? 0 : .15))*.35 + (fixed ? Math.abs(extra)*.02 : (6.7 - b.span)*.16 + Math.abs(b.tilt + .85)*.3) + Math.random()*.15;
-          let free = 9, apart = 9, last = 0;
-          for (let j = 3; j < steps && score < best; j++) {
-            const x = j/steps, u = pointAt(vB, b, b.from + travelled(b, x)), r = spot.r;
-            // Always outward, never beyond the goal.
-            if (r < last - .004) score += (last - r)*30;
+          let free = 9, apart = 9;
+          for (let n = 0; n < steps-3 && score < best; n++) {
+            const j = order[n], u = pointAt(vB, b, b.from + travelled(b, j/steps)), r = spot.r;
+            radii[j] = r;
             if (r > goal.r + .01) score += (r - goal.r)*30;
-            last = r;
             if (r > inner) {
-              const f = room(vB, u, x*slot);
-              if (f < free) { score += (Math.max(0, .075 - f) - Math.max(0, .075 - free))*26; free = f; }
+              const f = room(vB, u, j);
+              if (f < free) { score += (Math.max(0, CLEARANCE - f) - Math.max(0, CLEARANCE - free))*26; free = f; }
             }
             // Where will the other beads be at that moment?
             if (r > .42) for (let o = j*OTHERS*3, last = o + others*3; o < last; o += 3) {
               const dx = paths[o]-vB[0], dy = paths[o+1]-vB[1], dz = paths[o+2]-vB[2], d = Math.sqrt(dx*dx + dy*dy + dz*dz);
               if (d < apart) { score += (Math.max(0, .17 - d) - Math.max(0, .17 - apart))*18; apart = d; }
             }
+          }
+          // Check outward motion in time order only for paths still in contention.
+          for (let j = 4; j < steps && score < best; j++) {
+            if (radii[j] < radii[j-1] - .004) score += (radii[j-1] - radii[j])*30;
           }
           if (score < best) { best = score; pick.span = b.span; pick.tilt = b.tilt; pick.bend = b.bend; pick.s0 = b.s0; pick.s1 = b.s1; pick.c1 = extra; pick.free = free; }
         }
@@ -21441,15 +21467,13 @@
         matMul(mThirdMid, mMid, matEuler(mTmp, 0, axis+spread, 0));
         scaleMat3(mThirdMid, .984);
 
-        // Couple the outer optical sphere to mMid and the 3D progress liquid horizon to mBaseSpin
-        // (level at rest with zero artificial ring tilt, yet full 3D inertia & slosh when dragged!).
+        // The glass follows the middle body. Gravity keeps the liquid's rest frame level.
         const invMidS = 1 / (Math.hypot(mMid[0], mMid[1], mMid[2]) || 1);
         matToQuat(fluid.qTarget, mMid, invMidS);
-        const invBaseS = 1 / (Math.hypot(mBaseSpin[0], mBaseSpin[1], mBaseSpin[2]) || 1);
-        matToQuat(fluid.liqTarget, mBaseSpin, invBaseS);
-        if (!fluid.ready || dt <= 0) {
+        if (!fluid.ready) {
           fluid.q.set(fluid.qTarget);
-          fluid.liqQ.set(fluid.liqTarget);
+          fluid.liqQ.set(LIQUID_LEVEL);
+          fluid.coupling = 0;
           fluid.w[0] = fluid.w[1] = fluid.w[2] = 0;
           fluid.liqW[0] = fluid.liqW[1] = fluid.liqW[2] = 0;
           fluid.lagVec[0] = fluid.lagVec[1] = fluid.lagVec[2] = 0;
@@ -21457,11 +21481,15 @@
           fluid.lagAng = 0;
           fluid.slosh = 0;
           fluid.ready = true;
-        } else {
-          // Interactive rotational inertia & fluid slosh work identically under reduced motion
-          // (just like ring dragging), while staying calm (<1 deg lag) during gentle idle drift.
+        } else if (dt > 0) {
           stepQuatSpring(fluid.q, fluid.w, fluid.qTarget, 10.5, 3.2, dt, null);
-          fluid.lagAng = stepQuatSpring(fluid.liqQ, fluid.liqW, fluid.liqTarget, 4.6, 1.15, dt, fluid.lagVec);
+          // A turn transfers angular velocity. Let the glass coast while the liquid swings back.
+          if (fluid.coupling > 0) {
+            const w = spin.bodies[1].w, mix = 1 - Math.exp(-dt * fluid.coupling);
+            for (let k = 0; k < 3; k++) fluid.liqW[k] += (w[k] - fluid.liqW[k]) * mix;
+            fluid.coupling = fluid.coupling > .001 ? fluid.coupling * Math.exp(-8 * dt) : 0;
+          }
+          fluid.lagAng = stepQuatSpring(fluid.liqQ, fluid.liqW, LIQUID_LEVEL, 11, 2.7, dt, fluid.lagVec);
         }
         qToMat4(mField, fluid.q);
         qToMat4(mLiquid, fluid.liqQ);
@@ -21531,6 +21559,7 @@
       let lastAuraOp = '', lastAuraTf = '';
       const mobileGpu = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
       let perfTier = 0, ewmaFrameMs = 4.0, slowFrames = 0, fastFrames = 0, audioYieldUntil = 0;
+      let slowDraw = false, framePeriod = 0, nextFrame = 0;
 
       function syncReplayOverlay() {
         if (!replayBtn || state.dialW <= 0 || state.dialH <= 0) return;
@@ -21925,10 +21954,12 @@
             if (vTag < 5.5) {
               vec3 lamp = mix(uGlow, vec3(1.0, .82, .42), .52);
               for (int i = 0; i < 4; i++) {
+                // placeBeads fills the light slots from the front.
+                float power = uBeads[i].w;
+                if (power <= 0.0) break;
                 vec3 toBead = uBeads[i].xyz - vWorldPos;
                 float r2 = dot(toBead, toBead) + .00001;
                 vec3 Lb = toBead * inversesqrt(r2);
-                float power = uBeads[i].w;
                 float fall = power / (1.0 + r2 * 34.0);
                 col *= 1.0 - .50 * min(1.0, power) * exp(-r2 * 130.0);
                 col += lamp * (max(.22 + .78 * dot(N, Lb), 0.0) * fall * 1.05 + pow(max(dot(R, Lb), 0.0), 42.0) * fall * 3.4);
@@ -22197,8 +22228,10 @@
                   vec3 o = hash33(n + g);
                   vec3 r = g + o - f;
                   float d = dot(r, r);
-                  if (d < md) { md2 = md; md = d; id = o.x; }
-                  else if (d < md2) { md2 = d; }
+                  // Keep both nearest distances without branching between neighboring pixels.
+                  id = d < md ? o.x : id;
+                  md2 = min(md2, max(md, d));
+                  md = min(md, d);
                 }
               }
             }
@@ -22241,13 +22274,15 @@
 
             // The impact and the first drop of progress share the liquid's south pole.
             vec3 pL = normalize(vLiqPos);
-            float poleAng = acos(clamp(-pL.y, -1.0, 1.0));
             float pRipple = 0.0;
             float pImpact = 0.0;
-            addSphereWave(uHitWaves.x, poleAng, pRipple, pImpact);
-            addSphereWave(uHitWaves.y, poleAng, pRipple, pImpact);
-            addSphereWave(uHitWaves.z, poleAng, pRipple, pImpact);
-            addSphereWave(uHitWaves.w, poleAng, pRipple, pImpact);
+            if (any(lessThan(uHitWaves, vec4(2.0)))) {
+              float poleAng = acos(clamp(-pL.y, -1.0, 1.0));
+              addSphereWave(uHitWaves.x, poleAng, pRipple, pImpact);
+              addSphereWave(uHitWaves.y, poleAng, pRipple, pImpact);
+              addSphereWave(uHitWaves.z, poleAng, pRipple, pImpact);
+              addSphereWave(uHitWaves.w, poleAng, pRipple, pImpact);
+            }
             float sw = evalStageWave(vWorldPos, uStageWave);
 
             // 1. Diatonic Raumzeit-Linse (gravitational Einstein photon-ring + curved optical caustics)
@@ -22448,6 +22483,7 @@
             float surfY = clamp(y0 + liqWave(vLocalPos.xz, uTime, uSlosh, uTilt, env) * R, -R * 0.995, R * 0.995);
             float dH = (vLocalPos.y - surfY) / R;
             float fill = liqFillMask(dH, uProgress);
+            if (fill <= 0.0 && uSweep <= 0.002 && uStageWave.y <= 0.001 && uStageGlow <= 0.0) discard;
 
             float yN = clamp(vLocalPos.y / R * 0.5 + 0.5, 0.0, 1.0);
             float dSwp = (yN - uSweep) / 0.14;
@@ -22541,6 +22577,7 @@
             float NdotV = clamp(dot(N, V), 0.0, 1.0);
 
             float sR = sqrt(max(0.0, 1.0 - NdotV * NdotV));
+            if (sR <= 0.74 || sR >= 0.992) discard;
             float outerFade = smootherstep(0.992, 0.900, sR);
             outerFade = outerFade * outerFade;
             float innerFade = smootherstep(0.74, 0.915, sR);
@@ -22736,17 +22773,25 @@
           rorigins: gl.getUniformLocation(glowProg, 'uRingOrigins'),
         };
 
+        // Consecutive meridians, cage joints and beads share their buffers and material.
+        let boundMesh = null, boundMetal = null;
         const drawSolid = (mesh, modelMat, metalRgb) => {
           matMul(mvp, vp, modelMat);
           gl.uniformMatrix4fv(loc.mvp, false, mvp);
           gl.uniformMatrix4fv(loc.model, false, modelMat);
-          gl.uniform3f(loc.metal, metalRgb[0], metalRgb[1], metalRgb[2]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
-          gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, 0);
-          gl.vertexAttribPointer(loc.norm, 3, gl.FLOAT, false, 32, 12);
-          gl.vertexAttribPointer(loc.ang, 1, gl.FLOAT, false, 32, 24);
-          gl.vertexAttribPointer(loc.tag, 1, gl.FLOAT, false, 32, 28);
+          if (metalRgb !== boundMetal) {
+            gl.uniform3f(loc.metal, metalRgb[0], metalRgb[1], metalRgb[2]);
+            boundMetal = metalRgb;
+          }
+          if (mesh !== boundMesh) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
+            gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 32, 0);
+            gl.vertexAttribPointer(loc.norm, 3, gl.FLOAT, false, 32, 12);
+            gl.vertexAttribPointer(loc.ang, 1, gl.FLOAT, false, 32, 24);
+            gl.vertexAttribPointer(loc.tag, 1, gl.FLOAT, false, 32, 28);
+            boundMesh = mesh;
+          }
           gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
         };
 
@@ -22939,6 +22984,7 @@
         };
 
         drawWebGL = () => {
+          boundMesh = boundMetal = null;
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -23409,6 +23455,7 @@
         drag.driveW[0] = dx; drag.driveW[1] = dy; drag.driveW[2] = dz;
 
         const braking = fade < 0.35;
+        if (!braking) fluid.coupling = 6;
         let maxSp = 0;
         for (const b of spin.bodies) {
           const tx = dx * b.spinRatio, ty = dy * b.spinRatio, tz = dz * b.spinRatio;
@@ -23683,7 +23730,10 @@
         if (drawWebGL) drawWebGL();
         else drawFallback2D();
         const workMs = performance.now() - tWork0;
-        ewmaFrameMs = ewmaFrameMs * .88 + workMs * .12;
+        // A single shader warm-up or long browser pause should not depress the next few seconds.
+        ewmaFrameMs = ewmaFrameMs * .88 + Math.min(workMs, 34) * .12;
+        if (ewmaFrameMs > 13) slowDraw = true;
+        else if (ewmaFrameMs < 9) slowDraw = false;
         if (ewmaFrameMs > (perfTier === 0 ? 10.5 : 16.5) || workMs > 24) {
           slowFrames++; fastFrames = 0;
           if (slowFrames >= 14 && perfTier < 2) {
@@ -23705,11 +23755,25 @@
 
       // Dialog backdrops blur the sphere, so every frame drawn underneath costs a
       // full-screen re-blur. A slow tick is enough while it is covered.
-      const covered = () => Boolean(document.querySelector('dialog[open]'));
+      const dialogs = document.getElementsByTagName('dialog');
+      function covered() {
+        for (let i = 0; i < dialogs.length; i++) if (dialogs[i].open) return true;
+        return false;
+      }
       const isBurstActive = () => drag.dragging || drag.down || state.morph.active || state.stageWave > 0 ||
+        spin.driftBlend < .98 || (state.halo > .005 && fluid.slosh > .02) ||
         state.miss > 0 || state.sweep > 0 || pointCount > 0 || lastBead?.phase > 0 || hitEnv > .015 || state.wrongFlash > .02 ||
-        fluid.hitWaves[0] < 1.8 || fluid.hitWaves[1] < 1.8 || ringWaves[0] < 1.8 || ringWaves[1] < 1.8 ||
+        fluid.hitWaves[0] < 1.8 || fluid.hitWaves[1] < 1.8 || fluid.hitWaves[2] < 1.8 || fluid.hitWaves[3] < 1.8 ||
+        ringWaves[0] < 1.8 || ringWaves[1] < 1.8 || ringWaves[2] < 1.8 || ringWaves[3] < 1.8 ||
         Math.abs(state.targetProgress - state.progress) > .003;
+      function targetFps() {
+        if (covered()) return 15;
+        // After a resolution adjustment the renderer may already have headroom again.
+        const busy = perfTier >= 2 || (perfTier === 1 && slowDraw);
+        if (isBurstActive()) return busy ? 30 : 60;
+        if (busy) return 20;
+        return perfTier || mobileGpu || isCompactViewport() ? 30 : 60;
+      }
       function loop(now) {
         state.raf = 0;
         if (document.hidden) return;
@@ -23718,18 +23782,17 @@
           state.raf = requestAnimationFrame(loop);
           return;
         }
-        const wait = now - state.lastNow;
-        const isCov = covered();
-        const burst = !isCov && isBurstActive();
-        const compact = mobileGpu || isCompactViewport();
-        // Pace ambient slow-drift at ~30 FPS on mobile (and adapt gracefully under thermal/power-saving load)
-        // while keeping active beams, hits, morphs and touch dragging fluid.
-        const minWait = isCov ? 66
-          : perfTier >= 2 ? (burst ? 31 : 48)
-          : perfTier === 1 ? (burst ? 23 : 40)
-          : compact ? (burst ? 15.5 : 31)
-          : 15.5;
-        if (wait >= minWait) renderFrame(now);
+        // Pace against a running deadline. A slightly early display tick should not cost a
+        // whole frame, and a missed tick (including an audio yield) never queues extra draws.
+        const period = 1000 / targetFps(), tolerance = 1.5;
+        if (period !== framePeriod || !state.lastNow) {
+          framePeriod = period;
+          nextFrame = state.lastNow + period;
+        }
+        if (now + tolerance >= nextFrame) {
+          nextFrame = (now + tolerance >= nextFrame + period ? now : nextFrame) + period;
+          renderFrame(now);
+        }
         state.raf = requestAnimationFrame(loop);
       }
       function kick() {
@@ -24912,9 +24975,39 @@
       sphere3d?.setEnergy(a);
     }
 
+    // Temporary microphone limits from matched playback/answer trials. Keep the saved
+    // choice intact so switching back to a suitable course or the keyboard restores it.
+    function keyboardOnly() {
+      return pianoOpen && !audio?.tracker && !flight?.active;
+    }
+
+    function cueAllowed(name) {
+      if (name === AUTO_TIMBRE || name === 'pure' || keyboardOnly()) return true;
+      const mode = profile.mode;
+      if (isHarmonyMode(mode) && profile.preferences.padLevel > 0) return false;
+      if (isTripleMode(mode)) return name !== 'piano' && name !== 'epiano' && name !== 'harp';
+      if (isPairMode(mode)) return name !== 'piano';
+      // With the pad muted an entire harmony course can include all three phrase lengths.
+      return name === 'felt' || name === 'wood';
+    }
+
+    function padAllowed(name) {
+      return name !== 'velvet' || keyboardOnly();
+    }
+
+    function selectedTimbre() {
+      const name = profile.preferences.timbre;
+      return cueAllowed(name) ? name : AUTO_TIMBRE;
+    }
+
     function currentTimbre() {
-      if (profile.preferences.timbre !== AUTO_TIMBRE) return profile.preferences.timbre;
-      return 'pure';
+      const name = selectedTimbre();
+      return name === AUTO_TIMBRE ? 'pure' : name;
+    }
+
+    function currentPadTimbre() {
+      const name = profile.preferences.padTimbre;
+      return padAllowed(name) ? name : 'juno';
     }
 
     function statusText(key) {
@@ -24953,7 +25046,7 @@
         secondMidi, thirdMidi,
         again: audio.tracker && (retry || reason === 'recovery') ? training.secondChance.map(sounding) : null,
         pad: chord && { voices: chord.voices?.map(sounding) },
-        padTimbre: p.padTimbre,
+        padTimbre: currentPadTimbre(),
         padLevel: p.padLevel,
         strictEcho: p.strictEcho,
         cueDurationMs: p.cueDurationMs,
@@ -26605,7 +26698,11 @@
     let lastTimbreInput = null;
     function applyTimbreSelection(preview = true, fromInput = false) {
       const next = ui.timbre.value;
-      if (![AUTO_TIMBRE, ...TIMBRES].includes(next)) return;
+      if (![AUTO_TIMBRE, ...TIMBRES].includes(next) || !cueAllowed(next)) {
+        ui.timbre.value = selectedTimbre();
+        return;
+      }
+      if (!preview && next === selectedTimbre()) return;
       const changed = profile.preferences.timbre !== next;
       profile.preferences.timbre = next;
       if (changed) {
@@ -26636,7 +26733,7 @@
       if (ctx.state !== 'running') return;
       const curGain = padGain(profile.preferences.padLevel);
       if (curGain <= 0) return;
-      const samples = renderPadChord([48, 55, 60, 64], profile.preferences.padTimbre || 'juno', ctx.sampleRate, 1.35);
+      const samples = renderPadChord([48, 55, 60, 64], currentPadTimbre(), ctx.sampleRate, 1.35);
       startPreviewSamples(ctx, samples, volumeGain(profile.preferences.volume) * curGain, resumed ? .05 : .012);
     }
 
@@ -26645,7 +26742,11 @@
       const sel = ui['pad-timbre'];
       if (!sel) return;
       const next = sel.value;
-      if (!PAD_TIMBRES.includes(next)) return;
+      if (!PAD_TIMBRES.includes(next) || !padAllowed(next)) {
+        sel.value = currentPadTimbre();
+        return;
+      }
+      if (!preview && next === currentPadTimbre()) return;
       const changed = profile.preferences.padTimbre !== next;
       profile.preferences.padTimbre = next;
       if (changed) {
