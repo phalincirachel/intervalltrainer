@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2027.01.01">
+  <meta name="version" content="2027.01.01.2">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -13499,6 +13499,8 @@
         this.moves = Array.from({ length: 13 }, () => new Float32Array(asked * 32));
         this.strikes = new Float32Array(asked * 24);
         this.known = Array.from({ length: 32 }, () => new Float32Array(asked));
+        // The last levels without the app's own sound
+        this.left = Array.from({ length: 16 }, () => new Float32Array(notes));
         this.input = new Float32Array(224);
         this.extra = new Float32Array(32);
         this.sums = new Float32Array(32);
@@ -13682,6 +13684,7 @@
         this.levels(reference, reference.length - shift, waves[0], sent, this.sentParts);
         this.levels(reference, reference.length - shift - Math.round(2 * ANALYSIS_INTERVAL * this.sampleRate), waves[0], this.earlier, this.earlierParts);
         this.takeAway(shift);
+        this.left[now % 16].set(this.rest);
         let n = 0;
         for (let k = 5; k < 60; k++) if (sent[k] > -62) many[n++] = mic[k] - sent[k];
         const gain = this.usual(this.past[1], n ? this.median(many, n) : -40);
@@ -13787,6 +13790,33 @@
         for (let i = 0; i < frames; i++) least = Math.min(least, this.odds(note, back + i));
         return least;
       }
+
+      // The level of a note without the app's own sound (dB).
+      leftOf(note, back = 0) {
+        return this.left[(this.frames - 1 - back) % 16][clamp(Math.round(note) - this.low, 0, this.notes - 1)];
+      }
+
+      softest(note, frames) {
+        let least = Infinity;
+        for (let i = 0; i < frames; i++) least = Math.min(least, this.leftOf(note, i));
+        return least;
+      }
+
+      // A note that still rings can look like a strike for seconds, above all after the app has
+      // played the same one. But only a new strike makes it louder and the odds jump at once.
+      struckAgain(note) {
+        if (this.frames < 16) return false;
+        let least = Infinity, top = -Infinity, second = -Infinity;
+        for (let back = 3; back < 9; back++) least = Math.min(least, this.odds(note, back));
+        if (this.steady(note) < least + EAR_JUMPS) return false;
+        // Where the question begins or ends, a single frame may stand out.
+        for (let back = 5; back < 14; back++) {
+          const was = this.leftOf(note, back);
+          if (was > top) { second = top; top = was; }
+          else if (was > second) second = was;
+        }
+        return this.softest(note, 2) >= second + EAR_RISES;
+      }
     }
 
     // Log odds from which a note counts as struck. After a right first note the asked second one
@@ -13802,6 +13832,9 @@
     const EAR_OTHER_PAD = 4.5;
     // A first note that still rang has to be struck again more clearly.
     const EAR_AGAIN = 2;
+    // Struck again while it still rings: by so much the odds jump and the level rises (dB). That
+    // proves the strike for so long (s), and so long a struck note may ring (s).
+    const EAR_JUMPS = 2, EAR_RISES = 3, EAR_PROVES = .15, EAR_RINGS = 5;
     // How much surer it has to be of a note that the app plays itself, and then in its echo (s).
     const EAR_OWN = .5, EAR_ECHO = 2, EAR_ECHO_ENDS = .4, EAR_ECHO_FADES = .15;
     // Nobody answers a question sooner than this after its last note began (s).
@@ -14311,6 +14344,7 @@
         this.ear.hear(input, reference, delay, time);
         this.watchArrival(time, delay);
         this.watchEcho(time);
+        this.watchRinging(time, delay);
         this.watchFirst(time, delay);
       }
 
@@ -14383,7 +14417,7 @@
         let best = null, most = -Infinity;
         for (let i = 0; i < again.length; i++) {
           const midi = again[i], odds = ear.steady(midi), rang = !i && again.length > 1;
-          if (odds <= most || rang && !prompt.faded || odds < sure + this.ownCaution(midi, since) || rang && odds < EAR_AGAIN) continue;
+          if (odds <= most || rang && !prompt.faded || !i && !rang && this.onlyRings(midi, time) || odds < sure + this.ownCaution(midi, since) || rang && odds < EAR_AGAIN) continue;
           let clear = true;
           for (let other = 50; clear && other <= 88; other++) {
             clear = Math.abs(other - midi) < .6 || ear.steady(other) <= odds - 1 || this.ownCaution(other, since) > 0;
@@ -15346,6 +15380,7 @@
         const delay = this.padDelay(room);
         this.ear.hear(heard, reference, delay, time);
         this.watchEcho(time);
+        this.watchRinging(time, delay);
         this.watchFirst(time, delay);
         if (started) this.chords.ask(this.expects ?? hzToMidi(this.prompt.base), this.prompt.end + delay + .10);
         else this.chords.ask(null, Infinity);
@@ -15434,6 +15469,7 @@
           if (!this.quickRoom && (next || odds < EAR_SURE + EAR_BEYOND) || !next && (!prompt.faded || time < (prompt.secondBase ? prompt.lastJoin : prompt.start) + delay + EAR_EARLIEST)) return false;
         }
         if (!next && this.secondVouches(asked, odds, since)) return true;
+        if (!next && this.onlyRings(asked, time)) return false;
         const near = other && !prompt.vouched && Math.abs(asked - lastPlayed) < 2.6;
         if (odds < (near ? EAR_NEAR : other ? EAR_NEXT : EAR_SURE) + caution) return false;
         for (let midi = 50; midi <= 88; midi++) {
@@ -15494,6 +15530,44 @@
         return this.cueNotes().some(kin) || this.pad?.voices?.some(kin) ? caution : 0;
       }
 
+      // The last answer may be the first note of the next question. Whoever holds the key has not
+      // answered yet: such a note counts only if it was struck again.
+      watchRinging(time, delay) {
+        const { ear, prompt } = this;
+        if (!prompt?.base || this.lastCommitTime > prompt.start || !ear.ready || ear.time !== time) return;
+        const first = hzToMidi(prompt.firstBase ?? prompt.base);
+        if (!this.mayRing(first, time)) return;
+        // How loud it rings just before the question can be heard
+        if (time >= prompt.start && prompt.rang === undefined) {
+          prompt.rang = -Infinity;
+          for (let back = 0; back < 6; back++) prompt.rang = Math.max(prompt.rang, ear.leftOf(first, back));
+        }
+        // Not the strike that was the last answer. And while the app plays its notes before the last
+        // one, their own beginning and end look like a strike.
+        if (time < this.lastCommitTime + EAR_PROVES || time < (prompt.lastJoin ?? prompt.start) + delay / 2 &&
+            !(prompt.again && time < prompt.start + delay / 2)) return;
+        // Under the last note of the question a strike is hard to see. But what only rings gets
+        // quieter: louder than before the question means struck again as well.
+        const during = time < prompt.end + delay;
+        if (!ear.struckAgain(first) && !(during && ear.steady(first) >= EAR_SURE && ear.softest(first, 3) >= prompt.rang + EAR_RISES)) return;
+        // Another strike throws a shadow on it. The second note is the app's own until the question is over.
+        const own = during && prompt.secondBase ? hzToMidi(prompt.secondBase) : first;
+        for (let midi = 50; midi <= 88; midi++) {
+          const beside = Math.abs(midi - first);
+          if (beside < .6 || Math.abs(midi - own) < .6) continue;
+          if (this.chords.apart(midi - first) && ear.odds(midi) > ear.odds(first) || beside < 2.6 && ear.leftOf(midi) > ear.leftOf(first)) return;
+        }
+        prompt.struckAgainAt = time;
+      }
+
+      mayRing(midi, time) {
+        return this.lastPlayed !== null && Math.abs(midi - this.lastPlayed) < .6 && time - this.lastCommitTime < EAR_RINGS;
+      }
+
+      onlyRings(midi, time) {
+        return this.mayRing(midi, time) && !(time - this.prompt.struckAgainAt <= EAR_PROVES);
+      }
+
       // Many players strike the first of two notes while the app still plays the second one. Next to
       // its loud tones, and with a microphone that turns itself down, that is heard only weakly. So
       // the tracker remembers how likely it was, as long as no other note was more likely.
@@ -15502,7 +15576,7 @@
         if (!prompt?.secondBase || !this.quickRoom || this.lastCommitTime > prompt.start || !ear.ready || ear.time !== time) return;
         if (time < prompt.start + delay + EAR_EARLIEST || time > prompt.end + delay + .2) return;
         const first = hzToMidi(prompt.firstBase ?? prompt.base), second = hzToMidi(prompt.secondBase), odds = ear.steady(first);
-        if (!(odds > (prompt.hint ?? 0))) return;
+        if (!(odds > (prompt.hint ?? 0)) || this.mayRing(first, time) && (odds < EAR_SURE || this.onlyRings(first, time))) return;
         for (let midi = 50; midi <= 88; midi++) {
           if (Math.abs(midi - second) > .6 && this.chords.apart(midi - first) && ear.steady(midi) > odds) return;
         }
@@ -15520,7 +15594,7 @@
           prompt.vouched = true;
           return true;
         }
-        if (clear < EAR_SURE + this.echoCaution(since)) return false;
+        if (clear < EAR_SURE + this.echoCaution(since) || this.mayRing(asked, ear.time)) return false;
         for (let back = Math.min(29, Math.floor((since - .35) / ANALYSIS_INTERVAL)); back > 0; back--) if (ear.steady(asked, back) >= 0) return true;
         return false;
       }

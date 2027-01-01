@@ -6006,6 +6006,7 @@ test('over the pad the first note may be played into the question once the room 
   };
   const ask = () => {
     const prompt = tracker.cue({ start: 10, end: 10.485, base: midiToHz(60), secondBase: midiToHz(64), frequencies: [midiToHz(60)], echoCanceller: false });
+    tracker.lastPlayed = 57; // The last answer was another note.
     tracker.lastCommitTime = 9;
     tracker.chords.ask(60, Infinity);
     return prompt;
@@ -6071,6 +6072,7 @@ test('a first note played into the question is weak, but counts together with a 
   const play = (during, after, dry = true) => {
     tracker.quickRoom = dry;
     tracker.cue({ start: 10, end: 10.485, base: midiToHz(60), secondBase: midiToHz(65), frequencies: [midiToHz(60)], echoCanceller: false });
+    tracker.lastPlayed = 57;
     tracker.lastCommitTime = 9;
     tracker.chords.ask(60, Infinity);
     at(10.2, { 60: 9 });
@@ -6092,6 +6094,117 @@ test('a first note played into the question is weak, but counts together with a 
   assert.equal(play({ 60: .8, 62: 1.5 }, { 65: 6 }), false, 'another note was more likely');
   assert.equal(play({ 60: .8, 72: 1.5 }, { 65: 6 }), true, 'its octave belongs to it');
   assert.equal(play({ 60: .8 }, { 65: 3.5 }, false), false, 'the room is not known to be dry');
+});
+
+test('after a silent unison the last answer that still rings is not the first note of the question', () => {
+  const tracker = new PitchTracker(rate), loud = new Map(), odds = new Map();
+  tracker.padDelay = () => .1;
+  tracker.overPad = () => true;
+  let jumps = false;
+  const hear = (time, notes, level = -30) => {
+    odds.clear();
+    for (const [midi, value] of Object.entries(notes)) odds.set(+midi, value);
+    loud.set(60, level);
+    const get = (midi, back = 0) => back > 8 ? -9 : odds.get(Math.round(midi)) ?? -9, left = midi => loud.get(Math.round(midi)) ?? -60;
+    tracker.ear = { ready: true, time, frames: 100, odds: get, steady: get, leftOf: left, softest: left, struckAgain: () => jumps };
+    tracker.watchRinging(time, .1);
+    tracker.watchFirst(time, .1);
+  };
+  const at = (...frame) => {
+    hear(...frame);
+    return tracker.earHearsAsked(frame[0], .1);
+  };
+  const ask = (last = 60, again = null) => {
+    jumps = false;
+    tracker.quickRoom = true;
+    const prompt = tracker.cue({ start: 10, end: 10.485, base: midiToHz(60), secondBase: midiToHz(65), frequencies: [midiToHz(60)], echoCanceller: false, again });
+    tracker.lastPlayed = last;
+    tracker.lastCommitTime = 9.5;
+    tracker.chords.ask(60, Infinity);
+    at(10.02, {});
+    tracker.advancePromptTone(prompt, 10.4, { acousticStart: 10.1 });
+    return prompt;
+  };
+  // Held down: it looks like a strike, but it gets no louder.
+  ask();
+  for (const time of [10.45, 10.55, 10.7, 10.9, 11.2]) assert.equal(at(time, { 60: 4 }, -33), false, `still rings at ${time} s`);
+  assert.equal(at(11.3, { 60: 1, 65: 8 }, -40), false, 'the second note alone does not prove the first one');
+  ask(57);
+  at(10.45, { 60: 4 }, -33);
+  assert.equal(at(10.9, { 60: 4 }, -33), true, 'after another note it was struck');
+  // Struck again after the question: the odds jump. That counts for a moment, not for the rest of the question.
+  ask();
+  at(10.45, { 60: 3 }, -33);
+  jumps = true;
+  assert.equal(at(10.9, { 60: 5 }, -22), true, 'struck again');
+  jumps = false;
+  assert.equal(at(11, { 60: 5 }, -24), true);
+  assert.equal(at(11.2, { 60: 5 }, -28), false);
+  // The strike of another note throws a shadow on it, and a semitone beside it also some of its sound.
+  ask();
+  jumps = true;
+  assert.equal(at(10.9, { 60: 3.5, 65: 4.5 }, -22), false, 'the second note was struck');
+  loud.set(61, -20);
+  assert.equal(at(10.9, { 60: 3.5 }, -22), false, 'the semitone beside it was struck');
+  loud.clear();
+  // While the app changes from its first note to the second one, nothing proves a strike.
+  ask();
+  jumps = true;
+  at(10.25, { 60: 3 }, -20);
+  jumps = false;
+  assert.equal(tracker.prompt.struckAgainAt, undefined);
+  // Struck again during the last note of the question: louder than before the question.
+  ask();
+  at(10.45, { 60: 2 }, -26);
+  assert.equal(at(10.85, { 65: 3.5 }, -40), true, 'both were played');
+  ask();
+  at(10.45, { 60: 2 }, -29);
+  assert.equal(at(10.85, { 65: 9 }, -40), false, 'only the second one was played');
+  // A piano string that beats may get louder later on. That is no strike.
+  ask();
+  assert.equal(at(10.9, { 60: 3 }, -25), false);
+  // The same while the app asks once more because only the second note was played.
+  ask(60, [60]);
+  assert.equal(tracker.strikesAgain(10.02), null);
+  hear(9.9, { 60: 5 });
+  assert.equal(tracker.strikesAgain(9.9), null, 'held down all the time');
+  jumps = true;
+  hear(9.92, { 60: 5 });
+  assert.equal(tracker.strikesAgain(9.92), 60, 'struck again');
+});
+
+test('the trained listener tells a note that still rings from the same note struck again', () => {
+  const NoteEar = runInContext('NoteEar', context), rate = 12000, hop = Math.round(ANALYSIS_INTERVAL * rate), n = 5.1 * rate, way = .06, asked = 64;
+  // A chord, the question E5 on top of it, and a player who still holds this very note.
+  const listen = again => {
+    const ref = new Float32Array(n), mic = new Float32Array(n), ear = new NoteEar(rate), found = [];
+    let rng = 11;
+    const question = t => [1.5, 3.6].reduce((sum, at) => sum + (t < at || t > at + .28 ? 0 : Math.min(1, (t - at) / .01, (at + .28 - t) / .045)), 0);
+    const strike = (t, at, until) => t < at || t > until ? 0 : Math.min(1, (t - at) / .004, (until - t) / .05);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate;
+      for (const [midi, loud] of [[48, .02], [55, .02], [60, .02], [67, .02], [asked, .05]]) for (let h = 1; h <= 3; h++) {
+        const w = 2 * Math.PI * h * midiToHz(midi), level = time => loud / h ** 2 * (midi === asked ? question(time) : 1);
+        ref[i] += level(t) * Math.sin(w * t);
+        if (t > way) mic[i] += .5 * level(t - way) * Math.sin(w * (t - way) + midi + h);
+      }
+      for (const [at, until] of again ? [[2.95, 4.3], [4.4, 5]] : [[2.95, 5]]) for (let h = 1; h <= 4; h++) {
+        mic[i] += .03 / h ** 1.3 * strike(t, at, until) * Math.exp(-Math.max(0, t - at) * (1 + .6 * h)) * Math.sin(2 * Math.PI * h * midiToHz(asked) * (t - at));
+      }
+      rng = (rng * 1664525 + 1013904223) >>> 0;
+      mic[i] += (rng / 4294967296 - .5) * .0006;
+    }
+    for (let end = 9600; end < n; end += hop) {
+      const time = end / rate;
+      ear.hear(mic.subarray(end - CAPTURE_SIZE, end), ref.subarray(end - 9600, end), way, time);
+      if (ear.struckAgain(asked)) found.push(time);
+    }
+    return found;
+  };
+  const rings = listen(false), struck = listen(true), after = times => times.filter(time => time > 4);
+  assert.ok(rings.some(time => time > 2.95 && time < 3.15), `The first strike: ${rings}`);
+  assert.deepEqual(after(rings), [], 'it only rings');
+  assert.ok(after(struck).length && after(struck)[0] > 4.4 && after(struck)[0] < 4.55, `Struck again at 4.4 s: ${struck}`);
 });
 
 test('the listener takes the question out as well, so a strike on the same note stands out', () => {
