@@ -1495,6 +1495,40 @@ try {
     console.log('PASS | piano touch, range, stage, retry, octave and localized keyboard shortcuts');
   }
 
+  if (!flightOnly && !onlyCase && html.includes('id="blitz-toggle"')) {
+    await boot({ piano: true, tonic: 2 });
+    await click('#settings-toggle');
+    await click('#blitz-toggle');
+    assert.equal(await page.evaluate('training.blitz?.bank === 3 && !blitzDial.hidden && get("next-delay").disabled'), true);
+    await click('#settings-close');
+    await click('#session');
+    await eventually(() => page.evaluate('cue && audio.context.currentTime > cue.start'), 'Blitz did not start');
+    await page.evaluate('playKey(sounding(training.current.note.midi))');
+    assert.ok(await page.evaluate('training.blitz.hits === 1 && training.blitz.bank > 3'));
+    await eventually(() => page.evaluate('audio.context.currentTime > cue.start + .1'), 'Missing second prompt');
+    assert.equal(await page.evaluate(`(() => {
+      const start = training.blitz.start;
+      repeatPrompt();
+      return training.blitz.start === start;
+    })()`), true);
+    await click('#session');
+    const spent = await page.evaluate('training.blitz.spent');
+    assert.ok(spent > 0);
+    await click('#session');
+    await eventually(() => page.evaluate('!!cue'), 'Blitz did not resume');
+    assert.equal(await page.evaluate('training.blitz.spent'), spent);
+    await page.evaluate('training.blitz.spent = training.blitz.allowance + 1.1');
+    await eventually(() => page.evaluate('training.round[1].timedOut && training.round.length === 3'), 'Blitz did not skip');
+    await page.evaluate('training.blitz.bank = .1; training.blitz.spent = training.blitz.allowance + .2');
+    await eventually(() => page.evaluate('!audio && !blitzFrame && blitzDial.hasAttribute("data-over")'), 'Blitz did not end');
+    await click('#session');
+    await eventually(() => page.evaluate('cue && training.blitz.bank === 3 && !training.blitz.hits && training.round.length === 1'), 'Blitz restart failed');
+    await click('#settings-toggle');
+    await click('#blitz-toggle');
+    assert.equal(await page.evaluate('!training.blitz && blitzDial.hidden && !get("next-delay").disabled && get("next-delay").value === "500"'), true);
+    console.log('PASS | Blitz recharge, replay, pause, timeout, restart and switch back');
+  }
+
   if (!uiOnly && !onlyCase && (flightOnly || html.includes('id="flight-panel"'))) {
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
     async function readDownload(trigger, timeout = 10000, pattern = /^flight-.*\.wav$/) {

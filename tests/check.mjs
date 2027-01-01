@@ -688,6 +688,97 @@ test('refactor round preserves eight opening sequences and RNG use', () => {
   }
 });
 
+test('Blitz uses one audio deadline through retries, pause and a new audio context', () => {
+  const p = createProfile();
+  assert.equal(new Training(p).blitz, null);
+  p.preferences.blitz = 'true';
+  assert.equal(parseProfile(JSON.stringify(p)).preferences.blitz, false);
+  p.preferences.blitz = true;
+  const game = new Training(parseProfile(JSON.stringify(p)), randomSource());
+  const clock = game.blitz, task = game.current;
+  const budget = clock.budget(task, 0);
+  clock.arm(task, 0, 10);
+  assert.equal(clock.remaining(8), budget);
+  clock.arm(task, 0, 11);
+  assert.equal(clock.remaining(11), budget - 1);
+  clock.pause(11);
+  assert.equal(clock.remaining(89), budget - 1);
+  clock.arm(task, 0, .5);
+  clock.finish(1, true, true);
+  assert.equal(clock.bank, 3 + (budget - 1.5) / 2);
+  const saved = clock.bank;
+  clock.arm({ ...task, id: -1 }, 0, 0);
+  clock.finish(.2, true, false);
+  assert.equal(clock.bank, saved);
+  clock.arm({ ...task, id: -2 }, 0, 0);
+  clock.finish(budget + .5, true, true);
+  assert.equal(clock.bank, saved - .5);
+  for (let i = 3; i <= 5; i++) {
+    clock.arm({ ...task, id: -i }, 0, 0);
+    assert.ok(!clock.due(clock.allowance + .99));
+    assert.ok(clock.due(clock.allowance + 1.01));
+    clock.finish(14, false, false);
+  }
+  assert.ok(clock.bank > 0 && clock.bank < 1);
+  clock.arm({ ...task, id: -6 }, 0, 0);
+  assert.ok(clock.allowance < budget);
+  assert.ok(clock.due(clock.allowance + clock.bank + .01));
+  clock.finish(10, false, false);
+  assert.equal(clock.bank, 0);
+  assert.equal(clock.hits, 3);
+  assert.ok(clock.budget(task, 2) < clock.budget(task, -2));
+  assert.ok(clock.budget({ ...task, interval: { span: 12 } }, 0) > clock.budget(task, 0));
+});
+
+test('Blitz samples playable seconds, thirds and bounded leaps in diatonic rounds', () => {
+  for (const stage of [1, 3, 5, 7, 11, 12, 16]) {
+    const p = createProfile();
+    p.preferences.blitz = true;
+    if (stage > 1) jumpToStage(p, stage);
+    const game = new Training(p, randomSource(stage));
+    let pairsOfLeaps = 0;
+    for (let r = 0; r < 8; r++) {
+      const sizes = [];
+      playRound(game, () => false, task => {
+        assert.ok(game.stage.contains(task.note));
+        if (!task.interval) return;
+        assert.ok(game.stage.allowed(task.interval));
+        sizes.push(task.interval.steps);
+      });
+      const leaps = sizes.filter(n => n > 2).length;
+      if (leaps === 2) pairsOfLeaps++;
+      assert.ok(leaps <= (stage >= 12 ? 2 : stage >= 7 ? 1 : 0));
+      assert.ok(sizes.filter(n => n === 1).length >= 1);
+      if (stage < 3) assert.ok(sizes.every(n => n === 1));
+      if (stage >= 5) assert.ok(sizes.includes(2));
+      if (game.stage.number !== stage) break;
+    }
+    if (stage >= 12) assert.ok(pairsOfLeaps);
+    assert.doesNotThrow(() => parseProfile(JSON.stringify(p)));
+  }
+});
+
+test('Blitz timeouts advance every mode without inventing notes, skill evidence or points', () => {
+  for (const mode of runInContext('TRAINING_MODES', context)) {
+    const p = createProfile();
+    p.mode = mode;
+    p.preferences.blitz = true;
+    const game = new Training(p, randomSource());
+    for (let i = 0; i < 5; i++) {
+      const task = game.current;
+      if (task.notes?.length > 1) assert.equal(game.submitKey(task.note.midi, .1), 'partial');
+      game.skipBlitzTask();
+      assert.equal(task.status, 'miss');
+      assert.ok(!task.index);
+    }
+    assert.equal(p.points, 0, mode);
+    assert.equal(game.state.attempts.length, 0, mode);
+    game.nextRound();
+    assert.ok(game.current);
+    assert.doesNotThrow(() => parseProfile(JSON.stringify(p)));
+  }
+});
+
 test('refactor profile keeps audio migration independent of version', () => {
   function restore(audioModel, extra = {}) {
     const p = createProfile();

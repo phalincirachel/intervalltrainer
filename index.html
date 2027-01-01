@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2027.01.01.2">
+  <meta name="version" content="2027.01.01.3">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -446,6 +446,84 @@
     [data-phase="listen"] .meter i,
     [data-phase="cue"] .meter i,
     [data-calibrating="true"] .meter i { background: var(--accent); }
+
+    /* Blitz: the brass pin stays put until the next prompt. */
+    #blitz-toggle {
+      display: flex; align-items: center; gap: 9px; padding: 9px 12px;
+      border: 1px solid var(--line); border-radius: 2px; background: var(--surface);
+      font: 600 .77rem var(--font-display); letter-spacing: .13em; text-transform: uppercase;
+      transition: background .22s, border-color .22s, color .22s;
+    }
+    #blitz-toggle:hover { border-color: var(--accent); }
+    #blitz-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+    #blitz-toggle i {
+      margin-left: auto; width: 36px; height: 18px; padding: 3px; border: 1px solid var(--metal);
+      background: var(--paper); box-shadow: inset 0 1px 3px #162c1e19;
+    }
+    #blitz-toggle i::after {
+      content: ""; display: block; width: 10px; height: 10px; background: var(--metal);
+      transition: transform .24s cubic-bezier(.25,.65,.3,1), background .22s;
+    }
+    #blitz-toggle[aria-pressed="true"] i::after { transform: translateX(18px); background: var(--accent); }
+    .blitz-bolt { width: 14px; height: 18px; fill: currentColor; }
+    .blitz-dial {
+      --brass: #ae8242; --charge: var(--brass); --split: 46%;
+      width: min(100% - 24px, 338px); position: relative; z-index: 1;
+      margin: clamp(16px, 2.4vh, 24px) auto 10px; color: var(--accent);
+      font: 600 .82rem/1 var(--font-mono); font-variant-numeric: tabular-nums;
+      user-select: none; pointer-events: none;
+    }
+    .blitz-face { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 10px; }
+    .blitz-face > span { display: flex; gap: 6px; align-items: center; }
+    .blitz-face > span:last-child { justify-self: end; }
+    .blitz-face > span:first-child { color: var(--gold); }
+    .blitz-face b { font: inherit; }
+    .blitz-score { color: var(--ink); letter-spacing: .06em; }
+    .blitz-score svg { color: var(--accent); }
+    .blitz-track {
+      position: relative; height: 9px; border-block: 1px solid var(--line-strong);
+      background: linear-gradient(#14241a22, #14241a08), var(--paper-edge);
+      box-shadow: 0 1px 0 #fff9, inset 0 1px 2px #14241a22;
+    }
+    .blitz-track::after {
+      content: ""; position: absolute; top: 100%; margin-top: 3px; width: 100%; height: 4px;
+      background: repeating-linear-gradient(90deg, var(--metal) 0 1px, transparent 1px 10%),
+        linear-gradient(var(--metal),var(--metal)) right / 1px 100% no-repeat;
+      opacity: .6;
+    }
+    .blitz-store, .blitz-turn {
+      position: absolute; top: 0; height: 100%; transform-origin: left;
+      transition: width .24s ease-out, left .24s ease-out, background-color .22s;
+      background-image: linear-gradient(#fff3, transparent 26%, #11291b24 76%, #fff4);
+    }
+    .blitz-store { width: var(--split); background-color: var(--charge); }
+    .blitz-turn {
+      left: var(--split); width: var(--portion); background-color: var(--accent);
+      box-shadow: inset -4px 0 4px var(--glow), 0 0 10px color-mix(in srgb, var(--glow) 42%, transparent);
+    }
+    .blitz-pin {
+      position: absolute; left: var(--split); top: -4px; bottom: -5px; width: 2px; margin-left: -1px;
+      background: var(--ink); box-shadow: 0 0 0 1px var(--surface); transition: left .24s ease-out;
+    }
+    .blitz-pin::before {
+      content: ""; position: absolute; left: -2px; top: -2px; width: 6px; height: 6px;
+      transform: rotate(45deg); background: var(--surface); border: 2px solid var(--ink); box-sizing: border-box;
+    }
+    .blitz-dial[data-late] { --charge: var(--wrong); }
+    .blitz-dial[data-late] .blitz-face > span:first-child,
+    .blitz-dial[data-over] .blitz-score { color: var(--wrong); }
+    .blitz-dial[data-over] .blitz-score { text-transform: uppercase; font: 600 .72rem var(--font-display); letter-spacing: .1em; }
+    .blitz-dial[data-over] .blitz-pin, .blitz-dial[data-over] .blitz-bolt { display: none; }
+    .blitz-dial[data-low]:not([data-over]) .blitz-store { animation: blitz-low 1s ease-in-out infinite alternate; }
+    @keyframes blitz-low { to { box-shadow: 0 0 9px var(--wrong); } }
+    .training-stage[data-blitz] .dial #session { width: max(44px, 24%); row-gap: 0; }
+    .training-stage[data-blitz] #session-label { position: absolute; clip-path: inset(50%); }
+    .training-stage[data-blitz]:not(.piano-open) .start-note-hint { height: 22px; margin-top: 10px; }
+    .training-stage[data-blitz] .meter { margin-top: 0; }
+    .training-stage[data-blitz]:not(.piano-open) .blitz-dial { margin-top: 6px; }
+    @media (prefers-reduced-motion: reduce) {
+      #blitz-toggle i::after, .blitz-dial * { animation: none !important; transition: none !important; }
+    }
 
     /* Five sharp architectural round indicators (zero bubbly circles) */
     .round-slots {
@@ -1632,6 +1710,15 @@
     @media (max-aspect-ratio: 3/5) and (max-height: 609px) {
       .training-stage { --dial-scale: .79; }
     }
+    @media (min-height: 541px) and (max-height: 880px) and (min-width: 601px) {
+      .training-stage[data-blitz].piano-open { --dial-side: max(215px, min(82vw, 48dvh, 385px)); }
+    }
+    @media (orientation: portrait) and (max-height: 740px) {
+      .training-stage[data-blitz].piano-open { --dial-scale: .63; }
+    }
+    @media (orientation: portrait) and (max-width: 600px) {
+      .training-stage[data-blitz] .piano { max-width: calc(100% + 14px); }
+    }
     /* Keep the dial on the left. The stage and round frame the keys on the right. */
     @media (orientation: landscape) and (max-height: 540px), (orientation: landscape) and (pointer: coarse) {
       .layout { max-width: min(100%, 158dvh, 840px); transition: max-width .36s ease; }
@@ -1657,6 +1744,12 @@
       }
       .station { grid-column: 1; grid-row: 2 / 5; align-content: center; }
       .piano-open .station { padding-block: clamp(23px, 3.8dvh, 40px); }
+      .training-stage[data-blitz] .station { padding: 22px 0 0; }
+      .training-stage[data-blitz] .blitz-dial { width: min(88%, 310px); margin-block: 8px; }
+      .training-stage[data-blitz] .blitz-face { margin-bottom: 7px; }
+      .training-stage[data-blitz]:not(.piano-open) .start-note-hint { height: 18px; margin-top: 5px; }
+      .training-stage[data-blitz] { --dial-side: clamp(112px, min(34vw, 100dvh - 186px), 350px); }
+      .training-stage[data-blitz].piano-open { --dial-side: clamp(112px, min(36vw, 100dvh - 146px), 370px); }
       .stage-title {
         grid-column: 2; grid-row: 2; align-self: end;
         grid-template-columns: 1fr; gap: 0;
@@ -1926,6 +2019,27 @@
               <strong id="start-note-hint-name"></strong>
             </div>
             <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="blitz-dial" id="blitz-dial" hidden>
+              <div class="blitz-face">
+                <span>
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="m10 5 5 5-5 5-5-5Z" fill="currentColor"/>
+                  </svg>
+                  <b id="blitz-bank"></b>
+                </span>
+                <span class="blitz-score">
+                  <svg class="blitz-bolt" viewBox="0 0 16 22" aria-hidden="true"><path d="M9 1 1 13h6l-1 8 9-13H9Z"/></svg>
+                  <b id="blitz-score"></b>
+                </span>
+                <span>
+                  <b id="blitz-pace"></b>
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <circle cx="10" cy="11.5" r="7"/><path d="M7.5 1.5h5M10 2v2m5.1 2.4 2-2M10 11.5 13 8"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="blitz-track" aria-hidden="true"><i class="blitz-store"></i><i class="blitz-turn"></i><i class="blitz-pin"></i></div>
+            </div>
           </div>
           <div class="round-slots" role="list" aria-label="Five notes" data-i18n-aria="slots.label">
             <span class="slot" role="listitem" aria-label="Note 1: open"></span>
@@ -2016,6 +2130,10 @@
 
               <fieldset class="settings-group" id="practice-group">
                 <legend data-i18n="settings.practiceLegend">Practice &amp; pace</legend>
+                <button id="blitz-toggle" type="button" aria-pressed="false">
+                  <svg class="blitz-bolt" viewBox="0 0 16 22" aria-hidden="true"><path d="M9 1 1 13h6l-1 8 9-13H9Z"/></svg>
+                  Blitz<i aria-hidden="true"></i>
+                </button>
                 <div class="settings-pair">
                   <label class="setting-slider" id="stage-jump-group">
                     <span class="setting-head"><span data-i18n="settings.stageJump">Direct stage jump</span><output id="stage-select-meta">1 / 16</output></span>
@@ -4391,6 +4509,7 @@
       ringingProtection: true,
       octaveIndependent: false,
       difficulty: 0,
+      blitz: false,
       tonic: 0,
     };
     const PREFERENCE_RANGES = {
@@ -4537,6 +4656,7 @@
         if (Number.isFinite(raw[key])) target[key] = clamp(raw[key], low, high);
       }
       target.difficulty = Math.round(target.difficulty);
+      target.blitz = raw.blitz === true;
       if (Number.isInteger(raw.tonic) && KEY_NOTES[raw.tonic]) target.tonic = raw.tonic;
       const boolKeys = currentAudioModel
         ? ['speakerGuard', 'strictEcho', 'echoCanceller', 'browserProcessing', 'ringingProtection', 'octaveIndependent', 'pianoSound']
@@ -6049,9 +6169,68 @@
       return graded ? 20 + hits * 4 + (hits === graded ? 15 : 0) + flowBonus + comebackBonus : 0;
     }
 
+    // Seconds on the audio timeline. A prompt has one allowance, even across
+    // replays, corrections, partial answers and replacement AudioContexts.
+    class BlitzClock {
+      capacity = 4;
+      bank = 3;
+      completed = 0;
+      hits = 0;
+      taskId = null;
+      start = null;
+      spent = 0;
+      allowance = 0;
+
+      budget(task, difficulty) {
+        const base = 2.8 - .22 * difficulty - .055 * Math.min(16, task.stage - 1);
+        const pace = Math.max(.65, base * .94 ** Math.floor(this.completed / ROUND_SIZE));
+        const span = task.intervals ? Math.max(...task.intervals.map(e => e?.span ?? 0)) : task.interval?.span ?? 0;
+        const leap = Math.max(0, span - 4);
+        const extra = .78 * ((task.notes?.length ?? 1) - 1) + Math.min(.95, leap * .085);
+        return Math.round((pace + extra) * 10) / 10;
+      }
+
+      arm(task, difficulty, at) {
+        if (task.id !== this.taskId) {
+          this.taskId = task.id;
+          this.allowance = this.budget(task, difficulty);
+          this.spent = 0;
+          this.start = null;
+        }
+        this.start ??= at;
+      }
+
+      elapsed(now) {
+        return this.spent + (this.start === null ? 0 : Math.max(0, now - this.start));
+      }
+
+      pause(now) {
+        this.spent = this.elapsed(now);
+        this.start = null;
+      }
+
+      remaining(now) {
+        return this.allowance - this.elapsed(now);
+      }
+
+      due(now) {
+        return this.remaining(now) <= -Math.min(1, this.bank);
+      }
+
+      finish(now, correct, clean) {
+        const left = this.remaining(now);
+        const change = !correct ? -1 : left < 0 ? left : clean ? left * .5 : 0;
+        this.bank = clamp(this.bank + change, 0, this.capacity);
+        this.completed++;
+        if (correct) this.hits++;
+        this.start = null;
+      }
+    }
+
     class Training {
-      constructor(profile, random = Math.random) {
+      constructor(profile, random = Math.random, blitz = profile.preferences.blitz) {
         this.profile = profile;
+        this.blitz = blitz ? new BlitzClock() : null;
         this.trainingMode = profile.mode || 'diatonic';
         this.chromatic = usesChromaticScale(this.trainingMode);
         this.harmony = isHarmonyMode(this.trainingMode);
@@ -9075,7 +9254,54 @@
         if (reentryMode && this.current) this.current.reentry = true;
       }
 
+      // Distribute interval sizes without replacement across a five-note round.
+      // Only draw edges available here, including in very small custom ranges.
+      addBlitzTask() {
+        const s = this.stage, from = this.history.at(-1), previous = this.history.at(-2);
+        const moves = s.moves.get(from);
+        if (!moves?.length) return false; // normal return route after a range change
+        if (!this.round.length || !this.blitzSteps?.length) {
+          const n = ROUND_SIZE - this.round.length;
+          const leaps = s.number < 7 ? 0 : s.number >= 12 && this.random() < .4 ? 2 : 1;
+          const thirds = s.number < 3 ? 0 : s.number >= 4 && n - leaps >= 4 && this.random() < .6 ? 2 : 1;
+          this.blitzSteps = Array(n).fill(1);
+          this.blitzSteps.fill(2, 0, thirds);
+          this.blitzSteps.fill(3, n - leaps);
+        }
+        const plan = this.blitzSteps;
+        const index = Math.floor(this.random() * plan.length);
+        const size = plan.splice(index, 1)[0];
+        const choices = moves.filter(e => Math.min(e.steps, 3) === size);
+        const pool = choices.length ? choices : moves.filter(e => e.steps === 1);
+        const onward = pool.filter(e => e.to !== previous);
+        const options = onward.length && this.random() < .78 ? onward : pool;
+        const to = options[Math.floor(this.random() * options.length)].to;
+        const edge = this.buildEdge(from, to, previous);
+        this.addTask(to, edge, s.isNew(edge) ? 'new' : 'review');
+        return true;
+      }
+
+      skipBlitzTask() {
+        const task = this.current;
+        this.resetPair();
+        task.status = 'miss';
+        task.timedOut = true;
+        // Keep the next phrase connected to the audible prompt. Silence
+        // supplies neither a played MIDI value nor evidence about a skill.
+        if (!this.preview) {
+          if (task.notes) {
+            this.history.push(...task.notes);
+            if (this.history.length > 6) this.history.splice(0, this.history.length - 6);
+          }
+          this.lastTask = task;
+        }
+        if (this.round.length < ROUND_SIZE) this.addNextTask();
+        else this.finishRound();
+      }
+
       addNextTask() {
+        if (this.blitz && this.trainingMode === 'diatonic' && !this.preview &&
+            !activeBoostKeys(this.profile).length && this.addBlitzTask()) return;
         if (!this.preview && this.addStudyTask()) return;
         if (this.harmony) return this.addHarmonyTask();
         if (this.paired) return this.addPair();
@@ -9523,7 +9749,8 @@
           this.cleanRounds = 0;
         }
         if (!this.preview && !advanced) this.hadMissInPrevRound = hadMissThisRound;
-        const bonus = roundBonus(graded, hits, cleanRound, this.cleanRounds, comeback);
+        const bonus = this.blitz && this.round.some(t => t.timedOut) ? 0
+          : roundBonus(graded, hits, cleanRound, this.cleanRounds, comeback);
         this.addPoints(bonus);
         this.review = { bonus, cleanRound, streak: this.cleanRounds, comeback };
       }
@@ -19346,8 +19573,8 @@
         const res = results[i];
         const box = document.createElement('span');
         box.className = 'ghost-slot';
-        box.dataset.result = res;
-        box.textContent = res === 'anchor' ? '–' : res === 'hit' ? '✓' : '↻';
+        box.dataset.result = res === 'timeout' ? 'miss' : res;
+        box.textContent = res === 'anchor' ? '–' : res === 'hit' ? '✓' : res === 'timeout' ? '×' : '↻';
         ghost.appendChild(box);
       }
       roundSlotsEl.appendChild(ghost);
@@ -19499,6 +19726,10 @@
         'padTimbre.velvet': 'Velvet Strings (soft)',
         'padTimbre.glass': 'Warm Organ (pure)',
         'settings.practiceLegend': 'Practice & pace',
+        'blitz.over': 'Time up',
+        'blitz.reserve': 'Reserve',
+        'blitz.pace': 'Time per task',
+        'blitz.hits': 'Hits',
         'settings.rangeLegend': 'Pitch range & instrument',
         'settings.audioLegend': 'Sound & audio',
         'settings.appLegend': 'App & profile',
@@ -19762,6 +19993,10 @@
         'padTimbre.velvet': 'Samt-Streicher (weich)',
         'padTimbre.glass': 'Warme Orgel (klar)',
         'settings.practiceLegend': 'Üben & Tempo',
+        'blitz.over': 'Zeit um',
+        'blitz.reserve': 'Reserve',
+        'blitz.pace': 'Zeit pro Aufgabe',
+        'blitz.hits': 'Treffer',
         'settings.rangeLegend': 'Tonraum & Instrument',
         'settings.audioLegend': 'Klang & Audio',
         'settings.appLegend': 'App & Profil',
@@ -20047,7 +20282,6 @@
     const ACHIEVEMENT_DURATION = 3400;
     const pendingAchievements = [];
     let profile = readProfile();
-    let training = new Training(profile);
     let audio = null;
     let previewContext = null;
     let phase = 'idle';
@@ -20075,6 +20309,9 @@
       ? new FlightRecorder(get('flight-panel'), () => repeatPrompt('diagnostic-repeat'), (k) => t(`flight.${k}`),
         (midi) => formatNote(midi))
       : null;
+    const createLesson = () => new Training(profile, Math.random, profile.preferences.blitz && !flight);
+    const nextDelay = () => training.blitz ? Math.min(120, profile.preferences.nextDelayMs) : profile.preferences.nextDelayMs;
+    let training = createLesson();
     const issueEnabled = get('issue-enabled');
     const issueMark = get('issue-mark');
     const ISSUE_STORAGE = 'intervalltrainer.issueEnabled';
@@ -20181,6 +20418,8 @@
 
     function renderSettings() {
       const p = profile.preferences;
+      get('blitz-toggle').hidden = Boolean(flight);
+      get('blitz-toggle').setAttribute('aria-pressed', String(p.blitz));
       for (const mode of TRAINING_MODES) {
         const progress = overallProgress(profile, mode);
         ui[modeId(mode)]?.setAttribute('aria-pressed', String(profile.mode === mode));
@@ -20201,6 +20440,11 @@
       ui.volume.value = p.volume;
       ui['volume-value'].textContent = fmtPct(Math.round(p.volume));
       renderPreferenceSliders(p);
+      ui['next-delay'].disabled = Boolean(training.blitz);
+      if (training.blitz) {
+        ui['next-delay'].value = nextDelay();
+        ui['next-delay-value'].textContent = nextDelay() + ' ms';
+      }
       ui['listen-gap-row'].classList.toggle('is-dimmed', !p.strictEcho);
       ui['speaker-guard'].checked = Boolean(p.speakerGuard);
       ui['strict-echo'].checked = Boolean(p.strictEcho);
@@ -20415,7 +20659,7 @@
         hover: 0, targetHover: 0,
         px: 0, py: 0, tpx: 0, tpy: 0,
         calibrating: false,
-        chromatic: false, paired: false, triple: false, harmony: false,
+        chromatic: false, paired: false, triple: false, harmony: false, blitz: false,
         fan: 0, split: 0, facets: 0, kite: 0, cubo: 0, halo: 0,
         tonalClarity: 0.72, targetTonalClarity: 0.72,
         morphFlash: 0,
@@ -20837,7 +21081,7 @@
         }
         return out;
       })();
-      const cage = {
+      let cage = {
         points: Array.from({ length: 12 }, () => new Float32Array(3)),
         edges: [], inD10: [], inCubo: [], inIco: [],
         widths: null, facets: -1, kite: -1, cubo: -1, dirty: true,
@@ -20871,8 +21115,43 @@
         }
         cage.widths = new Float32Array(cage.edges.length);
       }
+      const lessonCage = cage;
+      let tesseract;
+      function buildTesseract() {
+        const edges = [];
+        // Four sign bits per vertex. Flipping exactly one gives each of the 32 edges once.
+        for (let i = 0; i < 16; i++) {
+          for (let bit = 1; bit < 16; bit <<= 1) if (!(i & bit)) edges.push([i, i | bit]);
+        }
+        return { points: Array.from({ length: 16 }, () => new Float32Array(3)), edges,
+          widths: new Float32Array(32), scales: new Float32Array(16), origin: 0, dirty: true };
+      }
+
+      function shapeTesseract(t) {
+        if (t === cage.time) return;
+        cage.time = t;
+        const a = .34*t - .19*Math.sin(1.36*t), b = .21*Math.sin(.63*t);
+        const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+        for (let i = 0; i < 16; i++) {
+          const x = i & 1 ? 1 : -1, y = i & 2 ? 1 : -1, z = i & 4 ? 1 : -1, w = i & 8 ? 1 : -1;
+          // Rotate in XW and YW, then project from W = 2.85. The existing
+          // trackball and camera apply the second, 3D perspective projection.
+          const w1 = sa*x + ca*w, w2 = sb*y + cb*w1;
+          const k = .89 / (2.85 - w2), v = cage.points[i];
+          v[0] = (ca*x - sa*w)*k;
+          v[1] = (cb*y - sb*w1)*k;
+          v[2] = z*k;
+          cage.scales[i] = .66 + .72*k;
+        }
+        for (let i = 0; i < 32; i++) {
+          const e = cage.edges[i];
+          cage.widths[i] = .0068 * (cage.scales[e[0]] + cage.scales[e[1]]);
+        }
+        cage.dirty = true;
+      }
       const smooth = t => t*t*(3-2*t);
       function shapeCage() {
+        if (state.blitz) return shapeTesseract(reducedMotion() ? 0 : state.t - cage.origin);
         const { facets, kite, cubo } = state;
         if (facets === cage.facets && kite === cage.kite && cubo === cage.cubo) return;
         cage.facets = facets; cage.kite = kite; cage.cubo = cubo;
@@ -20906,12 +21185,13 @@
         }
       }
 
-      // One reusable buffer for the entire cage. Only update during a morph.
+      // One reusable buffer for either topology, including context restores.
       const sides = 8;
-      const wireVerts = new Float32Array(cage.edges.length * sides * 2 * 8);
+      const wireCapacity = Math.max(32, lessonCage.edges.length);
+      const wireVerts = new Float32Array(wireCapacity * sides * 2 * 8);
       function wireGeometry() {
         const idx = [];
-        for (let i = 0; i < cage.edges.length; i++) {
+        for (let i = 0; i < wireCapacity; i++) {
           for (let j = 0; j < sides; j++) {
             const a = 2*(i*sides+j), b = 2*(i*sides+(j+1)%sides);
             idx.push(a,b,a+1, a+1,b,b+1);
@@ -20935,7 +21215,13 @@
           const ax = a[0]+x*inset, ay = a[1]+y*inset, az = a[2]+z*inset;
           const bx = b[0]-x*inset, by = b[1]-y*inset, bz = b[2]-z*inset;
           let ux = y*a[2]-z*a[1], uy = z*a[0]-x*a[2], uz = x*a[1]-y*a[0];
-          const d = Math.hypot(ux,uy,uz);
+          let d = Math.hypot(ux,uy,uz);
+          // In the nested-cube view the W edges point exactly through the origin.
+          if (d < 1e-6) {
+            if (Math.abs(x) > .5) { ux = -y; uy = x; uz = 0; }
+            else { ux = 0; uy = -z; uz = y; }
+            d = Math.hypot(ux,uy,uz);
+          }
           ux /= d; uy /= d; uz /= d;
           const vx = y*uz-z*uy, vy = z*ux-x*uz, vz = x*uy-y*ux;
           for (let j = 0; j < sides; j++) {
@@ -21135,7 +21421,7 @@
       function surveyRoom() {
         hoopCount = strutCount = 0; gate = -1;
         const m = mMid;
-        if (state.facets < .5) {
+        if (!state.blitz && state.facets < .5) {
           addHoop(m, .755, .050);
           if (state.fan > .5) addHoop(mTwinMid, .755, .050);
           if (state.split > .5) addHoop(mThirdMid, .755, .050);
@@ -21155,7 +21441,7 @@
           bounds[h+3] = (.5*Math.sqrt(l) + STRUT_R + BEAD_R + CLEARANCE + 1e-6)**2;
         }
         for (let k = 0; k < 3; k++) { balls[k] = mNorth[12+k]; balls[4+k] = mReplay[12+k]; }
-        balls[3] = state.facets < .5 ? .07 : -1; balls[7] = .104;
+        balls[3] = !state.blitz && state.facets < .5 ? .07 : -1; balls[7] = .104;
         if (state.halo < .5) { gate = hoopCount; addHoop(mOuter, .99, 0); hoopCount--; }
       }
       // All candidate paths are sampled at the same times. Predict the turn of the middle
@@ -21218,7 +21504,7 @@
         let best = Infinity;
         b.out = true;
         // The struts of the chromatic body are thin and reach further in than the rings.
-        const shift = Math.random()*97, caged = state.facets > .5, steps = caged ? 64 : 40, inner = caged ? .42 : .52;
+        const shift = Math.random()*97, caged = state.blitz || state.facets > .5, steps = caged ? 64 : 40, inner = caged ? .42 : .52;
         surveyRoom();
         planSamples(steps, slot);
         let others = 0;
@@ -21605,9 +21891,9 @@
         mAura[12] = vibX; mAura[13] = vibY;
         scaleMat3(mAura, (1 + .0104 * ringLight - .065 * missContract) * mScale * lerp(.90, 1.0, haloSmooth));
 
-        const orbDist = cage.points[0][1];
+        const orbDist = state.blitz ? .99 : cage.points[0][1];
         mount(mNorth, mMid, 0, orbDist, 0);
-        mount(mReplay, mMid, 0, -orbDist, 0);
+        mount(mReplay, state.blitz ? mOuter : mMid, 0, -orbDist, 0);
 
         // Project Replay Orb center into .dial normalized coordinates + smooth occlusion behind core sphere
         const owx = mReplay[12], owy = mReplay[13], owz = mReplay[14];
@@ -21625,6 +21911,7 @@
         matMul(mBaseSpin, mBase, qToMat4(mSpin, spin.bodies[2].q));
         matMul(mSphere, mBaseSpin, matEuler(mTmp, .32 + .11*Math.sin(t*.12), .57 + state.coreSpin + mSpinBoost*.5, .15));
         scaleMat3(mSphere, (1 + .017 * hitEnv - .088 * missContract) * mScale * (1 - .05 * haloSmooth));
+        if (state.blitz) scaleMat3(mSphere, .51);
       }
 
       let sizeDirty = true;
@@ -23123,12 +23410,12 @@
           gl.uniform4fv(loc.beads, beadLights);
           drawSolid(meshCore, mSphere, state.metalA);
           gl.uniform1f(loc.hit, middleLight);
-          if (state.facets < 1) {
+          if (!state.blitz && state.facets < 1) {
             drawSolid(meshMeridian, mMid, state.metalB);
             if (state.fan > 0) drawSolid(meshMeridian, mTwinMid, state.metalB);
             if (state.split > 0) drawSolid(meshMeridian, mThirdMid, state.metalB);
           }
-          if (state.facets > 0) {
+          if (state.blitz || state.facets > 0) {
             if (cage.dirty) {
               meshCage.count = writeWires();
               gl.bindBuffer(gl.ARRAY_BUFFER, meshCage.vb);
@@ -23136,15 +23423,15 @@
               cage.dirty = false;
             }
             drawSolid(meshCage, mMid, state.metalB);
-            for (let i = 2; i < 12; i++) {
+            for (let i = state.blitz ? 0 : 2; i < cage.points.length; i++) {
               const v = cage.points[i];
               mount(mHub, mMid, v[0], v[1], v[2]);
-              scaleMat3(mHub, state.facets * (1 + .08 * state.cubo));
+              scaleMat3(mHub, state.blitz ? cage.scales[i] : state.facets * (1 + .08 * state.cubo));
               drawSolid(meshHub, mHub, state.metalB);
             }
           }
           scaleMat3(mNorth, 1 - .50 * state.facets);
-          drawSolid(meshPole, mNorth, state.metalB);
+          if (!state.blitz) drawSolid(meshPole, mNorth, state.metalB);
           drawSolid(meshReplayOrb, mReplay, state.metalB);
           // Drawn with the solid bodies and the same depth buffer: rings and core cover a bead by themselves.
           if (pointCount) gl.uniform3fv(loc.glow, state.arcColor);
@@ -23356,8 +23643,8 @@
           }
         };
         if (state.halo < .95) pushRing(.99, mOuter, 17 * (1 - state.halo), state.metalA, true);
-        if (state.facets > 0) pushPoly(cage, mMid, state.metalB);
-        if (state.facets < 1) {
+        if (state.blitz || state.facets > 0) pushPoly(cage, mMid, state.metalB);
+        if (!state.blitz && state.facets < 1) {
           const width = 11 * (1-state.facets);
           pushRing(.755, mMid, width, state.metalB, false);
           if (state.fan) pushRing(.755, mTwinMid, width, state.metalB, false);
@@ -23390,7 +23677,7 @@
               }
               continue;
             }
-            const r = .375 * scale * (1 + .016 * hitEnv - .065 * missContract);
+            const r = .375 * scale * (1 + .016 * hitEnv - .065 * missContract) * (state.blitz ? .51 : 1);
             const g = ctx2d.createRadialGradient(sx - r * 0.32, sy - r * 0.34, r * 0.06, sx, sy, r);
             g.addColorStop(0, toCss([0.55, 0.58, 0.58], 1));
             g.addColorStop(0.38, toCss(state.accent.map(c => c * 0.72), 1));
@@ -24080,6 +24367,14 @@
           state.stageIdx = clamp(idx, 0, pal.length - 1);
           syncPalette();
         },
+        setBlitz(enabled) {
+          if (state.blitz === enabled) return;
+          state.blitz = enabled;
+          cage = enabled ? (tesseract ??= buildTesseract()) : lessonCage;
+          if (enabled) cage.origin = state.t;
+          cage.dirty = true;
+          kick();
+        },
         // notes: how many notes the current chord stage asks for
         setMode(mode, { notes = 1, instant = false, celebration = false, onSwap = null, onDone = null } = {}) {
           const next = usesChromaticScale(mode), harmony = isHarmonyMode(mode);
@@ -24143,7 +24438,8 @@
           const m = state.morph, now = m.active ? m.targetTriple ? 3 : m.targetPaired ? 2 : 1
             : state.triple ? 3 : state.paired ? 2 : 1;
           if (now === notes || !(m.active ? m.targetHarmony : state.harmony)) return;
-          this.setMode(mode, { notes, onSwap: m.active && !m.swapped ? m.onSwap : null, onDone: m.active ? m.onDone : null });
+          this.setMode(mode, { notes, instant: state.blitz && !m.active,
+            onSwap: m.active && !m.swapped ? m.onSwap : null, onDone: m.active ? m.onDone : null });
         },
         setTonalClarity(c) {
           state.targetTonalClarity = clamp(Number(c) || 0, 0, 1);
@@ -24342,7 +24638,7 @@
         if (audio) stopSession('idle', 'status.ready');
         clearRoundDrop();
         profile.mode = target;
-        training = new Training(profile);
+        training = createLesson();
         renderedStageKey = '';
         if (instant || !sphere3d) saveProfile();
         else pendingModeSave = true;
@@ -24464,7 +24760,7 @@
       if (!jumpToStage(profile, targetStage)) return false;
       if (audio) stopSession('idle', 'status.ready');
       clearRoundDrop();
-      training = new Training(profile);
+      training = createLesson();
       training.settleTrouble();
       renderedStageKey = '';
       saveProfile();
@@ -24486,8 +24782,106 @@
       activeItem?.scrollIntoView({ block: 'center' });
     }
 
+    const blitzDial = get('blitz-dial');
+    const blitzBank = get('blitz-bank');
+    const blitzTurn = blitzDial.querySelector('.blitz-turn');
+    const blitzStore = blitzDial.querySelector('.blitz-store');
+    let blitzFrame = 0, blitzTenths = -1;
+    let turnFill, storeFill;
+
+    // Sample the two transforms against audio time. No independent CSS timer
+    // can drift ahead during a suspended context or a dropped frame.
+    function blitzFill(el) {
+      const animation = el.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+        { duration: 1000, fill: 'both' });
+      animation.pause();
+      return animation;
+    }
+
+    function paintBlitz(clock, left, allowance) {
+      const bank = Math.max(0, clock.bank + Math.min(left, 0));
+      turnFill.currentTime = 1000 * clamp(left / allowance, 0, 1);
+      storeFill.currentTime = clock.bank ? 1000 * bank / clock.bank : 0;
+      const tenths = Math.ceil(bank * 10 - 1e-8);
+      if (tenths !== blitzTenths) {
+        blitzTenths = tenths;
+        blitzBank.textContent = fmtDec(tenths / 10) + ' s';
+        blitzBank.setAttribute('aria-label', t('blitz.reserve') + ' ' + blitzBank.textContent);
+        blitzDial.toggleAttribute('data-low', bank <= 1);
+      }
+      blitzDial.toggleAttribute('data-late', left <= 0);
+    }
+
+    function renderBlitz() {
+      const clock = training.blitz;
+      ui.card.toggleAttribute('data-blitz', Boolean(clock));
+      blitzDial.hidden = !clock;
+      sphere3d?.setBlitz(Boolean(clock));
+      if (!clock) return;
+      const task = training.current;
+      const over = clock.bank === 0;
+      const armed = task?.id === clock.taskId;
+      const allowance = armed || !task ? clock.allowance : clock.budget(task, training.difficulty);
+      const scale = 100 / (clock.capacity + allowance);
+      const score = get('blitz-score'), pace = get('blitz-pace');
+      blitzDial.toggleAttribute('data-over', over);
+      blitzDial.style.setProperty('--split', clock.bank * scale + '%');
+      blitzDial.style.setProperty('--portion', allowance * scale + '%');
+      score.textContent = (over ? t('blitz.over') + ' · ' : '') + clock.hits;
+      score.setAttribute('aria-label', t('blitz.hits') + ' ' + clock.hits);
+      pace.textContent = fmtDec(allowance) + ' s';
+      pace.setAttribute('aria-label', t('blitz.pace') + ' ' + pace.textContent);
+      turnFill ??= blitzFill(blitzTurn);
+      storeFill ??= blitzFill(blitzStore);
+      blitzTenths = -1;
+      const left = armed ? clock.remaining(audio?.context?.currentTime ?? 0) : allowance;
+      paintBlitz(clock, over ? 0 : left, allowance);
+    }
+
+    function tickBlitz() {
+      blitzFrame = 0;
+      const clock = training.blitz;
+      if (!audio || !clock || !cue || clock.taskId !== training.current?.id) return;
+      const now = audio.context.currentTime;
+      if (clock.start === Infinity) {
+        clock.start = pianoOpen ? Math.max(now, cue.lastJoin ?? cue.start) : cue.openAt ?? Infinity;
+      }
+      if (!clock.due(now)) {
+        paintBlitz(clock, clock.remaining(now), clock.allowance);
+        blitzFrame = requestAnimationFrame(tickBlitz);
+        return;
+      }
+      clock.finish(now, false, false);
+      if (!clock.bank) {
+        training.current.status = 'miss';
+        training.current.timedOut = true;
+        sphere3d?.pulseMiss();
+        stopSession('idle', 'blitz.over');
+        render();
+        savePending();
+        return;
+      }
+      cancelSessionInput();
+      training.skipBlitzTask();
+      handleCompletedTask(true);
+    }
+
+    function startBlitzTimer(task) {
+      const clock = training.blitz;
+      const fresh = clock.taskId !== task.id;
+      const at = audio.tracker && !pianoOpen ? Infinity : cue.lastJoin ?? cue.start;
+      clock.arm(task, training.difficulty, at);
+      cue.blitzClean = fresh && !task.replays && task.status === 'open';
+      if (fresh && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        blitzTurn.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }],
+          { duration: 175, easing: 'cubic-bezier(.15,.7,.25,1)' });
+      }
+      if (!blitzFrame) blitzFrame = requestAnimationFrame(tickBlitz);
+    }
+
     function render() {
       const de = isDe();
+      renderBlitz();
       const isChrom = isChromaticMode(profile);
       document.body.dataset.mode = profile.mode;
       const curLen = training.current?.notes?.length ?? 1;
@@ -24530,7 +24924,7 @@
         const slot = slots[i];
         const task = training.round[i];
         const result = task?.status || 'open';
-        const active = task && task === training.current;
+        const active = task && task === training.current && !task.timedOut;
         slot.dataset.result = result;
         slot.dataset.active = String(Boolean(active));
         const taskMulti = Boolean(task?.notes?.length > 1);
@@ -24544,6 +24938,11 @@
           continue;
         }
         delete slot.dataset.pair;
+        if (task?.timedOut) {
+          slot.setAttribute('aria-label', t('blitz.over'));
+          slot.textContent = '×';
+          continue;
+        }
         if (result === 'anchor') {
           slot.setAttribute('aria-label', t('status.anchor'));
           slot.textContent = '–';
@@ -24818,7 +25217,7 @@
         const last = high - mod(high - midi, 12);
         midi = first <= last ? clamp(nearest, first, last) : nearest;
       }
-      const duration = audio && !pairStart ? clamp(prefs.nextDelayMs / 1000, .14, .75) + .1 : 1.3;
+      const duration = audio && !pairStart ? clamp(nextDelay() / 1000, .14, .75) + .1 : 1.3;
       pianoSound.strike(audio?.output ?? context.destination, midi, audio ? 1 : volumeGain(prefs.volume), duration);
       if (pairStart && pianoSound.voice) pianoSound.voice.pairStart = true;
       if (audio?.tracker) {
@@ -24874,6 +25273,7 @@
     }
 
     function submitPianoKey(task, midi, pitchClassOnly, now) {
+      if (training.blitz?.due(now)) return;
       // During the correction the wrong note alone can be put right.
       if (now < (cue.lastJoin ?? cue.start) && !task.index) {
         const note = chanceKey(midi, pitchClassOnly);
@@ -25113,7 +25513,7 @@
       restartPair();
       const p = profile.preferences;
       const retry = reason === 'retry';
-      const startDelayMs = promptDelayMs(reason, p.nextDelayMs);
+      const startDelayMs = promptDelayMs(reason, nextDelay());
       const { note, notes, chord } = training.current;
       const [secondMidi, thirdMidi] = (notes ?? []).slice(1).map(n => sounding(n.midi));
       sphere3d?.deferForAudio?.(34);
@@ -25135,6 +25535,7 @@
       task.played = true;
       task.firstStart ??= cue.start;
       Object.assign(cue,{taskId:task.id,playbackId:++playbackSequence,reason});
+      if (training.blitz) startBlitzTimer(task);
       if (audio.recorder instanceof IssueRecorder) {
         audio.recorder.prompt(cue, task, currentTimbre(), shift());
         issueMark.hidden = false;
@@ -25150,7 +25551,7 @@
         showPhase(retry ? 'wrong' : 'listen', retry ? 'status.retry' : listenStatus());
       }
       const cueSpanMs = startDelayMs + (cue ? Math.round((cue.end - cue.start) * 1000) : p.cueDurationMs);
-      if (!guide) scheduleInactivityHint(task, cueSpanMs, reason === 'start' && (task.missCount || 0) >= 3);
+      if (!guide && !training.blitz) scheduleInactivityHint(task, cueSpanMs, reason === 'start' && (task.missCount || 0) >= 3);
       renderStartHint();
     }
 
@@ -25393,6 +25794,7 @@
     }
 
     function handleFrame(observation, time, trace) {
+      if (training.blitz?.start === Infinity && cue?.openAt !== undefined) training.blitz.start = cue.openAt;
       if (trace) annotateFrameTrace(observation, trace);
       // Over the pad the listener looks for this very note. In a task with several notes it changes.
       if (audio) audio.tracker.expects = training.current ? sounding(training.current.note.midi) : undefined;
@@ -25448,6 +25850,7 @@
     // The right note while the app still corrects the last one: go on from there. The rest of the
     // correction stays silent.
     function answerAgain(observation, time, trace) {
+      if (training.blitz?.due(time)) return false;
       const task = training.current, midi = observation.again;
       if (phase === 'opening' || guide || !task || task.index || cue?.taskId !== task.id || audio?.tracker.prompt !== cue ||
           pianoOpen || time < audio.pianoEchoUntil ||
@@ -25468,6 +25871,7 @@
     }
 
     function gradeMicrophone(observation, time, trace, task, answerOptions, assist = null) {
+      if (training.blitz?.due(time)) return;
       const origin=cue.partAt ?? (cue.strictEcho ? cue.openAt : task.firstStart);
       const elapsed=observation.playerAt===null ? null : observation.playerAt-origin;
       if (trace && Number.isFinite(observation.playerAt)) trace.confirmationDelay=time-observation.playerAt;
@@ -25516,7 +25920,7 @@
     // The guided test runs through the normal cue, pad and grading path. A stand-in
     // lesson on an empty profile keeps its answers out of the player's progress.
     function beginGuide() {
-      const stand = new Training(Object.assign(createProfile(), { mode: 'harmony', preferences: profile.preferences }));
+      const stand = new Training(Object.assign(createProfile(), { mode: 'harmony', preferences: profile.preferences }), Math.random, false);
       const open = (answer, midi) => {
         if (guide.step.answer || answer !== 'correct' && answer !== 'wrong') return null;
         const { task } = guide, next = task.notes?.[task.index + 1];
@@ -25652,14 +26056,24 @@
         saveSoon();
         return;
       }
+      if (training.blitz) {
+        const clock = training.blitz, bank = clock.bank;
+        clock.finish(time, true, cue.blitzClean);
+        if (clock.bank > bank && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          blitzStore.animate([{ filter: 'brightness(1.55)' }, { filter: 'brightness(1)' }], 360);
+          blitzDial.querySelector('.blitz-pin').animate([{ transform: 'scale(1.45)' }, { transform: 'none' }],
+            { duration: 320, easing: 'ease-out' });
+        }
+      }
       handleCompletedTask();
     }
 
-    function handleCompletedTask() {
+    function handleCompletedTask(timedOut = false) {
       const review = training.review;
       const events = training.takeEvents();
       const nextMode = events.map(completionTarget).find(Boolean);
-      sphere3d?.pulseHit(Boolean(review));
+      if (timedOut) sphere3d?.pulseMiss();
+      else sphere3d?.pulseHit(Boolean(review));
       if (nextMode) {
         render();
         showTeacherEvents(events);
@@ -25667,7 +26081,7 @@
         saveProfile({ mode: nextMode });
         return;
       } else {
-        const completedRound = review ? training.round.map((t) => t.status) : null;
+        const completedRound = review ? training.round.map(t => t.timedOut ? 'timeout' : t.status) : null;
         if (review) training.nextRound();
         promptNote();
         render();
@@ -25702,6 +26116,12 @@
     }
 
     function stopSession(value = 'paused', keyOrText = 'status.paused', { fadePad = true } = {}) {
+      if (training.blitz && audio) {
+        cancelAnimationFrame(blitzFrame);
+        blitzFrame = 0;
+        training.blitz.pause(audio.context?.currentTime ?? 0);
+        renderBlitz();
+      }
       cancelSessionInput();
       closeSessionMedia(value, fadePad);
       endGuide();
@@ -25821,9 +26241,13 @@
       if (flight?.guided) return beginGuide();
       if (session.recorder instanceof IssueRecorder) connectIssueMidi();
       if (welcome.open) welcome.close();
+      if (training.blitz?.bank === 0) {
+        clearRoundDrop();
+        training = createLesson();
+      }
       training.mode=timeMode(profile,session.tracker?.speakerProfile.mode);
       training.nextRound();
-      training.beginSession({ coldStart: isColdSessionStart() });
+      if (training.blitz?.taskId == null) training.beginSession({ coldStart: isColdSessionStart() });
       touchLastActive();
       render();
       promptNote('start');
@@ -26103,7 +26527,7 @@
           modeState(profile, mode).boosts = Object.assign(Object.create(null), Object.fromEntries(boosts));
         }
         clearRoundDrop();
-        training = new Training(profile);
+        training = createLesson();
         saveProfile();
         render();
       }
@@ -26701,8 +27125,8 @@
     };
 
     ui['reset-settings'].addEventListener('click', () => {
-      const { octaveIndependent, pianoSound, difficulty, tonic } = profile.preferences;
-      profile.preferences = { ...DEFAULT_PREFERENCES, octaveIndependent, pianoSound, difficulty, tonic };
+      const { octaveIndependent, pianoSound, difficulty, tonic, blitz } = profile.preferences;
+      profile.preferences = { ...DEFAULT_PREFERENCES, octaveIndependent, pianoSound, difficulty, tonic, blitz };
       lastTimbreInput = null;
       lastPadTimbreInput = null;
       if (audio?.output) audio.volume(profile.preferences.volume);
@@ -26935,7 +27359,7 @@
       try { localStorage.removeItem(LAST_ACTIVE_STORAGE); } catch {}
       if (audio) stopSession('idle', 'status.ready');
       clearRoundDrop();
-      training = new Training(profile);
+      training = createLesson();
       renderedStageKey = '';
       saveProfile();
       render();
@@ -26947,9 +27371,20 @@
       if (!applyStageJump(target, { announce: false })) renderStageSelect();
     });
 
+    get('blitz-toggle').addEventListener('click', () => {
+      if (audio) stopSession('idle', 'status.ready');
+      profile.preferences.blitz = !profile.preferences.blitz;
+      clearRoundDrop();
+      training = createLesson();
+      showPhase('idle', 'status.ready');
+      render();
+      saveProfile();
+    });
+
     ui.difficulty?.addEventListener('input', () => {
       profile.preferences.difficulty = Math.round(clamp(Number(ui.difficulty.value), -2, 2));
       training.goal = null;
+      if (training.blitz) renderBlitz();
       renderSettings();
       if (pianoOpen) renderPiano();
     });
@@ -27028,7 +27463,7 @@
       closeProfileDialogs();
       clearRoundDrop();
       profile = replacement;
-      training = new Training(profile);
+      training = createLesson();
       renderedStageKey = '';
       sphere3d?.setMode(profile.mode, { notes: activeStage(profile).noteCount, instant: true });
       render();
@@ -27225,6 +27660,7 @@
     setLanguage(lang, false);
 
     function showWelcome() {
+      welcome.querySelector('[data-i18n="welcome.line4"]').hidden = Boolean(training.blitz);
       if (!welcome.open) welcome.showModal();
       if (!document.hidden) toggleSession();
     }

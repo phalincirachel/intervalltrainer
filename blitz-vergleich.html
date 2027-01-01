@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blitz · Zeitanzeigen</title>
+<style>
+  :root {
+    --paper:#f3f2ea; --ink:#1c3028; --accent:#245c47; --glow:#73ba9d;
+    --gold:#8a6427; --brass:#ae8242; --line:#b1bfb5; --metal:#697754;
+    --mono:Consolas,'SF Mono','Liberation Mono',monospace;
+    font:16px/1.35 Futura,'Century Gothic','Avenir Next',Bahnschrift,'Segoe UI',sans-serif;
+    color:var(--ink); background:var(--paper);
+  }
+  * { box-sizing:border-box }
+  body {
+    margin:0; min-height:100dvh; display:grid; place-items:center;
+    background:radial-gradient(ellipse at 60% 41%,#fffdf9,transparent 71%),
+      linear-gradient(170deg,var(--paper) 50%,#d9dfd5);
+  }
+  main { width:min(820px,91vw); padding:22px 0; --charge:var(--brass) }
+  header, footer, section, button, .face, .face span, .caption { display:flex; align-items:center }
+  header, footer, .face, section { justify-content:space-between }
+  header { padding-bottom:16px; border-bottom:1px solid var(--accent) }
+  .caption { gap:16px }
+  h1, h2, button, small { font-weight:500; text-transform:uppercase; letter-spacing:.18em }
+  h1, h2 { margin:0 }
+  h1 { font-size:1.55rem; letter-spacing:.29em }
+  h2 { font-size:.95rem }
+  small { display:block; font:600 .72rem var(--mono); color:var(--gold); margin-bottom:8px }
+  section { min-height:clamp(120px,17vh,164px); border-bottom:1px solid var(--line); padding:28px 5% }
+  .instrument { width:min(338px,100%); position:relative }
+  .face { font:600 .82rem/1 var(--mono); color:var(--accent); margin-bottom:10px }
+  .face span { gap:6px }
+  .face span:first-child { color:var(--gold) }
+  .face span:nth-child(2) { color:var(--ink); letter-spacing:.06em }
+  .bolt { color:var(--accent); fill:currentColor; width:14px; height:18px }
+  .icon { width:16px; height:16px; stroke:currentColor; stroke-width:1.5; fill:none }
+  .track {
+    position:relative; height:9px; border-block:1px solid #839e8d;
+    background:linear-gradient(#14241a22,#14241a08),#dae0d7;
+    box-shadow:0 1px 0 #fff9,inset 0 1px 2px #14241a22;
+  }
+  .track::after {
+    content:""; position:absolute; top:100%; margin-top:3px; width:100%; height:4px;
+    background:repeating-linear-gradient(90deg,var(--metal) 0 1px,transparent 1px 10%),
+      linear-gradient(var(--metal),var(--metal)) right / 1px 100% no-repeat; opacity:.6;
+  }
+  .store, .turn {
+    position:absolute; top:0; height:100%; transform-origin:left;
+    transition:width .24s ease-out,left .24s ease-out,background-color .22s;
+    background-image:linear-gradient(#fff3, transparent 26%,#11291b24 76%,#fff4);
+  }
+  .store { width:var(--split); background-color:var(--charge); transform:scaleX(var(--bank)) }
+  .turn {
+    left:var(--split); width:var(--portion); background-color:var(--accent); transform:scaleX(var(--left));
+    box-shadow:inset -4px 0 4px var(--glow),0 0 10px #73ba9d6b;
+  }
+  .pin {
+    position:absolute; left:var(--split); top:-4px; bottom:-5px; width:2px; margin-left:-1px;
+    background:var(--ink); box-shadow:0 0 0 1px #fffdf6; transition:left .24s ease-out;
+  }
+  .pin::before {
+    content:""; position:absolute; left:-2px; top:-2px; width:6px; height:6px;
+    transform:rotate(45deg); background:#fffdf6; border:2px solid var(--ink); box-sizing:border-box;
+  }
+  .twin { display:grid; gap:13px }
+  .twin .face { margin:0 }
+  .twin .track:first-child { height:6px }
+  .twin .track:first-child::after { top:auto; bottom:100%; margin-bottom:3px }
+  .twin i { width:100%; left:0 }
+  .twin .store { transform:scaleX(var(--reserve)) }
+  .chess {
+    position:relative; display:grid; grid-template-columns:1fr .46fr 1fr; align-items:center;
+    justify-items:center; margin-top:15px; padding:13px 15px 15px; border:1px solid #756d53;
+    border-radius:8px 8px 3px 3px; background:linear-gradient(124deg,#cdc6a9,#faf7eb 36%,#afa589 100%);
+    box-shadow:inset 0 2px #fff9,inset 0 -4px 2px #594e3255,0 11px 14px -10px #1c302866;
+  }
+  .chess::before,.chess::after {
+    content:""; position:absolute; top:-14px; width:19%; height:13px; z-index:0;
+    background:linear-gradient(#f7f2db,#938364 48%,#594e32 54%,transparent 55%),
+      linear-gradient(90deg,#89734e,#eee6cc,#907d59) center/30% 100% no-repeat;
+    border-radius:3px; transition:transform .18s ease-out;
+  }
+  .chess::before { left:15%; transform:translateY(6px) }
+  .chess::after { right:15% }
+  [data-late] .chess::after { transform:translateY(6px) }
+  [data-late] .chess::before { transform:none }
+  .clock {
+    position:relative; aspect-ratio:1; width:100%; max-width:110px; border-radius:50%; color:var(--accent);
+    background:radial-gradient(ellipse at 35% 20%,#fffdf9 35%,#e1e2d5);
+    box-shadow:0 0 0 2px #483f2b,0 1px 0 3px #fff7, inset 0 2px 6px #372c1e44;
+  }
+  .clock:first-child { color:var(--gold) }
+  .clock::before,.clock::after {
+    content:""; position:absolute; inset:6%; border-radius:50%;
+    background:repeating-conic-gradient(currentColor 0deg 1.2deg,transparent 1.2deg 6deg);
+    mask:radial-gradient(circle,#0000 65%,#000 66%);
+  }
+  .clock::after {
+    background:repeating-conic-gradient(currentColor 0deg 2deg,transparent 2deg 30deg);
+    mask:radial-gradient(circle,#0000 57%,#000 58%);
+  }
+  .clock b {
+    position:absolute; z-index:1; top:64%; left:50%; transform:translateX(-50%);
+    text-align:center; font:600 .82rem var(--mono); white-space:nowrap; background:#f7f6ec;
+  }
+  .hand {
+    position:absolute; bottom:50%; left:calc(50% - 1px); width:2px; height:35%; background:currentColor;
+    transform-origin:bottom; transform:rotate(calc(var(--left)*1turn)); border-radius:100% 100% 0 0;
+  }
+  .clock:first-child .hand { transform:rotate(calc(var(--reserve)*1turn)) }
+  .hand::after {
+    content:""; position:absolute; bottom:-4px; left:-3px; width:8px; height:8px; border-radius:50%;
+    background:radial-gradient(circle at 30% 30%,#fff9d8,#b59d6e 50%,#6a5741); box-shadow:0 1px 2px #18241b88;
+  }
+  .chess .score { text-align:center; font:600 .9rem var(--mono) }
+  .score svg { display:block; margin:0 auto 5px }
+  [data-late] { --charge:#9c3d35 }
+  [data-late] .clock:first-child,[data-late] .face span:first-child { color:var(--charge) }
+  [data-over] .pin { display:none }
+  footer { margin-top:18px; gap:10px; flex-wrap:wrap }
+  button {
+    background:transparent; color:var(--accent); border:1px solid var(--line); padding:0 16px;
+    border-radius:2px; cursor:pointer; font-family:inherit; font-size:.72rem; gap:9px; justify-content:center;
+    min-height:42px; transition:background .16s, color .16s;
+  }
+  button:hover,button:focus-visible { background:#fff9; border-color:var(--accent) }
+  #hit { background:var(--accent); color:#fffdf6; min-width:138px; border-color:var(--accent) }
+  #hit:hover { background:#153c2e }
+  button:active { transform:translateY(1px) }
+  #pause { width:42px; padding:0 }
+  #pause svg { fill:currentColor; width:18px }
+  #count { font:600 .83rem var(--mono); color:var(--accent); margin-right:auto }
+  @media(max-width:680px) {
+    main { width:min(91vw,400px); padding:14px 0 }
+    section { padding:20px 0 24px; flex-direction:column; gap:18px; min-height:0 }
+    header { padding-bottom:12px }
+    small { display:inline; margin-right:12px }
+    h2 { font-size:.76rem; align-self:flex-start }
+    .chess { margin-top:4px }
+    button { padding:0 10px; letter-spacing:.1em }
+    #hit { min-width:92px }
+    #count { font-size:.76rem }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    *,*::before,*::after { transition:none !important }
+  }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bolt" viewBox="0 0 16 22"><path d="M9 1 1 13h6l-1 8 9-13H9Z"/></symbol>
+  <symbol id="diamond" viewBox="0 0 20 20"><path d="M10 1.5 18.5 10 10 18.5 1.5 10Z"/><path d="m10 5 5 5-5 5-5-5Z" fill="currentColor"/></symbol>
+  <symbol id="watch" viewBox="0 0 20 20"><circle cx="10" cy="11.5" r="7"/><path d="M7.5 1.5h5M10 2v2m5.1 2.4 2-2M10 11.5 13 8"/></symbol>
+</svg>
+<main>
+  <header>
+    <div class="caption">
+      <svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="#997a44" stroke-width="1.25" aria-hidden="true">
+        <path d="m7 11 22-6 10 9v20l-22 7-10-9Zm0 0 10 10 22-7M17 21v20m-10-9 22-6 10 8M29 5v21"/>
+        <path d="M7 11l9 7M29 5l-3 10m13-1-8 6m8 14-8-5M17 41l4-9M7 32l9-5m13-1-3-2m-9-3 4 2"/>
+        <path stroke="#245c47" d="m16 18 10-3 5 5v9l-10 3-5-5Zm0 0 5 5 10-3m-10 3v9m-5-5 10-3 5 5m-5-14v9"/>
+      </svg>
+      <h1>Blitz</h1>
+    </div>
+    <button id="pause" aria-label="Pause"><svg viewBox="0 0 18 18"><path d="M4 3h3v12H4zm7 0h3v12h-3z"/></svg></button>
+  </header>
+  <section>
+    <h2><small>01</small>Marke</h2>
+    <div class="instrument">
+      <div class="face">
+        <span><svg class="icon"><use href="#diamond"/></svg><b data-bank></b></span>
+        <span><svg class="bolt"><use href="#bolt"/></svg><b data-hits></b></span>
+        <span><b data-time></b><svg class="icon"><use href="#watch"/></svg></span>
+      </div>
+      <div class="track"><i class="store"></i><i class="turn"></i><i class="pin"></i></div>
+    </div>
+  </section>
+  <section>
+    <h2><small>02</small>Doppelspur</h2>
+    <div class="instrument twin">
+      <div class="track"><i class="store"></i></div>
+      <div class="track"><i class="turn"></i></div>
+    </div>
+  </section>
+  <section>
+    <h2><small>03</small>Schachuhr</h2>
+    <div class="instrument chess">
+      <div class="clock"><b data-bank></b><i class="hand"></i></div>
+      <div class="score"><svg class="bolt"><use href="#bolt"/></svg><b data-hits></b></div>
+      <div class="clock"><b id="remaining"></b><i class="hand"></i></div>
+    </div>
+  </section>
+  <footer>
+    <span id="count"></span>
+    <button id="reset">Neustart</button>
+    <button id="hit">Treffer</button>
+  </footer>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const main = document.querySelector('main');
+  document.querySelector('.twin').firstElementChild.after(document.querySelector('.face').cloneNode(true));
+  const banks = document.querySelectorAll('[data-bank]'), hits = document.querySelectorAll('[data-hits]');
+  const turns = document.querySelectorAll('.turn'), pace = document.querySelectorAll('[data-time]');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const pattern = [.55, 1.21, 2, .4, .86, 2, 1.29, .57, 2, 2, 2, 2];
+  const set = (key, value) => main.style.setProperty('--' + key, value);
+  const seconds = value => (Math.ceil(value * 10) / 10).toFixed(1).replace('.', ',') + ' s';
+  let bank, budget, score, index, elapsed, last, paused, over, frame;
+  function paint() {
+    const remaining = over ? 0 : budget - elapsed;
+    const reserve = Math.max(0, bank + Math.min(0, remaining));
+    set('left', Math.max(0, remaining) / budget);
+    set('bank', bank ? reserve / bank : 0);
+    set('reserve', reserve / 4);
+    main.toggleAttribute('data-late', remaining <= 0);
+    const value = seconds(reserve);
+    for (const el of banks) if (el.textContent !== value) el.textContent = value;
+    get('remaining').textContent = seconds(Math.max(0, remaining));
+  }
+  function promptTask() {
+    elapsed = 0;
+    budget = Math.round(Math.max(.65, 2.8 * .94 ** Math.floor(index / 5)) * 10) / 10;
+    set('split', bank * 100 / (4 + budget) + '%');
+    set('portion', budget * 100 / (4 + budget) + '%');
+    for (const el of hits) el.textContent = score;
+    for (const el of pace) el.textContent = seconds(budget);
+    get('count').textContent = over ? 'Zeit um' : 'Runde ' + (1 + Math.floor(index / 5));
+    main.toggleAttribute('data-over', over);
+    if (!calm.matches && !over) {
+      for (const el of turns) el.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],
+        {duration:175,easing:'cubic-bezier(.15,.7,.25,1)'});
+    }
+    paint();
+  }
+  function advance(hit) {
+    bank = Math.min(4, Math.max(0, bank + (hit ? (budget-elapsed) * (elapsed < budget ? .5 : 1) : -1)));
+    if (hit) score++;
+    over = bank === 0;
+    if (!over) index++;
+    promptTask();
+  }
+  function tick(now) {
+    elapsed += Math.min(.1, (now - last) / 1000);
+    last = now;
+    if (over) {
+      if (elapsed >= 2.4) return restart();
+    } else if (elapsed >= budget + Math.min(1, bank)) advance(false);
+    else if (elapsed >= budget * pattern[index % pattern.length]) advance(true);
+    else paint();
+    frame = requestAnimationFrame(tick);
+  }
+  function pause(value) {
+    paused = value;
+    cancelAnimationFrame(frame);
+    get('pause').setAttribute('aria-label', paused ? 'Weiter' : 'Pause');
+    get('pause').querySelector('path').setAttribute('d', paused ? 'M4 2v14l12-7Z' : 'M4 3h3v12H4zm7 0h3v12h-3z');
+    last = performance.now();
+    if (!paused) frame = requestAnimationFrame(tick);
+  }
+  function restart() {
+    index = score = 0;
+    bank = 3;
+    over = false;
+    promptTask();
+    pause(false);
+  }
+  get('pause').onclick = () => pause(!paused);
+  get('reset').onclick = restart;
+  get('hit').onclick = () => over ? restart() : advance(true);
+  restart();
+</script>
+</html>
