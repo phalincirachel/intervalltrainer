@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2026.12.31.7">
+  <meta name="version" content="2027.01.01">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -2102,7 +2102,7 @@
                     <input id="pad-level" type="range" min="0" max="100" step="1" value="65">
                   </label>
                 </div>
-                <p class="settings-route-note" id="sound-availability" data-i18n="settings.soundAvailability" hidden>Sounds that caused more recognition errors are temporarily disabled in this mode. All sounds remain available with the on-screen keyboard.</p>
+                <p class="settings-route-note" id="sound-availability" data-i18n="settings.soundAvailability" hidden>Some sounds are temporarily disabled to improve microphone recognition. All sounds are available when using only the on-screen keyboard.</p>
                 <div class="settings-audio-output">
                   <div class="settings-audio-row">
                     <label class="setting-slider">
@@ -19456,7 +19456,7 @@
         'settings.octaveIndependent': 'Octave-independent mode',
         'settings.octaveIndependentDesc': 'Accepts the target pitch in any octave (e.g. for double bass, cello, guitar, or violin).',
         'settings.sound': 'Prompted sound',
-        'settings.soundAvailability': 'Sounds that caused more recognition errors are temporarily disabled in this mode. All sounds remain available with the on-screen keyboard.',
+        'settings.soundAvailability': 'Some sounds are temporarily disabled to improve microphone recognition. All sounds are available when using only the on-screen keyboard.',
         'settings.volume': 'Volume',
       'settings.output': 'Audio output',
       'settings.outputAuto': 'Automatic',
@@ -19719,7 +19719,7 @@
         'settings.octaveIndependent': 'Oktavunabhängig spielen',
         'settings.octaveIndependentDesc': 'Akzeptiert den Zielton in jeder Oktave (z. B. für Kontrabass, Cello, Gitarre oder Geige).',
         'settings.sound': 'Abgefragter Klang',
-        'settings.soundAvailability': 'Klänge mit mehr Erkennungsfehlern sind in diesem Modus vorübergehend gesperrt. Auf der Bildschirmklaviatur bleiben alle Klänge verfügbar.',
+        'settings.soundAvailability': 'Für eine zuverlässigere Mikrofonerkennung sind einige Klänge vorübergehend gesperrt. Mit der Bildschirmklaviatur ohne Mikrofon sind alle Klänge verfügbar.',
         'settings.volume': 'Lautstärke',
       'settings.output': 'Tonausgabe',
       'settings.outputAuto': 'Automatisch',
@@ -24983,7 +24983,8 @@
 
     function cueAllowed(name) {
       if (name === AUTO_TIMBRE || name === 'pure' || keyboardOnly()) return true;
-      const mode = profile.mode;
+      // Both guided microphone checks use chords, even when launched from a note course.
+      const mode = flight?.guided ? 'harmony' : profile.mode;
       if (isHarmonyMode(mode) && profile.preferences.padLevel > 0) return false;
       if (isTripleMode(mode)) return name !== 'piano' && name !== 'epiano' && name !== 'harp';
       if (isPairMode(mode)) return name !== 'piano';
@@ -25718,7 +25719,9 @@
         if (audio !== session) return;
 
         syncTrackerSettings();
-        if (session.recorder?.active) session.recorder.event('preferences',session.context.currentTime,{prefs:{...profile.preferences}});
+        if (session.recorder?.active) session.recorder.event('preferences', session.context.currentTime, {
+          prefs: { ...profile.preferences, timbre: currentTimbre(), padTimbre: currentPadTimbre() },
+        });
         session.volume(profile.preferences.volume);
         const runAnchors = ANCHOR_CALIBRATION_ENABLED && profile.preferences.speakerGuard;
         const runRoom = measuresRoom();

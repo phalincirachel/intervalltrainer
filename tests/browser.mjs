@@ -572,6 +572,40 @@ try {
       return removed;
     })()`), []);
     console.log('PASS | progress, storage errors, slider bindings and cue delays');
+    const single = ['auto', 'pure', 'juno', false, true];
+    const pair = ['epiano', 'epiano', 'juno', false, true];
+    const chord = ['auto', 'pure', 'juno', true, true];
+    assert.deepEqual(await page.evaluate(`(() => {
+      const original = profile, test = createProfile();
+      Object.assign(test.preferences, { timbre: 'epiano', padTimbre: 'velvet', padLevel: 65 });
+      function sounds() {
+        renderSettings();
+        applyTimbreSelection(false);
+        applyPadTimbreSelection(false);
+        return [ui.timbre.value, currentTimbre(), currentPadTimbre(),
+          ui.timbre.querySelector('[value="felt"]').disabled,
+          ui['pad-timbre'].querySelector('[value="velvet"]').disabled];
+      }
+      const results = {};
+      for (const mode of TRAINING_MODES) {
+        test.mode = mode;
+        replaceProfile(test);
+        results[mode] = sounds();
+      }
+      ui['pad-level'].value = 0;
+      ui['pad-level'].dispatchEvent(new Event('input'));
+      results.muted = sounds();
+      togglePiano();
+      results.keyboard = sounds();
+      togglePiano();
+      replaceProfile(original);
+      return results;
+    })()`), {
+      diatonic: single, chromatic: single, pairs: pair, chromaticPairs: pair,
+      triples: single, chromaticTriples: single, harmony: chord, chromaticHarmony: chord,
+      muted: single, keyboard: ['epiano', 'epiano', 'velvet', false, false],
+    });
+    console.log('PASS | microphone sound limits, muted chords and saved keyboard choices');
     if (process.env.TRAINER_WEBGL === '1') {
       await eventually(() => page.evaluate(`(() => {
         const canvas = get('sphere-canvas');
