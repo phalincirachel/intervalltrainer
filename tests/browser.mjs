@@ -643,6 +643,9 @@ try {
           await boot({ piano: true });
           await page.evaluate('stopSession()');
           assert.equal(await page.evaluate("!!get('sphere-canvas').getContext('2d')"), true);
+          if (html.includes('id="blitz-toggle"')) {
+            await page.evaluate('sphere3d.setBlitz(true); sphere3d.snapNow(); sphere3d.setBlitz(false)');
+          }
         } finally {
           await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: override.identifier });
         }
@@ -1501,24 +1504,35 @@ try {
     await click('#blitz-toggle');
     assert.equal(await page.evaluate('training.blitz?.bank === 3 && !blitzDial.hidden && get("next-delay").disabled'), true);
     await click('#settings-close');
-    const drag = await page.evaluate(`(() => {
+    const phase = await page.evaluate('sphere3d.getSpinState().phase');
+    await eventually(() => page.evaluate(`sphere3d.getSpinState().phase > ${phase}`), 'No 4D rotation at rest');
+    const drag = await page.evaluate(`(async () => {
       const dial = get('dial'), r = dial.getBoundingClientRect();
       const move = (type, x) => dial.dispatchEvent(new PointerEvent(type, {
         pointerId: 7, pointerType: 'mouse', bubbles: true, buttons: type === 'pointerup' ? 0 : 1,
         clientX: r.x + r.width * x, clientY: r.y + r.height * .35,
       }));
-      const start = sphere3d.getSpinState().quats[1];
       move('pointerdown', .35);
+      move('pointermove', .45);
+      const caught = sphere3d.getSpinState();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const held = sphere3d.getSpinState();
       move('pointermove', .6);
-      const during = sphere3d.getSpinState().quats[1];
+      const during = sphere3d.getSpinState();
       move('pointerup', .6);
-      return { start, during, speed: sphere3d.getSpinState().speeds[1] };
-    })()`);
-    assert.notDeepEqual(drag.start, drag.during, 'A drag must act even between two frames');
-    assert.ok(drag.speed > .1, 'A short flick should keep its momentum');
+      return { caught, held, during, released: sphere3d.getSpinState() };
+    })()`, true);
+    for (const snapshot of Object.values(drag)) {
+      assert.deepEqual(snapshot.quats[0], snapshot.quats[1], 'The bezel and tesseract separated');
+      assert.equal(snapshot.speeds[0], snapshot.speeds[1]);
+    }
+    assert.equal(drag.caught.phase, drag.held.phase, '4D rotation continued during a hold');
+    assert.deepEqual(drag.caught.quats[0], drag.held.quats[0]);
+    assert.notDeepEqual(drag.held.quats[1], drag.during.quats[1], 'A drag must act even between two frames');
+    assert.ok(drag.released.speeds[1] > .1, 'A short flick should keep its momentum');
     await eventually(async () => {
       const after = await page.evaluate('sphere3d.getSpinState().quats[1]');
-      return after.some((v, i) => Math.abs(v - drag.during[i]) > 1e-5);
+      return after.some((v, i) => Math.abs(v - drag.during.quats[1][i]) > 1e-5);
     }, 'The frame stopped on release');
     await click('#session');
     await eventually(() => page.evaluate('cue && audio.context.currentTime > cue.start'), 'Blitz did not start');
