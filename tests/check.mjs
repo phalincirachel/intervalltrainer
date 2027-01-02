@@ -98,6 +98,49 @@ test('the two-note test covers every way of playing at every loudness and tells 
     [2, [{ play: [64, 65], way: 'held', heardMidi: 61 }], { taken: 1, total: 3 }, { answered: 1, total: 4 }]);
 });
 
+test('the Casio test holds every octave in both directions, with and without chords, and traps for a missing note', () => {
+  const { pairSteps, guideSummary, CASIO_BLOCKS } = runInContext('({ pairSteps, guideSummary, CASIO_BLOCKS })', context);
+  const plan = pairSteps(CASIO_BLOCKS), plain = plan.filter(s => !s.voices), pad = plan.filter(s => s.voices);
+  const played = plan.filter(s => !s.rest && !['other', 'first', 'last'].includes(s.way));
+  const span = s => s.notes[1] - s.notes[0], octaves = played.filter(s => Math.abs(span(s)) === 12);
+  assert.deepEqual([plan.length, plain.length, pad.length], [44, 23, 21]);
+  assert.equal(plan.findIndex(s => s.voices), plain.length, 'the chords come last, so no pad rings into the part without them');
+  const white = [53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72];
+  assert.equal(octaves.map(s => s.notes.join('-')).sort().join(), white.flatMap(m => [m + '-' + (m + 12), (m + 12) + '-' + m]).sort().join());
+  for (const way of ['calm', 'fast', 'held', 'short', 'early', 'into']) {
+    for (const part of [plain, pad]) for (const step of [12, -12]) {
+      assert.equal(part.filter(s => s.way === way && span(s) === step).length, 1, `${way} ${step}`);
+    }
+  }
+  for (const part of [plain, pad]) for (const [way, total] of [['first', 2], ['last', 2], ['other', 1], ['rest', 1], ['keys', 1]]) {
+    assert.equal(part.filter(s => s.way === way).length, total, way);
+  }
+  for (const [i, step] of plan.entries()) {
+    assert.ok([...step.notes, ...step.play].every(m => m >= 53 && m <= 84), 'the small Casio has the keys from F3 to C6');
+    assert.deepEqual([...step.play], step.way === 'first' ? [step.notes[0]] : step.way === 'last' ? [step.notes[1]] : [step.notes[0], step.play[1]]);
+    if (i) assert.notEqual(step.play[0], plan[i - 1].play.at(-1), 'A repeated note cannot be told from a ringing one');
+  }
+  const answer = (step, ...parts) => Object.assign(step, { done: true, parts: parts.map(answer => ({ answer, via: 'microphone' })), answer: parts.at(-1) ?? null, heardMidi: 61 });
+  for (const step of plan) {
+    if (step.rest) answer(step);
+    else if (step.way === 'first') answer(step, 'correct').answer = null;
+    else if (step.way === 'last') answer(step, 'repeat');
+    else answer(step, 'correct', step.way === 'other' ? 'wrong' : 'correct');
+  }
+  const summary = () => JSON.parse(JSON.stringify(guideSummary(plan)));
+  const all = { heard: 12, total: 12 };
+  assert.deepEqual(summary().parts, { plainOctaves: all, plainOthers: { heard: 4, total: 4 }, padOctaves: all, padOthers: { heard: 2, total: 2 }, octavesUp: all, octavesDown: all });
+  assert.deepEqual([summary().heard, summary().others, summary().traps, summary().rests], [30, { taken: 0, total: 10 }, [], { answered: 0, total: 4 }]);
+  // The octave is missed, the ringing note counts as its octave, and the second note alone counts as the first.
+  answer(octaves[0], 'correct').answer = null;
+  answer(plain.find(s => s.way === 'first'), 'correct', 'correct');
+  answer(pad.find(s => s.way === 'last'), 'correct').answer = null;
+  assert.deepEqual([summary().parts.plainOctaves, summary().parts.octavesUp], [{ heard: 11, total: 12 }, { heard: 11, total: 12 }]);
+  assert.deepEqual([summary().missed, summary().others], [[{ play: [60, 72], way: 'calm' }], { taken: 2, total: 10 }]);
+  assert.equal(summary().traps.map(s => s.way).join(), 'first,last');
+  assert.equal(Object.keys(summary().ways).join(), 'calm,fast,held,short,early,into');
+});
+
 test('refactor DSP changes prompt tones only after acoustic arrival', () => {
   const tr = new PitchTracker(12000);
   const q = tr.cue({

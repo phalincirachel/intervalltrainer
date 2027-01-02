@@ -391,7 +391,7 @@ try {
         get(id).value = value;
         get(id).dispatchEvent(new Event('input'));
       }`);
-      await click(guided === 'pairs' ? '#flight-pairs' : '#flight-guided');
+      await click({ pairs: '#flight-pairs', casio: '#flight-casio' }[guided] ?? '#flight-guided');
       await click('#flight-guide-start');
     } else if (!welcomeStart) await click(diagnostic ? '#flight-quiet' : '#session');
     const status = await eventually(async () => {
@@ -1852,6 +1852,59 @@ try {
         console.log('PASS ' + capturePath + ' | guided two-note test: both notes, order, own volume, result and untouched progress');
       } catch (error) {
         console.error('FAIL ' + capturePath + ' | guided two-note test\n' + error.stack);
+        process.exitCode = 1;
+      }
+    }
+
+    for (capturePath of ['AudioWorklet', 'AnalyserNode']) {
+      try {
+        await boot({ diagnostic: true, guided: 'casio', echoDelay: .024 });
+        // Without chords: a fifth, the first note alone, the second alone, a rest. With chords: a seventh and the second note alone.
+        await page.evaluate(`guide.steps = [['65,72', 'held'], ['59,71', 'first'], ['55,67', 'last'], ['60,72', 'rest'], ['62,72', 'calm'], ['57,69', 'last']]
+          .map(([notes, way]) => guide.steps.find(s => s.notes.join() === notes && s.way === way));
+          flight.recording.guide = guide.steps; playGuideStep(0)`);
+        const step = index => eventually(() => page.evaluate('guide?.index === ' + index + ' && audio.context.currentTime >= cue.end + .35'),
+          'Casio step ' + index + ' did not start', 12000);
+        const sound = () => page.evaluate('[training.harmony, training.paired, audio.padState.notes.size > 0, Boolean(audio.tracker.pad)].join()');
+        const play = async (...notes) => {
+          for (const [i, midi] of notes.entries()) {
+            if (i) await delay(420);
+            await page.evaluate('smoke.play(' + midi + ')');
+          }
+        };
+        await step(0);
+        assert.equal(await sound(), 'false,true,false,false', 'the first part must sound without a pad');
+        assert.deepEqual(await page.evaluate(`['flight-note', 'flight-how', 'flight-next'].map(id => get(id).textContent)`),
+          ['F4 – C5', 'hold the first note', 'Next: B3 this note only, hold it']);
+        await play(65, 72);
+        await delay(300);
+        assert.equal(await sound(), 'false,true,false,false', 'an answer without chords must not start the pad');
+        await step(1);
+        await play(59);
+        await step(2);
+        assert.equal(await page.evaluate(`get('flight-note').textContent + get('flight-how').textContent`), 'G4this note only');
+        await play(67);
+        await step(4);
+        assert.equal(await sound(), 'true,false,true,true', 'the second part must sound with the pad');
+        await play(62, 72);
+        const recording = await readDownload(async () => {
+          await step(5);
+          await play(69);
+        }, 12000);
+        const { summary, steps } = recording.meta.guide;
+        const answers = list => list.map(s => [s.answer, s.parts.map(p => p.answer).join(' ')].join(':'));
+        assert.deepEqual(answers(steps), ['correct:correct correct', ':correct', 'repeat:repeat', ':', 'correct:correct correct', 'repeat:repeat']);
+        assert.deepEqual([summary.heard, summary.total, summary.others, summary.rests, summary.parts.plainOthers, summary.parts.padOthers],
+          [2, 2, { taken: 0, total: 3 }, { answered: 0, total: 1 }, { heard: 1, total: 1 }, { heard: 1, total: 1 }]);
+        const pads = recording.meta.events.filter(event => event.type === 'pad');
+        assert.ok(pads.length && pads[0].time > steps[3].until - .1, 'no pad before the second part');
+        assert.match(await page.evaluate('flight.filename'), /-guided-casio-Test-Piano-soft-30cm\.wav$/);
+        assert.match(await page.evaluate(`get('flight-result').textContent`), /Octaves without chords.*Missing or other note taken as right: 0 of 3/);
+        replayFlight(recording);
+        assert.deepEqual(answers(scoreGuide(recording)), answers(steps));
+        console.log('PASS ' + capturePath + ' | guided Casio test: without and with chords, missing notes, result and replay');
+      } catch (error) {
+        console.error('FAIL ' + capturePath + ' | guided Casio test\n' + error.stack);
         process.exitCode = 1;
       }
     }

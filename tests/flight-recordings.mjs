@@ -330,16 +330,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           const of = ({ heard, total }) => heard + '/' + total, list = groups => Object.entries(groups).map(([name, g]) => name + ' ' + of(g)).join(', ');
           console.log('  ' + label + ': Tonpaare ' + of(s) + ' | erster Ton ' + of(s.first) + ', zweiter danach ' + of(s.second) + ' | ' + list(s.ways) +
             ' | ' + list(s.levels) + ' | ' + list(s.heights ?? {}) + ' | falsch ' + s.wrong.length + ' | anderer Ton angenommen ' + s.others.taken + '/' + s.others.total +
-            ' | Pausen ' + s.rests.answered + '/' + s.rests.total);
+            ' | Pausen ' + s.rests.answered + '/' + s.rests.total + (s.parts ? ' | ' + list(s.parts) : ''));
         };
         const steps = scoreGuide(recording, engine);
         show('Live', guide.summary);
         show('Replay', loadTrainer(trainerHtml).guideSummary(steps));
         for (const [i, step] of steps.entries()) {
           const say = s => s.parts.map(p => p.answer + ' ' + p.heardMidi + ' +' + p.after.toFixed(2)).join(', ') || 'nichts';
-          const expected = step.rest ? !step.parts.length : step.way === 'other' ? step.answer !== 'correct' : step.answer === 'correct';
+          const expected = step.rest ? !step.parts.length : step.way === 'last' ? !step.parts.some(p => p.answer === 'correct')
+            : ['other', 'first'].includes(step.way) ? step.answer !== 'correct' : step.answer === 'correct';
           if (step.done && (!expected || showTrace)) {
-            console.log('    ' + step.end.toFixed(2) + ' s: ' + step.play.join('-') + ' ' + step.way + ' ' + step.level + ' (gefragt ' + step.notes.join('-') +
+            console.log('    ' + step.end.toFixed(2) + ' s: ' + step.play.join('-') + ' ' + step.way + ' ' + step.level + (step.voices ? '' : ' ohne Akkord') + ' (gefragt ' + step.notes.join('-') +
               ') -> ' + say(step) + ' | live ' + say(guide.steps[i]));
           }
         }

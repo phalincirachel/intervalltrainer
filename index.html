@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f3f2ea">
   <title>The Ear</title>
   <!-- Date of the last change. A second version on the same day ends in .2, a third in .3. -->
-  <meta name="version" content="2027.01.01.5">
+  <meta name="version" content="2027.01.02">
   <meta name="description" content="Gehörtraining mit dem eigenen Instrument: Die App spielt einen Ton, du spielst ihn nach. Kostenlos, ohne Anmeldung, direkt im Browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="The Ear">
@@ -1978,6 +1978,7 @@
           <div class="flight-controls">
             <button type="button" class="control" id="flight-guided" data-i18n="flight.guidedBtn">Guided test: single notes (2 minutes)</button>
             <button type="button" class="control" id="flight-pairs" data-i18n="flight.pairsBtn">Guided test: two notes (2 minutes)</button>
+            <button type="button" class="control" id="flight-casio" data-i18n="flight.casioBtn">Guided test: Casio, octaves (3 minutes)</button>
             <button type="button" class="control" id="flight-quiet" data-i18n="flight.quietBtn">Stay quiet for 1 minute</button>
             <button type="button" class="control" id="flight-play" data-i18n="flight.playBtn" disabled>Play normally for 2 minutes</button>
             <button type="button" class="control" id="flight-save" data-i18n="flight.saveBtn" hidden>Save diagnostic log</button>
@@ -18871,10 +18872,15 @@
     // ~ calm, > quick, _ first note held, - second note soft, ! at once, x stay quiet,
     // < into the question: the first note while the app still plays,
     // # rattle the keys only, * the player strikes another second note than the cue.
+    // . both notes short, ^ hold the first note only, $ strike the second note only.
     // The chord lessons ask up to C6, so every way and loudness also comes with notes from C5 on.
     const PAIR_ANSWER_SECONDS = 2.9;
-    const PAIR_WAYS = { '~': 'calm', '>': 'fast', _: 'held', '-': 'soft', '!': 'early', '<': 'into', x: 'rest', '#': 'keys', '*': 'other' };
-    const PAIR_PLAYED = ['calm', 'fast', 'held', 'soft', 'early', 'into'];
+    const PAIR_WAYS = {
+      '~': 'calm', '>': 'fast', _: 'held', '-': 'soft', '.': 'short', '!': 'early', '<': 'into',
+      x: 'rest', '#': 'keys', '*': 'other', '^': 'first', $: 'last',
+    };
+    const PAIR_PLAYED = ['calm', 'fast', 'held', 'soft', 'short', 'early', 'into'];
+    const PAIR_TRAPS = ['other', 'first', 'last']; // The player leaves something out or strikes another note.
     const PAIR_LEVELS = ['own', 'loud'];
     const PAIR_HIGH = 72;
     const PAIR_BLOCKS = [
@@ -18886,20 +18892,44 @@
       ['loud', [45, 52, 60, 69], '69:67> 81:84! 76:74*77 69:64~ 60:64#'],
     ];
 
-    function pairSteps() {
-      return PAIR_BLOCKS.flatMap(([level, voices, line]) => line.split(' ').map(entry => {
+    // The same test for a small Casio: its 32 keys reach from F3 to C6, and it has no soft strike.
+    // First without chords, as in the two-note lessons, then over the pad. Every octave of the
+    // lessons comes once up and once down, every way of playing once per direction and part.
+    const CASIO_BLOCKS = [
+      ['own', null, '60:72~ 76:74> 53:65_ 84:72> 60:71~ 57:69!'],
+      ['own', null, '74:62~ 64:76> 72:60^ 67:79. 65:53# 77:65_'],
+      ['own', null, '71:83< 64:74*76 81:69! 65:72_ 60:72x'],
+      ['own', null, '71:59. 55:67$ 62:60< 59:71^ 67:55< 76:64$'],
+      ['own', [48, 55, 60, 64], '69:57~ 55:67> 60:72^ 62:74_ 79:67x'],
+      ['own', [41, 57, 60, 65], '72:60> 65:77! 67:65> 76:64$ 83:71_'],
+      ['own', [43, 55, 59, 62], '59:71< 62:72~ 65:53. 79:69*67 67:55#'],
+      ['own', [45, 52, 60, 69], '69:81~ 76:64! 84:72^ 57:69$ 79:67< 72:84.'],
+    ];
+
+    function pairSteps(blocks = PAIR_BLOCKS) {
+      return blocks.flatMap(([level, voices, line]) => line.split(' ').map(entry => {
         const [, first, second, sign, other] = /^(\d+):(\d+)(\D)(\d*)$/.exec(entry);
-        const play = [Number(first), Number(second)], way = PAIR_WAYS[sign];
-        const notes = [play[0], other ? Number(other) : play[1]];
+        const way = PAIR_WAYS[sign], asked = [Number(first), Number(second)];
+        const play = way === 'first' ? asked.slice(0, 1) : way === 'last' ? asked.slice(1) : asked;
+        const notes = [asked[0], other ? Number(other) : asked[1]];
         return { midi: notes[0], notes, play, voices, way, level, rest: way === 'rest' || way === 'keys', done: false, answer: null, parts: [] };
       }));
     }
 
     function pairSummary(steps) {
       const done = steps.filter(s => s.done), right = s => s.answer === 'correct';
-      const played = done.filter(s => PAIR_PLAYED.includes(s.way)), others = done.filter(s => s.way === 'other');
+      const played = done.filter(s => PAIR_PLAYED.includes(s.way)), others = done.filter(s => PAIR_TRAPS.includes(s.way));
       const count = list => ({ heard: list.filter(right).length, total: list.length });
-      const by = (key, names) => Object.fromEntries(names.map(name => [name, count(played.filter(s => s[key] === name))]));
+      const by = (key, names) => Object.fromEntries(names.filter(name => steps.some(s => s[key] === name))
+        .map(name => [name, count(played.filter(s => s[key] === name))]));
+      // Without the first note not even that one may count.
+      const taken = s => s.way === 'last' ? s.parts.some(p => p?.answer === 'correct') : right(s);
+      const step = s => s.notes[1] - s.notes[0], octave = s => Math.abs(step(s)) === 12;
+      const parts = steps.some(s => !s.voices) && Object.fromEntries([
+        ['plainOctaves', s => !s.voices && octave(s)], ['plainOthers', s => !s.voices && !octave(s)],
+        ['padOctaves', s => s.voices && octave(s)], ['padOthers', s => s.voices && !octave(s)],
+        ['octavesUp', s => step(s) === 12], ['octavesDown', s => step(s) === -12],
+      ].map(([name, test]) => [name, count(played.filter(test))]));
       const first = played.filter(s => s.parts[0]?.answer === 'correct');
       const rests = done.filter(s => s.rest);
       return {
@@ -18910,8 +18940,9 @@
         heights: { mid: count(played.filter(s => Math.min(...s.play) < PAIR_HIGH)), high: count(played.filter(s => Math.min(...s.play) >= PAIR_HIGH)) },
         missed: played.filter(s => !right(s) && s.answer !== 'wrong').map(({ play, way }) => ({ play, way })),
         wrong: played.filter(s => s.answer === 'wrong').map(({ play, way, heardMidi }) => ({ play, way, heardMidi })),
-        others: { taken: others.filter(right).length, total: others.length },
+        others: { taken: others.filter(taken).length, total: others.length },
         rests: { answered: rests.filter(s => s.parts.length).length, total: rests.length },
+        ...(parts && { parts, traps: others.filter(taken).map(({ play, way }) => ({ play, way })) }),
       };
     }
 
@@ -19010,12 +19041,18 @@
       };
     }
 
+    const GUIDED_TESTS = {
+      notes: { steps: guideSteps, file: '-guided', running: 'guideRunning', intro: 'guideIntro', seconds: GUIDE_MAX_SECONDS },
+      pairs: { steps: pairSteps, file: '-guided-pairs', running: 'pairsRunning', intro: 'pairsIntro', seconds: GUIDE_MAX_SECONDS },
+      casio: { steps: () => pairSteps(CASIO_BLOCKS), file: '-guided-casio', running: 'pairsRunning', intro: 'casioIntro', seconds: 390 },
+    };
+
     class FlightRecorder {
       constructor(panel, repeat, translate = null, noteName = germanNote) {
         this.noteName = noteName;
         this.setup = null;
-        this.guidedButton = panel.querySelector('#flight-guided');
-        this.pairsButton = panel.querySelector('#flight-pairs');
+        this.testButtons = { notes: '#flight-guided', pairs: '#flight-pairs', casio: '#flight-casio' };
+        for (const name in this.testButtons) this.testButtons[name] = panel.querySelector(this.testButtons[name]);
         this.resultBox = panel.querySelector('#flight-result');
         this.quietButton = panel.querySelector('#flight-quiet');
         this.playButton = panel.querySelector('#flight-play');
@@ -19040,16 +19077,21 @@
       get active() { return this.recording !== null; }
       get guided() { return Boolean(this.recording?.guide); }
 
-      start({ guided = false, pairs = false } = {}) {
+      lockTests(locked) {
+        for (const button of Object.values(this.testButtons)) button.disabled = locked;
+      }
+
+      start(test = null) {
+        const plan = GUIDED_TESTS[test];
         if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
         this.downloadUrl = null;
         this.recording = {
           startedAt: new Date().toISOString(), stage: 'starting', deadline: Infinity, correct: 0,
           origin: null, length: 0, frames: [], events: [], micWindows: [], refWindows: [],
-          guide: guided ? pairs ? pairSteps() : guideSteps() : null, maxSeconds: guided ? GUIDE_MAX_SECONDS : FLIGHT_MAX_SECONDS,
+          plan, guide: plan ? plan.steps() : null, maxSeconds: plan ? plan.seconds : FLIGHT_MAX_SECONDS,
         };
         this.resultBox.hidden = true;
-        this.guidedButton.disabled = this.pairsButton.disabled = true;
+        this.lockTests(true);
         this.quietButton.disabled = true;
         this.playButton.disabled = true;
         this.saveButton.hidden = true;
@@ -19080,7 +19122,7 @@
           rec.nextRepeat = time + FLIGHT_REPEAT_SECONDS;
         }
         this.event('stage', time, { stage: rec.stage });
-        this.status.textContent = this.translate(rec.guide ? rec.guide[0].notes ? 'pairsRunning' : 'guideRunning' : 'stayQuiet');
+        this.status.textContent = this.translate(rec.plan ? rec.plan.running : 'stayQuiet');
         navigator.wakeLock?.request('screen').then(lock => {
           if (this.recording !== rec) return lock.release();
           rec.wakeLock = lock;
@@ -19191,7 +19233,7 @@
         this.event('stop', time, { reason });
         this.recording = null;
         rec.wakeLock?.release().catch(() => {});
-        this.guidedButton.disabled = this.pairsButton.disabled = false;
+        this.lockTests(false);
         this.quietButton.disabled = false;
         this.playButton.disabled = true;
         this.clock.hidden = true;
@@ -19215,7 +19257,7 @@
         const place = [this.setup?.instrument, this.setup?.distanceCm && this.setup.distanceCm + 'cm'].filter(Boolean).join('-')
           .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
         this.filename = 'flight-' + device + rec.startedAt.replace(/[:.]/g, '-') +
-          (rec.guide ? rec.guide[0].notes ? '-guided-pairs' : '-guided' : '') + (place ? '-' + place : '') + '.wav';
+          (rec.plan ? rec.plan.file : '') + (place ? '-' + place : '') + '.wav';
         this.status.textContent = this.translate('finished');
         if (rec.guide) this.showResult(meta.guide.summary, meta.code);
         this.download();
@@ -19245,6 +19287,7 @@
         if (summary.pairs) {
           line('td', [say('resultFirst'), say('resultCount', summary.first)]);
           line('td', [say('resultSecond'), say('resultCount', summary.second)]);
+          for (const [part, group] of Object.entries(summary.parts ?? {})) line('td', [say(part), say('resultCount', group)]);
           for (const [way, group] of Object.entries(summary.ways)) line('td', [wayName(way), say('resultCount', group)]);
           for (const [level, group] of Object.entries(summary.levels)) line('td', [say('level' + level), say('resultCount', group)]);
           for (const [height, group] of Object.entries(summary.heights)) line('td', [say('height' + height, { note: this.noteName(PAIR_HIGH) }), say('resultCount', group)]);
@@ -19259,7 +19302,8 @@
           add(box, 'p', say('resultWrong', { notes: summary.wrong.map(note =>
             say('resultInstead', { heard: this.noteName(note.heardMidi), note: name(note) })).join(', ') }));
         }
-        if (summary.pairs) add(box, 'p', say('resultOthers', summary.others));
+        if (summary.pairs) add(box, 'p', say(summary.parts ? 'resultTraps' : 'resultOthers', summary.others));
+        if (summary.traps?.length) add(box, 'p', say('resultTrapped', { notes: summary.traps.map(name).join(', ') }));
         add(box, 'p', say('resultRests', summary.rests));
         if (summary.assisted) add(box, 'p', say('resultAssisted', summary));
         add(box, 'p', say('resultCode', { code }));
@@ -19602,12 +19646,17 @@
         'flight.finished': 'Recording finished. If needed, download the WAV file again.',
         'flight.guidedBtn': 'Guided test: single notes (2 minutes)',
         'flight.pairsBtn': 'Guided test: two notes (2 minutes)',
+        'flight.casioBtn': 'Guided test: Casio, octaves (3 minutes)',
+        'flight.casioIntro': 'You always see two notes and how to play them, mostly octaves. First without chords, then with chords. Start when "Play" appears, one note after the other. If only one note is shown, play only that one, whatever you hear. On "Do not play" you stay quiet. On "Rattle only" you tap the keys without sounding a note. The test needs the keys from F3 to C6, the whole small keyboard. Leave the volume of your device as it is when you practice. Played a wrong note? Tap "Again".',
         'flight.pairsIntro': 'You always see two notes and how to play them. Start when "Play" appears, one note after the other. On "Do not play" you stay quiet. On "Rattle only" you tap the keys without sounding a note. The app gets louder by itself in the last third. Leave the volume of your device as it is when you practice. Slipped? Tap "Again".',
         'flight.pairsRunning': 'Play both notes one after the other, just as shown.',
         'flight.pairCalm': 'calmly in a row',
         'flight.pairFast': 'quickly in a row',
         'flight.pairHeld': 'hold the first note',
         'flight.pairSoft': 'second note soft',
+        'flight.pairShort': 'tap both briefly',
+        'flight.pairFirst': 'this note only, hold it',
+        'flight.pairLast': 'this note only',
         'flight.pairEarly': 'start at once',
         'flight.pairInto': 'while the app still plays',
         'flight.pairOther': 'as shown, not as you hear it',
@@ -19621,6 +19670,14 @@
         'flight.heightmid': 'Notes below {note}',
         'flight.heighthigh': 'High notes from {note}',
         'flight.resultOthers': 'Another second note taken as right: {taken} of {total}',
+        'flight.resultTraps': 'Missing or other note taken as right: {taken} of {total}',
+        'flight.resultTrapped': 'Wrongly taken as right: {notes}',
+        'flight.plainOctaves': 'Octaves without chords',
+        'flight.plainOthers': 'Other intervals without chords',
+        'flight.padOctaves': 'Octaves with chords',
+        'flight.padOthers': 'Other intervals with chords',
+        'flight.octavesUp': 'Octaves up',
+        'flight.octavesDown': 'Octaves down',
         'flight.instrument': 'Instrument and sound',
         'flight.instrumentHint': 'e.g. Roland, piano',
         'flight.distance': 'Distance in cm',
@@ -19869,12 +19926,17 @@
         'flight.finished': 'Aufnahme beendet. Falls nötig, lade die WAV-Datei erneut herunter.',
         'flight.guidedBtn': 'Geführter Test: einzelne Töne (2 Minuten)',
         'flight.pairsBtn': 'Geführter Test: zwei Töne (2 Minuten)',
+        'flight.casioBtn': 'Geführter Test: Casio, Oktaven (3 Minuten)',
+        'flight.casioIntro': 'Du siehst immer zwei Töne und wie du sie spielen sollst, meistens Oktaven. Erst ohne Akkorde, dann mit Akkorden. Fang an, sobald „Spielen“ erscheint, und spiel sie nacheinander. Steht nur ein Ton da, spielst du nur diesen, egal was du hörst. Bei „Nicht spielen“ bleibst du still. Bei „Nur klappern“ klopfst du auf die Tasten, ohne dass ein Ton klingt. Der Test braucht die Tasten von f bis c‴, also die ganze kleine Tastatur. Lass die Lautstärke deines Geräts so wie beim Üben. Verspielt? Tippe auf „Nochmal“.',
         'flight.pairsIntro': 'Du siehst immer zwei Töne und wie du sie spielen sollst. Fang an, sobald „Spielen“ erscheint, und spiel sie nacheinander. Bei „Nicht spielen“ bleibst du still. Bei „Nur klappern“ klopfst du auf die Tasten, ohne dass ein Ton klingt. Im letzten Drittel wird die App von selbst lauter. Die Lautstärke deines Geräts lässt du so wie beim Üben. Verspielt? Tippe auf „Nochmal“.',
         'flight.pairsRunning': 'Spiel beide Töne nacheinander, so wie angezeigt.',
         'flight.pairCalm': 'ruhig nacheinander',
         'flight.pairFast': 'schnell nacheinander',
         'flight.pairHeld': 'ersten Ton liegen lassen',
         'flight.pairSoft': 'zweiten Ton leise',
+        'flight.pairShort': 'beide kurz antippen',
+        'flight.pairFirst': 'nur diesen Ton, liegen lassen',
+        'flight.pairLast': 'nur diesen Ton',
         'flight.pairEarly': 'sofort loslegen',
         'flight.pairInto': 'schon mitten in die Frage hinein',
         'flight.pairOther': 'wie angezeigt, nicht wie gehört',
@@ -19888,6 +19950,14 @@
         'flight.heightmid': 'Töne unter {note}',
         'flight.heighthigh': 'Hohe Töne ab {note}',
         'flight.resultOthers': 'Anderer zweiter Ton als richtig gewertet: {taken} von {total}',
+        'flight.resultTraps': 'Fehlenden oder anderen Ton als richtig gewertet: {taken} von {total}',
+        'flight.resultTrapped': 'Zu Unrecht als richtig gewertet: {notes}',
+        'flight.plainOctaves': 'Oktaven ohne Akkorde',
+        'flight.plainOthers': 'Andere Intervalle ohne Akkorde',
+        'flight.padOctaves': 'Oktaven mit Akkorden',
+        'flight.padOthers': 'Andere Intervalle mit Akkorden',
+        'flight.octavesUp': 'Oktaven aufwärts',
+        'flight.octavesDown': 'Oktaven abwärts',
         'flight.instrument': 'Instrument und Klang',
         'flight.instrumentHint': 'z. B. Roland, Klavier',
         'flight.distance': 'Abstand in cm',
@@ -25581,8 +25651,9 @@
 
     function cueAllowed(name) {
       if (name === AUTO_TIMBRE || name === 'pure' || keyboardOnly()) return true;
-      // Both guided microphone checks use chords, even when launched from a note course.
-      const mode = flight?.guided ? 'harmony' : profile.mode;
+      // The guided microphone checks use chords, even when launched from a note course. The Casio
+      // test also has steps without any, and they sound as in the two-note lessons.
+      const mode = flight?.guided ? guide?.step && !guide.step.voices ? 'pairs' : 'harmony' : profile.mode;
       if (isHarmonyMode(mode) && profile.preferences.padLevel > 0) return false;
       if (isTripleMode(mode)) return name !== 'piano' && name !== 'epiano' && name !== 'harp';
       if (isPairMode(mode)) return name !== 'piano';
@@ -26034,7 +26105,7 @@
         guide.step.parts?.push({ ...heard, answer: answer === 'partial' ? 'correct' : answer });
         if (answer === 'partial') {
           cue.partAt = time;
-          audio.touchPad(profile.preferences.padLevel);
+          if (training.harmony) audio.touchPad(profile.preferences.padLevel);
         } else Object.assign(guide.step, heard);
         return;
       }
@@ -26076,7 +26147,9 @@
       guide.index = index;
       guide.step = step;
       guide.paused = false;
-      guide.task = { id: 'guide-' + ++guide.takes, note: { midi: step.midi }, chord: { voices: step.voices }, status: 'open' };
+      guide.task = { id: 'guide-' + ++guide.takes, note: { midi: step.midi }, chord: step.voices && { voices: step.voices }, status: 'open' };
+      guide.stand.harmony = Boolean(step.voices);
+      guide.stand.paired = !step.voices;
       if (step.notes) {
         const own = profile.preferences.volume;
         Object.assign(guide.task, { notes: step.notes.map(midi => ({ midi })), index: 0 });
@@ -26516,20 +26589,20 @@
       saveSetup();
       instrument.addEventListener('input', saveSetup);
       distance.addEventListener('input', saveSetup);
-      let pairs = false;
-      for (const [button, two] of [[flight.guidedButton, false], [flight.pairsButton, true]]) {
+      let test = 'notes';
+      for (const [name, button] of Object.entries(flight.testButtons)) {
         button.addEventListener('click', () => {
-          intro.hidden = !intro.hidden && pairs === two;
-          pairs = two;
+          intro.hidden = !intro.hidden && test === name;
+          test = name;
           const text = get('flight-intro-text');
-          text.dataset.i18n = pairs ? 'flight.pairsIntro' : 'flight.guideIntro';
+          text.dataset.i18n = 'flight.' + GUIDED_TESTS[test].intro;
           text.textContent = t(text.dataset.i18n);
         });
       }
       get('flight-guide-start').addEventListener('click', () => {
         intro.hidden = true;
         if (audio) stopSession();
-        flight.start({ guided: true, pairs });
+        flight.start(test);
         toggleSession();
       });
       get('flight-again').addEventListener('click', () => {
